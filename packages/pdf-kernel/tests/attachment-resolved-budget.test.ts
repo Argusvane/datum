@@ -55,7 +55,7 @@ describe("the kernel charges resolved uploads by their bytes", () => {
   });
 
   it("checks a fill's uploads the same way", async () => {
-    const filled = await fillTemplate(await plainTemplate(), {}, FILL_OPTIONS, await fonts(), ENV, [], undefined, [upload("lie.bin", 4096, 10), upload("b.bin", 600), upload("c.bin", 600)], {}, {
+    const filled = await fillTemplate(await plainTemplate(), {}, FILL_OPTIONS, await fonts(), ENV, [], undefined, [upload("lie.bin", 4096, 10), upload("b.bin", 600), upload("c.bin", 600)], undefined, {
       budgetBytes: 1000,
       onExceeded: "skip"
     });

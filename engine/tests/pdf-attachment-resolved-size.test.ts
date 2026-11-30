@@ -50,7 +50,7 @@ function provider(): PdfRenderProvider & { requests: PdfKernelRequest[] } {
   const names = (attachments: Array<{ name: string }> | undefined) => (attachments ? { attachments: attachments.map((entry) => entry.name) } : {});
   return {
     id: "fake",
-    abiVersion: "4.0.0",
+    abiVersion: "1.0.0",
     requests,
     render: async (request) => {
       requests.push(request);
