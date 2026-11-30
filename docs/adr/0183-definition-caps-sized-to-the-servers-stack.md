@@ -25,17 +25,15 @@ fail every submission on a server. Measured on the pinned module, peak C stack o
 | 32 levels of components of every container kind | 30.2 KB |
 | An answer nested 62 levels deep (the deepest the hosts take) | 33.8 KB |
 | A formula of 10 nested parentheses, calls or `if`s; 20; 30 to 99 | 37.6 to 42.3 KB; 64.5 KB (trap); 91 to 103 KB (overrun) |
-| A rule tree of 40, 60, 98 right-nested levels | 40.2, 58.8, 91.1 KB (overrun) |
 | A `between` or `in` over a chain of 1,000, 2,000, 5,000 terms | 26, 42, 69 to 80 KB (overrun) |
 | A field pattern of 400 nested groups (compiled by `check`); 499 | 56.2 KB; overrun |
 | `matches` with a 32-group pattern at the bottom of a 10-level formula | 51.6 KB |
 | The `public` answer of a definition whose configuration nests 100, 200 levels | 51.4 KB, overrun |
 
-The costs per level: about 3 KB for a level of formula text (the descent is seven or eight frames a level), 0.85 KB
-for a right-nested level of a rule tree (the evaluator's two frames), about 1 KB for a group of a pattern in the risk
-analysis and 0.13 KB in the engine's own compile, 0.45 KB for a level of the answer's recursive writer. The `between`
-and `in` chains cost 16 bytes a term: their lowering copied the left operand with a JSON round trip, which the
-engine's native code does recursively.
+The costs per level: about 3 KB for a level of formula text (the descent is seven or eight frames a level), about
+1 KB for a group of a pattern in the risk analysis and 0.13 KB in the engine's own compile, 0.45 KB for a level of the
+answer's recursive writer. The `between` and `in` chains cost 16 bytes a term: their lowering copied the left operand
+with a JSON round trip, which the engine's native code does recursively.
 
 ## Decision
 
@@ -52,25 +50,26 @@ engine's native code does recursively.
    | Cap | Value | Peak at the cap |
    |---|---|---|
    | Nesting in a formula's text (`kernelFormulaMaxDepth`) | 10 levels | 42.3 KB (calls); 11 levels are refused by the parse at 43.6 KB |
-   | JSON levels of a rule written as a tree (`kernelExpressionMaxDepth`) | 40 | 40.2 KB (right-nested `and`) |
    | Groups nested in a pattern (`kernelRegexNestingMax`) | 16 | 24.3 KB (a field pattern at run); 38.1 KB in `matches` at the bottom of a 10-level formula |
 
-   Unchanged and measured with them: components 32 levels deep (30.2 KB), a form-test list 32 levels deep
-   (33.6 KB). After the loops: a `between` over 20,000 terms 10.7 KB, a `public` answer whose configuration nests
-   300 levels 12.0 KB.
+   A rule written as an expression tree is refused as `invalidRule`, so the only trees the evaluator reads are the
+   ones the parser builds, bounded by the formula cap. Unchanged and measured with them: components 32 levels deep
+   (30.2 KB), a form-test list 32 levels deep (33.6 KB). After the loops: a `between` over 20,000 terms 10.7 KB, a
+   `public` answer whose configuration nests 300 levels 12.0 KB.
+
 
 3. **`check` refuses a definition past a cap, under every formula policy.** The structure pass compiles the
-   definition's formulas once (the compile `check` reports is that one) and refuses each formula or tree nested past
-   its cap as `formula.tooDeep`, at the rule (`rules:<componentId>:<key>`, `journey:…`, `pdf:…`) with the cap as
+   definition's formulas once (the compile `check` reports is that one) and refuses each formula nested past its cap
+   as `formula.tooDeep`, at the rule (`rules:<componentId>:<key>`, `journey:…`, `pdf:…`) with the cap as
    `limit`; a field pattern nested past 16 groups is `component.pattern.tooDeep`. The save check, `/inspect` and
    registration all run `check`, so the author learns of it at Save. The formula's own problem, `tooDeep`, stays in
-   `problems`. A run reads a formula or tree past its cap as one that cannot be read, and no pattern past its cap is
+   `problems`. A run reads a formula past its cap as one that cannot be read, and no pattern past its cap is
    compiled anywhere (`kernelRegexTooDeep`): the kernel, the browser's stage, the inspector and `matches` refuse it
    first.
 
 4. **The caps add up nowhere they could stack.** The parse of a formula, its evaluation, the component walks and the
    answer's walks run apart, each from near the program's floor. The deepest definition with every cap reached at
-   once (32 levels of components of every kind whose leaf holds the deepest formula, tree and pattern, a journey page
+   once (32 levels of components of every kind whose leaf holds the deepest formula and pattern, a journey page
    whose own node is as deep with the deepest formula on it and on a route, and a 62-level answer at the leaf) peaks
    at 42.8 KB in a run and 42.9 KB in `check`, under the hosts' 61 KB.
 

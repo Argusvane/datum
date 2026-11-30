@@ -48,7 +48,6 @@ import {
   edited,
   textComponent,
   nestedFormula,
-  nestedRuleTree,
   nestedPattern,
   longBetweenChain,
   ruledComponent,
@@ -508,7 +507,7 @@ export const DEFINITION_VECTORS: Vector[] = [
   def({
     id: "DEF-17",
     title:
-      "Nesting held to the servers' fixed stack: a formula 10 levels deep, a rule tree 40 levels deep and a pattern's groups 16 levels deep are read and give a verdict; one level more is refused at the check (formula.tooDeep, component.pattern.tooDeep) under every formula policy; a long between chain and a deep configuration are answered",
+      "Nesting held to the servers' fixed stack: a formula 10 levels deep and a pattern's groups 16 levels deep are read and give a verdict; one level more is refused at the check (formula.tooDeep, component.pattern.tooDeep) under every formula policy; a long between chain and a deep configuration are answered",
     severity: "S2",
     input: request("check"),
     fixture: textFixture(() => withRuledComponent("deep", { visibleWhen: nestedFormula(11) })),
@@ -522,8 +521,6 @@ export const DEFINITION_VECTORS: Vector[] = [
         () => withRuledComponent("deep", { visibleWhen: nestedFormula(11) }, {}, (def) => void (def["root"]["configuration"] = { ...(def["root"]["configuration"] ?? {}), formulaErrors: "warn" })),
         refusal("formula.tooDeep", "rules:deep:visibleWhen")
       ),
-      variant("tree-40-levels-is-read", () => withRuledComponent("deep", { visibleWhen: nestedRuleTree(40) }), all(ok, verdictIs("ok"), structure({ excludes: ["formula.tooDeep"] }))),
-      variant("tree-41-levels", () => withRuledComponent("deep", { visibleWhen: nestedRuleTree(41) }), refusal("formula.tooDeep", "rules:deep:visibleWhen")),
       variant("pattern-16-groups-is-read", () => edited((def) => contentOf(def).push(textComponent("deep", { pattern: nestedPattern(16) }))), all(ok, verdictIs("ok"), structure({ excludes: ["component.pattern.tooDeep"] }))),
       variant("pattern-17-groups", () => edited((def) => contentOf(def).push(textComponent("deep", { pattern: nestedPattern(17) }))), refusal("component.pattern.tooDeep", "root > content > deep")),
       variant("between-chain-5000-terms-is-read", () => withRuledComponent("deep", { visibleWhen: longBetweenChain(5000) }), all(ok, verdictIs("ok"))),
@@ -531,10 +528,6 @@ export const DEFINITION_VECTORS: Vector[] = [
       variant("run-formula-10-levels-gives-a-verdict", undefined, { op: "accepted", value: true }, {
         input: { kind: "values", values: { ...(validValues() as Record<string, Json>), deep: "x" } },
         fixture: { definition: "base+patch", patch: withRootComponent(ruledComponent("deep", { visibleWhen: nestedFormula(10), requiredWhen: nestedFormula(10) })) }
-      }),
-      variant("run-tree-40-levels-gives-a-verdict", undefined, { op: "accepted", value: true }, {
-        input: { kind: "values", values: validValues() as Json },
-        fixture: { definition: "base+patch", patch: withRootComponent(ruledComponent("deep", { visibleWhen: nestedRuleTree(40) })) }
       }),
       variant("run-pattern-16-groups-gives-a-verdict", undefined, { op: "accepted", value: true }, {
         input: { kind: "values", values: { ...(validValues() as Record<string, Json>), deep: "a" } },

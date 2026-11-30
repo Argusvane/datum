@@ -208,18 +208,6 @@ export const deepOwnNode = (depth: number): string =>
 /** A formula nested `levels` deep in calls, the costliest nesting for the parser: `abs(abs(…abs(1)…)) = 1`. */
 export const nestedFormula = (levels: number): string => "abs(".repeat(levels) + "1" + ")".repeat(levels) + " = 1";
 
-/**
- * A rule written as a tree `levels` JSON levels deep, every level a right operand: `true and (true and (… (name = "x")))`,
- * the shape the evaluator spends the most stack on per level. The innermost comparison and its operands are two levels.
- */
-export function nestedRuleTree(levels: number): Node {
-  let tree: Node = { kind: "binary", operator: "eq", left: { kind: "path", path: "name" }, right: { kind: "literal", value: "x" } };
-  for (let level = 2; level < levels; level += 1) {
-    tree = { kind: "logical", operator: "and", left: { kind: "literal", value: true }, right: tree };
-  }
-  return tree;
-}
-
 /** A pattern whose groups nest `levels` deep: `((…(a)…))`. */
 export const nestedPattern = (levels: number): string => "(".repeat(levels) + "a" + ")".repeat(levels);
 

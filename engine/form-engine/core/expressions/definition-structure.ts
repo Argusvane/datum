@@ -1682,12 +1682,11 @@ export function kernelStructureChromeIds(
 }
 
 /**
- * Every formula or rule tree nested past its cap, refused as `formula.tooDeep` at the problem's
- * own `where` (`rules:<componentId>:<key>`, `journey:…`, `pdf:…`) with the cap it passed as
- * `limit`: the parser's nesting cap for a formula's text, the tree cap for a rule written as a
- * tree. The caps hold every run on a server host inside the guest's C stack, so a definition
- * past one is refused under every formula policy, not only under `fail`: the run would drop the
- * rule under `warn`, and the author would never learn why.
+ * Every formula nested past the parser's cap, refused as `formula.tooDeep` at the problem's own
+ * `where` (`rules:<componentId>:<key>`, `journey:…`, `pdf:…`) with the cap as `limit`. The cap
+ * holds every run on a server host inside the guest's C stack, so a definition past it is
+ * refused under every formula policy, not only under `fail`: the run would drop the rule under
+ * `warn`, and the author would never learn why.
  */
 export function kernelStructureFormulaDepth(
   problems: Array<{ code: string; where: string; params?: Record<string, unknown> }>,

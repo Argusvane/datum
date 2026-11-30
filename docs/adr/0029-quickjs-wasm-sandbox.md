@@ -134,8 +134,8 @@ The choices behind it:
 - **Structure is bounded before anything walks it.** Component depth, a journey's pages and routes,
   the error list, whole-text inputs and a run-log entry each have a cap, checked by an iterative
   pass or at the point of use (the wasi build of QuickJS traps at about 80 levels of recursion). A
-  formula's nesting, a rule tree's depth and a pattern's groups have caps sized to the server hosts'
-  fixed C stack, which `check` refuses past (ADR 0183).
+  formula's nesting and a pattern's groups have caps sized to the server hosts' fixed C stack,
+  which `check` refuses past (ADR 0183).
 - **Regular expressions fail closed.** A pattern the risk analysis cannot follow but the engine
   accepts is risky, the analysis has a step budget so a long pattern is read in bounded time, and
   a pattern built at run time is refused unless the host allows it.

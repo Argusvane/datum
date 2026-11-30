@@ -15,7 +15,7 @@ import { framed, hasStrayOutput, loadQjsWasiModule, marker, QjsWasiLoadError, RE
 import { linearMemoryBytes } from "../src/runners/program/qjs-wasi-host.js";
 import { ProgramSession, StartupError } from "../src/runners/program/session.js";
 import { guardStack, STACK_SIZE } from "../src/runners/program/stack-guard.js";
-import { nestedFormula, nestedPattern, nestedRuleTree } from "../src/fixtures/definitions.js";
+import { nestedFormula, nestedPattern } from "../src/fixtures/definitions.js";
 import { REPO_ROOT } from "./helpers/paths.js";
 import { builtProgram, builtProgramText } from "./helpers/programs.js";
 
@@ -164,18 +164,18 @@ withWasm("the program on qjs-wasi.wasm", () => {
   it("gives a verdict on the deepest definition the check accepts, inside 48 KB of the stack, and refuses one level past each cap at the check", async () => {
     const report = await runSuite({ program: builtProgram(), engine: engine(), only: ["DEF-17"] });
     expect(report.results.map((result) => [result.id, result.status])).toEqual([["DEF-17", "PASS"]]);
-    // Every cap at once, where they could add up: 32 levels of components of every kind, the deepest formula and rule
-    // tree at the leaf and on a journey page's own node, a pattern nested to its cap, and the answer a document 62 deep.
+    // Every cap at once, where they could add up: 32 levels of components of every kind, the deepest formula in two rules
+    // at the leaf and on a journey page's own node, a pattern nested to its cap, and the answer a document 62 deep.
     const session = await open();
     try {
       const deepest = deepestDefinition();
-      const checked = await session.inspect(JSON.stringify({ abi: "4.1.0", op: "check", definition: deepest.definition }));
+      const checked = await session.inspect(JSON.stringify({ abi: "1.0.0", op: "check", definition: deepest.definition }));
       expect((checked.observation as { json: { verdict?: string } }).json.verdict).toBe("ok");
       expect(session.lastStackBytes).toBeLessThan(48 * 1024);
       const run = await session.run(JSON.stringify({ formId: deepest.definition.id, form: deepest.definition.root, values: deepest.values, journey: deepest.journey }));
       expect(run.observation.kind).toBe("verdict");
       expect(session.lastStackBytes).toBeLessThan(48 * 1024);
-      const one = await session.inspect(JSON.stringify({ abi: "4.1.0", op: "check", definition: deepestDefinition(1).definition }));
+      const one = await session.inspect(JSON.stringify({ abi: "1.0.0", op: "check", definition: deepestDefinition(1).definition }));
       const codes = (one.observation as { json: { structure?: Array<{ code: string }> } }).json.structure?.map((problem) => problem.code) ?? [];
       expect([...codes].sort()).toEqual(["component.pattern.tooDeep", "formula.tooDeep", "formula.tooDeep", "formula.tooDeep", "formula.tooDeep"]);
     } finally {
@@ -204,7 +204,7 @@ withWasm("the program on qjs-wasi.wasm", () => {
 
 /**
  * The deepest definition the check accepts, every cap reached at once (`past` levels beyond each cap when given): a
- * chain of components of every container kind down to level 32, whose leaf has the deepest formula and rule tree and a
+ * chain of components of every container kind down to level 32, whose leaf has the deepest formula in two rules and a
  * pattern nested to its cap; a journey whose page holds an own node as deep, with the deepest formula, and a route
  * with it too; and answers whose leaf holds a document 62 levels deep, the deepest the server hosts take.
  */
@@ -218,7 +218,7 @@ function deepestDefinition(past = 0): {
     id: "leaf",
     type: "text",
     configuration: { label: "Leaf", pattern: nestedPattern(16 + past) },
-    rules: { visibleWhen: nestedFormula(10 + past), requiredWhen: nestedRuleTree(40 + past) }
+    rules: { visibleWhen: nestedFormula(10 + past), requiredWhen: nestedFormula(10 + past) }
   };
   const path = ["leaf"];
   // The leaf is level 32; each wrapper takes one level (a steps container two, with its step), the root level 1.
