@@ -51,7 +51,7 @@
   <build>
     <resources>
       <resource><directory>${basedir}/src/main/resources</directory></resource>
-      <!-- The golden answers, the fixture form and the ABI 3.8 documents the asset generation writes to
+      <!-- The golden answers, the fixture form and the parity documents the asset generation writes to
            target/datum-assets/<artifactId> land under META-INF/datum-sandbox-tck/; NOTICE (and LICENSE) reach META-INF/
            through the parent pom's copy-legal execution. -->
       <resource>
@@ -75,7 +75,7 @@
                   <files>
                     <file>${datum.assets.dir}/${project.artifactId}/golden.json</file>
                     <file>${datum.assets.dir}/${project.artifactId}/fixture-form.json</file>
-                    <file>${datum.assets.dir}/${project.artifactId}/documents-3.8/hashes.json</file>
+                    <file>${datum.assets.dir}/${project.artifactId}/documents/hashes.json</file>
                   </files>
                   <message>the engine kit's fixtures are missing (${datum.assets.dir}/${project.artifactId}): run ./mvnw -N generate-resources in integrations/jvm (or npm run jvm:assets at the repository root), or build the whole reactor, which generates them first</message>
                 </requireFilesExist>

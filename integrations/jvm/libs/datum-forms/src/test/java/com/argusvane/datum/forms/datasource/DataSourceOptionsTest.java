@@ -20,7 +20,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
 
-/** The option snapshot walk over a definition with data-sourced choices (sandbox ABI 2.9.0, {@code optionSnapshot}). */
+/** The option snapshot walk over a definition with data-sourced choices ({@code optionSnapshot}). */
 class DataSourceOptionsTest {
 
     /** A definition: two plain sources on a select and a scoped select, a select in a grid's row, and a free-text source. */
@@ -319,6 +319,11 @@ class DataSourceOptionsTest {
             public List<OptionItem> items(String id, String locale, Principal principal) {
                 throw new DataSourceNotFoundException(id);
             }
+
+            @Override
+            public boolean exists(String id) {
+                return false;
+            }
         };
         executor = newExecutor(2);
         DataSourceOptions options = new DataSourceOptions(provider, Duration.ofSeconds(2), executor);
@@ -333,6 +338,11 @@ class DataSourceOptionsTest {
             @Override
             public List<OptionItem> items(String id, String locale, Principal principal) {
                 return provider.items(id, locale, principal);
+            }
+
+            @Override
+            public boolean exists(String id) {
+                return provider.exists(id);
             }
 
             @Override

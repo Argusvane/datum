@@ -75,7 +75,8 @@ write a formula source per radio group. The first is worse the more forms share 
    as `datum-pdf-pages.js` — a module only, never inside the classic scripts or the renderer,
    which `check-bundles` asserts by sentinel — reading its worker, standard fonts, CMaps, wasm
    decoders and ICC profiles from `pdfjs/` beside itself, every path overridable or switchable
-   off, nothing from a CDN. The builder fetches it the way it fetches the executor, and a failure
+   off, nothing from a CDN. Given the package's integrity manifest, it fetches the worker and the
+   data itself and holds each to the manifest (ADR 0182). The builder fetches it the way it fetches the executor, and a failure
    leaves `pages` out; a host may substitute its own rasteriser, pre-rendered page images from a
    server say. `pdfjs-dist` is a dependency of `packages/datum`, never of the engine.
 
@@ -268,7 +269,7 @@ designer reports such entries and never deletes them unasked.
   draws.
 - Government forms of this kind fill, in the browser, Node and the sandbox alike, and name
   encryption when they cannot. An unencrypted template renders with no new warnings (the
-  `kernel-compat` hashes hold).
+  parity documents' hashes hold).
 - **The output is unencrypted.** The template's owner restrictions are not reproduced, and the
   file loses the owner's statement that it must not be edited. The warning says so on every fill.
   Re-encrypting needs the fork's `encrypt()`, which needs Web Crypto randomness (key salts, IVs,
