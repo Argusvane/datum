@@ -89,7 +89,7 @@ function stubProvider(): PdfRenderProvider {
   const bytes = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d]);
   return {
     id: "fake",
-    abiVersion: "4.0.0",
+    abiVersion: "1.0.0",
     render: async () => ({ bytes, pageCount: 2, pages: [], warnings: [{ code: "font.fallback_standard14", message: "Helvetica stood in for Kernel Sans", componentId: "fullName" }], providerId: "fake" }),
     fill: async () => ({ bytes, pageCount: 1, pages: [], warnings: [], providerId: "fake", fields: [] }),
     inspect: async () => ({ pageCount: 1, pages: [], fields: [], hasXfa: false, encrypted: false })
@@ -101,7 +101,7 @@ function shellContext(): { host: HTMLElement; root: ShadowRoot; context: Builder
   const host = document.createElement("div");
   document.body.append(host);
   const root = host.attachShadow({ mode: "open" });
-  return { host, root, context: { host, root, showCanvasSurface: () => undefined } };
+  return { host, root, context: { host, root, showCanvasSurface: () => undefined, holdForInspector: (run: () => void) => (run(), true) } };
 }
 
 interface Modes {

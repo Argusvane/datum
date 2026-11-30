@@ -20,7 +20,7 @@ import {
 import { createInProcessPdfProvider } from "../src/in-process-provider.js";
 import { createQuickJsPdfProvider, type QuickJsPdfProvider } from "../src/quickjs-provider.js";
 import { formTemplate } from "./encryption-fixtures.js";
-import { ENV, PDF_MAGIC, RED_PNG_BASE64, detachedTemplateBytes, document, extractText, fonts, head, paragraph } from "./helpers.js";
+import { detachedTemplateBytes, document, ENV, extractText, fonts, head, paragraph, PDF_MAGIC, PLAN_THEME, RED_PNG_BASE64 } from "./helpers.js";
 import { SUBMISSION, WIDGETS, archivalDocument, cffFont, cmykProfile, syllabicsDocument } from "./pdfa-fixtures.js";
 import { hostSign, hostVerify, identity } from "./signing-fixtures.js";
 
@@ -98,7 +98,7 @@ describe("in-process vs QuickJS parity", () => {
         content: [
           { id: "name", type: "text", configuration: { label: "Name", required: true } },
           { id: "vip", type: "checkbox", configuration: { label: "VIP" } },
-          { id: "vipCode", type: "text", configuration: { label: "VIP code" }, rules: { visibleWhen: { kind: "path", path: "vip" } } },
+          { id: "vipCode", type: "text", configuration: { label: "VIP code" }, rules: { visibleWhen: "vip" } },
           { id: "country", type: "select", configuration: { label: "Country", data: { sourceId: "countries" } } }
         ]
       }
@@ -168,7 +168,6 @@ describe("in-process vs QuickJS parity", () => {
       const known = await withModule.document(refusal);
       expect(known.warnings.some((warning) => warning.code === "component.unknown")).toBe(false);
       expect((await extractText(known.bytes))[0]).toContain("*** (3)");
-      expect((await withModule.capabilities()).features).toContain("unknown-components");
     } finally {
       withModule.dispose();
     }
@@ -179,6 +178,7 @@ describe("in-process vs QuickJS parity", () => {
     const template = await formTemplate({ userPassword: "", ownerPassword: "owner", algorithm: "AES-128", permissions: { printing: "lowResolution", fillingForms: true } });
     const plan = {
       layoutId: "t",
+      ...PLAN_THEME,
       template: { storage: "base64", name: "locked.pdf", type: "application/pdf", size: template.length, data: bytesToBase64(template) },
       values: { Name: "Ada Lovelace", Agree: true },
       areas: [],
@@ -198,7 +198,6 @@ describe("in-process vs QuickJS parity", () => {
     const info = await quickJs.inspect(inspectRequest);
     expect(info).toEqual(await inProcess.inspect!(inspectRequest));
     expect(info).toMatchObject({ encrypted: true, permissions: { print: true, fillForms: true, modify: false } });
-    expect((await quickJs.capabilities()).features).toContain("template-decryption");
 
     // A static-XFA form, the usual kind: pdf-lib warns through a `console` the sandbox lacks.
     const xfa = await formTemplate({ userPassword: "", ownerPassword: "owner", algorithm: "AES-128", permissions: { fillingForms: true } }, undefined, { xfa: true });
@@ -229,6 +228,7 @@ describe("in-process vs QuickJS parity", () => {
     const draw = { kind: "text" as const, fontSize: 10, align: "start" as const, valign: "top" as const, padding: 2, wrap: true, bold: false };
     const plan = {
       layoutId: "t",
+      ...PLAN_THEME,
       template: { storage: "base64", name: "t.pdf", type: "application/pdf", size: template.length, data: bytesToBase64(template) },
       values: { Name: "Ada مرحبا", Agree: true },
       // Areas draw through the layout measurer and the writer inside the sandbox too.
@@ -255,7 +255,7 @@ describe("in-process vs QuickJS parity", () => {
 
     const inspectRequest = buildPdfInspectRequest(template);
     expect(await quickJs.inspect(inspectRequest)).toEqual(await inProcess.inspect!(inspectRequest));
-    expect((await quickJs.capabilities()).features).toEqual((await inProcess.capabilities!()).features);
+    expect(await quickJs.capabilities()).toEqual(await inProcess.capabilities!());
   }, 60_000);
 
   it("renders and fills PDF/A identically, attachment and custom intent included", async () => {
@@ -296,6 +296,7 @@ describe("in-process vs QuickJS parity", () => {
 
     const plan = {
       layoutId: "archive",
+      ...PLAN_THEME,
       template: { storage: "base64", name: "own.pdf", type: "application/pdf", size: native.bytes.length, data: bytesToBase64(native.bytes) },
       values: { first: "Grace", agree: false },
       areas: [],
@@ -327,6 +328,7 @@ describe("in-process vs QuickJS parity", () => {
 
     const plan = {
       layoutId: "claims",
+      ...PLAN_THEME,
       template: { storage: "base64", name: "own.pdf", type: "application/pdf", size: native.bytes.length, data: bytesToBase64(native.bytes) },
       values: { first: "Grace" },
       areas: [],
@@ -389,6 +391,7 @@ describe("in-process vs QuickJS parity", () => {
 
     const plan = {
       layoutId: "archive",
+      ...PLAN_THEME,
       template: { storage: "base64", name: "own.pdf", type: "application/pdf", size: native.bytes.length, data: bytesToBase64(native.bytes) },
       values: { first: "Grace" },
       areas: [
@@ -416,6 +419,7 @@ describe("in-process vs QuickJS parity", () => {
 
     const plan = {
       layoutId: "paper",
+      ...PLAN_THEME,
       template: { storage: "base64", name: "paper.pdf", type: "application/pdf", size: template.length, data: bytesToBase64(template) },
       values: { Name: "Ada", Colour: "Green", Other: "Elsewhere", Agree: true },
       areas: [],

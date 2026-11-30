@@ -39,7 +39,6 @@ import { installPdfProgramPolyfills } from "./polyfills.js";
 
 export const PDF_PROGRAM_VERSION = "0.1.0";
 
-export const PDF_PROGRAM_FEATURES = ["render", "layout", "document", "build", "fill", "inspect", "tagged", "acroform", "areas", "area-fields", "bidi", "unknown-components", "pdfa", "attachments", "signature", "attachment-data", "theme-controls", "data-keys", "layout-conditions", "field-tooltips", "conditional-expressions", "formulas", "formula-functions", "verify-detail", "template-decryption", "mapping-values", "output-safety", "render-caps", "attachment-types", "default-font-fallback"];
 
 const pluginRenditions = new PdfRenditionRegistry();
 let resolver: PdfRenditionResolver | undefined;
@@ -221,9 +220,16 @@ function knownCertificatesOf(value: unknown): Uint8Array[] {
   return certificates;
 }
 
+/** The theme geometry every document carries: the engine writes each block whole. */
+const DOCUMENT_GEOMETRY = ["controls", "choice", "fields", "headings", "table", "box", "panel", "list", "spacing"] as const;
+
 function requireDocument(value: unknown): asserts value is Record<string, unknown> {
   if (!isRecord(value) || !Array.isArray(value.blocks) || !isRecord(value.page) || !isRecord(value.metadata)) {
     throw new PdfKernelError("invalid_request", "The request carries no document");
+  }
+  const missing = DOCUMENT_GEOMETRY.filter((key) => !isRecord(value[key]));
+  if (missing.length > 0) {
+    throw new PdfKernelError("invalid_request", `The document carries no ${missing.join(", ")}: send the document as the engine builds it, with the theme's geometry`);
   }
 }
 
@@ -265,7 +271,7 @@ export async function handlePdfRequest(raw: unknown): Promise<PdfKernelResponse>
     const request = validate(JSON.parse(kernelStableStringify(raw)));
     switch (request.op) {
       case "capabilities":
-        return { ok: true, op: "capabilities", abi: PDF_ABI_VERSION, features: [...PDF_PROGRAM_FEATURES], kernelVersion: PDF_PROGRAM_VERSION };
+        return { ok: true, op: "capabilities", abi: PDF_ABI_VERSION, kernelVersion: PDF_PROGRAM_VERSION };
       case "build": {
         const model = await buildFromInputs(request, renditions(), formulaFunctions());
         return {
@@ -368,7 +374,7 @@ export async function handlePdfRequest(raw: unknown): Promise<PdfKernelResponse>
           Array.isArray(request.areas) ? request.areas : [],
           isRecord(request.conformance) ? (request.conformance as PdfDocumentConformance) : undefined,
           Array.isArray(request.attachments) ? (request.attachments as PdfDocumentAttachment[]) : undefined,
-          { typography: isRecord(request.typography) ? request.typography : undefined, colors: isRecord(request.colors) ? request.colors : undefined }
+          isRecord(request.typography) && isRecord(request.colors) ? { typography: request.typography, colors: request.colors } : undefined
         );
         const warnings = [...filled.warnings];
         const signed = await signProduced(filled.bytes, signatureToPrepare(undefined, request.signature, warnings), request.fonts ?? [], request.env, warnings);
