@@ -34,6 +34,14 @@ public final class DefinitionDepth {
      */
     public static final int MAX_DEPTH = 256;
 
+    /**
+     * The deepest a run's answers may nest, counted by {@link #jsonDepth}: a submitted document on the submission
+     * routes (security suite REC-04), and a validation context's {@code values} and {@code document} however the
+     * context reached {@code SandboxService.validate}. The sandbox's C stack is a fixed 64 KiB, and its walks of the
+     * answers are sized to this depth.
+     */
+    public static final int MAX_DOCUMENT_DEPTH = 64;
+
     /** The longest id written into a location; a longer one is named by its position, as the kernel does. */
     private static final int MAX_ID_LABEL = 64;
 
@@ -198,6 +206,18 @@ public final class DefinitionDepth {
     public static void assertRawDepth(JsonNode value, String what) {
         if (value != null && jsonDepth(value) > MAX_DEPTH) {
             throw new DefinitionTooDeepException(MAX_DEPTH, "The " + what + " nests more than " + MAX_DEPTH + " levels deep as JSON.");
+        }
+    }
+
+    /**
+     * Refuses answers deeper than {@link #MAX_DOCUMENT_DEPTH}, with the exception a definition too deep gets.
+     *
+     * @param what "values" or "document", for the message
+     */
+    public static void assertDocumentDepth(JsonNode value, String what) {
+        if (value != null && jsonDepth(value) > MAX_DOCUMENT_DEPTH) {
+            throw new DefinitionTooDeepException(MAX_DOCUMENT_DEPTH,
+                "The context's " + what + " member nests more than " + MAX_DOCUMENT_DEPTH + " levels deep.");
         }
     }
 

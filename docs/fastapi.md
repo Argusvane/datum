@@ -1090,7 +1090,7 @@ traced; every one is held by a test in the library that applies it and by the co
 | SHA-256 for the canonical digest | `datum_core.canonical` | the digest contract (`canonical.json`, the JCS vectors) |
 | JSON bodies nested at most 256 deep, numbers at most 1000 characters, only `application/json` | `datum_sandbox.json`, `datum_core.http` | the wire hardening vectors of the security suite (SEC-*) |
 | a form key of 1 to 128 letters, digits, dots, hyphens or underscores (`id@version` names a version) | `datum_core.forms.keys` (the one rule every route and service asks) | the URL segment |
-| a submitted document nested at most 64 deep | `SubmissionService` | security suite REC-04 |
+| a submitted document nested at most 64 deep, and so a validation context's `values` and `document` and the answers `render_submission` prints, however the call came (`datum_sandbox.protocol.MAX_DOCUMENT_DEPTH`) | `SubmissionService`, `Sandbox.validate`, `PdfService.render_submission` | security suite REC-04; a context past it is `DefinitionTooDeepError` before any guest starts, answers past it a `Malformed` outcome |
 | at most 10,000 components, 2000 options a component and 50,000 in all, 200 problems, a 64-character version | `datum_core.builder.shape` | the builder contract |
 | a translation catalog of at most 10,000 entries, 64 locales of change, 16 KiB of text, 190 characters of key, 12 levels | `datum_core.builder.catalog` | the translations contract |
 | PDF slots `min(2, CPUs)` by default and a wait of at most 10 s | `ProgramLimits` | the PDF pool and the 503 `server.busy` contract |

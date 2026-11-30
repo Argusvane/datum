@@ -100,6 +100,7 @@ from datum_core.submissions import (
 from datum_core.throttle import Deny, SubmissionThrottle, ThrottleKey, counted_address
 from datum_sandbox.json import BadDocumentError, JsonValue, json_size
 from datum_sandbox.protocol import (
+    MAX_DOCUMENT_DEPTH,
     PdfKernel,
     PdfKernelError,
     PdfProduced,
@@ -107,6 +108,7 @@ from datum_sandbox.protocol import (
     ProgramUnavailableError,
     SandboxError,
     StrayBoundError,
+    json_depth,
 )
 from datum_sandbox.wasi import EngineBusyError, EngineClosedError
 
@@ -286,10 +288,16 @@ class PdfService:
         return self._posted("sign", form, document, context, layout_id)
 
     def render_submission(self, accepted: AcceptedSubmission, *, layout_id: str | None = None) -> PdfOutcome:
-        """Print an accepted submission (the handler's input) with the server's seal; its digest is the document id."""
+        """Print an accepted submission (the handler's input) with the server's seal; its digest is the document id.
+
+        The answers are held to `MAX_DOCUMENT_DEPTH` first, as the submission routes hold a submitted document: no dry
+        run read them, and an application may build the submission itself.
+        """
         try:
             if self._events.closed:
                 return _unavailable(_UNAVAILABLE)
+            if json_depth(accepted.values) > MAX_DOCUMENT_DEPTH:
+                return Malformed(f"the answers nest deeper than {MAX_DOCUMENT_DEPTH}")
             kernel = self._available()
             stored = self._repository.current(accepted.form_key)
             if stored is None:

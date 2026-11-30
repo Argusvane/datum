@@ -18,6 +18,7 @@ from pdf_support import (
     FORM,
     NAME,
     PdfRig,
+    accepted_submission,
     bus,
     envelope,
     generated_layout,
@@ -126,6 +127,23 @@ def test_customizers_run_in_list_order_and_each_sees_what_the_one_before_left() 
         printed(rig.render())
         assert kernel_request(rig)["hostContext"]["steps"] == ["first", "second"]
     assert seen == [["first"]]
+
+
+def test_render_submission_holds_the_answers_to_the_document_depth_before_the_program_is_asked() -> None:
+    """An application's own accepted submission is held to the depth the routes hold a submitted document to."""
+    deep: dict[str, Any] = {"name": NAME}
+    node = deep
+    for _ in range(64):
+        child: dict[str, Any] = {}
+        node["x"] = child
+        node = child
+    with started_pdf(NO_SEAL) as rig:
+        asked = len(rig.runtime.calls)
+        outcome = rig.render_submission(accepted_submission(values=deep))
+        assert isinstance(outcome, Malformed)
+        assert "64" in outcome.reason
+        assert len(rig.runtime.calls) == asked, "the PDF program is never asked"
+        printed(rig.render_submission())
 
 
 def test_the_draft_names_the_operation_the_form_the_layout_and_the_principal_for_each_operation() -> None:

@@ -10,6 +10,14 @@ release across npm, Maven Central and PyPI. 0.1.0 is published to npm only. What
 
 ## [Unreleased]
 
+### Fixed
+
+- A validation an application starts itself is held to the depth the submission routes hold a submitted document
+  to (64 levels): `SandboxService.validate` on Spring Boot and `Sandbox.validate` on FastAPI refuse a context whose
+  `values` or `document` nest deeper with `definition.tooDeep`, before any guest starts, as they refuse a form nested
+  too deep. The answers of a PDF printed from a submission (`renderSubmission`, `fillSubmission` and
+  `signSubmission` on Spring Boot, `render_submission` on FastAPI) are held to the same depth.
+
 ## [0.1.0] - 2026-11-26
 
 The first release, 0.1.0, contains the following.

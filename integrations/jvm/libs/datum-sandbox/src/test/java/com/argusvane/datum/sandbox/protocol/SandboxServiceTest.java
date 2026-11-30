@@ -219,6 +219,45 @@ class SandboxServiceTest {
         assertThat(runtime.work()).hasSize(1);
     }
 
+    /**
+     * An application's own context is held to the depth the submission routes hold a document to: values or a document
+     * nested past 64 levels is refused as a deep definition is, before any guest starts; 64 levels run.
+     */
+    @Test
+    void valuesOrADocumentPastTheDocumentDepthStartNoGuest() {
+        FakeRuntime runtime = FakeRuntime.answering("{\"errors\":[]}");
+        SandboxService service = service(runtime);
+        for (String member : List.of("values", "document")) {
+            ObjectNode deep = context();
+            deep.set(member, nestedAnswer(DefinitionDepth.MAX_DOCUMENT_DEPTH + 1));
+            assertThat(DefinitionDepth.jsonDepth(deep.get(member))).isEqualTo(65);
+            assertThatThrownBy(() -> service.validate(deep, List.of(), false))
+                .as(member)
+                .isInstanceOfSatisfying(DefinitionTooDeepException.class, e -> {
+                    assertThat(e.code()).isEqualTo("definition.tooDeep");
+                    assertThat(e.limit()).isEqualTo(64);
+                    assertThat(e.getMessage()).isEqualTo("The context's " + member + " member nests more than 64 levels deep.");
+                });
+        }
+        assertThat(runtime.calls).isEmpty();
+        ObjectNode ok = context();
+        ok.set("values", nestedAnswer(DefinitionDepth.MAX_DOCUMENT_DEPTH));
+        ok.set("document", nestedAnswer(DefinitionDepth.MAX_DOCUMENT_DEPTH));
+        service.validate(ok, List.of(), false);
+        assertThat(runtime.work()).hasSize(1);
+    }
+
+    /** An object of answers whose JSON depth ({@link DefinitionDepth#jsonDepth}) is {@code depth}: {@code {a: {a: ... "x"}}}. */
+    private static ObjectNode nestedAnswer(int depth) {
+        JsonNode inner = JsonNodeFactory.instance.stringNode("x");
+        for (int level = 1; level < depth; level++) {
+            ObjectNode wrap = JsonNodeFactory.instance.objectNode();
+            wrap.set("a", inner);
+            inner = wrap;
+        }
+        return (ObjectNode) inner;
+    }
+
     /** Every slot taken: refused at once with no wait, and nothing runs. */
     @Test
     void busyWhenEverySlotIsTaken() {

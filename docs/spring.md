@@ -1263,7 +1263,7 @@ traced; every one is held by a test in the library that applies it and by the co
 | a form key of 1 to 128 letters, digits, dots, hyphens or underscores | `FormKeys` (the one rule: the receiver, the PDF routes, the builder, the passkeys and the read routes all ask it) | the URL segment and the snapshot table's `form_key VARCHAR(128)` |
 | 1000 candidate texts of at most 512 bytes per data source | `DataSourceOptions` | the sandbox's option snapshot |
 | 10,000 translation entries, 64 locales, 16 KiB of text, 190 characters of key | `TranslationCatalog` | the sandbox's translation limits |
-| a submitted document nested at most 64 deep | `SubmissionService` (and the receiver, on the body) | security suite REC-04 |
+| a submitted document nested at most 64 deep, and so a validation context's `values` and `document` and the answers a PDF of a submission prints, however the call came (`DefinitionDepth.MAX_DOCUMENT_DEPTH`) | `SubmissionService` (and the receiver, on the body), `SandboxService.validate`, `PdfService.renderSubmission`, `fillSubmission` and `signSubmission` | security suite REC-04; a context or answers past it are `definition.tooDeep` before any guest starts |
 | 10,000 components, 2000 options a component and 50,000 in all, 200 problems, a 64-character version | `DefinitionShape` | the sandbox's definition limits and the builder contract (`BuilderContract`) |
 | PDF slots `min(2, CPUs)` and a wait of at most 10 s | `SandboxSettings` | the PDF pool plan and the 503 `server.busy` contract |
 | signature algorithms RSA and ECDSA with SHA-256, 384 or 512; 64 certificates of 16 KiB | `PdfVerifier` | the PDF program's `verify` op |

@@ -9,6 +9,7 @@ import com.argusvane.datum.core.RequestTooLargeException;
 import com.argusvane.datum.core.contracts.DatumJson;
 import com.argusvane.datum.core.contracts.PdfSigningHandoff;
 import com.argusvane.datum.sandbox.protocol.ProgramRunner;
+import com.argusvane.datum.sandbox.protocol.DefinitionDepth;
 import com.argusvane.datum.sandbox.protocol.PdfAbi;
 import com.argusvane.datum.core.hooks.HookFindings;
 import com.argusvane.datum.core.hooks.HookProblem;
@@ -376,6 +377,8 @@ public final class PdfService {
      * @param options fonts, render options, form key, translations, option snapshot, document id and time
      * @throws PdfException {@code layout.notFound} (404) for a layout the definition does not declare; the kernel's
      *     codes; {@code signature} when a layout requires a seal the server cannot make
+     * @throws com.argusvane.datum.core.DefinitionTooDeepException (422) when the values nest more than
+     *     {@link DefinitionDepth#MAX_DOCUMENT_DEPTH} levels deep, before the program is asked
      */
     public PdfResult renderSubmission(ObjectNode definition, ObjectNode values, String locale, String layoutId, PdfOptions options) {
         return renderSubmission(definition, values, locale, layoutId, options, SealMode.PRESET);
@@ -474,6 +477,9 @@ public final class PdfService {
      * @throws PdfException {@code layout.notFound} when the layout is not the definition's
      */
     ObjectNode submissionRequest(ObjectNode definition, ObjectNode values, String locale, String layoutId, PdfOptions options) {
+        // The answers are held to the depth the submission routes hold a submitted document to: no dry run read
+        // them, and an application may hand its own to renderSubmission, fillSubmission or signSubmission.
+        DefinitionDepth.assertDocumentDepth(values, "values");
         JsonNode root = definition.get("root");
         if (root == null || !root.isObject()) {
             throw new PdfException("definition.invalid", 422, "The definition has no root component to print.", null, null, null);

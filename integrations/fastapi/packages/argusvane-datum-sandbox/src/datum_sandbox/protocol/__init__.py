@@ -24,6 +24,7 @@ from datum_sandbox.protocol._classify import (
 from datum_sandbox.protocol._depth import (
     MAX_COMPONENT_DEPTH,
     MAX_DEFINITION_DEPTH,
+    MAX_DOCUMENT_DEPTH,
     assert_context_shallow,
     assert_raw_depth,
     assert_shallow,
@@ -112,6 +113,7 @@ __all__ = [
     "MAX_ANSWER_DEPTH",
     "MAX_COMPONENT_DEPTH",
     "MAX_DEFINITION_DEPTH",
+    "MAX_DOCUMENT_DEPTH",
     "MAX_OUTCOME_UNITS",
     "NONCE_LENGTH",
     "PDF_ABI_MIN",

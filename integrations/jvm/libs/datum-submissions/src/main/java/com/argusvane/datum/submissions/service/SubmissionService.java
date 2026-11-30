@@ -158,8 +158,8 @@ public final class SubmissionService {
 
     private static final Logger LOG = LoggerFactory.getLogger(SubmissionService.class);
 
-    /** The deepest document accepted (security suite REC-04). */
-    public static final int DOCUMENT_DEPTH = 64;
+    /** The deepest document accepted (security suite REC-04): the sandbox's {@link DefinitionDepth#MAX_DOCUMENT_DEPTH}. */
+    public static final int DOCUMENT_DEPTH = DefinitionDepth.MAX_DOCUMENT_DEPTH;
 
     /** The code of a verdict that could not be reached for a reason that is not the answers'. */
     public static final String VALIDATOR_UNAVAILABLE = "validator_unavailable";

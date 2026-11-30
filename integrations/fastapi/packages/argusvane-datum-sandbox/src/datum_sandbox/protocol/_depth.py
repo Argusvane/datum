@@ -20,6 +20,10 @@ MAX_COMPONENT_DEPTH: Final = 32
 """The most component levels a definition may be nested, the root's included."""
 MAX_DEFINITION_DEPTH: Final = 256
 """The deepest a definition may be nested as JSON, counted by `json_depth` (the innermost value is a level)."""
+MAX_DOCUMENT_DEPTH: Final = 64
+"""The deepest a run's answers may be nested, counted by `json_depth`: a submitted document (suite REC-04), and a
+validation context's `values` and `document` however the context reached `Sandbox.validate`. The sandbox's C stack is
+a fixed 64 KiB, and its walks of the answers are sized to this depth."""
 
 _ID_LABEL: Final = 64
 """The longest id written into a location; a longer one is named by its position (`#3`)."""
@@ -156,11 +160,25 @@ def assert_shallow(definition: Mapping[str, JsonValue]) -> None:
         )
 
 
-def assert_context_shallow(context: Mapping[str, JsonValue]) -> None:
-    """Refuse a validation context whose `form` or `journey` is nested past either limit, before any guest starts.
+def assert_answers_shallow(value: object, what: str) -> None:
+    """Refuse answers nested deeper than `MAX_DOCUMENT_DEPTH`, with the error a definition too deep gets."""
+    if json_depth(value) > MAX_DOCUMENT_DEPTH:
+        raise DefinitionTooDeepError(
+            MAX_DOCUMENT_DEPTH, f"The context's {what} member nests more than {MAX_DOCUMENT_DEPTH} levels deep."
+        )
 
-    The journey is measured in every shape the kernel reads: one journey, the wrapper `{journeys}` or the list.
+
+def assert_context_shallow(context: Mapping[str, JsonValue]) -> None:
+    """Refuse a validation context nested past a limit, before any guest starts.
+
+    Its `values` and `document` are held to `MAX_DOCUMENT_DEPTH`, as the submission routes hold a submitted document
+    before they build a context; an application that builds its own is held to it here. Its `form` and `journey` are
+    held to the definition's limits, the journey measured in every shape the kernel reads: one journey, the wrapper
+    `{journeys}` or the list.
     """
+    for member in ("values", "document"):
+        if member in context:
+            assert_answers_shallow(context[member], member)
     form = context.get("form")
     journey = context.get("journey")
     for value, what in ((form, "form"), (journey, "journey")):
