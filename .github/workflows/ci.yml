@@ -59,7 +59,7 @@ jobs:
   #                                                             packages/{datum,conformance-suite}, + pdf_kernel paths
   #   piv_agent               piv-agent (4 Python)              tools/piv-agent
   #   engine                  engine                            engine, docs, plugins, packages
-  #   datum                   datum                             packages/datum, + pdf_kernel paths, bindings,
+  #   datum                   datum, datum-tests (4 shards)     packages/datum, + pdf_kernel paths, bindings,
   #                                                             docs/reference, the third-party notices files, scripts/npm,
   #                                                             release-npm.yml
   #   site                    site                              site, docs, README.md, root scripts/, plugins, bindings,
@@ -759,11 +759,13 @@ jobs:
       - name: Assemble the bundle and draw it offline
         run: npm run offline:bundle -- --version 0.1.0 --skip runtime,python,maven,tools --no-archive
 
+  # packages/datum's typecheck, bundles and generated files. Its vitest suite is the datum-tests job: about 21
+  # CPU-minutes under jsdom, which is nine and a half minutes on one runner and about three in four shards.
   datum:
     needs: changes
     if: needs.changes.outputs.datum == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 30
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -808,16 +810,12 @@ jobs:
         run: npm run typecheck
         working-directory: packages/datum
 
-      - name: Run tests
-        run: npm test
-        working-directory: packages/datum
-
       - name: Build the embeddable bundles
         run: npm run build
         working-directory: packages/datum
 
-      # The tests above run before the build, so the cases that read the real tarball skip there; this step runs the same
-      # check over the built tree: the files npm would pack (LICENSE, NOTICE, entry points) and none it must not.
+      # The datum-tests shards run without a build, so the cases that read the real tarball skip there; this step runs the
+      # same check over the built tree: the files npm would pack (LICENSE, NOTICE, entry points) and none it must not.
       - name: Check the npm tarball contents
         run: npm run pack:check
         working-directory: packages/datum
@@ -832,6 +830,63 @@ jobs:
       # another version, fails here until `npm run notices` has rewritten them.
       - name: Check the generated third-party notices
         run: npm run notices:check
+        working-directory: packages/datum
+
+  # packages/datum's vitest suite, split across runners. vitest's --shard deals the test files out by a hash of each
+  # path, so a file stays in its shard until it is renamed, and every file runs in exactly one shard. The installs are
+  # repeated in each shard (about fifteen seconds); the tests read the engine and the kernel's sources and the PDF
+  # program, not the bundles, so nothing is built. The shard count is the matrix's length: add an entry to add a shard.
+  datum-tests:
+    needs: changes
+    if: needs.changes.outputs.datum == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            packages/datum/package-lock.json
+            packages/quickjs-wasm-host/package-lock.json
+            packages/pdf-kernel/package-lock.json
+            engine/package-lock.json
+
+      # Every file: dependency ships TypeScript source, so installing each one's own
+      # dependencies is all the "build" the bundler needs to resolve them.
+      - name: Install engine dependencies
+        run: npm ci
+        working-directory: engine
+
+      # The sandbox module (datum-wasm.js) is built over the QuickJS host.
+      - name: Install quickjs-wasm-host dependencies
+        run: npm ci
+        working-directory: packages/quickjs-wasm-host
+
+      # The PDF module (datum-pdf.js) is built over the kernel's sources, and the build copies
+      # the kernel's bundled program beside the bundles (datum-pdf-program.js).
+      - name: Install pdf-kernel dependencies
+        run: npm ci
+        working-directory: packages/pdf-kernel
+
+      - name: Build the PDF program
+        run: npm run build:program
+        working-directory: packages/pdf-kernel
+
+      - name: Install packages/datum dependencies
+        run: npm ci
+        working-directory: packages/datum
+
+      - name: Run tests (shard ${{ matrix.shard }} of ${{ strategy.job-total }})
+        run: npx vitest run --shard=${{ matrix.shard }}/${{ strategy.job-total }}
         working-directory: packages/datum
 
   datum-a11y-browser:
@@ -1425,6 +1480,7 @@ jobs:
       - host-scripts
       - offline
       - datum
+      - datum-tests
       - datum-a11y-browser
       - datum-visual-browser
       - bindings
