@@ -47,7 +47,7 @@ and Python hosts).
    "Error messages"). The parser knows functions by name and arity through the `signatures`
    argument, never by importing the table, so a kernel splice carries no data constant. Nesting is
    counted before the descent and stops at 10 levels (`tooDeep`), the cap that keeps the deepest
-   formula's parse inside the server hosts' fixed C stack (ADR 0182); `check` refuses a definition
+   formula's parse inside the server hosts' fixed C stack (ADR 0183); `check` refuses a definition
    with a formula past it (`formula.tooDeep`), and a formula nested deeper answers in under a
    millisecond.
 
