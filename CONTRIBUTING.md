@@ -90,7 +90,8 @@ unless a directory is named, and assumes the installs above are done.
 | `conformance-suite` | typecheck, tests, build, and the release gate on the program built from source | `cd packages/conformance-suite && npm run typecheck && npm test && npm run build && npm run check:source -- --all --gate release --format json,md --out report` |
 | `conformance-suite-artifacts` | the release gate on the built sandbox program | `npm run datum:build`, then `node packages/conformance-suite/dist/cli.mjs --program packages/datum/dist/datum-sandbox-program.js --all --gate release --out report` |
 | `form-test` | typecheck, tests, build and the fixture forms | `cd packages/form-test && npm run typecheck && npm test && npm run build && node dist/cli.mjs fixtures/main.json fixtures/clock.json --report junit --report json --out out` |
-| `datum` | typecheck, tests, the bundles, the generated attribute reference | `cd packages/datum && npm run typecheck && npm test && npm run build && npm run attributes:check` |
+| `datum` | typecheck, the bundles, the generated attribute reference and third-party notices | `cd packages/datum && npm run typecheck && npm run build && npm run attributes:check && npm run notices:check` |
+| `datum-tests` | the web components' tests, in four shards (`vitest run --shard=<n>/4`) | `cd packages/datum && npm test` |
 | `datum-a11y-browser` | the browser accessibility baseline | `cd packages/datum && npm run a11y:browser -- --check` (bundles built) |
 | `datum-visual-browser` | the visual baseline | `cd packages/datum && npm run visual -- --check` (bundles built) |
 | `bindings` | the binding kit, once per binding and for the Datum look; the GCDS unit tests | `cd bindings/<id> && npm run kit:check`, and `cd packages/datum && npm run kit:check:datum`; for GCDS also `../../engine/node_modules/.bin/vitest run --root . tests/panel.test.ts tests/plugin-urls.test.ts` in `bindings/gcds` |
