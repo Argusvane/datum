@@ -31,6 +31,11 @@ release across npm, Maven Central and PyPI. 0.1.0 is published to npm only. What
 - The Tests panel offers Assert this only when the shell lends `assertReady` beside `assertSnapshot`.
 - The PDF parity documents every host's render contract checks are `packages/pdf-kernel/tests/fixtures/documents/`
   (`datum-pdf`, `datum-plain`, `datum-pdf-fr-CA`), built by the current engine.
+- JVM: `DataSourceProvider.exists(id)` is abstract, so every provider says which source ids it owns and a lambda is no
+  longer a provider. FastAPI: a data-source provider without its own `exists` stops the start with
+  `DatumConfigurationError`.
+- `datum-host.js` calls the builder's and the form's methods directly, so a page must load the bundles that ship with
+  it.
 
 ### Removed
 
@@ -49,6 +54,12 @@ release across npm, Maven Central and PyPI. 0.1.0 is published to npm only. What
   render entry (it stays in the registry entry).
 - The builder components' fallbacks from the studio token names to other token names (`--db-accent-text`,
   `--db-line-card`, `--db-focus`, `--db-ink-subtle`, `--db-surface-hover`, `--db-*-line`).
+- JVM: the start-up WARN for `DataSourceProvider` beans that keep a default `exists`. FastAPI: the `datum.W006` check
+  and `datum_core.forms.keeps_default_exists`.
+- JVM: the shorter constructors of `WebAuthnSettings`, `WebSettings.Api`, `AssetService`, `RegistrationCeremony`,
+  `SubmissionSignatureVerifier`, `TsaEndpoint`, `ErrorMapper` (three arguments), `PdfProgram`, `SandboxService`,
+  `TimestampAuthority` (the `TsaTimeSource` forms) and `InMemoryDefinitionSnapshotStore(int, Consumer)`. Pass the full
+  argument list.
 
 ## [0.1.0] - 2026-11-26
 
