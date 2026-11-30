@@ -78,31 +78,42 @@ export function kernelExprReadNested(source: unknown, path: string): unknown {
  * `address.city`, an enclosing entry filed under its collection path `order.items`:
  * the whole path as a key first, else the longest own key the path starts with and the rest
  * inside it, else nothing. On plain nested objects it reads what {@link kernelExprReadNested} reads.
+ * A loop, one turn per record it steps into, so a deep answer costs the stack nothing.
  */
 export function kernelExprReadKeyed(source: unknown, path: string): unknown {
-  if (source === null || typeof source !== "object") {
-    return undefined;
-  }
-  const record = source as Record<string, unknown>;
-  if (Object.prototype.hasOwnProperty.call(record, path)) {
-    return record[path];
-  }
-  // The longest own key the path starts with (followed by a dot) is one of the path's dotted
-  // prefixes: try them from the longest down, and read the rest inside the first that is a key.
-  // A walk of the path's dots, never of the record's keys, so a wide record costs no more.
-  let dot = path.lastIndexOf(".");
-  while (dot >= 0) {
-    const key = path.slice(0, dot);
-    // Own and enumerable, the keys `Object.keys` lists: a hidden member is no key of the record.
-    if (Object.prototype.propertyIsEnumerable.call(record, key)) {
-      return kernelExprReadKeyed(record[key], path.slice(dot + 1));
+  let cursor = source;
+  let rest = path;
+  for (;;) {
+    if (cursor === null || typeof cursor !== "object") {
+      return undefined;
     }
-    if (dot === 0) {
-      break;
+    const record = cursor as Record<string, unknown>;
+    if (Object.prototype.hasOwnProperty.call(record, rest)) {
+      return record[rest];
     }
-    dot = path.lastIndexOf(".", dot - 1);
+    // The longest own key the path starts with (followed by a dot) is one of the path's dotted
+    // prefixes: try them from the longest down, and read the rest inside the first that is a key.
+    // A walk of the path's dots, never of the record's keys, so a wide record costs no more.
+    let dot = rest.lastIndexOf(".");
+    let found = false;
+    while (dot >= 0) {
+      const key = rest.slice(0, dot);
+      // Own and enumerable, the keys `Object.keys` lists: a hidden member is no key of the record.
+      if (Object.prototype.propertyIsEnumerable.call(record, key)) {
+        cursor = record[key];
+        rest = rest.slice(dot + 1);
+        found = true;
+        break;
+      }
+      if (dot === 0) {
+        break;
+      }
+      dot = rest.lastIndexOf(".", dot - 1);
+    }
+    if (!found) {
+      return undefined;
+    }
   }
-  return undefined;
 }
 
 export function kernelExprReadScopedPath(path: string, context: RuleEvaluationContext): unknown {

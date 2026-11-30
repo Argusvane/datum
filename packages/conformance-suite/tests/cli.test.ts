@@ -196,7 +196,8 @@ describe("the built bundle, spawned", () => {
   // timeout is longer than the spawn's.
   const SPAWN_MS = 300_000;
   const TEST_MS = 360_000;
-  const spawn = (args: string[]) => spawnSync(process.execPath, [bin, ...args], { cwd: REPO_ROOT, encoding: "utf8", timeout: SPAWN_MS });
+  // The JSON report of the whole catalogue is more than a mebibyte, spawnSync's default buffer for stdout.
+  const spawn = (args: string[]) => spawnSync(process.execPath, [bin, ...args], { cwd: REPO_ROOT, encoding: "utf8", timeout: SPAWN_MS, maxBuffer: 64 * 1024 * 1024 });
 
   it("runs in plain Node with no TypeScript toolchain and exits 0 with a schema-valid JSON report", () => {
     // The release gate: the full gate adds the multi-second heavy and pending vectors, and a synchronous spawn that long starves vitest's worker heartbeat on a loaded machine.

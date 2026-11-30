@@ -652,9 +652,9 @@ More cases:
   preset's) are not.
 
 A back-reference with a repeat (`\1+`, `\1{2,}`, `\k<name>*`) is flagged anywhere. Groups nested more
-than 32 deep, and a pattern that takes more than 3,000 steps to read (about 50 ms in the sandbox: a
+than 16 deep, and a pattern that takes more than 3,000 steps to read (about 50 ms in the sandbox: a
 sixty-way alternation of classes under a repeat reaches it), count as risky. A source that
-is not a valid pattern is not flagged (its own compile refuses it).
+is not a valid pattern is not flagged (its own compile refuses it). A field pattern whose groups nest more than 16 deep is refused at Save (`component.pattern.tooDeep`), and no pattern that deep is compiled anywhere, `matches` included.
 
 | Where | What happens to a risky pattern |
 |---|---|

@@ -215,8 +215,8 @@ describe("a tree written as JSON is cut where the sandbox's request limit would 
   });
 
   it("a tree at the cap, on a field 32 components deep, reaches the sandbox and runs as in process", async () => {
-    // 200: the compile's cap on a tree written as JSON (`kernelExpressionMaxDepth`).
-    let deepest: Record<string, unknown> = { id: "b", type: "text", configuration: { required: true }, rules: { visibleWhen: { expression: nots(200), run: "both" } } };
+    // 40: the compile's cap on a tree written as JSON (`kernelExpressionMaxDepth`).
+    let deepest: Record<string, unknown> = { id: "b", type: "text", configuration: { required: true }, rules: { visibleWhen: { expression: nots(40), run: "both" } } };
     for (let level = 31; level >= 2; level -= 1) {
       deepest = { id: "c" + level, type: "container", configuration: {}, children: { content: [deepest] } };
     }

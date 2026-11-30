@@ -144,7 +144,7 @@ describe("a tree written as JSON is measured in JSON levels", () => {
 
 describe("a tree the parser built is not cut by the JSON cap", () => {
   it("a formula of many precedence steps per parenthesis compiles, and kernelRuleExpression reads its tree", () => {
-    const text = steppedFormula(60);
+    const text = steppedFormula(10);
     const parsed = kernelParseFormula(text, signatures);
     expect(parsed.ok).toBe(true);
     const tree = parsed.ok ? parsed.expression : undefined;
@@ -165,7 +165,7 @@ describe("a tree the parser built is not cut by the JSON cap", () => {
       id: "form",
       type: "form",
       configuration: {},
-      children: { content: [{ id: "a", type: "text", configuration: {} }, { id: "b", type: "text", configuration: {}, rules: { requiredWhen: steppedFormula(60) } }] }
+      children: { content: [{ id: "a", type: "text", configuration: {} }, { id: "b", type: "text", configuration: {}, rules: { requiredWhen: steppedFormula(10) } }] }
     } as unknown as ComponentNode;
     expect(run(root).errors.map((error) => error.code + "@" + (error.path ?? ""))).toEqual(["required@b"]);
     const modes = new SubmissionModeRegistry();

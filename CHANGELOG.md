@@ -10,6 +10,20 @@ release across npm, Maven Central and PyPI. 0.1.0 is published to npm only. What
 
 ## [Unreleased]
 
+### Changed
+
+- The definition's nesting caps now match the server hosts' sandbox, whose C stack is fixed at 64 KiB: a formula
+  nests at most 10 levels (was 100), a rule written as a tree at most 40 JSON levels (was 200), and a field pattern's
+  groups at most 16. `check`, and so the builder's Save and a host's registration, refuses a definition past one
+  under every `formulaErrors` word, with the new codes `formula.tooDeep` and `component.pattern.tooDeep`, so a
+  definition that could not be judged on a server is refused when it is saved. See
+  [Limits](https://datum.argusvane.com/docs/limits#formulas).
+- The copy a `between` or `in` makes of a long chain of terms, a keyed path read, and the answer the sandbox writes
+  past 16 levels are loops, so a chain's length or a deep configuration costs the sandbox's stack nothing.
+- The conformance suite's runner on `qjs-wasi.wasm` holds each call to the servers' stack check, so a run that
+  would end as a trap on a server is no answer there either. The new vector DEF-17 checks the caps at their
+  boundaries on every host.
+
 ## [0.1.0] - 2026-11-26
 
 The first release, 0.1.0, contains the following.
