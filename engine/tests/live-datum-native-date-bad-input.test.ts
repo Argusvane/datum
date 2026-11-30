@@ -105,7 +105,7 @@ describe("the browser's date box holding a date it cannot read", () => {
 
   it("drops what the box said while the date is not visible, even where a hidden answer is still checked", async () => {
     quiet();
-    const shown = { visibleWhen: { kind: "binary", operator: "eq", left: { kind: "path", path: "show" }, right: { kind: "literal", value: true } } };
+    const shown = { visibleWhen: "show = true" };
     const definition = definitionOf([
       { id: "show", type: "checkbox", configuration: { label: "Show" } },
       { id: "born", type: "date", configuration: { label: "Date of birth", hiddenValidationBehavior: "validate" }, rules: shown }
