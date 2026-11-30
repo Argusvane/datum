@@ -211,7 +211,7 @@ The caps behind the `tooMany` and `tooLong` codes are tabled in [Limits](/limits
 | `pdf.tooMany` | refused | More than 64 layouts |
 | `kinds.invalid`, `kinds.type.invalid`, `kinds.type.engine`, `kinds.base.invalid` | refused | The [kinds map](/definition#the-kinds-map) is not an object, names a type that is empty or over 128 characters, maps one of the engine's own types, or names a base that is not allowed |
 | `kinds.tooMany` | refused | More than 4,096 entries in `kinds` |
-| `formula.tooDeep` | refused | A formula nested more than 10 levels deep, or a rule written as a tree more than 40 levels deep, under every `formulaErrors` word. `where` names the rule and `limit` the cap; the formula's own problem, `tooDeep`, is in `problems` |
+| `formula.tooDeep` | refused | A formula nested more than 10 levels deep, under every `formulaErrors` word. `where` names the rule and `limit` the cap; the formula's own problem, `tooDeep`, is in `problems` |
 | `validateOn.invalid` | warned | `validateOn` is neither `submit` nor `commitAfterError`; it is read as `commitAfterError` |
 | `definition.problemsTruncated` | | More problems were found than the 200 listed |
 
@@ -235,9 +235,9 @@ The caps behind the `tooMany` and `tooLong` codes are tabled in [Limits](/limits
 | `chainedCompare` | `a < b < c`, which the grammar refuses |
 | `numberTooLarge` | A number literal past the range of a double |
 | `badUnit` | `dateAdd` or `dateDiff` with a literal unit other than days, weeks, months or years |
-| `tooDeep` | Nesting past 10 levels in a formula, or past 40 levels in a rule written as a tree (`max`). The structure list refuses the definition with `formula.tooDeep` as well |
+| `tooDeep` | Nesting past 10 levels in a formula (`max`). The structure list refuses the definition with `formula.tooDeep` as well |
 | `pattern.risky` | A `matches` call with a literal pattern of a runaway shape, while `riskyPatterns` is `refuse` (`pattern`) |
-| `invalidRule` | A rule that is not a formula, a tree or the object form. The key is dropped |
+| `invalidRule` | A rule that is not a formula or the object form, an expression tree among them (`got` is `tree`). The key is dropped |
 | `runScope` | A `run` the rule's place may not take. The rule runs on both sides |
 | `condition.notBoolean`, `rule.unsupportedScope` | Findings that never refuse: a condition that is provably not yes or no, and a `validWhen` on a field inside a repeating section, which neither side runs |
 

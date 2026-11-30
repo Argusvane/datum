@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { kernelCompileDefinition, kernelExpressionMaxDepth, kernelRegexNesting, kernelRegexNestingMax, kernelRegexRisky, kernelRegexTooDeep } from "../form-engine/core/expressions/compile.js";
+import { kernelCompileDefinition, kernelRegexNesting, kernelRegexNestingMax, kernelRegexRisky, kernelRegexTooDeep } from "../form-engine/core/expressions/compile.js";
 import { kernelStructureCheck } from "../form-engine/core/expressions/definition-structure.js";
 import { kernelFormulaClone, kernelFormulaMaxDepth, kernelParseFormula } from "../form-engine/core/expressions/formula.js";
 import { formulaFunctionSignatures } from "../form-engine/core/expressions/function-table.js";
@@ -15,8 +15,8 @@ import { JsonWasmAbi, WASM_ABI_VERSION } from "../form-engine/validation/wasm/wa
 
 /**
  * The server hosts run the sandbox program on a C stack fixed at 64 KiB, so every recursion the program makes over
- * what an author wrote is either a loop or bounded by a cap the definition check holds: a formula's nesting, a rule
- * tree's depth, a pattern's groups. One level past a cap is refused at the check, under every formula policy, and the
+ * what an author wrote is either a loop or bounded by a cap the definition check holds: a formula's nesting and a
+ * pattern's groups. One level past a cap is refused at the check, under every formula policy, and the
  * deepest definition the check accepts is judged by a run like any other. The same caps hold in the browser.
  */
 
@@ -42,21 +42,11 @@ function run(root: ComponentNode, values: Record<string, unknown> = { a: "x" }):
 
 const calls = (levels: number): string => "abs(".repeat(levels) + "1" + ")".repeat(levels) + " = 1";
 
-/** A rule tree of exactly `levels` JSON levels, each a right operand of an `and`. */
-function rightTree(levels: number): unknown {
-  let tree: unknown = { kind: "binary", operator: "eq", left: { kind: "path", path: "a" }, right: { kind: "literal", value: "x" } };
-  for (let level = 2; level < levels; level += 1) {
-    tree = { kind: "logical", operator: "and", left: { kind: "literal", value: true }, right: tree };
-  }
-  return tree;
-}
-
 const groups = (levels: number): string => "(".repeat(levels) + "a" + ")".repeat(levels);
 
 describe("the caps", () => {
-  it("are 10 levels of a formula, 40 JSON levels of a rule tree and 16 levels of a pattern's groups", () => {
+  it("are 10 levels of a formula and 16 levels of a pattern's groups", () => {
     expect(kernelFormulaMaxDepth()).toBe(10);
-    expect(kernelExpressionMaxDepth()).toBe(40);
     expect(kernelRegexNestingMax()).toBe(16);
   });
 });
@@ -93,15 +83,6 @@ describe("a formula nested past the parser's cap", () => {
     const root = rootWith({ visibleWhen: calls(11), requiredWhen: "a +" });
     const compiled = kernelCompileDefinition(root, undefined, undefined, kernelParseFormula, signatures);
     expect(check(root).problems.map((problem) => problem.code)).toEqual(compiled.problems.map((problem) => problem.code));
-  });
-});
-
-describe("a rule tree nested past the tree cap", () => {
-  it("is read at 40 JSON levels, gives a verdict, and is refused at 41 as formula.tooDeep", () => {
-    expect(check(rootWith({ visibleWhen: rightTree(40) })).verdict).toBe("ok");
-    expect(run(rootWith({ visibleWhen: rightTree(40) }), { a: "x" }).errors).toEqual([]);
-    const refused = check(rootWith({ visibleWhen: rightTree(41) }));
-    expect(refused.structure).toEqual([{ code: "formula.tooDeep", where: "rules:deep:visibleWhen", limit: 40, message: "A formula or rule may nest at most 40 levels deep." }]);
   });
 });
 

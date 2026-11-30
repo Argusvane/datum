@@ -1,5 +1,6 @@
 package com.argusvane.datum.sandbox.protocol;
 
+import com.argusvane.datum.core.contracts.PdfCapabilitiesResponse;
 import com.argusvane.datum.sandbox.wasi.RunOutput;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -39,7 +40,7 @@ class PdfKernelDecoratorTest {
         }
 
         @Override
-        public List<String> capabilities() {
+        public PdfCapabilitiesResponse capabilities() {
             calls.add(label + ":capabilities");
             return delegate.capabilities();
         }
@@ -55,7 +56,7 @@ class PdfKernelDecoratorTest {
         return new FakeRuntime(call -> {
             String op = call.input().path("op").asString("");
             String text = "capabilities".equals(op)
-                ? "{\"ok\":true,\"op\":\"capabilities\",\"abi\":\"" + PdfAbi.MIN + "\",\"features\":[]}"
+                ? "{\"ok\":true,\"op\":\"capabilities\",\"abi\":\"" + PdfAbi.MIN + "\",\"kernelVersion\":\"0.1.0\"}"
                 : answer;
             return RunOutput.exited(0, (text + "\n").getBytes(StandardCharsets.UTF_8), null);
         });
@@ -63,7 +64,7 @@ class PdfKernelDecoratorTest {
 
     @Test
     void noDecoratorIsTheProgramItself() {
-        PdfProgram program = new PdfProgram(guest("{}"), PDF, ProgramLimits.defaults(), new AbiProbe());
+        PdfProgram program = new PdfProgram(guest("{}"), PDF, ProgramLimits.defaults(), new AbiProbe(), null);
         assertThat(PdfKernelDecorator.compose(List.of()).decorate(program)).isSameAs(program);
     }
 
@@ -71,7 +72,7 @@ class PdfKernelDecoratorTest {
     void decoratorsComposeInOrderAndTheProtocolStaysTheProgramsOnTheGivenParts() {
         List<String> calls = new ArrayList<>();
         FakeRuntime runtime = guest("{\"ok\":false,\"error\":{\"code\":\"layout.notFound\",\"message\":\"no\"}}");
-        PdfProgram program = new PdfProgram(runtime, PDF, ProgramLimits.defaults(), new AbiProbe());
+        PdfProgram program = new PdfProgram(runtime, PDF, ProgramLimits.defaults(), new AbiProbe(), null);
         PdfKernel kernel = PdfKernelDecorator.compose(List.<PdfKernelDecorator>of(
             inner -> new Counting(inner, calls, "first"), inner -> new Counting(inner, calls, "second"))).decorate(program);
 
@@ -85,7 +86,7 @@ class PdfKernelDecoratorTest {
 
     @Test
     void aDecoratorThatAnswersNullIsRefused() {
-        PdfProgram program = new PdfProgram(guest("{}"), PDF, ProgramLimits.defaults(), new AbiProbe());
+        PdfProgram program = new PdfProgram(guest("{}"), PDF, ProgramLimits.defaults(), new AbiProbe(), null);
         assertThatThrownBy(() -> PdfKernelDecorator.compose(List.of(inner -> null)).decorate(program))
             .isInstanceOf(NullPointerException.class).hasMessageContaining("answered null");
     }

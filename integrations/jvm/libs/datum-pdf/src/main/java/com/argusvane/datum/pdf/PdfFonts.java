@@ -21,11 +21,11 @@ import tools.jackson.databind.node.ObjectNode;
  *
  * <p>Three packs. {@link Pack#DEFAULT} is DejaVu Sans and Sans Bold (the default theme's body and headings,
  * about 1.9 MB of base64 per request). {@link Pack#STANDARD} is five faces: sans, bold, oblique, mono and mono bold.
- * {@link Pack#ALL} is all seven faces in the order of the kernel's font loader, which the ABI 3.8 parity hashes were
+ * {@link Pack#ALL} is all seven faces in the order of the kernel's font loader, which the parity hashes were
  * taken with ({@code PdfRenderIT}). The default sends two (the bytes of every request), so italic and
  * monospace text in the default pack falls back to the standard fonts (Western European text only) unless the caller
  * asks for {@code STANDARD} or {@code ALL}. Each entry carries its script coverage (the font entry's
- * {@code coverage}; it does not change the bytes of a Latin document: the documents-3.8 hashes are the same with and
+ * {@code coverage}; it does not change the bytes of a Latin document: the parity documents' hashes are the same with and
  * without it, checked against the program).
  *
  * <p>A face the jar lacks is left out with a WARN, never a failed request: the program then falls back to the

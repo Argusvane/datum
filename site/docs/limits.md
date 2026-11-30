@@ -26,7 +26,6 @@ These are the caps `check` holds a definition to. A host can read the caps in fo
 | A field `pattern` | 2,000 characters | `component.pattern.tooLong`. At run a longer pattern is read as runaway and refused |
 | Groups nested in a field `pattern` | 16 levels | `component.pattern.tooDeep`. At run a deeper pattern is read as runaway and refused, and no deeper pattern is ever compiled, `matches` included |
 | Nesting in a formula's text | 10 levels | `formula.tooDeep`, under every `formulaErrors` word. The formula's own problem is `tooDeep` |
-| Nesting in a rule written as a tree | 40 levels | `formula.tooDeep`, under every `formulaErrors` word |
 | Problems listed by `check` | 200 per list | The 201st entry is `definition.problemsTruncated` |
 | Locale code in a run | 35 characters | A longer one is read as no locale |
 
@@ -67,14 +66,13 @@ A file field's answer rides in the submission, so a host's request body cap boun
 | What | Limit | When it is passed |
 |---|---|---|
 | Nesting in a formula's text | 10 levels (parentheses, calls, `if`, lists, intervals, prefix operators) | `tooDeep`, and `check` refuses the definition with `formula.tooDeep` |
-| Nesting in a rule written as a tree | 40 levels, counting every record and list of the tree's JSON | `tooDeep`, and `check` refuses the definition with `formula.tooDeep` |
 | Text a function reads or builds | 10,000 characters. The first 10,000 are used and a warning is logged | The run log's `text.truncated` warning |
 | Items in a list a function reads | 10,000. The function gives no answer and a warning is logged | The run log |
 | Errors in one run | 10,000 | `errors.truncated` |
 
-The nesting caps match the server hosts' sandbox, whose stack is fixed at 64 KiB when its engine is built: reading a formula, running a rule tree and compiling a pattern each take stack for every level they nest. At these caps the deepest definition `check` accepts, with its deepest formula inside the deepest component and a 62-level answer, runs inside that stack with room to spare, so a run never stops for lack of stack. The caps belong to the definition, so they hold in the page and the builder too.
+The nesting caps match the server hosts' sandbox, whose stack is fixed at 64 KiB when its engine is built: reading a formula, running it and compiling a pattern each take stack for every level they nest. At these caps the deepest definition `check` accepts, with its deepest formula inside the deepest component and a 62-level answer, runs inside that stack with room to spare, so a run never stops for lack of stack. The caps belong to the definition, so they hold in the page and the builder too.
 
-- `check` refuses a formula or a tree past its cap whatever `formulaErrors` says: the builder will not save it and a host will not register it. `where` names the rule (`rules:<componentId>:<key>`, `journey:…`, `pdf:…`) and `limit` the cap.
+- `check` refuses a formula past its cap whatever `formulaErrors` says: the builder will not save it and a host will not register it. `where` names the rule (`rules:<componentId>:<key>`, `journey:…`, `pdf:…`) and `limit` the cap.
 - A run reads such a rule as a formula that cannot be read: refused under `fail`, the rule dropped under `warn`.
 - A long chain is no nesting: `a + b + c …`, `x in (1, 2, …)` and a run of `or` terms are read at any length.
 

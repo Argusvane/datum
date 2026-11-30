@@ -41,7 +41,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * The server supplies the values {@code host.} reads (sandbox ABI 4.1.0), as {@code @argusvane/datum-submissions}'
+ * The server supplies the values {@code host.} reads, as {@code @argusvane/datum-submissions}'
  * {@code JudgeOptions.hostContext} does on {@code receive} and {@code validate} ({@code service-host-context.test.ts}): the
  * provider's context rides in every run of a delivery, a journey's check (page and journey scope) and a dry run; with
  * none the key is left out and the run is the lenient one; nothing of the request body or the document is
@@ -74,7 +74,7 @@ class HostContextTest {
         return SubmissionService.builder()
             .sandbox(() -> sandbox)
             .definitions(DefinitionService.builder().repository(new Fixtures.Repository(Fixtures.contact(), Fixtures.trip()))
-                .snapshots(new InMemoryDefinitionSnapshotStore(100, message -> { })).sandbox(() -> sandbox).events(event -> { })
+                .snapshots(new InMemoryDefinitionSnapshotStore(100)).sandbox(() -> sandbox).events(event -> { })
                 .publicCacheSize(16).build())
             .dataSources(new DataSourceOptions(null, Duration.ofSeconds(2), null))
             .handler(submission -> new SubmissionReceipt("id-" + UUID.randomUUID(), "REF", null))
