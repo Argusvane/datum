@@ -96,7 +96,7 @@ withWasm("the program on qjs-wasi.wasm", () => {
   it("answers an inspect and a run as the servers do, each call on a fresh instance", async () => {
     const session = await open();
     try {
-      const answer = await session.inspect(JSON.stringify({ abi: "4.0.0", op: "public", definition: { root: { id: "form", type: "form" } } }));
+      const answer = await session.inspect(JSON.stringify({ abi: "1.0.0", op: "public", definition: { root: { id: "form", type: "form" } } }));
       expect(answer.observation.kind).toBe("answer");
       expect((answer.observation as { json: { ok?: unknown } }).json.ok).toBe(true);
       const run = await session.run("{");
