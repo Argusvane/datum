@@ -4423,18 +4423,29 @@ export class BuilderController {
     } catch (error) {
       return error instanceof Error ? error.message : this.builderWords().text("controller.idInvalid");
     }
-    return this.renameDataProblem(currentId, nextId);
+    // A Save writes the draft's configuration with the id: a data key it clears or sets moves
+    // the answer as much as the id does, so the two are checked together.
+    return this.renameDataProblem(currentId, nextId, this.drafts.get(currentId)?.configuration);
   }
 
   /**
    * Whether re-seating `currentId` under `nextId` would put its answer where another component's
    * is: a component with no data key of its own is stored under its id, so a new id moves its
-   * answer. The Save's check ({@link validateId}) and {@link renameId}'s.
+   * answer. With `configuration`, the component holds that one as well, as when a Save writes an
+   * edited data key with the new id. The Save's checks ({@link validateId},
+   * {@link checkDataKeyFor}) and {@link renameId}'s.
    */
-  private renameDataProblem(currentId: string, nextId: string): string | undefined {
+  private renameDataProblem(currentId: string, nextId: string, configuration?: unknown): string | undefined {
     return this.dataPathProblemAfter((tree) => {
       const node = tree.find(currentId);
       if (node) {
+        // The scratch tree shares the committed tree's records, so they are replaced, never edited.
+        if (configuration !== undefined) {
+          node.configuration = structuredClone(configuration) as ComponentNode["configuration"];
+        }
+        if (node.collection) {
+          node.collection = { ...node.collection };
+        }
         node.id = nextId;
         followCollectionPath(node, currentId, nextId);
       }
@@ -4855,13 +4866,13 @@ export class BuilderController {
     if (problem) {
       return problem;
     }
-    return this.dataPathProblemAfter((tree) => {
-      const node = tree.find(componentId);
-      if (node) {
-        const configuration = isPlainObject(node.configuration) ? (node.configuration as Record<string, unknown>) : {};
-        node.configuration = { ...configuration, [DATA_KEY_PROPERTY]: blank(edited) ? undefined : edited };
-      }
-    });
+    const node = this.editor.componentTree().find(componentId);
+    const configuration = isPlainObject(node?.configuration) ? (node.configuration as Record<string, unknown>) : {};
+    // Saved with a new id the Save will take, a cleared key stores the answer under that id: the
+    // two are checked together, as the id box checks them.
+    const nextId = (this.drafts.get(componentId)?.id ?? componentId).trim();
+    const seatedAs = nextId !== componentId && isValidComponentId(nextId) && !this.editor.componentTree().find(nextId) ? nextId : componentId;
+    return this.renameDataProblem(componentId, seatedAs, { ...configuration, [DATA_KEY_PROPERTY]: blank(edited) ? undefined : edited });
   }
 
   /**
@@ -5091,7 +5102,7 @@ export class BuilderController {
     this.releaseHeldAction(componentId);
     if (nextId !== componentId) {
       // `renameId` re-seats the node and moves the selection; it emits its own change.
-      if (!this.renameWith(componentId, nextId, edit) && edit) {
+      if (!this.renameWith(componentId, nextId, edit, nextConfiguration) && edit) {
         this.editor.execute(edit);
         this.emitChange("edit");
       }
@@ -6997,15 +7008,16 @@ export class BuilderController {
    * {@link BuilderChangeEvent.renamed}; an Undo or Redo of it, {@link BuilderChangeEvent.renameStepped}.
    */
   public renameId(currentId: string, nextIdRaw: string): void {
-    this.renameWith(currentId, nextIdRaw, undefined);
+    this.renameWith(currentId, nextIdRaw, undefined, undefined);
   }
 
   /**
    * {@link renameId}, with `edit` (an edit of the component made against `currentId`, a Save's)
-   * as the first part of the rename's entry. Whether the rename was made: when it is not, `edit`
-   * has not run and is the caller's to make.
+   * as the first part of the rename's entry, and `configuration` the component's configuration
+   * once it has run. Whether the rename was made: when it is not, `edit` has not run and is the
+   * caller's to make.
    */
-  private renameWith(currentId: string, nextIdRaw: string, edit: BuilderCommand | undefined): boolean {
+  private renameWith(currentId: string, nextIdRaw: string, edit: BuilderCommand | undefined, configuration: unknown): boolean {
     const tree = this.editor.componentTree();
     const node = tree.find(currentId);
     if (!node) {
@@ -7035,7 +7047,7 @@ export class BuilderController {
         this.emitChange("edit");
         return false;
       }
-      const clash = this.renameDataProblem(currentId, nextId);
+      const clash = this.renameDataProblem(currentId, nextId, edit ? configuration : undefined);
       if (clash) {
         this.idError = clash;
         this.emitChange("edit");
