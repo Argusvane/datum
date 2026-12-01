@@ -2866,7 +2866,12 @@ export class DatumBuilderElement extends HTMLElementBase {
       return true;
     }
     return this.activeController.requestLeave(() => {
-      this.enterWorkspace(id);
+      if (!this.enterOfferedWorkspace(id)) {
+        if (id === "languages") {
+          this.languagesFocus = undefined;
+        }
+        return;
+      }
       // The leave guard may have held the switch behind its prompt: the run that follows the
       // answer is what puts Languages on the page, so it is also what tells the surface (the
       // surface's chunk, when it is not loaded yet, hears it when it arrives: see syncLanguages).
@@ -2913,9 +2918,23 @@ export class DatumBuilderElement extends HTMLElementBase {
       return;
     }
     this.activeController.requestLeave(() => {
-      this.enterWorkspace("form");
-      then();
+      if (this.enterOfferedWorkspace("form")) {
+        then();
+      }
     });
+  }
+
+  /**
+   * A switch the leave guard ran, perhaps after holding it behind its prompt: the host may have
+   * taken the workspace away while the prompt was up (`features`, `hidden-workspaces`, a mode
+   * removed), and an excluded workspace is never entered. Returns whether it is now on the page.
+   */
+  private enterOfferedWorkspace(id: BuilderWorkspace, options: { fromMode?: boolean } = {}): boolean {
+    if (!this.availableWorkspaces().includes(id)) {
+      return false;
+    }
+    this.enterWorkspace(id, options);
+    return true;
   }
 
   /**
@@ -4444,8 +4463,10 @@ export class DatumBuilderElement extends HTMLElementBase {
     const target = this.wrapEl ? this.panelWorkspaceTarget(value) : undefined;
     if (target) {
       this.activeController.requestLeave(() => {
-        this.enterWorkspace(target, { fromMode: true });
-        open();
+        // Taken away while the prompt was up: the panel stays as it was, as after a Stay.
+        if (this.enterOfferedWorkspace(target, { fromMode: true })) {
+          open();
+        }
       });
       return;
     }
@@ -7198,8 +7219,7 @@ export class DatumBuilderElement extends HTMLElementBase {
       }
       let now = true;
       const ran = this.activeController.requestLeave(() => {
-        this.enterWorkspace("form");
-        if (now) {
+        if (this.enterOfferedWorkspace("form") && now) {
           this.setPanel("tests");
           canvas?.showScenario?.(showing);
         }
@@ -7261,8 +7281,7 @@ export class DatumBuilderElement extends HTMLElementBase {
       }
       let now = true;
       const ran = this.activeController.requestLeave(() => {
-        this.enterWorkspace("form");
-        if (now) {
+        if (this.enterOfferedWorkspace("form") && now) {
           this.setPanel("tests");
         }
       });
