@@ -2069,6 +2069,23 @@ describe("journey designer regressions", () => {
     expect(errors).toEqual([]);
   });
 
+  it("gives a duplicated step, and Add unassigned's new step, a page id no node of the journey's own has", async () => {
+    const own = (id: string): Record<string, unknown> => ({ id, type: "text", configuration: { label: id } });
+    const { mode, errors } = await activated({
+      journeys: [{ id: "j", pages: [{ id: "p1", components: ["fullName"] }, { id: "p2", components: [own("p1-2"), own("step-4")] }] }]
+    });
+    const c = mode.controller;
+    const clashes = (): string[] => (mode.findings?.() ?? []).map((found) => found.message).filter((message) => message.includes("has the id of a step of the journey"));
+    expect(c.duplicate(pages(c)[0]!.id)).toBeDefined();
+    expect((pages(c)[1]!.configuration as { pageId?: unknown }).pageId).toBe("p1-3");
+    expect(clashes()).toEqual([]);
+    c.select(undefined);
+    expect(await mode.addUnassigned()).toBe(true);
+    expect((pages(c).at(-1)!.configuration as { pageId?: unknown }).pageId).toBe("step-5");
+    expect(clashes()).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+
   it("claims every journey's page ids for the form: no component is renamed or added onto one", async () => {
     const { form, mode } = await activated();
     const shape = JSON.stringify(form.snapshot());

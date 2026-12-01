@@ -67,6 +67,7 @@ import {
   type JourneyEmptyState
 } from "./journey-designer-panels.js";
 import { journeyFromForm, unassignedMembers, type JourneyShape } from "./journey-from-form.js";
+import { journeyTreeOwnIds } from "./journey-references.js";
 import type { JourneyAuthoringLent } from "./journey-authoring.js";
 import type { JourneyPreviewLent, JourneyPreviewSession, JourneyPreviewSessionOptions } from "./journey-preview.js";
 import {
@@ -410,7 +411,8 @@ function undrawnJourney(root: ComponentNode): ComponentNode {
 /**
  * A copy of a designer's nodes (`BuilderController.duplicate`), its ids already new, made to
  * stand beside its original. A copied page written under a `pageId` takes one of its own, the
- * next `<pageId>-<n>` no page, deleted page or form component has (`taken`, which it adds to):
+ * next `<pageId>-<n>` no page, deleted page, form component or node of the journey's own has
+ * (`taken`, which it adds to):
  * two pages under one id make the journey unwritable, and a rename of the original would read
  * as no rename while the copy still holds the old id. A copied worked-out value reads the
  * copied fields, as the copy's rules already do.
@@ -683,7 +685,12 @@ export function createJourneyDesigner(context: JourneyDesignerContext): JourneyD
       // step); the controller's own follow-up would record a second.
       renameFollowsRules: false,
       reservedIds: () => [...options.pageIds.keys(), ...(options.references?.keys() ?? [])],
-      copied: (copy, renames) => followCopy(copy, renames, new Set([...journeyPageNodes(options.tree()).map(writtenPageId), ...options.pageIds.values(), ...idsOf(context.formRoot())])),
+      // A copied page's id is none a page, a deleted page, a form component or a node of the
+      // journey's own has: the check reads a page and an own node under one id as a clash.
+      copied: (copy, renames) => {
+        const tree = options.tree();
+        followCopy(copy, renames, new Set([...journeyPageNodes(tree).map(writtenPageId), ...options.pageIds.values(), ...idsOf(context.formRoot()), ...journeyTreeOwnIds(tree)]));
+      },
       // The kernel refuses a definition past its caps on routes per page and pages in all
       // (`kernelStructureLimits`), so the designer adds none past them: a refused drop, add or
       // copy, said as the controller says any.
@@ -811,10 +818,11 @@ export function createJourneyDesigner(context: JourneyDesignerContext): JourneyD
         ...(at < questions.length ? { index: at + offset } : {})
       }));
     }
-    // One page of their own, under a page id no page, no form component and no route to a
-    // deleted page has: before the page with the form's Submit, else at the end. Named as a
-    // blank journey's first step is (`blank`): `step-n`, titled "Step n" in the builder's words.
-    const pageIdsTaken = new Set<string>([...journeyPageNodes(tree).map(writtenPageId), ...pageIds.values(), ...formIds]);
+    // One page of their own, under a page id no page, no form component, no node of the
+    // journey's own and no route to a deleted page has: before the page with the form's Submit,
+    // else at the end. Named as a blank journey's first step is (`blank`): `step-n`, titled
+    // "Step n" in the builder's words.
+    const pageIdsTaken = new Set<string>([...journeyPageNodes(tree).map(writtenPageId), ...pageIds.values(), ...formIds, ...journeyTreeOwnIds(tree)]);
     let n = index.pages.length + 1;
     while (pageIdsTaken.has(`step-${n}`)) {
       n += 1;
