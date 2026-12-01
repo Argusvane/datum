@@ -211,7 +211,11 @@ export class SetPropertyCommand extends ComponentCommand implements BuilderComma
     while (depth < parts.length && isObject(this.tree.getConfigurationValue(this.componentId, parts.slice(0, depth).join(".")))) {
       depth += 1;
     }
-    const path = parts.slice(0, depth).join(".");
+    // A write at or past a list's end lengthens the list, which taking the one entry back out
+    // would not undo (it leaves a hole), so the whole list is what it replaces.
+    const holder = depth > 1 ? this.tree.getConfigurationValue(this.componentId, parts.slice(0, depth - 1).join(".")) : undefined;
+    const lengthens = Array.isArray(holder) && /^\d+$/.test(parts[depth - 1] ?? "") && Number(parts[depth - 1]) >= holder.length;
+    const path = parts.slice(0, lengthens ? depth - 1 : depth).join(".");
     this.previous = { path, value: structuredClone(this.tree.getConfigurationValue(this.componentId, path)) };
     this.tree.setConfigurationValue(this.componentId, this.propertyPath, structuredClone(this.nextValue));
   }
