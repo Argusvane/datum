@@ -10,7 +10,7 @@ import { BuilderWords, type BuilderTextCatalog, type BuilderTextKey, type Builde
 import type { OutsideDocument } from "../../core/localization/locale-documents.js";
 import type { ValuePathMove } from "../formula/rename.js";
 import { definitionSizeProblem } from "./definition-size.js";
-import { formulaFunctionRows } from "../formula/feel-functions.js";
+import { formulaFunctionRows, formulaSignatures, formulaSignaturesKey } from "../formula/feel-functions.js";
 import type { FormulaFunctionsSource } from "./builder-panels.js";
 import type { TryItPdfSource, TryItServerChecksSource } from "./try-it-types.js";
 import type { TrySubmissionUpdate } from "../controller/try-submission.js";
@@ -3901,6 +3901,8 @@ export class DatumBuilderElement extends HTMLElementBase {
   public set formulaFunctions(value: FormulaFunctionsSource | undefined) {
     this.formulaFunctionsValue = value;
     this.applyFormulaFunctions();
+    // The tests' pins on the rules are read with the functions too.
+    this.feedTestsPins();
   }
 
   public get formulaFunctions(): FormulaFunctionsSource | undefined {
@@ -7451,8 +7453,9 @@ export class DatumBuilderElement extends HTMLElementBase {
       return;
     }
     const tests = this.ctrl.tests();
-    // The controller hands out a copy of the block each time, so the memo compares what it holds.
-    const key = tests ? JSON.stringify(tests) : "";
+    // The controller hands out a copy of the block each time, so the memo compares what it holds;
+    // and what the host's registry holds now, which can change while it stays the same object.
+    const key = tests ? `${formulaSignaturesKey(this.formulaFunctionsValue?.signatures() ?? [])}\u0000${JSON.stringify(tests)}` : "";
     const memo = this.testsPinsMemo;
     if (memo && memo.stamp === this.testsPinsStamp && memo.key === key) {
       logic.testsPins = memo.source;
@@ -7498,13 +7501,16 @@ export class DatumBuilderElement extends HTMLElementBase {
       return undefined;
     }
     try {
-      const signatures: readonly FormulaFunctionSignature[] = this.formulaFunctionsValue?.signatures() ?? [];
+      const plugins: readonly FormulaFunctionSignature[] = this.formulaFunctionsValue?.signatures() ?? [];
+      // Coverage reads the rules with exactly the signatures it is given: the built-ins and the
+      // host's, as the Tests panel's own pins are read. The runner adds the built-ins itself.
+      const signatures = formulaSignatures(this.formulaFunctionsValue);
       const root = this.ctrl.snapshot();
       const whole = this.logicDefinitionSource?.();
       const definition: FormDefinition = whole ? { ...whole, root } : { id: "builder-tests", version: "0.0.0", schemaVersion: "1", root };
       const entries = chunk.parseTestsEntries
         ? chunk.parseTestsEntries(tests, signatures)
-        : chunk.createTestsRunner!({ definition: () => undefined, root: () => root, signatures: () => signatures }).parse(tests);
+        : chunk.createTestsRunner!({ definition: () => undefined, root: () => root, signatures: () => plugins }).parse(tests);
       const pins = chunk.testsPinsOf(root, definition, entries, signatures);
       return (ruleId) => pins.get(ruleId) ?? [];
     } catch (cause) {
