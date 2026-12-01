@@ -189,7 +189,13 @@ for (const [name, budget] of Object.entries(BUDGETS_KB)) {
 // writes, list-restoring Undo, drags kept to their builder, the Logic sentences' typed values and
 // plugin functions, and the journey designer's ids, caps and route findings (measured against
 // main on one machine with all of them merged: datum-builder.js +1,798 B, datum-form.js +29 B).
-const GZIP_BASE = { "datum-form.js": 208_677, "datum-builder.js": 525_119 };
+// It was raised by 2 KB more for the review of those fixes: held document actions, the
+// workspace check on every way into a designer, input-method keys in the palette and the New
+// boxes, the deep scratch trees and Scope data check on Save, draft rules that follow Undo, the
+// list path check, the journey page count over unwritten trees, and the registry-content keys
+// (the last fourteen fixes with these, against main on one machine: datum-builder.js +3,306 B,
+// datum-form.js +151 B).
+const GZIP_BASE = { "datum-form.js": 208_677, "datum-builder.js": 527_167 };
 const GZIP_ALLOWANCE = 4 * 1024;
 const pairGzip = (name) => [name, ...coreOf(name.replace(/\.js$/, ""))].reduce((total, part) => total + gzipSync(readFileSync(join(dist, part)), { level: 9 }).length, 0);
 for (const [name, base] of Object.entries(GZIP_BASE)) {
