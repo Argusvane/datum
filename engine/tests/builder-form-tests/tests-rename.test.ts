@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { renameInTests } from "../../form-engine/builder/form-tests/tests-rename.js";
+import { moveValuePathsInTests, renameInTests } from "../../form-engine/builder/form-tests/tests-rename.js";
 import type { FormTestConfiguration } from "../../form-engine/core/form-tests/form-test-types.js";
 
 // Following a component's rename into the form's tests: the
@@ -345,5 +345,30 @@ describe("a journey", () => {
     const source = block('test "j"', "  given journey = main");
     expect(renamedKind(source, "main", "primary", "page")).toBeUndefined();
     expect(renamed(source, "main", "primary")).toBeUndefined();
+  });
+});
+
+describe("the reads inside an expect <formula>, which name components by id", () => {
+  const source = block('test "mail"', '  set email = "x"', '  expect upper(email) = "X"', "  expect email visible");
+
+  it("stay when a data key moves the field's value path, while the value paths move", () => {
+    const next = moveValuePathsInTests(tests(source), [{ from: "email", to: "mail" }], [])?.scenarios[0]!.source;
+    expect(next).toBe(block('test "mail"', '  set mail = "x"', '  expect upper(email) = "X"', "  expect mail visible"));
+  });
+
+  it("follow a rename of a component that keeps its value path under a data key, and nothing else does", () => {
+    const keyed = block('test "mail"', '  set mail = "x"', '  expect upper(email) = "X"', "  expect mail visible");
+    expect(renameInTests(tests(keyed), "email", "contact", [], { formulaReadsOnly: true })?.scenarios[0]!.source).toBe(
+      block('test "mail"', '  set mail = "x"', '  expect upper(contact) = "X"', "  expect mail visible")
+    );
+    // A value path that spells the old id is a data key's, not the component's.
+    expect(renameInTests(tests(source), "email", "contact", [], { formulaReadsOnly: true })?.scenarios[0]!.source).toBe(
+      block('test "mail"', '  set email = "x"', '  expect upper(contact) = "X"', "  expect email visible")
+    );
+  });
+
+  it("follow a whole id only: a read that is no component's id is not a value path to rewrite", () => {
+    const nested = block('test "n"', '  expect upper(applicant.email) = "X"', "  expect applicant.email visible");
+    expect(renamed(nested, "applicant", "person")).toBe(block('test "n"', '  expect upper(applicant.email) = "X"', "  expect person.email visible"));
   });
 });

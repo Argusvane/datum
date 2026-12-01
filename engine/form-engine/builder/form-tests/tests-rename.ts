@@ -13,8 +13,7 @@
  * The segment rules, from the value-path grammar (`core/tree/data-scope.ts`: a path is the
  * segments of the data containers around a field, then the field's own, and a repeating
  * section's rows add `[n]` after the collection's segment):
- * - a `path` ref (`set`, `clear`, every `expect`, a read inside `expect <formula>`), a
- *   `collection` ref (`add row to items`, `remove row 0 of items`, `rows of items`) and a
+ * - a `path` ref (`set`, `clear`, every `expect` but a formula's), a `collection` ref (`add row to items`, `remove row 0 of items`, `rows of items`) and a
  *   `rowKey` ref (the `qty` of `add row to items with qty = 2`, relative to the new row) are
  *   dotted segments, each optionally followed by `[n]` indices;
  * - a segment equal to the old id becomes the new one, wherever it sits in the path: the lead
@@ -25,6 +24,10 @@
  * - the digits inside `[ ]` are positions, never names, and a `host` ref (`host.role`) is the
  *   host's key, a `page`, `journey`, `layout` or `code` ref is another namespace: none of them
  *   follow a component's rename (a page or journey id is followed by its own call, below);
+ * - a read inside `expect <formula>` is no value path: a formula reads a component by its id, as
+ *   rules do, and the judge finds it among the snapshot's ids (`core/form-tests/form-test-run.ts`).
+ *   It follows a rename only when it is the whole old id, also for a component whose data key
+ *   keeps its value path (`formulaReadsOnly`), and never follows a move of the data;
  * - a formula read keeps the backticks round it: the parser's span is the name inside them, and
  *   a backticked name that is the whole old id is replaced whole, spaces and dots included.
  * Edits are applied back to front per source, so one rewrite never moves the next one's span.
@@ -108,9 +111,25 @@ function pathEndLines(scenario: FormTestScenario): ReadonlySet<number> {
   return lines;
 }
 
+/** The lines of the scenario's `expect <formula>` steps: the paths read there are component ids, not value paths. */
+function formulaLines(scenario: FormTestScenario): ReadonlySet<number> {
+  const lines = new Set<number>();
+  for (const step of scenario.steps) {
+    if (step.kind === "expectFormula") {
+      lines.add(step.line);
+    }
+  }
+  return lines;
+}
+
 /** What a rename may change beside `kind`: for a page, the journey it is a page of. */
 export interface TestsRenameOptions {
   kind?: TestsRenameKind;
+  /**
+   * For `kind: "path"`: the renamed component keeps its value path (its data key names it), so
+   * only the reads inside `expect <formula>`, which name it by id, follow; every value path stays.
+   */
+  formulaReadsOnly?: boolean;
   /**
    * For `kind: "page"`: the journey whose page was renamed. Page ids are per journey (two
    * journeys may each have a `details` page), so only the scenarios that run this journey
@@ -151,6 +170,7 @@ function renameInSource(
       continue;
     }
     const exits = kind === "page" ? pathEndLines(scenario) : new Set<number>();
+    const formulas = kind === "path" ? formulaLines(scenario) : new Set<number>();
     for (const ref of scenario.refs) {
       // The source's own slice, not the ref's text: it is what the span covers, whatever the
       // parser normalised on the way.
@@ -160,7 +180,14 @@ function renameInSource(
         if (!PATH_KINDS.has(ref.kind)) {
           continue;
         }
-        next = renameSegments(current, from, to);
+        if (ref.kind === "path" && formulas.has(ref.span.line)) {
+          // A formula reads the component by its whole id, whatever value path it stores at.
+          next = current === from ? to : undefined;
+        } else if (options.formulaReadsOnly === true) {
+          continue;
+        } else {
+          next = renameSegments(current, from, to);
+        }
       } else {
         // Whole-token match: these ids carry no segments. A new id the language could not read
         // back as one token would break the source, so such a rename leaves the tests alone.
@@ -220,8 +247,9 @@ export function renameInTests(
 /**
  * The `tests` block with every value path that reads data moved by `moves` (a data key or a
  * container's key changed: `applicant.email` to `contact.email`, `items[].sku` to
- * `items[].code`) following the move, or `undefined` when no entry changed. A `path` or
- * `collection` ref follows by the move of the data (`moveValuePath`: an entry index in
+ * `items[].code`) following the move, or `undefined` when no entry changed. A read inside
+ * `expect <formula>` names a component by id, which a move of the data leaves as it was, so it
+ * stays. Any other `path` or `collection` ref follows by the move of the data (`moveValuePath`: an entry index in
  * the ref stands for `[]` and is kept); a `rowKey` ref (the `sku` of `add row to items with
  * sku = 1`) follows when its statement's collection, as written, is the one whose row key moved
  * (the grid's own key may have moved in the same edit, `items` to `lines`). A source
@@ -265,9 +293,14 @@ function moveInSource(source: string, moves: readonly ValuePathMove[], signature
         collectionOfLine.set(ref.span.line, source.slice(ref.span.start, ref.span.end));
       }
     }
+    const formulas = formulaLines(scenario);
     for (const ref of scenario.refs) {
       const current = source.slice(ref.span.start, ref.span.end);
       let next = current;
+      if (ref.kind === "path" && formulas.has(ref.span.line)) {
+        // A formula's read is a component id: the data moved, the id did not.
+        continue;
+      }
       if (ref.kind === "path" || ref.kind === "collection") {
         // All of one edit's moves as one map: a path moves once, so two keys swapped stay swapped.
         next = moveValuePath(current, moves);
