@@ -307,6 +307,24 @@ export function renameRowKeysInRuleSource<T extends RuleSource | unknown>(
   return mapRuleSourcePaths(source, map, signatures);
 }
 
+/**
+ * `source` (a formula, or a rule's object form) with every form-scoped path whose leading
+ * segment (up to the first `.` or `[`) is a key of `renames` led by its new id instead: what a
+ * copy reads of the nodes copied with it. Paths read from elsewhere (`row.`, `ancestor.`,
+ * `host.`, `component`) and every other path are left as written, and so is a formula that does
+ * not parse.
+ */
+export function repointLeadingIds<T>(source: T, renames: ReadonlyMap<string, string>): T {
+  const map = (path: string): string => {
+    const end = path.search(/[.[]/);
+    const lead = end < 0 ? path : path.slice(0, end);
+    const scoped = lead === "component" || lead === "row" || lead === "ancestor" || lead === "host";
+    const to = scoped ? undefined : renames.get(lead);
+    return to === undefined ? path : `${to}${path.slice(lead.length)}`;
+  };
+  return mapRuleSourcePaths(source, map);
+}
+
 /** {@link renameInRuleSource} over any path rewrite `map`: a formula that does not parse stays as written. */
 export function mapRuleSourcePaths<T>(source: T, map: (path: string) => string, signatures: readonly FormulaFunctionSignature[] = formulaFunctionSignatures()): T {
   if (typeof source === "string") {
