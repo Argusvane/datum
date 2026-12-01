@@ -2,7 +2,11 @@ name: DCO
 
 # Every commit in a pull request must carry a Signed-off-by line that names its author
 # (`git commit -s`). The line certifies the Developer Certificate of Origin, https://developercertificate.org/.
-# Merge commits are checked too (`git merge --signoff`). Commits from dependabot[bot] are skipped
+# Merge commits are checked too (`git merge --signoff`). A line names the author when it is the author
+# exactly, or when it has the author's name and both emails are GitHub noreply addresses of one account:
+# GitHub writes a squash or merge it makes on github.com as <login>@users.noreply.github.com, while
+# `git commit -s` writes the <id>+<login>@users.noreply.github.com form the account sets (two ids must
+# agree). Commits from dependabot[bot] are skipped
 # only when GitHub verified their signature: the bot adds no sign-off, and a commit that merely
 # claims the bot's email is not verified, so it is checked like any other.
 #
@@ -43,13 +47,23 @@ jobs:
           fi
           # One line per checked commit: ok|missing, the sha, the author as "Name <email>". A commit is
           # skipped only when its author is dependabot[bot] and GitHub verified it. The message is split into lines
-          # and trailing whitespace (a carriage return included) is trimmed before the exact-line match.
+          # and trailing whitespace (a carriage return included) is trimmed. A line counts when it is
+          # "Signed-off-by: <author>" exactly, or names the author's name with a noreply email of the same
+          # account: the login is compared without case, and an id on both sides must be the same id.
           report="$(gh api "repos/${REPOSITORY}/pulls/${PULL_NUMBER}/commits" --paginate --jq '
+            def noreply: ascii_downcase | (capture("^(?:(?<id>[0-9]+)\\+)?(?<login>[^@+]+)@users\\.noreply\\.github\\.com$") // null);
+            def same_account($a; $b): $a != null and $b != null and $a.login == $b.login
+              and ($a.id == null or $b.id == null or $a.id == $b.id);
             .[]
             | select(((.author.login // "") == "dependabot[bot]" and .commit.verification.verified == true) | not)
-            | ((.commit.author.name + " <" + .commit.author.email + ">") as $author
-              | ((.commit.message | split("\n") | map(sub("\\s+$"; ""))) | index("Signed-off-by: " + $author)) as $found
-              | [(if $found == null then "missing" else "ok" end), .sha, $author])
+            | .commit.author.name as $name
+            | (.commit.author.email | noreply) as $mine
+            | (($name + " <" + .commit.author.email + ">") as $author
+              | (.commit.message | split("\n") | map(sub("\\s+$"; ""))
+                 | any(.[]; . == "Signed-off-by: " + $author
+                   or ((capture("^Signed-off-by: (?<n>.*) <(?<e>[^<>]+)>$") // null) as $line
+                     | $line != null and $line.n == $name and same_account($mine; $line.e | noreply)))) as $found
+              | [(if $found then "ok" else "missing" end), .sha, $author])
             | @tsv')"
           missing=0
           while IFS=$'\t' read -r status sha author; do

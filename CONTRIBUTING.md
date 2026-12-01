@@ -173,7 +173,9 @@ git commit -s -m "Fix the date range check"
 
 `-s` adds `Signed-off-by: Your Name <you@example.org>`, using `user.name` and `user.email` from your git
 configuration. The `dco` workflow checks every commit of a pull request, merges included (`git merge --signoff`), and
-fails it when a line is missing or names someone other than the author. A pull request of more than 250
+fails it when a line is missing or names someone other than the author. A GitHub noreply address counts in either
+of its forms, `<login>@users.noreply.github.com` (the one GitHub gives a squash or merge it makes) and
+`<id>+<login>@users.noreply.github.com`, as long as the name matches. A pull request of more than 250
 commits cannot be checked whole and fails. To fix a branch:
 
 ```sh
