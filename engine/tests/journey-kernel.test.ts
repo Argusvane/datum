@@ -291,8 +291,8 @@ describe("journey kernel: context journeys the browser would drop", () => {
  * The kernel compiles the context's journey before it checks its shape, as the
  * browser's `readJourneys` reads the compiled definition. A page or route `when` that is not
  * a formula or the object form, or a formula that does not parse, is the compile's
- * problem under the formula policy on both sides: dropped and reported under `warn`, refused
- * with `formula.invalid` under `fail`. `journey.invalid` is kept for the shapes the compile
+ * problem under the formula policy on both sides: reported under `warn`, the route then never
+ * taken (a route with no condition would always be), refused with `formula.invalid` under `fail`. `journey.invalid` is kept for the shapes the compile
  * leaves as it found them (the describe above).
  */
 describe("journey kernel: a malformed when is the compile's problem, not journey.invalid", () => {
@@ -315,7 +315,7 @@ describe("journey kernel: a malformed when is the compile's problem, not journey
     (outcome.logs ?? [])
       .filter((entry) => entry.level === "warn" && entry.message.startsWith("formula invalid: "))
       .map((entry) => entry.message.split(": ")[1] as string);
-  /** A `when` that does not parse: reported, and dropped from the copy, which both sides then accept. */
+  /** A `when` that does not parse: reported, and a condition that never holds in the copy, which both sides then accept. */
   const unparsed: Array<[string, unknown, string]> = [
     ["a route when that does not parse", withSelf({ routes: [{ to: "details", when: { formula: "bad formula (" } }] }), "journey:apply:page:self:route:0"]
   ];
@@ -324,7 +324,7 @@ describe("journey kernel: a malformed when is the compile's problem, not journey
     ["a route when that is true", withSelf({ routes: [{ to: "details", when: true }] }), "journey:apply:page:self:route:0"]
   ];
 
-  it("drops a when that does not parse, as the browser does: the journey is accepted, the page judged without its condition, the problem warned about where the compile found it", () => {
+  it("reads a when that does not parse as never holding, as the browser does: the journey is accepted, the route not taken, the problem warned about where the compile found it", () => {
     for (const [label, candidate, where] of unparsed) {
       // The browser reads the same compiled copy, which validateJourneyShape passes.
       const compiled = compiledOf(candidate);
@@ -334,8 +334,9 @@ describe("journey kernel: a malformed when is the compile's problem, not journey
       const outcome = judge(candidate);
       expect(outcome.errors.map((error) => error.code), label).not.toContain("journey.invalid");
       expect(outcome.errors.map((error) => error.code), label).not.toContain("formula.invalid");
-      // Without its condition the page is on the path (or its route unconditional, as it was): the form's rules hold.
-      expect(codes(outcome.errors), label).toEqual(["business_name:required", "email:required"]);
+      // The route is never taken, so the walk goes on to the next page: the form's rules hold there too.
+      expect(compiled.journey, label).toMatchObject({ pages: expect.arrayContaining([expect.objectContaining({ id: "self", routes: [{ to: "details", when: { kind: "literal", value: false } }] })]) });
+      expect(codes(outcome.errors), label).toEqual(["business_name:required", "email:required", "employer:required"]);
       expect(outcome.values, label).toBeUndefined();
       expect(warnedWhere(outcome), label).toEqual([where]);
       // Nothing said by the host or the form: fail.
@@ -921,7 +922,7 @@ describe("journey kernel: formulas in a journey's conditions", () => {
     expect(judge(exit, answers, { today: "2026-10-07" }).errors).toEqual([]);
   });
 
-  it("drops a route condition that does not parse, under warn, and refuses the run under fail", () => {
+  it("never takes a route whose condition does not parse, under warn, and refuses the run under fail", () => {
     const broken: Journey = {
       id: "apply",
       pages: [

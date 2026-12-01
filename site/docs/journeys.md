@@ -59,7 +59,7 @@ A page or journey `validation`:
 | `onUnavailable` | `block` or `continue` | `block` | What a check that gets no verdict does: keep the person on the page with a message, or let them on |
 | `end` | `client` or `server` | `client` | On the journey only. What Submit does on the last page: `server` asks your server to check the whole journey before the answers are signed or delivered |
 
-A condition is a [formula](/formulas). A route with no `when` always matches.
+A condition is a [formula](/formulas). A route with no `when` always matches. A route whose `when` cannot be read never matches: under `formula-errors="fail"` (the default) the form does not open, and under `warn` the route is never taken.
 
 ## Pages and the routes between them
 
