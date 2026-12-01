@@ -13,9 +13,11 @@
  * multiple choice a list of its first option.
  */
 import type { ComponentNode, FormDefinition } from "../../core/schema/types.js";
+import { buildComponentIdsByPath } from "../../core/tree/data-scope.js";
 import type { BuilderTextOptions } from "../logic/builder-texts.js";
 import { createTestsCompletions, type TestsCompletionLists } from "./tests-completions.js";
 import { testsStringLiteral } from "./tests-accept.js";
+import { testsValueCheckHead } from "./tests-names.js";
 import { builderText } from "./tests-panel-texts-en.js";
 
 export type AddStepGroupId = "set" | "state" | "value" | "error" | "journey" | "rows" | "output";
@@ -137,7 +139,9 @@ export function addStepChoices(root: ComponentNode, definition: FormDefinition |
       word("tests.addStep.group.state"),
       STATES.map((state) => ({ label: word(state.key, { field }), text: `expect ${path} ${state.word}` }))
     );
-    push("value", word("tests.addStep.group.value"), [{ label: word("tests.addStep.value", { field }), text: `expect ${path} = ${picked.placeholder}` }]);
+    // `expect page = …` is a page check: a field stored at such a word is checked by its id.
+    const head = testsValueCheckHead(path, buildComponentIdsByPath(root).get(path)?.[0] ?? path);
+    push("value", word("tests.addStep.group.value"), [{ label: word("tests.addStep.value", { field }), text: `${head} ${picked.placeholder}` }]);
     const errors: AddStepStatement[] = [
       { label: word("tests.addStep.error.required", { field }), text: `expect error on ${path}: required` },
       { label: word("tests.addStep.error.rule", { field }), text: `expect error on ${path}: rule` },

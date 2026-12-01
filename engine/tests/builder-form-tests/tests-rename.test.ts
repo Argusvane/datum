@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { moveValuePathsInTests, renameInTests } from "../../form-engine/builder/form-tests/tests-rename.js";
+import { kernelParseFormTests } from "../../form-engine/core/form-tests/form-test-parse.js";
 import type { FormTestConfiguration } from "../../form-engine/core/form-tests/form-test-types.js";
 
 // Following a component's rename into the form's tests: the
@@ -370,5 +371,39 @@ describe("the reads inside an expect <formula>, which name components by id", ()
   it("follow a whole id only: a read that is no component's id is not a value path to rewrite", () => {
     const nested = block('test "n"', '  expect upper(applicant.email) = "X"', "  expect applicant.email visible");
     expect(renamed(nested, "applicant", "person")).toBe(block('test "n"', '  expect upper(applicant.email) = "X"', "  expect person.email visible"));
+  });
+});
+
+describe("a new id the Tests language would read as something else", () => {
+  /** The one step of a one-line scenario, as the parser reads it back. */
+  const stepOf = (source: string): Record<string, unknown> => {
+    const parsed = kernelParseFormTests(source, []);
+    expect(parsed.problems).toEqual([]);
+    return parsed.scenarios[0]!.steps[0] as unknown as Record<string, unknown>;
+  };
+
+  it("is backticked in a formula when it spells true, false or null in any case, or a formula keyword", () => {
+    for (const to of ["True", "NULL", "false", "and", "if"]) {
+      const next = renamed(block('test "f"', "  expect total > 3"), "total", to)!;
+      expect(next).toBe(block('test "f"', `  expect \`${to}\` > 3`));
+      expect(stepOf(next)).toMatchObject({ kind: "expectFormula", expression: { left: { kind: "path", path: to } } });
+    }
+  });
+
+  it("is backticked where it opens the line as a word an expectation starts with, and bare after it", () => {
+    for (const to of ["page", "Layout", "path"]) {
+      const value = renamed(block('test "v"', "  expect n = 5"), "n", to)!;
+      expect(value).toBe(block('test "v"', `  expect \`${to}\` = 5`));
+      expect(stepOf(value)).toMatchObject({ kind: "expectFormula", expression: { kind: "binary", left: { kind: "path", path: to } } });
+      const formula = renamed(block('test "f"', "  expect n + 1 = 6"), "n", to)!;
+      expect(formula).toBe(block('test "f"', `  expect \`${to}\` + 1 = 6`));
+      expect(stepOf(formula)).toMatchObject({ kind: "expectFormula" });
+    }
+    const later = renamed(block('test "f"', "  expect sum(n, 1) = 6", "  expect n visible", "  set n = 1"), "n", "page");
+    expect(later).toBe(block('test "f"', "  expect sum(page, 1) = 6", "  expect page visible", "  set page = 1"));
+  });
+
+  it("keeps a backticked read's own ticks, adding none", () => {
+    expect(renamed(block('test "f"', "  expect `total` > 3"), "total", "True")).toBe(block('test "f"', "  expect `True` > 3"));
   });
 });

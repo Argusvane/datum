@@ -29,7 +29,11 @@
  *   It follows a rename only when it is the whole old id, also for a component whose data key
  *   keeps its value path (`formulaReadsOnly`), and never follows a move of the data;
  * - a formula read keeps the backticks round it: the parser's span is the name inside them, and
- *   a backticked name that is the whole old id is replaced whole, spaces and dots included.
+ *   a backticked name that is the whole old id is replaced whole, spaces and dots included;
+ * - the new id is written so the language reads it back as that component (`tests-names.ts`): a
+ *   bare formula read is backticked where the id would read as something else (`True`, `and`,
+ *   `page` opening the line), and a value check `expect <path> =` whose path becomes `page`,
+ *   `layout` or `path` is written over the backticked id, since `expect page = 5` is a page check.
  * Edits are applied back to front per source, so one rewrite never moves the next one's span.
  *
  * Pages and journeys: the journeys mode announces a page node's rename (a page id is
@@ -49,6 +53,7 @@ import { readFormTests } from "../../core/form-tests/form-test-read.js";
 import type { FormTestConfiguration, FormTestRef, FormTestScenario } from "../../core/form-tests/form-test-types.js";
 import { formulaFunctionSignatures } from "../../core/expressions/function-table.js";
 import { moveValuePath, rowKeyMoveOf, type ValuePathMove } from "../formula/rename.js";
+import { testsFormulaName, testsValuePathIsWord } from "./tests-names.js";
 
 /** The ref kinds that name a component's value path (or a key inside one). */
 const PATH_KINDS: ReadonlySet<FormTestRef["kind"]> = new Set(["path", "collection", "rowKey"]);
@@ -122,6 +127,30 @@ function formulaLines(scenario: FormTestScenario): ReadonlySet<number> {
   return lines;
 }
 
+/** The lines of the scenario's `expect <path> = <literal>` steps, where the path opens the line. */
+function valueCheckLines(scenario: FormTestScenario): ReadonlySet<number> {
+  const lines = new Set<number>();
+  for (const step of scenario.steps) {
+    if (step.kind === "expectValue" && step.op === "eq") {
+      lines.add(step.line);
+    }
+  }
+  return lines;
+}
+
+/**
+ * The new id for a formula read at `start..end` of `source`: as written inside the backticks a
+ * read already has, else spelt so the line reads it back as that component, the first thing after
+ * `expect` included.
+ */
+function formulaReadText(source: string, start: number, end: number, to: string): string {
+  if (source.charAt(start - 1) === "`" && source.charAt(end) === "`") {
+    return to;
+  }
+  const lineStart = source.lastIndexOf("\n", start - 1) + 1;
+  return testsFormulaName(to, /^\s*expect\s+$/i.test(source.slice(lineStart, start)));
+}
+
 /** What a rename may change beside `kind`: for a page, the journey it is a page of. */
 export interface TestsRenameOptions {
   kind?: TestsRenameKind;
@@ -171,6 +200,7 @@ function renameInSource(
     }
     const exits = kind === "page" ? pathEndLines(scenario) : new Set<number>();
     const formulas = kind === "path" ? formulaLines(scenario) : new Set<number>();
+    const valueChecks = kind === "path" ? valueCheckLines(scenario) : new Set<number>();
     for (const ref of scenario.refs) {
       // The source's own slice, not the ref's text: it is what the span covers, whatever the
       // parser normalised on the way.
@@ -182,11 +212,16 @@ function renameInSource(
         }
         if (ref.kind === "path" && formulas.has(ref.span.line)) {
           // A formula reads the component by its whole id, whatever value path it stores at.
-          next = current === from ? to : undefined;
+          next = current === from ? formulaReadText(source, ref.span.start, ref.span.end, to) : undefined;
         } else if (options.formulaReadsOnly === true) {
           continue;
         } else {
           next = renameSegments(current, from, to);
+          // The whole path is the new id, a word the line would read as another check: the
+          // component is checked as a formula over its backticked id instead.
+          if (next !== undefined && ref.kind === "path" && valueChecks.has(ref.span.line) && testsValuePathIsWord(next)) {
+            next = "`" + next + "`";
+          }
         }
       } else {
         // Whole-token match: these ids carry no segments. A new id the language could not read
