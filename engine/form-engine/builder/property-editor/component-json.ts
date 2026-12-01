@@ -7,6 +7,7 @@
  * that matches the component as it is; anything else is said under the box, with the line
  * and column where it can be placed.
  */
+import { kernelIsRuleKey } from "../../core/expressions/compile.js";
 import type { ComponentNode, ComponentRules } from "../../core/schema/types.js";
 import { isPrototypeName } from "../../core/tree/prototype-names.js";
 import { componentIdProblem, isReservedComponentId } from "../../core/tree/component-id.js";
@@ -66,6 +67,49 @@ export interface ComponentJsonChanges {
 const SHOWN_KEYS = ["id", "type", "configuration", "rules"] as const;
 /** Keys a pasted node may carry that the view does not show: accepted while they say what the component already has. */
 const FIXED_KEYS = ["children", "collection"] as const;
+
+/** The rule keys the form applies (`kernelIsRuleKey`), in the order a refusal lists them. */
+const RULE_KEYS: readonly string[] = [
+  "visibleWhen",
+  "requiredWhen",
+  "enabledWhen",
+  "readonlyWhen",
+  "validWhen",
+  "value",
+  "defaultValue",
+  "filter",
+  "navigationGating",
+  "minRows",
+  "maxRows"
+];
+
+/** Edit distance between two short keys. */
+function editDistance(a: string, b: string): number {
+  let previous = Array.from({ length: b.length + 1 }, (_, at) => at);
+  for (let row = 1; row <= a.length; row += 1) {
+    const current = [row];
+    for (let column = 1; column <= b.length; column += 1) {
+      const cost = a[row - 1] === b[column - 1] ? 0 : 1;
+      current.push(Math.min((previous[column] as number) + 1, (current[column - 1] as number) + 1, (previous[column - 1] as number) + cost));
+    }
+    previous = current;
+  }
+  return previous[b.length] as number;
+}
+
+/** The rule key nearest to a misspelt or mis-cased `key`, ignoring case: within a third of its length, two edits at least. */
+function nearestRuleKey(key: string): string | undefined {
+  const wanted = key.toLowerCase();
+  const allowed = Math.max(2, Math.ceil(wanted.length / 3));
+  let best: { key: string; distance: number } | undefined;
+  for (const candidate of RULE_KEYS) {
+    const distance = editDistance(wanted, candidate.toLowerCase());
+    if (distance <= allowed && (best === undefined || distance < best.distance)) {
+      best = { key: candidate, distance };
+    }
+  }
+  return best?.key;
+}
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -352,8 +396,19 @@ export function readComponentJson(text: string, node: ComponentNode, options: Co
         return refuse(`"${key}" cannot be a rule name: it is a name every object has.`, key);
       }
       // Only a rule the text changes is checked: one the component already carries applies as it is.
+      // The compile copies a key it does not know as written and never runs it, so a misspelt
+      // key (`visiblewhen`) would sit in the definition doing nothing.
+      const changed = rule !== null && !(Object.prototype.hasOwnProperty.call(current, key) && same(rule, current[key]));
+      if (changed && !kernelIsRuleKey(key)) {
+        const near = nearestRuleKey(key);
+        return refuse(
+          `"${key}" is not a rule the form applies, so it would never run. ` +
+            (near !== undefined ? `Did you mean "${near}"?` : `A rule is one of: ${RULE_KEYS.join(", ")}.`),
+          key
+        );
+      }
       // A rule is a formula string, or the object form { formula, run }.
-      if (rule !== null && !same(rule, current[key]) && !isRuleSourceShape(rule)) {
+      if (changed && !isRuleSourceShape(rule)) {
         return refuse(`The rule "${key}" is not a valid rule: a formula string, or { "formula", "run" }.`, key);
       }
     }
