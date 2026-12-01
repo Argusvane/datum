@@ -102,6 +102,8 @@ export const JOURNEY_EN = {
   "journey.check.duplicate.other": "{journeys} in the definition also have the id \"{id}\"; only this one can be opened. They are kept as written.",
   "journey.check.unreadable.one": "One journey in the definition cannot be read{problem}, so no host can open it. It is kept as written and not listed here.",
   "journey.check.unreadable.other": "{count} journeys in the definition cannot be read{problem}, so no host can open them. They are kept as written and not listed here.",
+  "journey.designer.limit.routes": "A step can have at most {max} Go to rules.",
+  "journey.designer.limit.pages": "The journeys can have at most {max} steps in all.",
   "journey.check.unwritable": "This journey cannot be saved as it stands ({problems}), so the last version that could is kept. Undo the change, or fix it in the JSON tab.",
   "journey.designer.noJourney": "No journey yet",
   "journey.designer.fix.optionalNamed": "Make {field} optional on the form",

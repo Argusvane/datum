@@ -68,7 +68,7 @@ export function canAcceptInSlot(
   }
 
   if (slot.max !== undefined && existingCount >= slot.max) {
-    return { ok: false, reason: `Slot ${slotId} reached max children ${slot.max}` };
+    return { ok: false, reason: slot.maxMessage ?? `Slot ${slotId} reached max children ${slot.max}` };
   }
 
   if (slot.allowedTypes && slot.allowedTypes.length > 0 && !slot.allowedTypes.includes(child.type)) {

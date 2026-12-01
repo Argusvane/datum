@@ -606,6 +606,13 @@ export interface BuilderControllerOptions {
    * take only what a page-only layout may hold. `undefined`: anything.
    */
   otherSlots?: ((type: string) => Omit<SlotDefinition, "id"> | undefined) | undefined;
+  /**
+   * The most children a declared slot of a node of `type` may hold, read at each insert and
+   * move, laid over the slot's own `max`, and what a refusal past it says: a journey's pages
+   * and a page's routes, held to the caps the kernel refuses a definition past. `undefined`:
+   * the slot as declared.
+   */
+  slotLimit?: ((type: string, slotId: string) => { max: number; message: string } | undefined) | undefined;
 }
 
 /**
@@ -1724,6 +1731,8 @@ export class BuilderController {
   private claimedIdsHook: BuilderControllerOptions["claimedIds"];
   /** {@link BuilderControllerOptions.copied}. */
   private copiedHook: BuilderControllerOptions["copied"];
+  /** {@link BuilderControllerOptions.slotLimit}. */
+  private slotLimitHook: BuilderControllerOptions["slotLimit"];
   /** {@link BuilderControllerOptions.idPrefix}. */
   private idPrefixHook: BuilderControllerOptions["idPrefix"];
   /** {@link BuilderControllerOptions.canvasRoot}. */
@@ -2054,6 +2063,9 @@ export class BuilderController {
     if ("otherSlots" in options) {
       this.otherSlotsHook = options.otherSlots;
     }
+    if ("slotLimit" in options) {
+      this.slotLimitHook = options.slotLimit;
+    }
     // What the canvas draws the tree as: a swap of any of the three is a sheet of another kind,
     // drawn once, whole (the canvas takes its renderer off the runtime for it; see canvasRevision).
     if ("canvasRoot" in options && options.canvasRoot !== this.canvasRootHook) {
@@ -2163,12 +2175,29 @@ export class BuilderController {
     return registry;
   }
 
-  /** `registry`, which `editor` now reads, and its constraints, the slots the other-slots hook adds laid over them. */
+  /** `registry`, which `editor` now reads, and its constraints, the slots the other-slots hook adds and the slot limits laid over them. */
   private useRegistry(editor: RegistryBackedTreeEditor, registry: ComponentRegistry, types: readonly string[]): void {
     const declared = editor.constraintsResolver();
+    const limited = (type: string): ReturnType<ParentConstraintsResolver> => {
+      const constraints = declared(type);
+      const slots = constraints?.children?.slots;
+      if (!this.slotLimitHook || !constraints || !slots) {
+        return constraints;
+      }
+      return {
+        ...constraints,
+        children: {
+          ...constraints.children,
+          slots: slots.map((slot) => {
+            const limit = this.slotLimitHook?.(type, slot.id);
+            return limit === undefined || (slot.max !== undefined && slot.max <= limit.max) ? slot : { ...slot, max: limit.max, maxMessage: limit.message };
+          })
+        }
+      };
+    };
     this.resolver = (type) => {
       const otherSlots = this.otherSlotsHook?.(type);
-      return otherSlots ? { ...declared(type), otherSlots } : declared(type);
+      return otherSlots ? { ...limited(type), otherSlots } : limited(type);
     };
     this.componentRegistry = registry;
     this.registeredTypes = types;

@@ -2069,6 +2069,41 @@ describe("journey designer regressions", () => {
     expect(errors).toEqual([]);
   });
 
+  it("holds the journeys to the kernel's caps: 32 journeys, 64 routes on a step, 1,000 steps in all", async () => {
+    const { mode, errors } = await activated({ journeys: [{ id: "j", pages: [{ id: "p1", components: ["fullName"] }, { id: "p2", components: ["notes"] }] }] });
+    // Journeys: New and Duplicate stop at 32, with the kernel's words.
+    for (let n = 2; n <= 32; n += 1) {
+      await mode.newJourney({ from: "one-page", select: false });
+    }
+    expect(mode.journeys).toHaveLength(32);
+    await expect(mode.newJourney({ from: "one-page", select: false })).rejects.toThrow("A form may have at most 32 journeys.");
+    expect(() => mode.duplicateJourney("j")).toThrow("A form may have at most 32 journeys.");
+    expect(mode.journeys).toHaveLength(32);
+    expect(errors).toEqual([]);
+
+    // Routes: a step takes 64, and the 65th is refused as a drop is.
+    const c = mode.controller;
+    const page = pages(c)[0]!;
+    const route = (n: number): ComponentNode => ({ id: `r_${n}`, type: JOURNEY_ROUTE_TYPE, configuration: { to: "$end" } });
+    expect(c.insertComponents(Array.from({ length: 64 }, (_, n) => ({ node: route(n), parentId: page.id, slotId: JOURNEY_ROUTES_SLOT }))).ok).toBe(true);
+    expect(c.insertComponents([{ node: route(64), parentId: page.id, slotId: JOURNEY_ROUTES_SLOT }])).toMatchObject({ ok: false, error: "A step can have at most 64 Go to rules." });
+    expect(c.dropError).toBe("A step can have at most 64 Go to rules.");
+    expect(pages(c)[0]!.children?.[JOURNEY_ROUTES_SLOT]).toHaveLength(64);
+  });
+
+  it("holds a journey's steps to what the other journeys leave of the 1,000 in all", async () => {
+    const many = { id: "many", pages: Array.from({ length: 997 }, (_, n) => ({ id: `m${n}` })) };
+    const { mode } = await activated({ journeys: [{ id: "j", pages: [{ id: "p1", components: ["fullName"] }, { id: "p2", components: ["notes"] }] }, many] });
+    const c = mode.controller;
+    const step = (n: number): ComponentNode => ({ id: `s_${n}`, type: JOURNEY_PAGE_TYPE, configuration: { pageId: `s${n}` }, children: { [JOURNEY_CONTENT_SLOT]: [], [JOURNEY_ROUTES_SLOT]: [] } });
+    expect(c.insertComponents([{ node: step(1), parentId: c.rootId(), slotId: JOURNEY_PAGES_SLOT }]).ok).toBe(true);
+    expect(c.insertComponents([{ node: step(2), parentId: c.rootId(), slotId: JOURNEY_PAGES_SLOT }])).toMatchObject({ ok: false, error: "The journeys can have at most 1000 steps in all." });
+    expect(c.duplicate(pages(c)[0]!.id)).toBeUndefined();
+    expect(pages(c)).toHaveLength(3);
+    // A copy of the journey would pass the cap too.
+    expect(() => mode.duplicateJourney("j")).toThrow("The journeys may have at most 1000 pages in all.");
+  });
+
   it("Add unassigned never puts a page after a closing exit page or past an Always → End route, where the form's Required would lapse", async () => {
     const { form, mode } = await activated({
       journeys: [
