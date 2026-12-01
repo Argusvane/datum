@@ -676,6 +676,22 @@ describe("Show me while a replay is on its way", () => {
   });
 });
 
+describe("a host's live registry of plugin functions", () => {
+  it("reads the block anew when the same registry, set again, holds other functions", () => {
+    const signatures: Array<{ name: string; min: number; max: number }> = [];
+    const registry = { table: () => [], signatures: () => signatures.slice(), functions: () => ({}) };
+    const { el, shadow } = mount({ scenarios: [{ id: "p", source: 'test "plugin"\n  expect isPrime(7)' }] }, (panel) => {
+      panel.formulaFunctions = registry as never;
+    });
+    const status = (): string | undefined => q(shadow, '[data-tests-entry="p"]').dataset.status;
+    expect(status()).toBe("invalid");
+    // A plugin registered later keeps the registry the host handed over.
+    signatures.push({ name: "isPrime", min: 1, max: 1 });
+    el.formulaFunctions = registry as never;
+    expect(status()).toBe("unrun");
+  });
+});
+
 describe("runs and the panel's life", () => {
   it("does not restart a run on a still moment that changed nothing it reads", async () => {
     const { el, ctrl, shadow } = mount();

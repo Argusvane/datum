@@ -173,6 +173,15 @@ export function formulaSignatures(registry?: { signatures(): FormulaFunctionSign
   return signatures;
 }
 
+/**
+ * What a list of signatures says, as one string: the key a memo of anything parsed with them is
+ * kept under. A host's registry is live (a plugin registered or rolled back later keeps the same
+ * object), so the object alone says nothing about what it holds.
+ */
+export function formulaSignaturesKey(signatures: readonly FormulaFunctionSignature[]): string {
+  return signatures.map((signature) => `${signature.name}/${signature.min}/${signature.max}`).join(",");
+}
+
 /** The row `name` calls, among `rows` (default: the built-ins). */
 export function functionRowByName(name: string, rows: readonly FormulaFunctionRow[] = FORMULA_FUNCTION_ROWS): FormulaFunctionRow | undefined {
   return rows.find((row) => row.name === name);

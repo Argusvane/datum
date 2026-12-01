@@ -52,6 +52,7 @@ import {
   feelName,
   formulaFunctionRows,
   formulaSignatures,
+  formulaSignaturesKey,
   pluginSnippets,
   type FormulaFunctionRow,
   type FormulaFunctionTableSource,
@@ -268,7 +269,7 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
   /** The kind each rule was applied as this session; the model prefers it while the stored text is the one written. */
   private authoredStamp = 0;
   private readonly authoredKinds = new Map<string, { kind: LogicRuleKind; stored: string }>();
-  private modelMemo: { hostStamp: string; stamp: number; ctrl: BuilderController; definition: unknown; notes: unknown; locale: unknown; catalog: unknown; functions: unknown; authored: number; model: LogicModel; words: LogicWords } | undefined;
+  private modelMemo: { hostStamp: string; stamp: number; ctrl: BuilderController; definition: unknown; notes: unknown; locale: unknown; catalog: unknown; functions: string; authored: number; model: LogicModel; words: LogicWords } | undefined;
   private fieldsMemo: { stamp: number; ctrl: BuilderController; locale: string; fields: FormulaField[] } | undefined;
   private model: LogicModel | undefined;
   private words: LogicWords | undefined;
@@ -491,6 +492,8 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
   /** The plugin functions the host wired (`platform.formulaFunctions`, or their table rows), listed with the built-ins. */
   public set formulaFunctions(value: FormulaFunctionTableSource | undefined) {
     this.functionSource = value;
+    // Set again, the same registry may hold other functions: the model is read anew.
+    this.modelMemo = undefined;
     this.paint();
   }
 
@@ -615,6 +618,9 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
     // editable once its writes can run); a version moves with either.
     const host = this.journeyHost();
     const hostStamp = host ? `${host.version()}:${host.ready()}` : "";
+    // By what the registry holds now, not by the registry: a plugin registered later keeps the object.
+    const signatures = this.signatures();
+    const functions = formulaSignaturesKey(signatures);
     if (
       memo !== undefined &&
       memo.hostStamp === hostStamp &&
@@ -624,7 +630,7 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
       memo.notes === notes &&
       memo.locale === this.localeValue &&
       memo.catalog === this.catalogValue &&
-      memo.functions === this.functionSource &&
+      memo.functions === functions &&
       memo.authored === this.authoredStamp
     ) {
       return memo;
@@ -639,7 +645,7 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
       translations: controller.translations(),
       translationCatalog: controller.translationCatalog(),
       // A rule calling one of the host's plugin functions parses as the formula editor parses it.
-      signatures: this.signatures(),
+      signatures,
       ...(this.authoredKinds.size > 0 ? { authoredKinds: this.authoredKinds } : {})
     });
     this.modelMemo = {
@@ -650,7 +656,7 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
       notes,
       locale: this.localeValue,
       catalog: this.catalogValue,
-      functions: this.functionSource,
+      functions,
       authored: this.authoredStamp,
       ...built
     };
