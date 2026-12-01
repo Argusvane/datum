@@ -27,7 +27,9 @@ leaving the box commits, Escape cancels), Duplicate, Move up, Move down, Set as 
 twice). Documents are switched on the Journeys and PDF overviews, from the palette, or with
 `builder.selectDocument(modeId, documentId)`, `setMode()` and `builder.newDocument(modeId, kind?)`;
 `builder-document-change` reports a move. `showModeSwitch = false` hides the label, and `hiddenModeIds`
-leaves modes' documents out (which is what `workspaces="pdf"` does to the form).
+leaves modes' documents out (which is what `workspaces="pdf"` does to the form). A designer whose workspace
+`features` or `hidden-workspaces` leaves out is never put on the page: its documents leave the label and the
+palette, and `selectDocument()`, `setMode()` and `newDocument()` return `false` for it.
 
 ## File actions
 

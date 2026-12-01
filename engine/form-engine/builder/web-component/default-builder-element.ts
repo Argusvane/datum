@@ -2188,6 +2188,10 @@ export class DatumBuilderElement extends HTMLElementBase {
       this.supersedeActivation();
       return true;
     }
+    // An excluded workspace is never entered, and its chunk never fetched.
+    if (this.modeExcluded(id)) {
+      return false;
+    }
     // A designer with nothing to design opens on its overview instead, which offers New.
     const workspace = workspaceForMode(id);
     if (workspace && mode.documents && mode.documents.list().length === 0 && !this.hiddenModes.has(PRIMARY_BUILDER_MODE)) {
@@ -2207,6 +2211,9 @@ export class DatumBuilderElement extends HTMLElementBase {
     const mode = this.modeMap.get(modeId);
     if (!mode) {
       throw new Error(`No builder mode has the id "${modeId}"`);
+    }
+    if (this.modeExcluded(modeId)) {
+      return false;
     }
     if (mode !== this.activeMode) {
       return this.activeMode.controller.requestLeave(() => {
@@ -2233,7 +2240,7 @@ export class DatumBuilderElement extends HTMLElementBase {
    */
   private addDocument(mode: BuilderMode, kind?: string): void {
     const add = mode.documents?.add;
-    if (!add) {
+    if (!add || this.modeExcluded(mode.id)) {
       return;
     }
     if (mode === this.activeMode) {
@@ -2349,7 +2356,7 @@ export class DatumBuilderElement extends HTMLElementBase {
    */
   public newDocument(modeId: string, kind?: string): boolean {
     const mode = this.modeMap.get(modeId);
-    if (!mode?.documents?.add || this.hiddenModes.has(modeId)) {
+    if (!mode?.documents?.add || this.hiddenModes.has(modeId) || this.modeExcluded(modeId)) {
       return false;
     }
     this.addDocument(mode, kind);
@@ -2506,6 +2513,15 @@ export class DatumBuilderElement extends HTMLElementBase {
         !this.hiddenWorkspacesValue.includes(id) &&
         (!isDesignerWorkspace(id) || this.modeMap.has(DESIGNER_WORKSPACES[id]))
     );
+  }
+
+  /**
+   * Whether a mode belongs to a designer workspace the builder leaves out (`features`,
+   * `hidden-workspaces`): such a mode stays registered but is never put on the page, nor offered.
+   */
+  private modeExcluded(modeId: string): boolean {
+    const workspace = workspaceForMode(modeId);
+    return workspace !== undefined && !this.availableWorkspaces().includes(workspace);
   }
 
   /**
@@ -3199,7 +3215,8 @@ export class DatumBuilderElement extends HTMLElementBase {
     );
     for (const mode of this.modeMap.values()) {
       const documents = mode.documents;
-      if (!documents) {
+      // A hidden mode's documents and an excluded workspace's are not offered, as the bar leaves them out.
+      if (!documents || this.hiddenModes.has(mode.id) || this.modeExcluded(mode.id)) {
         continue;
       }
       for (const document of documents.list()) {
@@ -9612,11 +9629,14 @@ export class DatumBuilderElement extends HTMLElementBase {
 
   // --- the document tabs ---------------------------------------------
 
-  /** The tabs the bar shows, in order: each mode's documents, or the mode itself. Hidden modes are left out. */
+  /**
+   * The tabs the bar shows, in order: each mode's documents, or the mode itself. Hidden modes,
+   * and the modes of an excluded workspace, are left out.
+   */
   private documentTabs(): Array<{ mode: BuilderMode; document?: BuilderDocument }> {
     const tabs: Array<{ mode: BuilderMode; document?: BuilderDocument }> = [];
     for (const mode of this.modeMap.values()) {
-      if (this.hiddenModes.has(mode.id)) {
+      if (this.hiddenModes.has(mode.id) || this.modeExcluded(mode.id)) {
         continue;
       }
       const list = mode.documents?.list() ?? [];
@@ -9969,7 +9989,8 @@ export class DatumBuilderElement extends HTMLElementBase {
   private async activateMode(mode: BuilderMode, documentId?: string): Promise<void> {
     // A switch held behind the unsaved-edits prompt runs when it is answered: the host may have
     // removed (and disposed) the mode meanwhile, and a removed mode is never put on the page.
-    if (this.modeMap.get(mode.id) !== mode) {
+    // Nor is the mode of a workspace left out (`features`, `hidden-workspaces`), even since.
+    if (this.modeMap.get(mode.id) !== mode || this.modeExcluded(mode.id)) {
       return;
     }
     this.endTrying();
