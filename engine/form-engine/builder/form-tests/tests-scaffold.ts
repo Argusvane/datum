@@ -40,6 +40,7 @@ import { COVERABLE_KINDS } from "../logic/coverage.js";
 import { conditionSentence } from "../logic/logic-model.js";
 import type { LogicRule, LogicRuleKind } from "../logic/logic-types.js";
 import { testsLiteral, testsStringLiteral } from "./tests-accept.js";
+import { testsFormulaName, testsValueCheckHead } from "./tests-names.js";
 import type { TestsNaming, TestsScaffold } from "./tests-model.js";
 import { builderText } from "./tests-texts-en.js";
 
@@ -445,10 +446,6 @@ function targetName(rule: LogicRule, ctx: Context): string {
   return ctx.naming.labelOf(rule.target.id) ?? rule.target.label;
 }
 
-/** Ids the formula language reads bare; any other id is backticked. */
-function formulaId(id: string): string {
-  return /^[A-Za-z_][A-Za-z0-9_]*$/.test(id) ? id : `\`${id}\``;
-}
 
 // --- the kinds -----------------------------------------------------------------------------------
 
@@ -567,7 +564,7 @@ function calculateEntries(rule: LogicRule, expression: Expression | undefined, c
   const inRow = placed.path.includes("[") || /(^|[^A-Za-z0-9_.])(row|ancestor)\./.test(rule.formula);
   let picks = false;
   if (expression !== undefined && expression.kind === "literal" && expression.value !== null) {
-    lines.steps.push(`expect ${placed.path} = ${testsLiteral(expression.value) as string}`);
+    lines.steps.push(`${testsValueCheckHead(placed.path, rule.target.id)} ${testsLiteral(expression.value) as string}`);
   } else if (inRow) {
     let worked: unknown;
     try {
@@ -577,17 +574,17 @@ function calculateEntries(rule: LogicRule, expression: Expression | undefined, c
     }
     const literal = worked !== null && worked !== undefined && !(typeof worked === "number" && !Number.isFinite(worked)) ? testsLiteral(worked) : undefined;
     if (literal !== undefined) {
-      lines.steps.push(`expect ${placed.path} = ${literal}`);
+      lines.steps.push(`${testsValueCheckHead(placed.path, rule.target.id)} ${literal}`);
     } else {
       picks = true;
-      lines.steps.push(`expect ${placed.path} = ""  # ${builderText("tests.scaffold.pick.true", { formula: oneLine(rule.formula).replace(/"/g, "'") }, ctx.text)}`);
+      lines.steps.push(`${testsValueCheckHead(placed.path, rule.target.id)} ""  # ${builderText("tests.scaffold.pick.true", { formula: oneLine(rule.formula).replace(/"/g, "'") }, ctx.text)}`);
     }
   } else {
     // `=` binds tighter than the logical operators and looser than arithmetic: only a formula that
     // is not arithmetic, a name or a call needs its brackets (a bracket round a literal is a list).
     const bare = expression !== undefined && (expression.kind === "arithmetic" || expression.kind === "path" || expression.kind === "call");
     const text = oneLine(rule.formula);
-    lines.steps.push(`expect ${formulaId(rule.target.id)} = ${bare ? text : `(${text})`}`);
+    lines.steps.push(`expect ${testsFormulaName(rule.target.id, true)} = ${bare ? text : `(${text})`}`);
   }
   const name = builderText("tests.scaffold.name.calculate", { target, formula }, ctx.text);
   return [{ name, source: sourceOf(name, lines, ctx, true), picks }];

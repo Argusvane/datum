@@ -616,3 +616,34 @@ describe("edge cases of the scaffold", () => {
     expect(await statusesOf("form:extra:visibleWhen")).toEqual(["passed", "passed"]);
   });
 });
+
+describe("a calculated field whose id the Tests language reads as a word of its own", () => {
+  const WORD_FORM = {
+    id: "word-form",
+    version: "1.0.0",
+    schemaVersion: "1.0.0",
+    root: {
+      id: "form",
+      type: "form",
+      configuration: {},
+      children: {
+        content: [
+          { id: "count", type: "number", configuration: { label: "Count" } },
+          { id: "page", type: "number", configuration: { label: "Page" }, rules: { value: "7" } },
+          { id: "layout", type: "number", configuration: { label: "Layout" }, rules: { value: "count + 1" } },
+          { id: "True", type: "number", configuration: { label: "Truth" }, rules: { value: "count * 2" } }
+        ]
+      }
+    }
+  } as unknown as FormDefinition;
+
+  it("checks it through its backticked id, and the check passes", async () => {
+    const page = sources(WORD_FORM, "form:page:value");
+    const layout = sources(WORD_FORM, "form:layout:value");
+    const truth = sources(WORD_FORM, "form:True:value");
+    expect(page[0]).toContain("\n  expect `page` = 7");
+    expect(layout[0]).toContain("\n  expect `layout` = count + 1");
+    expect(truth[0]).toContain("\n  expect `True` = count * 2");
+    expect((await run(WORD_FORM, [...page, ...layout, ...truth])).map((result) => result.status)).toEqual(["passed", "passed", "passed"]);
+  });
+});

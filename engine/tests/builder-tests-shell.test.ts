@@ -382,11 +382,11 @@ describe("a rename in the form", () => {
     expect(element.tests).toEqual(TESTS);
   });
 
-  it("leaves the scenarios alone for a component with a data key, whose value path does not move", async () => {
+  it("leaves the value paths alone for a component with a data key, whose value path does not move", async () => {
     const calls: unknown[] = [];
     renameStub = (...args) => {
       calls.push(args);
-      return { scenarios: [] };
+      return renameInTests(...(args as Parameters<typeof renameInTests>));
     };
     const element = await mount((el) => {
       const root = formRoot();
@@ -397,9 +397,23 @@ describe("a rename in the form", () => {
     element.controller.select("fullName");
     element.controller.setDraftId("fullName", "other");
     element.controller.commitDraft("fullName");
+    await until(() => calls.length > 0);
     await new Promise((resolve) => setTimeout(resolve, 30));
-    expect(calls).toEqual([]);
+    expect(calls[0]).toEqual([TESTS, "fullName", "other", [], { formulaReadsOnly: true }]);
     expect(element.tests).toEqual(TESTS);
+  });
+
+  it("follows a rename into an expect <formula> for a component with a data key: a formula reads it by id", async () => {
+    const source = 'test "Name"\n  set fullName = "ada"\n  expect upper(fullName) = "ADA"\n';
+    const element = await mount((el) => {
+      const root = formRoot();
+      (root.children!.content![0]!.configuration as Record<string, unknown>).dataKey = "fullName";
+      el.options = { initialRoot: root, componentTypes: [{ type: "text", label: "Text" }] };
+      el.tests = { scenarios: [{ id: "test-1", source }] };
+    });
+    element.controller.renameId("fullName", "name");
+    await until(() => element.tests?.scenarios[0]?.source.includes("upper(name)"));
+    expect(element.tests?.scenarios[0]?.source).toBe('test "Name"\n  set fullName = "ada"\n  expect upper(name) = "ADA"\n');
   });
 
   it("drops a follow whose chunk lands after another form was opened", async () => {
@@ -499,6 +513,15 @@ describe("a rename and a move of the data are one step with the scenarios they r
     expect(ctrl.getProperty("fullName", "dataKey")).toBeUndefined();
     expect(sourceOf(element)).toContain("set fullName =");
     expect(ctrl.canUndo()).toBe(false);
+  });
+
+  it("a data key edit leaves an expect <formula> reading the component by id", async () => {
+    const element = await mount((el) => {
+      el.tests = { scenarios: [{ id: "test-1", source: 'test "Mail"\n  set fullName = "x"\n  expect upper(fullName) = "X"\n' }] };
+    });
+    element.controller.setProperty("fullName", "dataKey", "name");
+    await until(() => sourceOf(element).includes("set name ="));
+    expect(sourceOf(element)).toBe('test "Mail"\n  set name = "x"\n  expect upper(fullName) = "X"\n');
   });
 
   it("a data move with nothing to rewrite in the scenarios spends no step of its own", async () => {

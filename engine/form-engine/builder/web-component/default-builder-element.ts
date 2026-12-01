@@ -7506,13 +7506,11 @@ export class DatumBuilderElement extends HTMLElementBase {
     if (this.panelOff("tests") || !this.ctrl.tests()?.scenarios.length) {
       return;
     }
-    // A component with a data key keeps its value path under a new id: the scenarios name that path, not the id.
+    // A component with a data key keeps its value path under a new id: the scenarios' value
+    // paths stay, and only an `expect <formula>`, which reads the component by id, follows.
     const node = findNodeById(root, renamed.to);
     const dataKey = (node?.configuration as { dataKey?: unknown } | undefined)?.dataKey;
-    if (typeof dataKey === "string" && dataKey !== "") {
-      return;
-    }
-    this.queueTestsRename(renamed, undefined);
+    this.queueTestsRename(renamed, undefined, undefined, typeof dataKey === "string" && dataKey !== "");
   }
 
   /**
@@ -7639,7 +7637,7 @@ export class DatumBuilderElement extends HTMLElementBase {
    * rewrite back, {@link followInStep}), and is a step of its own after other edits; a page's or
    * a journey's is always a step of its own.
    */
-  private queueTestsRename(renamed: { from: string; to: string }, kind: "page" | "journey" | undefined, journeyId?: string): void {
+  private queueTestsRename(renamed: { from: string; to: string }, kind: "page" | "journey" | undefined, journeyId?: string, formulaReadsOnly = false): void {
     const generation = this.testsGeneration;
     this.testsRenameChain = this.testsRenameChain.then(async () => {
       try {
@@ -7658,7 +7656,9 @@ export class DatumBuilderElement extends HTMLElementBase {
         const defaultJourneyId = whole !== undefined ? (findJourney(whole) ?? readJourneys(whole)[0])?.id : undefined;
         const next =
           kind === undefined
-            ? module.renameInTests(current, renamed.from, renamed.to, signatures)
+            ? formulaReadsOnly
+              ? module.renameInTests(current, renamed.from, renamed.to, signatures, { formulaReadsOnly })
+              : module.renameInTests(current, renamed.from, renamed.to, signatures)
             : module.renameInTests(current, renamed.from, renamed.to, signatures, {
                 kind,
                 ...(journeyId !== undefined ? { journeyId } : {}),
@@ -7669,7 +7669,7 @@ export class DatumBuilderElement extends HTMLElementBase {
         }
         if (kind === undefined) {
           // A component's rename: the scenarios join its entry of the history while it is still the last thing done.
-          this.followInStep(renamed, () => this.ctrl.setTests(next), () => this.queueTestsRename(renamed, undefined));
+          this.followInStep(renamed, () => this.ctrl.setTests(next), () => this.queueTestsRename(renamed, undefined, undefined, formulaReadsOnly));
         } else {
           this.ctrl.setTests(next);
         }
