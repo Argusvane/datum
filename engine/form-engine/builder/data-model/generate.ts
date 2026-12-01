@@ -181,13 +181,23 @@ class Generator {
     if (node.required && holdsAnswer && !node.nullable && type !== "checkbox" && listRequired) {
       configuration.required = true;
     }
+    const notes = [...mapping.notes];
     if (isList && type === DATA_GRID_COMPONENT_TYPE) {
-      // A grid holds no more than its cap however many entries a list allows.
-      if (node.minItems !== undefined) {
-        configuration.minRows = Math.min(node.minItems, DATA_GRID_ROWS_CAP);
+      let { minItems, maxItems } = node;
+      if (minItems !== undefined && maxItems !== undefined && maxItems < minItems) {
+        // A grid whose most rows is below its fewest uses the fewest, so only that is written.
+        notes.push(this.note("rows-disagree", "dataModel.map.rowsDisagree", { min: minItems, max: maxItems }));
+        maxItems = undefined;
       }
-      if (node.maxItems !== undefined) {
-        configuration.maxRows = Math.min(node.maxItems, DATA_GRID_ROWS_CAP);
+      // A grid holds no more than its cap however many entries a list allows.
+      if ((minItems ?? 0) > DATA_GRID_ROWS_CAP || (maxItems ?? 0) > DATA_GRID_ROWS_CAP) {
+        notes.push(this.note("rows-capped", "dataModel.map.rowsCapped", { cap: DATA_GRID_ROWS_CAP }));
+      }
+      if (minItems !== undefined) {
+        configuration.minRows = Math.min(minItems, DATA_GRID_ROWS_CAP);
+      }
+      if (maxItems !== undefined) {
+        configuration.maxRows = Math.min(maxItems, DATA_GRID_ROWS_CAP);
       }
     }
     if (type === "text" || type === "textarea") {
@@ -241,7 +251,11 @@ class Generator {
     } else if (template?.children) {
       out.children = structuredClone(template.children);
     }
-    return { node: out, path: node.path, notes: mapping.notes };
+    return { node: out, path: node.path, notes };
+  }
+
+  private note(code: string, key: "dataModel.map.rowsDisagree" | "dataModel.map.rowsCapped", params: Record<string, number>): DataModelNote {
+    return { code, level: "warning", message: builderText(key, params, this.options.text) };
   }
 
   public children(nodes: readonly DataModelNode[], parentKeys: readonly string[], inEntry: boolean): ComponentNode[] {

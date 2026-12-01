@@ -275,13 +275,13 @@ The subset a form can hold, from draft-07 and 2020-12:
 | `items` (one schema) | A list's entries; a tuple (`prefixItems`, or `items` as a list) is noted and not built |
 | `enum`, `const`, a `oneOf` or `anyOf` of `const`s | Choices, with each branch's `title` as its label |
 | a `oneOf` or `anyOf` of one schema and `null` | That schema, nullable, with the keywords beside the `oneOf` or `anyOf` folded in the same way as an `allOf`'s parts |
-| `allOf` | Its parts folded into one: properties merged, requirements joined, the tightest of each bound kept and only the choices every part allows offered. A property, or the `items`, that more than one part describes is folded the same way, and so is a part's own `allOf`. Two different patterns or formats, or choices with none in common, keep the first part's, with a note |
+| `allOf` | Its parts folded into one: properties merged, requirements joined, the tightest of each bound kept and only the choices every part allows offered. A property, or the `items`, that more than one part describes is folded the same way, and so is a part's own `allOf`. Two different patterns or formats, or choices with none in common, keep the first part's, with a note, and a lower bound left above its upper one (`minimum` and `maximum`, the lengths, or `minItems` and `maxItems`) is noted |
 | `$ref` to `#`, `#/$defs/…` or `#/definitions/…` | Followed, and its siblings folded in the same way as an `allOf`'s parts, a sibling's title or description standing over the target's; a reference back to itself stops with a note |
 | `title`, `description`, `default`, `format` | Label, description, default, format |
 | `pattern`, `minLength`, `maxLength` | Kept; the pattern is converted to the whole-answer match a form uses. A pattern that repeats a repeat (`(x+)+`) is not run unless the host allows risky patterns (see the formulas guide) |
 | `minimum`, `maximum` | Kept as the number field's bounds, enforced on submit (`number.min`, `number.max`; a date's are `date.min` and `date.max`), as is the answer being a number and a date's being a real date (ADR 0122, ADR 0142). A field inside a repeating section is held at each entry (`items[0].sku`); a required one errors only for entries that lack it |
 | `minItems` of 1 or more on a list of choices | The checkboxes are required |
-| `minItems`, `maxItems` on a list of objects | The data grid's `minRows` and `maxRows` (at most 500, the grid's cap) |
+| `minItems`, `maxItems` on a list of objects | The data grid's `minRows` and `maxRows` (at most 500, the grid's cap, with a note when a bound is held to it). A `maxItems` below the `minItems` is left out, with a note, as the grid would use the fewest rows anyway |
 | `contentEncoding: base64` | A file, approximately |
 
 Every other keyword is named in one note ("Not read, as a form has nothing to hold them: …").

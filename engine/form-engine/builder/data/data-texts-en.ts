@@ -169,6 +169,7 @@ export const DATA_EN = {
   "dataModel.schema.notObject": "A JSON Schema must be an object.",
   "dataModel.schema.topObject": "The schema must describe an object at the top: { \"type\": \"object\", \"properties\": { … } }.",
   "dataModel.schema.partsDisagree": "The parts of this schema ask for different values of {keyword} ({kept} and {other}); a form holds one, so the first is kept.",
+  "dataModel.schema.boundsDisagree": "The schema's {low} ({min}) is above its {high} ({max}), so no value meets both.",
   "dataModel.schema.noCommonChoice": "The parts of this schema allow no value in common, so the first part's choices are kept.",
   "dataModel.schema.ignored": "Not read, as a form has nothing to hold them: {keywords}.",
   "schemaRows.type.anyOf": "Any of {count}",
@@ -211,6 +212,8 @@ export const DATA_EN = {
   "dataModel.map.mixedList": "The entries of this list are of several kinds, so nothing is built for it.",
   "dataModel.map.lines": "There is no list-of-text field: the entries go in one text, one per line.",
   "dataModel.map.unknownKind": "The kind of value is not known here, so a text field holds it.",
+  "dataModel.map.rowsDisagree": "The list asks for at least {min} entries and at most {max}, which no list meets; the grid keeps the fewest rows and leaves the most unset.",
+  "dataModel.map.rowsCapped": "A data grid holds at most {cap} rows, so a larger bound on the list is held to {cap}.",
   // The data model's input
   "dataModel.input.tooBig": "This is {kb} KB; up to {mb} MB is read.",
   "dataModel.input.notJson": "This is not valid JSON: {message}",

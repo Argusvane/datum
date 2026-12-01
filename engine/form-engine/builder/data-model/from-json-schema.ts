@@ -296,6 +296,14 @@ const LOWER_BOUNDS: ReadonlySet<string> = new Set(["minimum", "exclusiveMinimum"
 /** Keywords whose tightest value is the smallest: every part's upper bound must hold. */
 const UPPER_BOUNDS: ReadonlySet<string> = new Set(["maximum", "exclusiveMaximum", "maxLength", "maxItems"]);
 
+/** The lower and upper bound a value of each kind must lie between. */
+const BOUND_PAIRS: Partial<Record<DataModelKind, readonly [string, string]>> = {
+  number: ["minimum", "maximum"],
+  integer: ["minimum", "maximum"],
+  string: ["minLength", "maxLength"],
+  array: ["minItems", "maxItems"]
+};
+
 /** Keywords a form keeps one of, so two parts asking for different ones cannot both be kept. */
 const SINGLE_VALUED: ReadonlySet<string> = new Set(["pattern", "format"]);
 
@@ -665,6 +673,16 @@ function read(
     kind = "unknown";
   }
   node.kind = kind;
+  const bounds = BOUND_PAIRS[kind];
+  if (bounds) {
+    // Folded parts can each be met alone and none together: `allOf: [{ minimum: 10 }, { maximum: 5 }]`.
+    const [low, high] = bounds;
+    const min = schema[low];
+    const max = schema[high];
+    if (typeof min === "number" && typeof max === "number" && min > max) {
+      addNote(node, { code: "bounds-disagree", level: "warning", message: context.words.text("dataModel.schema.boundsDisagree", { low, high, min, max }) });
+    }
+  }
   if (nullable && kind !== "null") {
     node.nullable = true;
   }
