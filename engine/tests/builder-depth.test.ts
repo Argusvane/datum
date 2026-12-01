@@ -3,7 +3,8 @@ import { BuilderController } from "../form-engine/builder/controller/builder-con
 import { standardFieldCapabilities } from "../form-engine/registry/capabilities/field-capabilities.js";
 import type { ComponentDefinition } from "../form-engine/core/schema/contracts.js";
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
-import { kernelStructureCheck, kernelStructureLimits } from "../form-engine/core/expressions/definition-structure.js";
+import { kernelStructureLimits } from "../form-engine/core/expressions/definition-structure.js";
+import { kernelComponentTooDeep } from "../form-engine/core/expressions/compile.js";
 
 const DEFS: ComponentDefinition[] = [
   { type: "form", version: "1.0.0", createDefault: () => ({ id: "form", type: "form", configuration: {} }), capabilities: [], children: { slots: [{ id: "content", multiple: true }] } },
@@ -12,8 +13,8 @@ const DEFS: ComponentDefinition[] = [
 ];
 const make = () => new BuilderController({ initialRoot: { id: "root", type: "form", configuration: {}, children: { content: [] } }, componentDefinitions: DEFS });
 const group = (id: string): ComponentNode => ({ id, type: "group", configuration: {}, children: { content: [] } });
-const tooDeep = (c: BuilderController): boolean =>
-  kernelStructureCheck({ id: "f", version: "1", schemaVersion: "1", root: c.snapshot() } as never, undefined).structure.some((entry) => entry.code === "definition.tooDeep");
+// The kernel's own depth rule, the one check and Open refuse a form by (structure checks do not report depth).
+const tooDeep = (c: BuilderController): boolean => kernelComponentTooDeep(c.snapshot(), undefined) !== undefined;
 const chain = (c: BuilderController, tag: string, length: number): void => {
   let parent = "root";
   for (let i = 0; i < length; i += 1) {
@@ -62,5 +63,84 @@ describe("the builder keeps a form within the depth the server reads", () => {
     chain(c, "x", 3);
     chain(c, "y", 3);
     expect(c.move("x0", { parentId: "y2", slotId: "content", index: 0 })).toBe(true);
+  });
+});
+
+/** A form whose `tag` branch runs one group per level from 2 to `deepest` (the root is level 1), the last one empty, beside an empty group `shallow` at level 2. */
+const formWithBranch = (tag: string, deepest: number): BuilderController => {
+  let node: ComponentNode = group(`${tag}${deepest}`);
+  for (let level = deepest - 1; level >= 2; level -= 1) {
+    node = { id: `${tag}${level}`, type: "group", configuration: {}, children: { content: [node] } };
+  }
+  return new BuilderController({
+    initialRoot: { id: "root", type: "form", configuration: {}, children: { content: [node, group("shallow")] } },
+    componentDefinitions: DEFS
+  });
+};
+/** A chain of `length` groups, `tag`0 the outermost. */
+const nestedChain = (tag: string, length: number): ComponentNode => {
+  let node: ComponentNode = group(`${tag}${length - 1}`);
+  for (let i = length - 2; i >= 0; i -= 1) {
+    node = { id: `${tag}${i}`, type: "group", configuration: {}, children: { content: [node] } };
+  }
+  return node;
+};
+const ids = (node: ComponentNode): string[] => [node.id, ...Object.values(node.children ?? {}).flat().flatMap(ids)];
+
+describe("the builder counts component depth as the kernel does", () => {
+  const limit = kernelStructureLimits().depth;
+
+  it("accepts an empty container at the deepest level", () => {
+    const c = formWithBranch("p", limit - 1);
+    c.add("group", `p${limit - 1}`, "content", { id: "edge" });
+    expect(c.dropError).toBeUndefined();
+    expect(ids(c.snapshot())).toContain("edge");
+    expect(tooDeep(c)).toBe(false);
+    expect(c.insertComponents([{ node: group("edge2"), parentId: `p${limit - 1}`, slotId: "content" } as never]).ok).toBe(true);
+    expect(tooDeep(c)).toBe(false);
+  });
+
+  it("refuses a component under an empty container at the deepest level, which the kernel accepted", () => {
+    const c = formWithBranch("p", limit);
+    expect(tooDeep(c)).toBe(false);
+    c.add("text", `p${limit}`, "content", { id: "under" });
+    expect(c.dropError).toMatch(/levels deep/);
+    expect(ids(c.snapshot())).not.toContain("under");
+    const result = c.insertComponents([{ node: nestedChain("z", 40), parentId: "shallow", slotId: "content" } as never]);
+    expect(result.ok).toBe(false);
+    expect(result.error).toMatch(/levels deep/);
+    expect(tooDeep(c)).toBe(false);
+  });
+
+  it("refuses an edit that nests past the limit even when the form already had a too-deep branch", () => {
+    const c = formWithBranch("d", limit + 3);
+    expect(tooDeep(c)).toBe(true);
+    // A deep chain elsewhere, past the limit but no deeper than the branch already was.
+    const elsewhere = c.insertComponents([{ node: nestedChain("z", limit), parentId: "shallow", slotId: "content" } as never]);
+    expect(elsewhere.ok).toBe(false);
+    expect(elsewhere.error).toMatch(/levels deep/);
+    // Another component in the too-deep branch, or one deeper than it.
+    c.add("text", `d${limit + 1}`, "content", { id: "beside" });
+    expect(c.dropError).toMatch(/levels deep/);
+    c.add("text", `d${limit + 3}`, "content", { id: "below" });
+    expect(c.dropError).toMatch(/levels deep/);
+    expect(ids(c.snapshot())).not.toContain("z0");
+    expect(ids(c.snapshot())).not.toContain("beside");
+    expect(ids(c.snapshot())).not.toContain("below");
+    // The problem the form already had does not hold up an edit within the limit.
+    c.add("text", "shallow", "content", { id: "fine" });
+    expect(ids(c.snapshot())).toContain("fine");
+  });
+
+  it("setProperties refuses a children map that nests past the limit", () => {
+    const c = formWithBranch("p", limit - 1);
+    const children = { content: [{ id: "a", type: "group", configuration: {}, children: { content: [{ id: "b", type: "text", configuration: {} }] } }] };
+    expect(() => c.setProperties([{ componentId: `p${limit - 1}`, propertyPath: "children", value: children, target: "children" }])).toThrow(/levels deep/);
+    expect(ids(c.snapshot())).not.toContain("a");
+    expect(tooDeep(c)).toBe(false);
+    // An empty container at the deepest level is within it.
+    c.setProperties([{ componentId: `p${limit - 1}`, propertyPath: "children", value: { content: [group("a")] }, target: "children" }]);
+    expect(ids(c.snapshot())).toContain("a");
+    expect(tooDeep(c)).toBe(false);
   });
 });
