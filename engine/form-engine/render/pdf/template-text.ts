@@ -49,6 +49,15 @@ const PAGE_TOKENS: Record<string, TemplateSegment> = {
  */
 const ROW_ALIASES = new Set(["rowNumber", "rowIndex", "rowCount"]);
 
+/**
+ * Whether a placeholder's path is a name the PDF supplies rather than a form field: the page
+ * tokens, and the row aliases a repeating region supplies. The builder leaves them out of what
+ * a layout's text reads from the form.
+ */
+export function isPdfTemplateKeyword(path: string): boolean {
+  return Object.prototype.hasOwnProperty.call(PAGE_TOKENS, path) || ROW_ALIASES.has(path);
+}
+
 /** Whether the text holds any placeholder at all. */
 export function hasTemplatePlaceholders(text: string): boolean {
   return hasPlaceholders(text);

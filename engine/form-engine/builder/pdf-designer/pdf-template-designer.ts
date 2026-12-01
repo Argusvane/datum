@@ -32,7 +32,7 @@ import {
   type PdfTemplateText
 } from "../../render/pdf/pdf-template-components.js";
 import type { BuilderController, BuilderControllerOptions, BuilderNote, BuilderProblem } from "../controller/builder-controller.js";
-import { renameFormulaPath, renameInRuleSource, unparsedFormulaNaming, type ValuePathMoves } from "../formula/rename.js";
+import { renameFormulaPath, renameInRuleSource, renamePlaceholderPaths, unparsedFormulaNaming, type ValuePathMoves } from "../formula/rename.js";
 import { isScopedExpressionPath } from "../../core/expressions/condition-shape.js";
 import { kernelRuleExpression } from "../../core/expressions/compile.js";
 import { kernelParseFormula } from "../../core/expressions/formula.js";
@@ -45,7 +45,7 @@ import { builderPlural, builderText, formatListText } from "./pdf-texts-en.js";
 import { formulaFieldsOf } from "../formula/formula-fields.js";
 import { formulaEditorState } from "../formula/formula-textarea.js";
 import { extractDependencies } from "../../rules/dependencies/dependency-extractor.js";
-import { followBindingProperty, writeTreeRename, type TreeRenameOptions, type TreeRenameWrites } from "./layout-conditions.js";
+import { followBindingProperty, followStringProperty, writeTreeRename, type TreeRenameOptions, type TreeRenameWrites } from "./layout-conditions.js";
 import { bindableComponents } from "./pdf-designer.js";
 import { clampAreaRect } from "./template-mode.js";
 
@@ -1005,7 +1005,8 @@ export interface TemplateRenameUnparsed {
 /**
  * A form rename followed into an open template designer's tree: every widget and area whose
  * source is an `expression` has it rewritten through `renameInRuleSource`, a component or path
- * source by its id or its data's move, all of them together (one step of the tree's history,
+ * source by its id or its data's move, a `template` fill's placeholders as value paths
+ * (`renamePlaceholderPaths`), all of them together (one step of the tree's history,
  * or none with `unrecorded`, as the root's condition, `TreeRenameOptions`), and an unsaved
  * source in a node's draft is renamed too. A formula that spells the old id but does not parse
  * is left as written and listed.
@@ -1043,6 +1044,9 @@ export function followRenameInTemplateTree(
     if (sourceKind === "component" && followBindingProperty(controller, node, "source.componentId", "source.componentId", from, to, dataPath, writes)) {
       changed = true;
     } else if (sourceKind === "path" && followBindingProperty(controller, node, "source.path", "source.path", from, to, dataPath, writes)) {
+      changed = true;
+    } else if (sourceKind === "template" && followStringProperty(controller, node, "source.text", (text) => renamePlaceholderPaths(text, from, to, dataPath), writes)) {
+      // A template fill's placeholders read the form by value path, as a path source does.
       changed = true;
     }
     const nextCommitted = committedSource === undefined ? undefined : renameInRuleSource(committedSource, from, to);

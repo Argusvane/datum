@@ -1,14 +1,17 @@
 /**
  * The form fields a PDF layout reads that the form no longer has.
  * A layout binds to the form by component id and by data path: a generated layout's fields,
- * repeats and tables, a populated form's field mappings and drawn areas. Deleting a component
+ * repeats and tables, a populated form's field mappings and drawn areas, and the `{{path}}`
+ * placeholders of a text block, a signature caption or a template fill. Deleting a component
  * on the Form side leaves those bindings standing and printing blank, and nothing said so; the
  * PDF layouts overview lists what is returned here as the layout's problems.
  *
  * Pure and static, over the definition as it stands: the overview repaints on every form change,
  * so a deleted field shows at once and an Undo that brings it back clears the problem. A source
  * is looked at the way the designer reads it (`missingFromSource` in the template designer): a
- * `component` by its id, a `path` or a formula by the leading name of each path it reads.
+ * `component` by its id, a `path` or a formula by the leading name of each path it reads. A
+ * placeholder is looked at as a path; a scoped one (`row.`, `host.`) and the PDF's own names
+ * (`{{page}}`, `{{rowNumber}}`) read nothing of the form.
  */
 import { isScopedExpressionPath } from "../../core/expressions/condition-shape.js";
 import { kernelRuleExpression } from "../../core/expressions/compile.js";
@@ -17,7 +20,9 @@ import { formulaFunctionSignatures } from "../../core/expressions/function-table
 import { journeyLeadingSegment } from "../../core/journey/journey-shared.js";
 import type { PdfConfiguration } from "../../core/schema/pdf-layout.js";
 import type { ComponentNode } from "../../core/schema/types.js";
+import { scanPlaceholders } from "../../core/text/placeholders.js";
 import { collectionPathOf, dataKeyOf } from "../../core/tree/data-scope.js";
+import { isPdfTemplateKeyword } from "../../render/pdf/template-text.js";
 import { extractDependencies } from "../../rules/dependencies/dependency-extractor.js";
 import { pdfLayoutsOf } from "./layout-catalog.js";
 
@@ -38,6 +43,17 @@ const GENERATED_BINDINGS: Readonly<Record<string, { key: string; by: "id" | "pat
   "pdf-repeat": { key: "collectionPath", by: "path" },
   "pdf-table": { key: "collectionPath", by: "path" }
 };
+
+/** The configuration key whose text takes `{{path}}` placeholders, per generated-layout node type. */
+const GENERATED_PLACEHOLDER_KEYS: Readonly<Record<string, string>> = { "pdf-text": "text", "pdf-signature": "label" };
+
+/** Every text of a plain or localized value (the default and each translation). */
+function textsOf(value: unknown): string[] {
+  if (typeof value === "string") {
+    return [value];
+  }
+  return isRecord(value) ? Object.values(value).filter((entry): entry is string => typeof entry === "string") : [];
+}
 
 const SIGNATURES = /* @__PURE__ */ formulaFunctionSignatures();
 
@@ -88,6 +104,17 @@ export function missingLayoutBindings(formRoot: ComponentNode, configuration: Pd
         lack(leading);
       }
     };
+    // A placeholder reads the form by value path, as a path source does; the page tokens and
+    // the row aliases are the PDF's own.
+    const checkPlaceholders = (text: unknown): void => {
+      for (const value of textsOf(text)) {
+        for (const piece of scanPlaceholders(value)) {
+          if ("path" in piece && !isPdfTemplateKeyword(piece.path)) {
+            checkPath(piece.path);
+          }
+        }
+      }
+    };
     const checkSource = (source: unknown): void => {
       if (!isRecord(source)) {
         return;
@@ -98,6 +125,8 @@ export function missingLayoutBindings(formRoot: ComponentNode, configuration: Pd
         checkPath(source.path);
       } else if (source.kind === "expression") {
         formulaPaths(source.expression).forEach(checkPath);
+      } else if (source.kind === "template") {
+        checkPlaceholders(source.text);
       }
     };
     if (layout.kind === "generated") {
@@ -112,6 +141,10 @@ export function missingLayoutBindings(formRoot: ComponentNode, configuration: Pd
           } else {
             checkPath(bound);
           }
+        }
+        const textKey = GENERATED_PLACEHOLDER_KEYS[node.type];
+        if (textKey !== undefined && isRecord(node.configuration)) {
+          checkPlaceholders(node.configuration[textKey]);
         }
         for (const group of Object.values(node.children ?? {})) {
           group.forEach(walk);

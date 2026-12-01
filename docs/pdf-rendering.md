@@ -524,7 +524,10 @@ documents menu, so a pending Form-panel draft cannot silently override it.
 
 **Renames.** A form rename rewrites every layout's `when` (`renamePdfLayoutConditions`), a
 pending Rules-tab draft's too rather than overwriting it, and the layouts' own bindings
-(`pdf-field.componentId`, collection paths, template component bindings). The mode learns of it
+(`pdf-field.componentId`, collection paths, template component bindings), and the `{{path}}`
+placeholders of a `pdf-text`'s text, a `pdf-signature`'s caption and a template's `template`
+fills, which follow as value paths do (`applicant.email` to `applicant.mail` by the move of the
+data; `row.`, `ancestor.` and `host.` placeholders are left as written). The mode learns of it
 through `BuilderMode.formRenamed({ from, to })`, which the shell calls for every mode right
 after the form's change that carries `renamed`, with no host wiring. Catalog layouts are
 rewritten, and each built designer is rewritten in place (`followRenameInLayoutTree`: the root's
