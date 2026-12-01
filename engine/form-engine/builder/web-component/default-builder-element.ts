@@ -1236,7 +1236,6 @@ ${PANEL_BOX_STYLES}
     .view-group, .settings-section { margin: 0; display: grid; gap: var(--db-space-2); }
     /* A section a left-out feature owns (Submitting in Try it) is not drawn: the display above would beat the attribute. */
     .view-group[hidden], .settings-section[hidden] { display: none; }
-    .view-group > legend { padding: 0; float: left; width: 100%; }
     .view-check { display: flex; align-items: center; gap: var(--db-space-2); min-block-size: 28px; font-size: var(--db-text-md); color: var(--db-ink); cursor: pointer; }
     .view-check input { margin: 0; inline-size: 24px; block-size: 24px; flex: none; accent-color: var(--db-selected); }
     .source-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--db-space-2); }
@@ -5031,8 +5030,8 @@ export class DatumBuilderElement extends HTMLElementBase {
                   <p class="view-note" id="show-hidden-note" data-t="view.showHidden.note">Drawn faded while their rule hides them, so you can reach and edit them. Try it shows the form as a person sees it.</p>
                 </div>
                 <!-- The host's chrome, for the preview only: what the page showing the form sets. -->
-                <fieldset class="card view-group" data-preview-chrome>
-                  <legend class="card-heading" data-t="view.chrome.legend">Form chrome</legend>
+                <div class="card view-group" role="group" aria-labelledby="preview-chrome-title" data-preview-chrome>
+                  <h3 class="card-heading" id="preview-chrome-title" data-t="view.chrome.legend">Form chrome</h3>
                   <p class="view-note" id="preview-chrome-note" data-t="view.chrome.note">As the page showing the form sets it. For the preview only: the form keeps its own settings.</p>
                   <label class="view-row">
                     <span class="view-label" data-t="view.chrome.frame">The page's frame</span>
@@ -5041,7 +5040,7 @@ export class DatumBuilderElement extends HTMLElementBase {
                   <label class="view-check"><input type="checkbox" data-preview-chrome-fixed> <span data-t="view.chrome.fixed">The page fixes its frame</span></label>
                   <label class="view-check"><input type="checkbox" data-preview-chrome-parts checked> <span data-t="view.chrome.parts">Show the form's header and footer</span></label>
                   <label class="view-check"><input type="checkbox" data-preview-chrome-switcher checked> <span data-t="view.chrome.switcher">Show the form's language switcher</span></label>
-                </fieldset>
+                </div>
               </div>
             </div>
             <div class="slot view-panel settings-panel" data-settings-panel data-floating hidden>
