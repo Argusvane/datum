@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { findDataKeyProblems } from "../form-engine/core/tree/data-scope.js";
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
-import { agentBuilder, contactRequestController, contactRequestRoot } from "./fixtures/agent-builder.js";
+import { agentBuilder, contactRequestController, contactRequestRoot, refusalOf } from "./fixtures/agent-builder.js";
 
 /**
  * `setProperty` and `setProperties` refuse a `dataKey` or `scopeData` write that would put two
@@ -76,11 +76,17 @@ describe("a direct write that moves an answer onto another's", () => {
     expect(clashes(ctrl.snapshot())).toEqual(["duplicate-path"]);
   });
 
-  it("is a data-path-conflict for the agent's set_properties", async () => {
+  it("is a data-path-conflict for the agent's set_properties, and the controller's own refusal reads as one", async () => {
     const builder = agentBuilder();
-    const result = await builder.execute("set_properties", { edits: [{ componentId: "email", propertyPath: "dataKey", value: "full_name" }] });
-    expect(result.ok).toBe(false);
+    const edits = [{ componentId: "email", propertyPath: "dataKey", value: "full_name" }];
+    const refused = refusalOf(await builder.execute("set_properties", { edits }));
+    expect(refused.code).toBe("data-path-conflict");
+    expect((refused.details as { problems: Array<{ componentIds: string[] }> }).problems[0]?.componentIds).toEqual(["full_name", "email"]);
     expect(clashes(builder.controller.snapshot())).toEqual([]);
+    // The tool checks the write on a copy of its own before it reaches the controller, so the
+    // controller is asked directly: it refuses too, in the words the tool maps to the same code.
+    expect(() => builder.controller.setProperties(edits)).toThrow(/would store their answers in one place/);
+    expect(builder.controller.canUndo()).toBe(false);
   });
 });
 
