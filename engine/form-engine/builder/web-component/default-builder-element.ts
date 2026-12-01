@@ -36,7 +36,7 @@ import type { HostValidationCode } from "../property-editor/inspector-model.js";
 import type { BuilderMutationEvent } from "../tree-editor/tree-editor.js";
 import { BUILDER_DRAG_MIME_TYPE, writeDragPayload } from "../drag-drop/html5-drag-drop.js";
 import type { TranslationCatalog } from "../../core/schema/contracts.js";
-import { CONFIRM_STYLES, FOCUS_AND_SELECT_STYLES, ICON_BUTTON_STYLES, PANEL_BOX_STYLES, SHARED_PATTERN_STYLES, TIP_STYLES, paletteIconHtml } from "./builder-shared.js";
+import { CONFIRM_STYLES, FOCUS_AND_SELECT_STYLES, ICON_BUTTON_STYLES, PANEL_BOX_STYLES, SHARED_PATTERN_STYLES, TIP_STYLES, composingKey, paletteIconHtml } from "./builder-shared.js";
 import { adoptBuilderHostControlStyles, isBuilderHostControlRoot } from "./host-control-styles.js";
 import { escapeHtml } from "../../render/core/escape-html.js";
 import { plainHostContext } from "../../core/state/host-context.js";
@@ -6933,6 +6933,11 @@ export class DatumBuilderElement extends HTMLElementBase {
   }
 
   private onKeyDown(event: KeyboardEvent): void {
+    // An input method's own Enter and Escape: the rename box keeps the half-typed name, and a
+    // phone's sheet stays up over the box being typed in.
+    if (composingKey(event)) {
+      return;
+    }
     const target = event.target as HTMLElement;
     if (target?.dataset?.documentRename !== undefined) {
       if (event.key === "Enter") {

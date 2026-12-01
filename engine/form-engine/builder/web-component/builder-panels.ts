@@ -143,6 +143,7 @@ import {
   type RuleView,
   type UnsavedChangesPromptView,
   type InspectorTab,
+  composingKey,
   type JsonEditView,
   TOOLBAR_STYLES,
   CANVAS_PANEL_STYLES,
@@ -9886,6 +9887,10 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     // a one-word label edit is the kind of friction that makes an editor tiring to use.
     this.root.addEventListener("keydown", (event) => {
       const keyEvent = event as KeyboardEvent;
+      // An input method's own Enter and Escape: a half-typed word is neither applied nor thrown away.
+      if (composingKey(keyEvent)) {
+        return;
+      }
       // The ⋯ menu takes Escape first: it closes, focus back on its button, the draft untouched.
       if (this.inspectorMenuOpen && keyEvent.key === "Escape") {
         keyEvent.preventDefault();

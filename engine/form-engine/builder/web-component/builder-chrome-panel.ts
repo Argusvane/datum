@@ -36,6 +36,7 @@ import {
   chromeListAt,
   chromePartAt,
   chromePartIds,
+  composingKey,
   createChromePart,
   nextChromePartId,
   esc,
@@ -1063,6 +1064,10 @@ export class DatumBuilderChromePanelElement extends BuilderPanelElement {
     // Escape dismisses, and in a textarea, where Enter is a new line.
     this.root.addEventListener("keydown", (event) => {
       const keyEvent = event as KeyboardEvent;
+      // An input method's own Enter and Escape: a half-typed word is neither applied nor thrown away.
+      if (composingKey(keyEvent)) {
+        return;
+      }
       // The ⋯ menu takes its keys first: Escape closes it, focus back on its button, the draft untouched.
       if (this.handleMenuKey(keyEvent)) {
         return;
