@@ -6857,15 +6857,17 @@ export class BuilderController {
     this.assertFitsAt(componentId, 0, rules, "The rules");
     // Rules the component already has are no edit: no undo entry for the author to step through.
     const node = this.editor.componentTree().find(componentId);
-    if (node && canonicalJson(rules && Object.keys(rules).length > 0 ? rules : null) === canonicalJson(node.rules ?? null)) {
-      return;
+    const same = node !== undefined && canonicalJson(rules && Object.keys(rules).length > 0 ? rules : null) === canonicalJson(node.rules ?? null);
+    if (!same) {
+      this.editor.setRules(componentId, rules);
     }
-    this.editor.setRules(componentId, rules);
-    // An open draft is kept in step, as {@link setProperty} keeps it: its Save would otherwise
-    // write the rules it was opened over straight back.
+    // An open draft is kept in step, as {@link setProperty} keeps it, even by rules the tree
+    // already has: its Save would otherwise write the rules it was opened over straight back.
     const draft = this.drafts.get(componentId);
     if (draft) {
       draft.rules = rules && Object.keys(rules).length > 0 ? structuredClone(rules) : undefined;
+    } else if (same) {
+      return;
     }
     this.emitChange("edit");
   }
@@ -6892,7 +6894,13 @@ export class BuilderController {
       : {};
     setNestedValue(nextConfiguration, propertyPath, value);
     // A value the component already has is no edit: no undo entry for the author to step through.
+    // An open draft is still kept in step, as by any other write.
     if (canonicalJson(nextConfiguration) === canonicalJson(node.configuration ?? {})) {
+      if (this.keepDraftsInStep([{ componentId, propertyPath, value }])) {
+        this.idError = undefined;
+        this.refreshCssClassChecks();
+        this.emitChange("edit");
+      }
       return;
     }
     this.refuseRepeatedChromeId(componentId, node.configuration, nextConfiguration);
@@ -6915,13 +6923,7 @@ export class BuilderController {
     }
     const moved = moving ? this.executeMovingData(command) : (this.editor.execute(command), undefined);
     this.announceRenames(renamedTexts);
-    const draft = this.drafts.get(componentId);
-    if (draft) {
-      if (!isPlainObject(draft.configuration)) {
-        draft.configuration = {};
-      }
-      setNestedValue(draft.configuration as Record<string, unknown>, propertyPath, structuredClone(value));
-    }
+    this.keepDraftsInStep([{ componentId, propertyPath, value }]);
     this.idError = undefined;
     this.refreshCssClassChecks();
     // Heard inside the step a move of data opened, so a follow-up made as it is heard joins it.
@@ -7044,6 +7046,12 @@ export class BuilderController {
       [...nextRules].every(([componentId, rules]) => same(tree.find(componentId)?.rules ?? {}, rules)) &&
       edits.every((edit) => edit.target !== "children" || same(tree.find(edit.componentId)?.children, edit.value))
     ) {
+      // An open draft is still kept in step, as by any other write.
+      if (this.keepDraftsInStep(edits)) {
+        this.idError = undefined;
+        this.refreshCssClassChecks();
+        this.emitChange("edit");
+      }
       return;
     }
     for (const [componentId, configuration] of next) {
@@ -7103,20 +7111,7 @@ export class BuilderController {
     }
     const moved = options.unrecorded ? (this.editor.executeUnrecorded(command), undefined) : moving ? this.executeMovingData(command) : (this.editor.execute(command), undefined);
     this.announceRenames(renamedTexts);
-    for (const edit of edits) {
-      const draft = this.drafts.get(edit.componentId);
-      if (draft && edit.target === "rules") {
-        // An open draft keeps step with the tree, as its configuration does.
-        const rules = isPlainObject(draft.rules) ? { ...(draft.rules as Record<string, unknown>) } : {};
-        writeRule(rules, edit.propertyPath, edit.value);
-        draft.rules = Object.keys(rules).length > 0 ? (rules as ComponentRules) : undefined;
-      } else if (draft && edit.target !== "children") {
-        if (!isPlainObject(draft.configuration)) {
-          draft.configuration = {};
-        }
-        setNestedValue(draft.configuration as Record<string, unknown>, edit.propertyPath, edit.value);
-      }
-    }
+    this.keepDraftsInStep(edits);
     this.idError = undefined;
     this.refreshCssClassChecks();
     // Heard inside the step a move of data opened, so a follow-up made as it is heard joins it.
@@ -7125,6 +7120,34 @@ export class BuilderController {
     } else {
       this.emitChange("edit");
     }
+  }
+
+  /**
+   * Each edit of a direct write (a setting, or a rule with `target: "rules"`) written into its
+   * component's open draft too, so the draft's Save never writes back what it was opened over and
+   * the canvas preview does not fall behind the tree. Whether any edit had a draft open.
+   */
+  private keepDraftsInStep(edits: ReadonlyArray<{ componentId: string; propertyPath: string; value: unknown; target?: "rules" | "children" | undefined }>): boolean {
+    let kept = false;
+    for (const edit of edits) {
+      const draft = this.drafts.get(edit.componentId);
+      if (!draft || edit.target === "children") {
+        continue;
+      }
+      kept = true;
+      if (edit.target === "rules") {
+        const rules = isPlainObject(draft.rules) ? { ...(draft.rules as Record<string, unknown>) } : {};
+        writeRule(rules, edit.propertyPath, edit.value);
+        draft.rules = Object.keys(rules).length > 0 ? (rules as ComponentRules) : undefined;
+      } else {
+        if (!isPlainObject(draft.configuration)) {
+          draft.configuration = {};
+        }
+        // A copy: the caller editing its object later never changes what Save commits.
+        setNestedValue(draft.configuration as Record<string, unknown>, edit.propertyPath, structuredClone(edit.value));
+      }
+    }
+    return kept;
   }
 
   /**

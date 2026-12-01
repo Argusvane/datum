@@ -65,4 +65,26 @@ describe("a direct write that changes nothing", () => {
     expect(ctrl.getProperty("email", "label")).toBe("Email");
     expect(ctrl.canUndo()).toBe(false);
   });
+
+  it("still keeps an open draft in step, as a write that changes something does", () => {
+    const { ctrl, mutations } = watched();
+    ctrl.select("email");
+    ctrl.setDraftRules("email", { visibleWhen: "true" });
+    ctrl.setDraftProperty("email", "label", "Typed");
+    ctrl.setRules("email", undefined);
+    ctrl.setProperty("email", "label", "Email");
+    expect(ctrl.draftRules("email")).toBeUndefined();
+    expect(ctrl.draftProperty("email", "label")).toBe("Email");
+    ctrl.select("full_name");
+    ctrl.setDraftProperty("full_name", "label", "Typed");
+    ctrl.setDraftRules("full_name", { visibleWhen: "true" });
+    ctrl.setProperties([
+      { componentId: "full_name", propertyPath: "label", value: "Full name" },
+      { componentId: "full_name", propertyPath: "visibleWhen", value: undefined, target: "rules" }
+    ]);
+    expect(ctrl.draftProperty("full_name", "label")).toBe("Full name");
+    expect(ctrl.draftRules("full_name")).toBeUndefined();
+    expect(ctrl.canUndo()).toBe(false);
+    expect(mutations).toEqual([]);
+  });
 });
