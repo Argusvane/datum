@@ -77,6 +77,23 @@ export function journeyOwnNodeIds(configuration: unknown): Set<string> {
 }
 
 /**
+ * Every page id the block's journeys declare, usable or not: ids a form component must not
+ * take, since a page under a component's id is `page.id-is-component-id`.
+ */
+export function journeyPageIds(configuration: unknown): Set<string> {
+  const ids = new Set<string>();
+  const declared = isRecord(configuration) && Array.isArray(configuration.journeys) ? configuration.journeys : [];
+  for (const journey of declared) {
+    for (const page of isRecord(journey) && Array.isArray(journey.pages) ? journey.pages : []) {
+      if (isRecord(page) && typeof page.id === "string") {
+        ids.add(page.id);
+      }
+    }
+  }
+  return ids;
+}
+
+/**
  * Whether a condition reads the component `id`: a form-scoped `path` node leading with it,
  * anywhere in it, or a formula string (alone, or the object form's `formula`) that reads it.
  */

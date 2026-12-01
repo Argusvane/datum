@@ -252,8 +252,8 @@ function controllerRefusal(scope: BuilderCallScope, message: string, placed: rea
   if (/cannot be a component id/.test(message)) {
     return new ToolRefusal("invalid-id", message, "Use a letter, then letters, digits, _ or -, at most 128 characters; or omit id to have one generated.", { id: /"([^"]*)"/.exec(message)?.[1] ?? "" });
   }
-  if (/page-only field of a journey/.test(message)) {
-    return new ToolRefusal("duplicate-id", message, "A journey page-only field owns this id; pick another.", { id: /"([^"]*)"/.exec(message)?.[1] ?? "", claimed: true });
+  if (/(page-only field|page) of a journey/.test(message)) {
+    return new ToolRefusal("duplicate-id", message, /page of a journey/.test(message) ? "A journey page owns this id; pick another." : "A journey page-only field owns this id; pick another.", { id: /"([^"]*)"/.exec(message)?.[1] ?? "", claimed: true });
   }
   if (/is already used|already exists/.test(message)) {
     return new ToolRefusal("duplicate-id", message, "Pick another id or omit it.", { id: /"([^"]*)"/.exec(message)?.[1] ?? "" });
@@ -1289,8 +1289,9 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
       if (findNode(committed, newId) !== undefined) {
         throw new ToolRefusal("duplicate-id", `ID "${newId}" already exists.`, "Pick another id or omit it.", { id: newId });
       }
-      if (controller.claimedIds().includes(newId)) {
-        throw new ToolRefusal("duplicate-id", `ID "${newId}" is already used by a page-only field of a journey.`, "A journey page-only field owns this id; pick another.", { id: newId, claimed: true });
+      const claimed = controller.claimedIdError(newId);
+      if (claimed !== undefined) {
+        throw controllerRefusal(scope, claimed);
       }
       // What follows asynchronously: the shell rewrites the tests that name the old id.
       let testsFollow: RenameComponentResult["testsFollow"] = "none";

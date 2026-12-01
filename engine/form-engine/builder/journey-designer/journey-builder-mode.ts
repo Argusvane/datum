@@ -191,9 +191,10 @@ import {
   JOURNEY_ROUTES_SLOT,
   JourneyModeModel,
   journeyChange,
-  journeyHasOnePage
+  journeyHasOnePage,
+  writtenPageId
 } from "./journey-mode-model.js";
-import { journeyOwnNodeIds, journeyRenameEdits, journeyTreeOwnIds } from "./journey-references.js";
+import { journeyOwnNodeIds, journeyPageIds, journeyRenameEdits, journeyTreeOwnIds } from "./journey-references.js";
 
 // The id lives with the mode's loader, so naming the mode never carries the mode.
 import { JOURNEY_BUILDER_MODE } from "./journey-mode-loader.js";
@@ -949,9 +950,16 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
       this.formSteps.heard(event);
     });
     this.logicOff = registerLogicJourneyHost(options.form, this.logicHost());
-    // A presentation's own nodes keep their ids: the form neither makes one for a new
-    // component nor renames one onto it, which would leave the own entry unusable (rule A).
-    options.form.setOptions({ claimedIds: () => this.claimedOwnIds() }, { silent: true });
+    // A presentation's own nodes and its pages keep their ids: the form neither makes one for a
+    // new component nor renames one onto it, which would leave the own entry unusable (rule A)
+    // or the page under a component's id (`page.id-is-component-id`).
+    options.form.setOptions(
+      {
+        claimedIds: () => this.claimedJourneyIds(),
+        claimedIdHolder: (id) => (this.claimedPageIds().has(id) ? "a page of a journey" : undefined)
+      },
+      { silent: true }
+    );
     this.documentsSignature = this.signatureOfDocuments();
     this.settingsSignature = this.signatureOfSettings();
   }
@@ -1023,7 +1031,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
     this.formOff();
     this.formMutationOff();
     this.logicOff();
-    this.options.form.setOptions({ claimedIds: undefined }, { silent: true });
+    this.options.form.setOptions({ claimedIds: undefined, claimedIdHolder: undefined }, { silent: true });
     for (const entry of this.entries.values()) {
       entry.step?.dispose();
       entry.unsubscribe();
@@ -2225,6 +2233,37 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
           ids.add(id);
         }
       }
+    }
+    return ids;
+  }
+
+  /**
+   * The page ids the journeys hold, claimed for the form's controller alongside
+   * {@link claimedOwnIds}: every journey's as the catalog holds them, and every built
+   * designer's as its tree writes them. One the form already has is left out: that clash is
+   * already in the file and stays the advisory `page.id-is-component-id` (ADR 0115), so it never
+   * holds back an edit of the component that has it.
+   */
+  private claimedPageIds(): Set<string> {
+    const ids = journeyPageIds(this.model.configuration);
+    for (const entry of this.entries.values()) {
+      if (entry.built) {
+        for (const page of entry.controller.snapshot().children?.[JOURNEY_PAGES_SLOT] ?? []) {
+          ids.add(writtenPageId(page));
+        }
+      }
+    }
+    for (const id of this.formIds()) {
+      ids.delete(id);
+    }
+    return ids;
+  }
+
+  /** Every id the form's controller must leave to the journeys: own nodes' and pages'. */
+  private claimedJourneyIds(): Set<string> {
+    const ids = this.claimedOwnIds();
+    for (const id of this.claimedPageIds()) {
+      ids.add(id);
     }
     return ids;
   }
