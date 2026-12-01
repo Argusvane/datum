@@ -851,6 +851,39 @@ interface ComponentDraft {
 }
 
 /**
+ * Open drafts' rules as a step rewrote them (a rename's rules followed into them, a removal's
+ * references cleared from them), as a part of that step: Undo puts each draft's rules back as
+ * they were and Redo rewrites them again, so a draft never keeps reading an id the form no
+ * longer has. A draft whose rules the author has changed since, or one gone (saved,
+ * discarded), is left as it is.
+ */
+class DraftRulesCommand implements BuilderCommand {
+  public readonly id = "DRAFT_RULES";
+
+  constructor(
+    private readonly drafts: ReadonlyMap<string, ComponentDraft>,
+    private readonly changes: ReadonlyArray<{ id: string; before: ComponentRules | undefined; after: ComponentRules | undefined }>
+  ) {}
+
+  public execute(): void {
+    this.set("before", "after");
+  }
+
+  public undo(): void {
+    this.set("after", "before");
+  }
+
+  private set(from: "before" | "after", to: "before" | "after"): void {
+    for (const change of this.changes) {
+      const draft = this.drafts.get(change.id);
+      if (draft && canonicalJson(draft.rules ?? null) === canonicalJson(change[from] ?? null)) {
+        draft.rules = structuredClone(change[to]);
+      }
+    }
+  }
+}
+
+/**
  * Trims a {@link FormIdentity}'s fields. A field left blank is not a new value: it takes the
  * `fallback`'s (the committed identity, on Save), because a form with no id or version is
  * not something a host can store or submit against. `keepWhitespace` is the draft path's —
@@ -6225,17 +6258,11 @@ export class BuilderController {
     // puts the rules and blocks that name it back. Its translations go in the same entry, from
     // every language (delete prunes), and come back with it.
     const prune = removed ? this.pruneOwnersCommand(collectIds(removed)) : undefined;
-    const steps = [...references, ...(prune ? [prune] : []), removal];
+    // A rule an open draft holds would write the reference back at its Save, whether or not
+    // the committed tree had one to clear. Cleared in the same entry, an Undo gives it back.
+    const drafted = options.removeReferences && removed && taken ? this.draftRulesCommand((id, rules) => rulesWithout(rules, taken.ids, rowKeysOf(taken, id))) : undefined;
+    const steps = [...(drafted ? [drafted] : []), ...references, ...(prune ? [prune] : []), removal];
     this.editor.execute(steps.length > 1 ? new CompositeCommand("REMOVE_COMPONENT", steps) : removal);
-    if (options.removeReferences && removed && taken) {
-      // A rule an open draft holds would write the reference back at its Save, whether or not
-      // the committed tree had one to clear.
-      for (const [id, draft] of this.drafts) {
-        if (isPlainObject(draft.rules)) {
-          draft.rules = rulesWithout(draft.rules as ComponentRules, taken.ids, rowKeysOf(taken, id));
-        }
-      }
-    }
     // A draft for a component that no longer exists would be committed onto nothing, so it
     // goes with the subtree it belonged to.
     this.drafts.delete(componentId);
@@ -7142,10 +7169,15 @@ export class BuilderController {
             rewritten.push(id);
           }
         }
-        const draft = this.drafts.get(id);
-        if (draft && isPlainObject(draft.rules)) {
-          draft.rules = Object.fromEntries(Object.entries(draft.rules).map(([key, rule]) => [key, renameRowKeysInRuleSource(rule, keys)])) as ComponentRules;
-        }
+      }
+      // The drafts' rules follow as a part of the step too, so its Undo takes them back.
+      const drafted = this.draftRulesCommand((id, rules) => {
+        const collection = rows.get(id);
+        const keys = collection === undefined ? undefined : keysByCollection.get(collection);
+        return keys ? (Object.fromEntries(Object.entries(rules).map(([key, rule]) => [key, renameRowKeysInRuleSource(rule, keys)])) as ComponentRules) : rules;
+      });
+      if (drafted) {
+        this.editor.execute(drafted);
       }
     }
     const [one] = commands;
@@ -7275,17 +7307,34 @@ export class BuilderController {
     if (first) {
       this.editor.execute(commands.length === 1 ? first : new CompositeCommand("RENAME_RULES", commands));
     }
-    for (const [draftId, draft] of this.drafts) {
+    // The drafts' rules follow as a part of the rename's entry, so its Undo takes them back.
+    const drafted = this.draftRulesCommand((draftId, draftRules) => {
+      const followed = renameRules(draftRules, from, to);
+      report(draftId, followed.unparsed);
+      return followed.rules;
+    });
+    if (drafted) {
+      this.editor.execute(drafted);
+    }
+    return { rules, unparsed };
+  }
+
+  /**
+   * Each open draft's rules as `rewrite` leaves them, as one command for the step being made
+   * ({@link DraftRulesCommand}); `undefined` when it leaves every draft's rules as they are.
+   */
+  private draftRulesCommand(rewrite: (componentId: string, rules: ComponentRules) => ComponentRules | undefined): DraftRulesCommand | undefined {
+    const changes: { id: string; before: ComponentRules | undefined; after: ComponentRules | undefined }[] = [];
+    for (const [id, draft] of this.drafts) {
       if (!isPlainObject(draft.rules)) {
         continue;
       }
-      const followed = renameRules(draft.rules, from, to);
-      report(draftId, followed.unparsed);
-      if (followed.rules !== draft.rules) {
-        draft.rules = followed.rules;
+      const after = rewrite(id, draft.rules);
+      if (canonicalJson(after ?? null) !== canonicalJson(draft.rules)) {
+        changes.push({ id, before: structuredClone(draft.rules), after: structuredClone(after) });
       }
     }
-    return { rules, unparsed };
+    return changes.length > 0 ? new DraftRulesCommand(this.drafts, changes) : undefined;
   }
 
   /**
