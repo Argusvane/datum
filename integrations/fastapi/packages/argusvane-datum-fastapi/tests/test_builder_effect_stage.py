@@ -127,7 +127,8 @@ async def test_after_the_cancelled_call_ended_the_next_save_names_the_hash_it_st
         runner = run.datum.runner
         assert runner is not None
         request = run.put(http)
-        await until(lambda: runner.in_flight == 1)
+        # The body's parse is a runner call of its own: wait for the effect, the call that stores.
+        await until(lambda: "effect start" in run.order and runner.in_flight == 1)
         request.cancel()
         with pytest.raises(asyncio.CancelledError):
             await request
@@ -146,7 +147,8 @@ async def test_the_slot_stays_taken_while_the_cancelled_call_drains_and_is_free_
         runner = run.datum.runner
         assert runner is not None
         request = run.put(http)
-        await until(lambda: runner.slots_in_use == 1)
+        # The body's parse takes a slot of its own: wait for the effect, the call that stores.
+        await until(lambda: "effect start" in run.order and runner.slots_in_use == 1)
         request.cancel()
         with pytest.raises(asyncio.CancelledError):
             await request
