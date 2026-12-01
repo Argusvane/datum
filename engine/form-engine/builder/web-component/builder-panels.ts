@@ -4704,10 +4704,10 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       const handle = path.find((el) => el?.dataset?.dbHandle !== undefined);
       const componentId = handle?.dataset.dbHandle;
       const node = path.find((el) => el?.classList?.contains?.("db-node"));
-      if (!dragEvent.dataTransfer || !componentId) {
+      if (!dragEvent.dataTransfer || !componentId || !this.ctrl) {
         return;
       }
-      writeDragPayload(dragEvent.dataTransfer, { kind: "existing-component", componentId });
+      writeDragPayload(dragEvent.dataTransfer, this.ctrl.dragPayloadForComponent(componentId));
       dragEvent.dataTransfer.effectAllowed = "move";
       // Drag the whole field, not the grip that started it.
       if (node && typeof dragEvent.dataTransfer.setDragImage === "function") {

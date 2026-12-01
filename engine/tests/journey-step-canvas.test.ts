@@ -435,7 +435,7 @@ describe("drops on the step go to the journey controller, one undo each", () => 
     const { form, renderer } = await mountStep(s, "contact");
     const [emailAt] = placementIds(s, "contact", "email");
     const order = contentOf(s, "contact").map((entry) => entry.id);
-    drop(node(form, "confirmEmail")!, { kind: "existing-component", componentId: emailAt });
+    drop(node(form, "confirmEmail")!, s.journey.dragPayloadForComponent(emailAt!));
     await settled(renderer);
     // jsdom lays nothing out: the pointer is past every field, so the field goes last.
     expect(contentOf(s, "contact").map((entry) => entry.id)).toEqual([...order.slice(1), emailAt]);

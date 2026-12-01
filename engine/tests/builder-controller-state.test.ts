@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BuilderController } from "../form-engine/builder/controller/builder-controller.js";
-import { BUILDER_DRAG_MIME_TYPE } from "../form-engine/builder/drag-drop/html5-drag-drop.js";
+import { BUILDER_DRAG_MIME_TYPE, writeDragPayload } from "../form-engine/builder/drag-drop/html5-drag-drop.js";
 import { standardFieldCapabilities } from "../form-engine/registry/capabilities/field-capabilities.js";
 import type { ComponentDefinition } from "../form-engine/core/schema/contracts.js";
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
@@ -55,16 +55,64 @@ describe("a drop payload", () => {
   it("cannot move a fixed node, the root or an id the tree lacks", () => {
     const c = make(field("a"), field("b"), { id: "w1", type: "widget", configuration: {} });
     expect(c.move("w1", { parentId: "root", slotId: "content", index: 0 })).toBe(false);
-    c.applyDrop(drag({ kind: "existing-component", componentId: "w1" }), "root", "content", 0);
-    c.applyDrop(drag({ kind: "existing-component", componentId: "root" }), "root", "content", 0);
-    c.applyDrop(drag({ kind: "existing-component", componentId: "ghost" }), "root", "content", 0);
+    c.applyDrop(drag(c.dragPayloadForComponent("w1")), "root", "content", 0);
+    c.applyDrop(drag(c.dragPayloadForComponent("root")), "root", "content", 0);
+    c.applyDrop(drag(c.dragPayloadForComponent("ghost")), "root", "content", 0);
     expect(ids(c.snapshot())).toEqual(["root", "a", "b", "w1"]);
     expect(c.canUndo()).toBe(false);
   });
   it("still moves an ordinary component", () => {
     const c = make(field("a"), field("b"));
-    c.applyDrop(drag({ kind: "existing-component", componentId: "b" }), "root", "content", 0);
+    c.applyDrop(drag(c.dragPayloadForComponent("b")), "root", "content", 0);
     expect(ids(c.snapshot())).toEqual(["root", "b", "a"]);
+  });
+});
+
+describe("a drop that began in another builder", () => {
+  const twoBuilders = () => ({
+    a: make(field("email"), field("name")),
+    b: make(field("name"), field("phone"), field("email"))
+  });
+  const transfer = () => {
+    const store = new Map<string, string>();
+    return { setData: (type: string, value: string) => void store.set(type, value), getData: (type: string) => store.get(type) ?? "" };
+  };
+
+  it("moves nothing, though this form holds a component of the same id", () => {
+    const { a, b } = twoBuilders();
+    const dt = transfer();
+    writeDragPayload(dt, a.dragPayloadForComponent("email"));
+    b.applyDrop(dt, "root", "content", 0);
+    expect(ids(b.snapshot())).toEqual(["root", "name", "phone", "email"]);
+    expect(b.canUndo()).toBe(false);
+    expect(ids(a.snapshot())).toEqual(["root", "email", "name"]);
+  });
+
+  it("moves nothing for a payload that names no builder", () => {
+    const { b } = twoBuilders();
+    const dt = transfer();
+    writeDragPayload(dt, { kind: "existing-component", componentId: "email" });
+    b.applyDrop(dt, "root", "content", 0);
+    expect(ids(b.snapshot())).toEqual(["root", "name", "phone", "email"]);
+    expect(b.canUndo()).toBe(false);
+  });
+
+  it("still moves a component within the builder it was dragged from, after a round trip through the drag's text", () => {
+    const { a } = twoBuilders();
+    const dt = transfer();
+    writeDragPayload(dt, a.dragPayloadForComponent("name"));
+    a.applyDrop(dt, "root", "content", 0);
+    expect(ids(a.snapshot())).toEqual(["root", "name", "email"]);
+  });
+
+  it("still adds a palette item dragged from another builder", () => {
+    const { a, b } = twoBuilders();
+    const dt = transfer();
+    writeDragPayload(dt, a.dragPayloadForType("text"));
+    b.applyDrop(dt, "root", "content", 3);
+    const content = b.snapshot().children!.content!.map((node) => node.id);
+    expect(content).toHaveLength(4);
+    expect(content.slice(0, 3)).toEqual(["name", "phone", "email"]);
   });
 });
 

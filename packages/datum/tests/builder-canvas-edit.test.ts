@@ -163,8 +163,8 @@ describe("a data grid's row template takes drops along x", () => {
   }
 
   /** A drag carrying a component already on the canvas, as the browser hands one to the canvas. */
-  function dragEvent(type: string, componentId: string, clientX = 0): Event {
-    const payload = serializeDragPayload({ kind: "existing-component", componentId });
+  function dragEvent(element: DatumFormBuilderElement, type: string, componentId: string, clientX = 0): Event {
+    const payload = serializeDragPayload(element.builder!.controller.dragPayloadForComponent(componentId));
     const event = new Event(type, { bubbles: true, composed: true, cancelable: true });
     const dataTransfer = {
       types: [BUILDER_DRAG_MIME_TYPE],
@@ -201,13 +201,13 @@ describe("a data grid's row template takes drops along x", () => {
     });
 
     // x = 160 is past the middle of the second column (150) and before the third's (250): between them.
-    zoneEl.dispatchEvent(dragEvent("dragover", "fullName", 160));
+    zoneEl.dispatchEvent(dragEvent(element, "dragover", "fullName", 160));
     const marker = zoneEl.querySelector(".db-marker");
     expect(marker).not.toBeNull();
     expect(marker!.nextElementSibling?.getAttribute("data-component-id")).toBe("depCity");
 
     // The drop lands where the marker stood: the third place of four.
-    zoneEl.dispatchEvent(dragEvent("drop", "fullName", 160));
+    zoneEl.dispatchEvent(dragEvent(element, "drop", "fullName", 160));
     const grid = element.builder!.controller.treeView().slots[0]?.children.find((child) => child.id === "dependants");
     expect(grid?.slots[0]?.children.map((child) => child.id)).toEqual(["depName", "depAge", "fullName", "depCity"]);
   });

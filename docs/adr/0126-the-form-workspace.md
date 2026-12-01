@@ -59,7 +59,7 @@ The bar is one Tab stop, the arrow keys moving between its tools (ADR 0179, sect
 
 ### 6. The controller's structural operations
 
-In `builder-controller.ts`: `parentOf`, `move`, `moveBy`, `moveTo`, `duplicate` and `addAfter`, each one undo entry, with guarded `requestMove`, `requestMoveBy`, `requestMoveTo`, `requestDuplicate` and `requestAddAfter`. A duplicate takes numbered ids, drops data keys that would clash in the same data scope, and re-points its own rules at the copy. `applyDrop` converts a same-slot index the way `move` does. Decision 10 covers `moveTo`.
+In `builder-controller.ts`: `parentOf`, `move`, `moveBy`, `moveTo`, `duplicate` and `addAfter`, each one undo entry, with guarded `requestMove`, `requestMoveBy`, `requestMoveTo`, `requestDuplicate` and `requestAddAfter`. A duplicate takes numbered ids, drops data keys that would clash in the same data scope, and re-points its own rules at the copy. `applyDrop` converts a same-slot index the way `move` does. A drag of a component on the canvas carries the id `dragPayloadForComponent` gives it, with its builder as the source; `applyDrop` moves nothing for a payload from another builder or with no source, since two forms on a page can hold the same id. A palette drag carries only a type, so it still adds across builders. Decision 10 covers `moveTo`.
 
 Where a drag over the canvas lands is ADR 0028's (decision 9).
 
