@@ -26,7 +26,7 @@ import { paperOnlyApplies, readComponentPrintSettings } from "../../render/core/
 import type { DataSourceResult, DataSourceSet } from "../../core/schema/contracts.js";
 import type { FormChromeConfiguration } from "../../core/schema/form-chrome.js";
 import { assertValidComponentId, componentIdProblem, isValidComponentId } from "../../core/tree/component-id.js";
-import { ComponentTree } from "../../core/tree/component-tree.js";
+import { ComponentTree, assertListSegment } from "../../core/tree/component-tree.js";
 import { kernelComponentTooDeep, kernelMaxComponentDepth } from "../../core/expressions/compile.js";
 import { kernelStructureLimitsInverted, kernelStructureMessage, kernelStructureNameMax, kernelStructureVersionMax } from "../../core/expressions/definition-structure.js";
 import { NESTING_MAX, nestsPast } from "../../core/tree/nesting.js";
@@ -1304,6 +1304,9 @@ function setNestedValue(target: Record<string, unknown>, path: string, value: un
   }
   let cursor: Record<string, unknown> | unknown[] = target;
   for (const part of parts) {
+    if (Array.isArray(cursor)) {
+      assertListSegment(cursor, part, path);
+    }
     const index = listIndexOf(cursor, part);
     const current = index !== undefined ? (cursor as unknown[])[index] : (cursor as Record<string, unknown>)[part];
     if (!isPlainObject(current) && !Array.isArray(current)) {
@@ -1316,6 +1319,9 @@ function setNestedValue(target: Record<string, unknown>, path: string, value: un
     cursor = (index !== undefined ? (cursor as unknown[])[index] : (cursor as Record<string, unknown>)[part]) as
       | Record<string, unknown>
       | unknown[];
+  }
+  if (Array.isArray(cursor)) {
+    assertListSegment(cursor, last, path);
   }
   const index = listIndexOf(cursor, last);
   if (index !== undefined) {

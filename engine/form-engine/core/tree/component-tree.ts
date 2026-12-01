@@ -167,6 +167,25 @@ function isTraversable(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
+/** How far past a list's end a write may land: the entries between are left as holes (nulls once copied). */
+const LIST_GAP_MAX = 1000;
+
+/**
+ * Throws unless `segment` of the dotted `path` can step into `list`: a list index written as
+ * one (`0`, `12`; not `01`, `length`), no more than {@link LIST_GAP_MAX} past the list's end. Any
+ * other segment would write a property of the array itself (`length` cuts the list short, and
+ * an undo of the one value written would not put the entries back), and an index far past the
+ * end makes a list of millions of holes that every later copy and comparison walks.
+ */
+export function assertListSegment(list: readonly unknown[], segment: string, path: string): void {
+  if (!/^(0|[1-9]\d*)$/.test(segment)) {
+    throw new Error(`Invalid property path "${path}": "${segment}" is not an index of the list it steps into.`);
+  }
+  if (Number(segment) > list.length + LIST_GAP_MAX) {
+    throw new Error(`Invalid property path "${path}": index ${segment} is too far past the end of a list of ${list.length}.`);
+  }
+}
+
 function setNestedValue(target: Record<string, unknown>, path: string, value: unknown): void {
   assertSafePropertyPath(path);
   const parts = path.split(".").filter(Boolean);
@@ -180,6 +199,9 @@ function setNestedValue(target: Record<string, unknown>, path: string, value: un
     if (key === undefined) {
       return;
     }
+    if (Array.isArray(cursor)) {
+      assertListSegment(cursor, key, path);
+    }
     const current = cursor[key];
     if (!isTraversable(current)) {
       // A numeric next segment wants an array here, not an object.
@@ -191,6 +213,9 @@ function setNestedValue(target: Record<string, unknown>, path: string, value: un
   const lastKey = parts[parts.length - 1];
   if (lastKey === undefined) {
     return;
+  }
+  if (Array.isArray(cursor)) {
+    assertListSegment(cursor, lastKey, path);
   }
   cursor[lastKey] = value;
 }
