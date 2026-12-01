@@ -1223,13 +1223,13 @@ describe("kernelRegexRisky", () => {
     expect(kernelRegexRisky("^(?:(?=a)b|c)+$")).toBe(false);
   });
 
-  it("gives up on a source too big to read in 3,000 steps, and on groups nested past 32", () => {
+  it("gives up on a source too big to read in 3,000 steps, and on groups nested past 16", () => {
     const wide = "^(?:" + Array.from({ length: 800 }, (_, n) => "w" + n + "x").join("|") + ")+$";
     expect(kernelRegexRisky(wide)).toBe(true);
     const few = "^(?:" + Array.from({ length: 40 }, (_, n) => "w" + n + "x").join("|") + ")+$";
     expect(kernelRegexRisky(few)).toBe(false);
-    expect(kernelRegexRisky("(".repeat(32) + "a" + ")".repeat(32))).toBe(false);
-    expect(kernelRegexRisky("(".repeat(33) + "a" + ")".repeat(33))).toBe(true);
+    expect(kernelRegexRisky("(".repeat(16) + "a" + ")".repeat(16))).toBe(false);
+    expect(kernelRegexRisky("(".repeat(17) + "a" + ")".repeat(17))).toBe(true);
   });
 
   it.each([

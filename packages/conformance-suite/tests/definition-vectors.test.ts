@@ -127,8 +127,8 @@ describe("the DEF predicates", () => {
 });
 
 describe("the catalogue rules for the DEF class", () => {
-  it("carries DEF-01..16 with the prefix DEF and the class definition", () => {
-    expect(DEF_IDS).toEqual(Array.from({ length: 16 }, (_, at) => `DEF-${String(at + 1).padStart(2, "0")}`));
+  it("carries DEF-01..17 with the prefix DEF and the class definition", () => {
+    expect(DEF_IDS).toEqual(Array.from({ length: 17 }, (_, at) => `DEF-${String(at + 1).padStart(2, "0")}`));
   });
 
   it("builds every definition text as JSON (or deliberately not, for the shapes that are not a definition)", () => {

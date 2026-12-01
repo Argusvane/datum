@@ -26,7 +26,7 @@
  * kernel a pattern of a catastrophic shape (`kernelRegexRisky`) is refused here too, whatever
  * built it, when the run's `regexCache` says `refuseRisky`.
  */
-import { kernelRegexRisky } from "../../core/expressions/compile.js";
+import { kernelRegexRisky, kernelRegexTooDeep } from "../../core/expressions/compile.js";
 
 /** Whether `name` is a function this group evaluates. */
 export function kernelTextHandles(name: string): boolean {
@@ -174,8 +174,14 @@ function kernelTextRisky(other: string, regexCache: Record<string, unknown>): bo
   return risky;
 }
 
-/** The anchored pattern for `other`, or `null` when `other` is no pattern. */
+/**
+ * The anchored pattern for `other`, or `null` when `other` is no pattern. A pattern whose groups
+ * nest past the cap ({@link kernelRegexTooDeep}) is never compiled, whatever built it.
+ */
 function kernelTextCompile(other: string): RegExp | null {
+  if (kernelRegexTooDeep(other)) {
+    return null;
+  }
   try {
     new RegExp(other, "u");
     return new RegExp("^(?:" + other + ")$", "u");

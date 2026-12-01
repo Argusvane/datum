@@ -100,11 +100,13 @@ describe("a deep tree written as JSON", () => {
 
 describe("a deep tree the parser built", () => {
   it("a formula of many precedence steps per parenthesis compiles, and kernelRuleExpression reads its tree", () => {
-    const text = steppedFormula(60);
+    const text = steppedFormula(10);
     const parsed = kernelParseFormula(text, signatures);
     expect(parsed.ok).toBe(true);
     const tree = parsed.ok ? parsed.expression : undefined;
-    expect(jsonDepth(tree)).toBeGreaterThan(200);
+    // Ten parentheses of precedence steps, the formula cap, build a tree some fifty JSON levels deep: the parser's
+    // tree is bounded by the formula's nesting, and nothing measures its JSON depth.
+    expect(jsonDepth(tree)).toBeGreaterThan(50);
     expect(kernelRuleExpression(tree, kernelParseFormula, signatures)).toBe(tree);
     expect(kernelRuleExpression({ expression: tree, run: "server" }, kernelParseFormula, signatures)).toBe(tree);
     const compiled = kernelCompileDefinition(form(text), undefined, undefined, kernelParseFormula, signatures);
@@ -121,7 +123,7 @@ describe("a deep tree the parser built", () => {
       id: "form",
       type: "form",
       configuration: {},
-      children: { content: [{ id: "a", type: "text", configuration: {} }, { id: "b", type: "text", configuration: {}, rules: { requiredWhen: steppedFormula(60) } }] }
+      children: { content: [{ id: "a", type: "text", configuration: {} }, { id: "b", type: "text", configuration: {}, rules: { requiredWhen: steppedFormula(10) } }] }
     } as unknown as ComponentNode;
     expect(run(root).errors.map((error) => error.code + "@" + (error.path ?? ""))).toEqual(["required@b"]);
     const modes = new SubmissionModeRegistry();

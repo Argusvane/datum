@@ -156,6 +156,10 @@ export const BUILDER_SPECS: Record<string, BuilderSpec> = {
     ]
   },
   "DEF-16": defRows("DEF-16", [{ of: "(base)", expect: refused }]),
+  "DEF-17": defRows("DEF-17", [
+    { of: "(base)", expect: refused },
+    { of: "formula-10-levels-is-read", expect: saved }
+  ]),
 
   // ---- BLD vectors ---------------------------------------------------------------------------
   "BLD-05": {

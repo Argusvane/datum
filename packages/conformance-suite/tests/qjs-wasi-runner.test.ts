@@ -14,6 +14,8 @@ import { runSuite } from "../src/run.js";
 import { framed, hasStrayOutput, loadQjsWasiModule, marker, QjsWasiLoadError, REMOVED_GLOBALS, runScript, type QjsWasiModule } from "../src/runners/program/qjs-wasi.js";
 import { linearMemoryBytes } from "../src/runners/program/qjs-wasi-host.js";
 import { ProgramSession, StartupError } from "../src/runners/program/session.js";
+import { guardStack, STACK_SIZE } from "../src/runners/program/stack-guard.js";
+import { nestedFormula, nestedPattern } from "../src/fixtures/definitions.js";
 import { REPO_ROOT } from "./helpers/paths.js";
 import { builtProgram, builtProgramText } from "./helpers/programs.js";
 
@@ -135,6 +137,52 @@ withWasm("the program on qjs-wasi.wasm", () => {
     expect(report.results.find((result) => result.id === "RES-04")?.notes).toMatch(/heap recycler belongs to the quickjs-emscripten host/);
   }, 180_000);
 
+  it("holds every run to the stack the servers guard: the module's 64 KiB, and a run that reaches the floor is never an answer", async () => {
+    const guarded = guardStack(engine().bytes);
+    expect(guarded.top - guarded.floor).toBe(STACK_SIZE);
+    expect(guarded.checks).toBeGreaterThan(1000);
+    const form = { id: "form", type: "form", configuration: {}, children: { content: [{ id: "a", type: "number", configuration: {} }] } };
+    const plain = await open();
+    try {
+      const run = await plain.run(JSON.stringify({ formId: "f", form, values: { a: 1 } }));
+      expect(run.observation.kind).toBe("verdict");
+      expect(plain.lastStackBytes).toBeGreaterThan(4096);
+      expect(plain.lastStackBytes).toBeLessThan(STACK_SIZE);
+    } finally {
+      plain.dispose();
+    }
+    const recursing = await open({ plugins: [{ id: "deep", version: "1.0.0", source: "({ validators: [function () { var f = function (n) { return n === 0 ? 0 : 1 + f(n - 1); }; f(400); return []; }] })" }] });
+    try {
+      const run = await recursing.run(JSON.stringify({ formId: "f", form, values: { a: 1 } }));
+      expect(run.observation).toMatchObject({ kind: "refusal", code: "runtime_error" });
+      expect((run.observation as { detail: string }).detail).toMatch(/C stack reached its floor/);
+    } finally {
+      recursing.dispose();
+    }
+  }, 120_000);
+
+  it("gives a verdict on the deepest definition the check accepts, inside 48 KB of the stack, and refuses one level past each cap at the check", async () => {
+    const report = await runSuite({ program: builtProgram(), engine: engine(), only: ["DEF-17"] });
+    expect(report.results.map((result) => [result.id, result.status])).toEqual([["DEF-17", "PASS"]]);
+    // Every cap at once, where they could add up: 32 levels of components of every kind, the deepest formula in two rules
+    // at the leaf and on a journey page's own node, a pattern nested to its cap, and the answer a document 62 deep.
+    const session = await open();
+    try {
+      const deepest = deepestDefinition();
+      const checked = await session.inspect(JSON.stringify({ abi: "1.0.0", op: "check", definition: deepest.definition }));
+      expect((checked.observation as { json: { verdict?: string } }).json.verdict).toBe("ok");
+      expect(session.lastStackBytes).toBeLessThan(48 * 1024);
+      const run = await session.run(JSON.stringify({ formId: deepest.definition.id, form: deepest.definition.root, values: deepest.values, journey: deepest.journey }));
+      expect(run.observation.kind).toBe("verdict");
+      expect(session.lastStackBytes).toBeLessThan(48 * 1024);
+      const one = await session.inspect(JSON.stringify({ abi: "1.0.0", op: "check", definition: deepestDefinition(1).definition }));
+      const codes = (one.observation as { json: { structure?: Array<{ code: string }> } }).json.structure?.map((problem) => problem.code) ?? [];
+      expect([...codes].sort()).toEqual(["component.pattern.tooDeep", "formula.tooDeep", "formula.tooDeep", "formula.tooDeep", "formula.tooDeep"]);
+    } finally {
+      session.dispose();
+    }
+  }, 180_000);
+
   it("takes the module from the command line only with its sha256, and refuses one that is not it", async () => {
     const io = () => {
       const err: string[] = [];
@@ -153,3 +201,52 @@ withWasm("the program on qjs-wasi.wasm", () => {
     expect(await runCli(["--program", program, "--qjs-wasm", WASM, "--qjs-sha256", PIN.sha256, "--only", "CTL-01", "--quiet"], right.io)).toBe(0);
   }, 120_000);
 });
+
+/**
+ * The deepest definition the check accepts, every cap reached at once (`past` levels beyond each cap when given): a
+ * chain of components of every container kind down to level 32, whose leaf has the deepest formula in two rules and a
+ * pattern nested to its cap; a journey whose page holds an own node as deep, with the deepest formula, and a route
+ * with it too; and answers whose leaf holds a document 62 levels deep, the deepest the server hosts take.
+ */
+function deepestDefinition(past = 0): {
+  definition: { id: string; version: string; schemaVersion: string; root: Record<string, unknown>; journey: Record<string, unknown> };
+  journey: Record<string, unknown>;
+  values: Record<string, unknown>;
+} {
+  const kinds = ["fieldset", "panel", "tabs", "container", "grid", "button-group", "steps"];
+  let node: Record<string, unknown> = {
+    id: "leaf",
+    type: "text",
+    configuration: { label: "Leaf", pattern: nestedPattern(16 + past) },
+    rules: { visibleWhen: nestedFormula(10 + past), requiredWhen: nestedFormula(10 + past) }
+  };
+  const path = ["leaf"];
+  // The leaf is level 32; each wrapper takes one level (a steps container two, with its step), the root level 1.
+  let level = 32;
+  for (let at = 0; level > 2; at += 1) {
+    const type = kinds[at % kinds.length] as string;
+    const id = `c${at}`;
+    if (type === "steps" && level > 3) {
+      node = { id, type: "steps", configuration: {}, children: { content: [{ id: `${id}s`, type: "step", configuration: { label: "S" }, children: { content: [node] } }] } };
+      level -= 2;
+    } else if (type === "container") {
+      node = { id, type: "container", configuration: {}, children: { default: [node] } };
+      path.unshift(id);
+      level -= 1;
+    } else {
+      node = { id, type: type === "steps" ? "fieldset" : type, configuration: { label: id }, children: { content: [node] } };
+      level -= 1;
+    }
+  }
+  const root = { id: "form", type: "form", configuration: { label: "Deepest" }, children: { content: [{ id: "name", type: "text", configuration: {} }, node] } };
+  let own: Record<string, unknown> = { id: "ownLeaf", type: "text", configuration: {}, rules: { visibleWhen: nestedFormula(10 + past) } };
+  for (let depth = 31; depth >= 2; depth -= 1) {
+    own = { id: `own${depth}`, type: "fieldset", configuration: { label: "O" }, children: { content: [own] } };
+  }
+  const journey = { id: "main", pages: [{ id: "p1", components: ["name", own], routes: [{ when: nestedFormula(10 + past), to: "p2" }, { to: "p2" }] }, { id: "p2", components: [String(node["id"])] }] };
+  let document: unknown = "a";
+  for (let depth = 0; depth < 62; depth += 1) {
+    document = { d: document };
+  }
+  return { definition: { id: "deepest", version: "1", schemaVersion: "1", root, journey: { journeys: [journey] } }, journey, values: { name: "x", [path.join(".")]: document } };
+}

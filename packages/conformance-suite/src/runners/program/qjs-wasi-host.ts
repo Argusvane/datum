@@ -1,12 +1,13 @@
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { FREEZE_INTRINSICS_SNIPPET, QuickJsExecutionError, VALIDATION_PROFILE, assertRequestWithinLimits } from "@argusvane/datum-quickjs-wasm-host";
 
 import { APP_PROGRAM, APP_RUN_SCRIPT, framed, guestArgv, hasStrayOutput, marker, newNonce, runScript, type QjsWasiEntry, type QjsWasiModule, type RuleModuleSource } from "./qjs-wasi.js";
+import { guardStack, STACK_LOW_EXPORT } from "./stack-guard.js";
 
 /** What a run may write before it is ended as capped: the server hosts' caps (32 MiB of stdout, 64 KiB of stderr). */
 export const STDOUT_CAP = 32 * 1024 * 1024;
@@ -37,20 +38,51 @@ export function linearMemoryBytes(heapBytes: number = VALIDATION_PROFILE.memoryL
 
 /**
  * The guest process: node:wasi running the module, as `site/docs/snippets/server/shared/qjs.mjs` runs it. It hashes the
- * file again before it compiles it, so a file changed after the host checked it is never run. The memory cap is the
- * process's `--wasm-max-mem-pages`, which bounds the module's linear memory as a wasmtime store limit does.
+ * file again before it compiles anything, so a file changed after the host checked it is never run, and it runs the
+ * copy the host rewrote with the servers' stack guard (`stack-guard.ts`), held to that copy's own hash. After `_start`,
+ * however it ended, it writes the lowest stack pointer of the run to the stack file; a run the guard stopped leaves 0
+ * there and says so on stderr. The memory cap is the process's `--wasm-max-mem-pages`, which bounds the module's
+ * linear memory as a wasmtime store limit does.
  */
 const GUEST = [
   'import { createHash } from "node:crypto";',
-  'import { readFileSync } from "node:fs";',
+  'import { readFileSync, writeFileSync } from "node:fs";',
   'import { WASI } from "node:wasi";',
-  "const [wasmPath, sha256, appDir, ...args] = process.argv.slice(1);",
-  "const wasm = readFileSync(wasmPath);",
-  'if (createHash("sha256").update(wasm).digest("hex") !== sha256) { process.stderr.write("qjs-wasi.wasm is not the pinned module\\n"); process.exit(70); }',
+  "const [wasmPath, sha256, guardedPath, guardedSha256, stackFile, appDir, ...args] = process.argv.slice(1);",
+  'const digest = (bytes) => createHash("sha256").update(bytes).digest("hex");',
+  'if (digest(readFileSync(wasmPath)) !== sha256) { process.stderr.write("qjs-wasi.wasm is not the pinned module\\n"); process.exit(70); }',
+  "const wasm = readFileSync(guardedPath);",
+  'if (digest(wasm) !== guardedSha256) { process.stderr.write("the guarded qjs-wasi.wasm is not the copy the host wrote\\n"); process.exit(70); }',
   'const wasi = new WASI({ version: "preview1", args, env: {}, preopens: { "/app": appDir }, returnOnExit: true });',
   "const instance = await WebAssembly.instantiate(await WebAssembly.compile(wasm), wasi.getImportObject());",
-  "process.exitCode = wasi.start(instance);"
+  "let code;",
+  'try { code = wasi.start(instance); } catch (error) { code = 134; process.stderr.write(String(error && error.message) + "\\n"); }',
+  `const low = instance.exports.${STACK_LOW_EXPORT}.value;`,
+  "writeFileSync(stackFile, String(low));",
+  `if (low === 0) { process.stderr.write("the guest's C stack reached its floor\\n"); code = 134; }`,
+  "process.exitCode = code;"
 ].join("\n");
+
+/** The module rewritten with the stack guard, once per module: its file, its hash and its stack's top. */
+interface GuardedFile {
+  path: string;
+  sha256: string;
+  top: number;
+}
+const guardedFiles = new Map<string, GuardedFile>();
+
+function guardedFile(module: QjsWasiModule): GuardedFile {
+  const known = guardedFiles.get(module.sha256);
+  if (known !== undefined) {
+    return known;
+  }
+  const rewritten = guardStack(module.bytes);
+  const path = join(mkdtempSync(join(tmpdir(), "datum-qjs-wasi-guarded-")), "qjs-wasi.guarded.wasm");
+  writeFileSync(path, rewritten.bytes);
+  const file = { path, sha256: createHash("sha256").update(rewritten.bytes).digest("hex"), top: rewritten.top };
+  guardedFiles.set(module.sha256, file);
+  return file;
+}
 
 export interface QjsWasiHostOptions {
   module: QjsWasiModule;
@@ -75,6 +107,10 @@ interface GuestOutcome {
   started: boolean;
   /** From the started marker to the end of the run: the evaluation, without the process start and the program load. */
   evalMs: number;
+  /** The bytes of C stack the run used (the stack's top less its lowest stack pointer); `undefined` when none was read. */
+  stackBytes: number | undefined;
+  /** The stack guard stopped the run at the stack's floor. */
+  stackFloor: boolean;
 }
 
 /** Programs and module lists that started once; starting is deterministic, so each is proven once per process. */
@@ -87,12 +123,15 @@ const proven = new Set<string>();
  * does not mount `/app` read-only as the servers do; a fresh directory per call keeps a write from outliving its run.
  *
  * The answer is judged as the servers judge it: a run stopped by its budget, by its output cap or by a nonzero exit is
- * never an answer, whatever its stdout holds, and a clean exit answers only with exactly one frame of its nonce. The
+ * never an answer, whatever its stdout holds, and a clean exit answers only with exactly one frame of its nonce. A run
+ * whose C stack reached the floor the servers guard is never an answer either: they end it as a trap. The
  * failures are the Node host's typed errors ({@link QuickJsExecutionError}), so the program runner reads both alike.
  */
 export class QjsWasiHost {
   /** The evaluation time of the last call (from the started marker), which the program runner reports. */
   public lastEvalMs: number | undefined;
+  /** The bytes of C stack the last call used, as the stack guard read them: what the servers' fixed 64 KiB had to hold. */
+  public lastStackBytes: number | undefined;
 
   private readonly plugins: readonly RuleModuleSource[];
   private readonly freeze: string | undefined;
@@ -147,6 +186,7 @@ export class QjsWasiHost {
 
   private async call(entry: QjsWasiEntry, argument: string): Promise<string> {
     this.lastEvalMs = undefined;
+    this.lastStackBytes = undefined;
     if (this.disposed) {
       throw new QuickJsExecutionError("runtime_error", "The sandbox host was disposed");
     }
@@ -156,7 +196,12 @@ export class QjsWasiHost {
     const nonce = newNonce();
     const outcome = await this.guest(runScript(this.freeze, this.plugins, entry), `${nonce}\n${argument}`, budget);
     this.lastEvalMs = outcome.evalMs;
+    this.lastStackBytes = outcome.stackBytes;
     const detail = stderrText(outcome.stderr);
+    if (outcome.stackFloor) {
+      // The servers' guard traps here: a 503 with no verdict, whatever the guest printed before it.
+      throw new QuickJsExecutionError("runtime_error", "The guest's C stack reached its floor: the server hosts end such a run as a trap, with no verdict");
+    }
     if (outcome.end === "cap") {
       throw new QuickJsExecutionError("outcome_too_large", `The sandbox run wrote more than its output limit (${STDOUT_CAP} bytes to stdout, ${STDERR_CAP} to stderr)`);
     }
@@ -192,14 +237,18 @@ export class QjsWasiHost {
 
   /** One guest run: a fresh `/app` with the program and this script, stdin written whole, the budget from the started marker. */
   private guest(script: string, stdin: string, budgetMs: number): Promise<GuestOutcome> {
-    const app = mkdtempSync(join(tmpdir(), "datum-qjs-wasi-"));
+    const guard = guardedFile(this.options.module);
+    const work = mkdtempSync(join(tmpdir(), "datum-qjs-wasi-"));
+    const app = join(work, "app");
+    mkdirSync(app);
+    const stackFile = join(work, "stack");
     writeFileSync(join(app, APP_PROGRAM), this.options.program);
     writeFileSync(join(app, APP_RUN_SCRIPT), script);
     const startedMark = Buffer.from(marker(stdin.slice(0, 32), "started"));
     return new Promise<GuestOutcome>((resolve) => {
       const child = spawn(
         process.execPath,
-        [`--wasm-max-mem-pages=${this.memoryPages}`, "--disable-warning=ExperimentalWarning", "--input-type=module", "-e", GUEST, "--", this.options.module.path, this.options.module.sha256, app, ...guestArgv()],
+        [`--wasm-max-mem-pages=${this.memoryPages}`, "--disable-warning=ExperimentalWarning", "--input-type=module", "-e", GUEST, "--", this.options.module.path, this.options.module.sha256, guard.path, guard.sha256, stackFile, app, ...guestArgv()],
         { stdio: ["pipe", "pipe", "pipe"], env: {} }
       );
       const out: Buffer[] = [];
@@ -243,8 +292,16 @@ export class QjsWasiHost {
       child.stdin.end(stdin);
       child.on("close", (code) => {
         clearTimeout(timer);
-        rmSync(app, { recursive: true, force: true });
-        resolve({ end, exitCode: code, stdout: Buffer.concat(out), stderr: Buffer.concat(err), started, evalMs: started ? performance.now() - startedAt : 0 });
+        let low: number | undefined;
+        try {
+          low = Number(readFileSync(stackFile, "utf8"));
+        } catch {
+          low = undefined;
+        }
+        rmSync(work, { recursive: true, force: true });
+        const stackFloor = low === 0;
+        const stackBytes = low === undefined || !Number.isFinite(low) || low === 0 ? undefined : guard.top - low;
+        resolve({ end, exitCode: code, stdout: Buffer.concat(out), stderr: Buffer.concat(err), started, evalMs: started ? performance.now() - startedAt : 0, stackBytes, stackFloor });
       });
     });
   }

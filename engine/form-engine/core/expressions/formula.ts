@@ -376,11 +376,13 @@ export function kernelFormulaIsOp(token: FormulaToken, text: string): boolean {
 
 /**
  * The deepest nesting the parser follows: parentheses, calls, `if`, `in` lists and intervals,
- * unary minus and prefix `not` each count one level. Each level is a handful of frames, so 100
- * stays far inside the sandbox's stack where an uncounted descent overflowed it.
+ * unary minus and prefix `not` each count one level. Each level is seven or eight frames of the
+ * descent, about 3 KB of the guest's C stack, which the server hosts fix at 64 KiB: at 10 levels
+ * the deepest formula's parse peaks near 43 KB, inside the room the hosts leave below their
+ * stack guard. A definition with a formula nested deeper is refused at Save (`formula.tooDeep`).
  */
 export function kernelFormulaMaxDepth(): number {
-  return 100;
+  return 10;
 }
 
 /**
@@ -435,9 +437,65 @@ export function kernelFormulaComparisonOperator(token: FormulaToken): string {
   }
 }
 
-/** A fresh copy of a node, so a lowering that names the same operand twice shares nothing. */
+/**
+ * A fresh copy of a node, so a lowering that names the same operand twice shares nothing. The copy
+ * is the one a JSON round trip makes (a key holding `undefined` is left out, an `undefined` or a
+ * number that is not finite in a list is `null`), built with an explicit stack: the operand of
+ * `between` or `in` may be a chain thousands of terms long, a tree as deep as it is long, and a
+ * native round trip of it recurses once per level.
+ */
 export function kernelFormulaClone(expression: Expression): Expression {
-  return JSON.parse(JSON.stringify(expression)) as Expression;
+  const copyOf = (value: unknown, inList: boolean): unknown => {
+    if (typeof value === "number") {
+      return isFinite(value) ? value : null;
+    }
+    if (value === undefined || typeof value === "function" || typeof value === "symbol") {
+      return inList ? null : undefined;
+    }
+    if (value === null || typeof value !== "object") {
+      return value;
+    }
+    return Array.isArray(value) ? [] : {};
+  };
+  const root = copyOf(expression, false);
+  if (root === null || typeof root !== "object") {
+    return root as Expression;
+  }
+  const stack: Array<{ from: Record<string, unknown> | unknown[]; into: Record<string, unknown> | unknown[] }> = [
+    { from: expression as unknown as Record<string, unknown>, into: root as Record<string, unknown> }
+  ];
+  while (stack.length > 0) {
+    const frame = stack.pop() as { from: Record<string, unknown> | unknown[]; into: Record<string, unknown> | unknown[] };
+    if (Array.isArray(frame.from)) {
+      const into = frame.into as unknown[];
+      for (let i = 0; i < frame.from.length; i += 1) {
+        const item = frame.from[i];
+        const copy = copyOf(item, true);
+        into.push(copy);
+        if (copy !== null && typeof copy === "object") {
+          stack.push({ from: item as Record<string, unknown>, into: copy as Record<string, unknown> });
+        }
+      }
+      continue;
+    }
+    const from = frame.from;
+    const into = frame.into as Record<string, unknown>;
+    const keys = Object.keys(from);
+    for (let k = 0; k < keys.length; k += 1) {
+      const key = keys[k] as string;
+      const item = from[key];
+      const copy = copyOf(item, false);
+      if (copy === undefined) {
+        continue;
+      }
+      // Defined, never assigned: a key named `__proto__` stays a key, as JSON.parse makes it.
+      Object.defineProperty(into, key, { value: copy, writable: true, enumerable: true, configurable: true });
+      if (copy !== null && typeof copy === "object") {
+        stack.push({ from: item as Record<string, unknown>, into: copy as Record<string, unknown> });
+      }
+    }
+  }
+  return root as Expression;
 }
 
 export function kernelFormulaBinary(operator: string, left: Expression, right: Expression): Expression {

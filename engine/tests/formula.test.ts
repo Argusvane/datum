@@ -547,7 +547,7 @@ describe("kernelParseFormula: fuzz", () => {
 });
 
 describe("kernelParseFormula: nesting depth", () => {
-  const MAX = 100;
+  const MAX = 10;
 
   it("parses nesting up to the limit and reports the opener past it as tooDeep, before descending", () => {
     expect(parse("(".repeat(MAX) + "a" + ")".repeat(MAX)).ok).toBe(true);
@@ -584,7 +584,7 @@ describe("kernelParseFormula: nesting depth", () => {
     expect(parse(calls).ok).toBe(true);
     const ifs = Array.from({ length: 300 }, () => "(if a then 1 else 2)").join(" + ");
     expect(parse(ifs).ok).toBe(true);
-    const mixed = "(".repeat(99) + "a" + ")".repeat(99) + " + " + "(".repeat(99) + "b" + ")".repeat(99);
+    const mixed = "(".repeat(MAX - 1) + "a" + ")".repeat(MAX - 1) + " + " + "(".repeat(MAX - 1) + "b" + ")".repeat(MAX - 1);
     expect(parse(mixed).ok).toBe(true);
   });
 
@@ -608,7 +608,7 @@ describe("kernelParseFormula: time", () => {
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expect(result.code).toBe("tooDeep");
-      expect(result.start).toBe(100);
+      expect(result.start).toBe(10);
     }
     expect(ms).toBeLessThan(50);
   });

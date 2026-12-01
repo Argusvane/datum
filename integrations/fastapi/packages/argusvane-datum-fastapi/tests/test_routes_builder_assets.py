@@ -155,7 +155,9 @@ def test_case_folding_finds_no_builder_file_in_either_state(
         for send in (client.get, client.head):
             assert send(url(build_id, name.upper())).status_code == 404
             assert send(url(build_id, name.title())).status_code == 404
-            assert send(url(build_id.upper(), name)).status_code == 404
+            # A build id of hex digits only has no other casing, and its upper case is the real id.
+            if build_id.upper() != build_id:
+                assert send(url(build_id.upper(), name)).status_code == 404
 
 
 def test_another_releases_build_id_finds_no_builder_file(on: TestClient) -> None:

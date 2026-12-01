@@ -38,7 +38,7 @@
  * for the sandbox program. Pure: the same definition, `types` and parser answer the same bytes on
  * every host, and the definition handed in is never changed.
  */
-import { kernelIsPlainRecord, kernelMaxComponentDepth, kernelRegexPatternMax } from "./compile.js";
+import { kernelIsPlainRecord, kernelMaxComponentDepth, kernelRegexNestingMax, kernelRegexPatternMax, kernelRegexTooDeep } from "./compile.js";
 import { kernelAnswerBounds } from "../schema/answer-kinds.js";
 import { kernelIsEngineType, kernelIsKindBase, kernelKindBase } from "../schema/component-kinds.js";
 
@@ -302,6 +302,10 @@ export function kernelStructureMessage(code: string, limit: number | undefined, 
       return "Another header or footer part has this id; neither can be translated.";
     case "component.pattern.invalid":
       return "This pattern does not compile, so no answer can match it.";
+    case "component.pattern.tooDeep":
+      return "A pattern's groups may nest at most " + cap + " levels deep.";
+    case "formula.tooDeep":
+      return "A formula or rule may nest at most " + cap + " levels deep.";
     case "component.dataGrid.bounds":
       return "A data grid's minimum rows, maximum rows and rows to start with are whole numbers from 0 to " + cap + ", the minimum no more than the maximum.";
     case "component.dataGrid.boundsRule":
@@ -1190,6 +1194,10 @@ export function kernelStructureNodes(
     const patternText = configuration === undefined ? undefined : kernelStructureOwn(configuration, "pattern");
     if (typeof patternText === "string" && patternText.length > patternMax) {
       kernelStructureAdd(log, "R", "component.pattern.tooLong", () => kernelStructureWhere(entries, e), patternMax);
+    } else if (typeof patternText === "string" && kernelRegexTooDeep(patternText)) {
+      // Groups nested past the cap: the engine's compile of a pattern recurses once per group,
+      // so the run never compiles this one, and it is refused here before anything does.
+      kernelStructureAdd(log, "R", "component.pattern.tooDeep", () => kernelStructureWhere(entries, e), kernelRegexNestingMax());
     } else if (typeof patternText === "string" && patternText !== "" && !kernelStructurePatternCompiles(patternText)) {
       // A pattern that does not compile (an inline flag such as `(?i)`, an unbalanced bracket):
       // no answer can be shown to match it, so under the default policy the run, in the browser
@@ -1674,12 +1682,45 @@ export function kernelStructureChromeIds(
 }
 
 /**
+ * Every formula nested past the parser's cap, refused as `formula.tooDeep` at the problem's own
+ * `where` (`rules:<componentId>:<key>`, `journey:…`, `pdf:…`) with the cap as `limit`. The cap
+ * holds every run on a server host inside the guest's C stack, so a definition past it is
+ * refused under every formula policy, not only under `fail`: the run would drop the rule under
+ * `warn`, and the author would never learn why.
+ */
+export function kernelStructureFormulaDepth(
+  problems: Array<{ code: string; where: string; params?: Record<string, unknown> }>,
+  log: { structure: DefinitionProblem[]; warnings: DefinitionProblem[]; leftOut: number; leftOutWarnings: number }
+): void {
+  if (!Array.isArray(problems)) {
+    return;
+  }
+  for (let p = 0; p < problems.length; p += 1) {
+    const problem = problems[p];
+    if (!kernelIsPlainRecord(problem) || problem.code !== "tooDeep") {
+      continue;
+    }
+    const params = problem.params;
+    const max = kernelIsPlainRecord(params) && typeof params.max === "number" ? params.max : undefined;
+    kernelStructureAdd(log, "R", "formula.tooDeep", typeof problem.where === "string" ? problem.where : "", max);
+  }
+}
+
+/**
  * The structure pass over a definition whose `root` is a record (the entry point checked that and
  * the depth). Collects the form tree up to the component cap, runs the size gate, and when no cap
  * is passed reads every rule in document order. `types` is the host's list of component types,
  * `undefined` when it sent none (rule 18 is then off); `isJourney` is the shape the run applies.
+ * `formulaProblems`, when given, compiles the definition's formulas and answers their problems;
+ * it is called only once the size gate has passed, and every `tooDeep` among them is refused as
+ * `formula.tooDeep` ({@link kernelStructureFormulaDepth}).
  */
-export function kernelStructureCheck(definition: Record<string, unknown>, types: string[] | undefined, isJourney?: (value: unknown) => boolean): StructureCheck {
+export function kernelStructureCheck(
+  definition: Record<string, unknown>,
+  types: string[] | undefined,
+  isJourney?: (value: unknown) => boolean,
+  formulaProblems?: () => Array<{ code: string; where: string; params?: Record<string, unknown> }>
+): StructureCheck {
   const log = kernelStructureNewLog();
   const limits = kernelStructureLimits();
   const entries = kernelStructureCollect(definition.root, limits.components + 2);
@@ -1703,6 +1744,9 @@ export function kernelStructureCheck(definition: Record<string, unknown>, types:
   const root = definition.root;
   kernelStructureJourneys(definition, found.ids, kernelIsPlainRecord(root) ? root.id : undefined, shape, log);
   kernelStructurePdf(definition, log);
+  if (typeof formulaProblems === "function") {
+    kernelStructureFormulaDepth(formulaProblems(), log);
+  }
   if (gate.total > kernelStructureLargeComponents()) {
     kernelStructureAdd(log, "W", "definition.components.large", "definition", kernelStructureLargeComponents());
   }
@@ -1764,5 +1808,6 @@ export const STRUCTURE_FUNCTIONS: readonly ((...args: never[]) => unknown)[] = [
   kernelStructureChromeIds,
   kernelStructureJourneys,
   kernelStructurePdf,
+  kernelStructureFormulaDepth,
   kernelStructureCheck
 ];

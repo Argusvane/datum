@@ -180,8 +180,10 @@ for (const [name, budget] of Object.entries(BUDGETS_KB)) {
 // pdf-integrity, pdf-manifest and pdf-manifest-integrity and the loader's branch for them (measured
 // 370 B more; the checks are the lazy integrity chunk). The builder's took its five integrity
 // attributes with no raise: its pair measured 264 B smaller gzipped, the entry and its core chunk
-// having traded modules.
-const GZIP_BASE = { "datum-form.js": 207_909, "datum-builder.js": 522_303 };
+// having traded modules. Both were raised by 768 B more for the renderer follow-ups: the attachment
+// budget over the real bytes, the date entry checks, row-scoped steps and the page's own print
+// (measured against main on one machine: datum-form.js +690 B, datum-builder.js +719 B).
+const GZIP_BASE = { "datum-form.js": 208_677, "datum-builder.js": 523_071 };
 const GZIP_ALLOWANCE = 4 * 1024;
 const pairGzip = (name) => [name, ...coreOf(name.replace(/\.js$/, ""))].reduce((total, part) => total + gzipSync(readFileSync(join(dist, part)), { level: 9 }).length, 0);
 for (const [name, base] of Object.entries(GZIP_BASE)) {

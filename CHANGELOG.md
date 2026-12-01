@@ -10,6 +10,18 @@ release across npm, Maven Central and PyPI. 0.1.0 is published to npm only. What
 
 ## [Unreleased]
 
+### Security
+
+- `verifyWebAuthnSubmission` no longer verifies a signature with the key embedded in it when the host's
+  `publicKeyFor` knows no key for the credential: such a signature is invalid, and each verdict says which key it was
+  checked with (`key`). Assertions and registrations also refuse `crossOrigin` and `topOrigin`, backup state without
+  backup eligibility, RSA keys under 2048 bits and ES256 keys off P-256.
+- The static HTML sanitizer writes a self-closed non-void tag (`<a …/>`) as an empty element, so it can no longer
+  stay open over what follows it in a printed document.
+- PDF attachments are refused by an executable, script or HTML file name, by markup in the XHTML namespace and by
+  XML with an internal entity subset; a stored file whose bytes exceed its declared size is left out, and the
+  attachment budget is charged again over the real bytes.
+
 ### Changed
 
 - The sandbox ABI (`WASM_ABI_VERSION`, 4.1.0 in 0.1.0) and the PDF ABI (`PDF_ABI_VERSION`, 4.0.0 in 0.1.0) are both
@@ -36,6 +48,26 @@ release across npm, Maven Central and PyPI. 0.1.0 is published to npm only. What
   `DatumConfigurationError`.
 - `datum-host.js` calls the builder's and the form's methods directly, so a page must load the bundles that ship with
   it.
+- The PDF program accepts `attachmentPolicy` on a document or fill and `declaredSize` on a resolved attachment
+  (part of ABI 1.0.0), and prints several answers differently (see Fixed).
+- A lone checkbox is answered only when it holds `true`; `"true"` and `"false"` are stored as booleans, and a
+  checkbox group's list is stored as its record.
+- A year typed in fewer than four digits is reported as `date.year` instead of being padded, and a native date box
+  holding a partial date reports `date` with `badInput`.
+- `validate({ scope, entry })` checks one collection entry of a scope; a `steps` container in a data grid row uses
+  it, and switches its steps in place, each row its own.
+- The live form draws tabs and steps flat for the page's own print (`beforeprint` to `afterprint`); the
+  `browserPrint` mount option, or a `features` list without `print`, leaves it as on screen.
+- The definition's nesting caps now match the server hosts' sandbox, whose C stack is fixed at 64 KiB: a formula
+  nests at most 10 levels (was 100) and a field pattern's groups at most 16. `check`, and so the builder's Save and a
+  host's registration, refuses a definition past one under every `formulaErrors` word, with the new codes
+  `formula.tooDeep` and `component.pattern.tooDeep`, so a definition that could not be judged on a server is refused
+  when it is saved. See [Limits](https://datum.argusvane.com/docs/limits#formulas).
+- The copy a `between` or `in` makes of a long chain of terms, a keyed path read, and the answer the sandbox writes
+  past 16 levels are loops, so a chain's length or a deep configuration costs the sandbox's stack nothing.
+- The conformance suite's runner on `qjs-wasi.wasm` holds each call to the servers' stack check, so a run that
+  would end as a trap on a server is no answer there either. The new vector DEF-17 checks the caps at their
+  boundaries on every host.
 
 ### Removed
 
@@ -63,6 +95,13 @@ release across npm, Maven Central and PyPI. 0.1.0 is published to npm only. What
 
 ### Fixed
 
+- PDF: a collection row with no answer at a key no longer prints the top-level answer at that key; hidden and
+  excluded row fields are left out of tables; the browser PDF reads the definition's `kinds`; choice answers no
+  option lists are kept; grid fields are tagged content; page breaks keep the document's margins and bands.
+- Print and Check answers keep choice values no option lists, read spaces-only text as not answered, print
+  impossible dates as stored and list a field once, under its earliest page.
+- Live form: a stored file is written only while the form allows it, to its own row; Remove removes one file;
+  focus is not taken back from the page when a submission ends; hidden steps are passed over.
 - A validation an application starts itself is held to the depth the submission routes hold a submitted document
   to (64 levels): `SandboxService.validate` on Spring Boot and `Sandbox.validate` on FastAPI refuse a context whose
   `values` or `document` nest deeper with `definition.tooDeep`, before any guest starts, as they refuse a form nested

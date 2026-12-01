@@ -245,7 +245,9 @@ def test_an_overlong_path_is_not_found(client: TestClient, build_id: str) -> Non
 
 def test_case_folding_finds_nothing(client: TestClient, build_id: str) -> None:
     not_found(client, build_id, "DATUM-FORM.JS")
-    assert client.get(f"{PREFIX}/{build_id.upper()}/datum-form.js").status_code == 404
+    # A build id of hex digits only has no other casing, and its upper case is the real id.
+    if build_id.upper() != build_id:
+        assert client.get(f"{PREFIX}/{build_id.upper()}/datum-form.js").status_code == 404
 
 
 def test_a_file_on_disk_that_the_list_does_not_name_is_not_found(client: TestClient, build_id: str) -> None:
