@@ -9406,6 +9406,16 @@ export class DatumBuilderElement extends HTMLElementBase {
     }
   }
 
+  /**
+   * Runs a document action held behind the unsaved-edits prompt, when the author answers it, only
+   * while its mode is still registered: the host may have removed (and disposed) the mode meanwhile.
+   */
+  private whileRegistered(mode: BuilderMode, run: () => void): void {
+    if (this.modeMap.get(mode.id) === mode) {
+      run();
+    }
+  }
+
   /** The drawer's options for the document on the page: the bar's document menu, on a phone. */
   private runPhoneDocumentAction(action: string): void {
     const active = this.documentTabs().find((tab) => this.isTabSelected(tab));
@@ -9422,7 +9432,7 @@ export class DatumBuilderElement extends HTMLElementBase {
         this.renderDocuments();
         return;
       case "duplicate":
-        mode.controller.requestLeave(() => documents.duplicate?.(id));
+        mode.controller.requestLeave(() => this.whileRegistered(mode, () => documents.duplicate?.(id)));
         return;
       case "default":
         documents.setDefault?.(id);
@@ -9432,7 +9442,7 @@ export class DatumBuilderElement extends HTMLElementBase {
         documents.move?.(id, action === "move-up" ? -1 : 1);
         return;
       case "remove":
-        mode.controller.requestLeave(() => documents.remove?.(id));
+        mode.controller.requestLeave(() => this.whileRegistered(mode, () => documents.remove?.(id)));
         return;
       default:
         return;
@@ -9850,7 +9860,7 @@ export class DatumBuilderElement extends HTMLElementBase {
       case "duplicate":
         this.closeDocumentMenu();
         // The copy is selected once made: unsaved edits on the original are settled first.
-        mode.controller.requestLeave(() => documents.duplicate?.(id));
+        mode.controller.requestLeave(() => this.whileRegistered(mode, () => documents.duplicate?.(id)));
         return;
       case "default":
         this.closeDocumentMenu();
@@ -9885,7 +9895,7 @@ export class DatumBuilderElement extends HTMLElementBase {
           return;
         }
         this.closeDocumentMenu();
-        mode.controller.requestLeave(() => documents.remove?.(id));
+        mode.controller.requestLeave(() => this.whileRegistered(mode, () => documents.remove?.(id)));
         return;
       }
       default:

@@ -319,6 +319,12 @@ describe("a switch held behind the unsaved-edits prompt, its mode removed meanwh
               add: () => {
                 log.push("add");
               },
+              duplicate: (documentId: string) => {
+                log.push(`duplicate ${documentId}`);
+              },
+              remove: (documentId: string) => {
+                log.push(`remove ${documentId}`);
+              },
               subscribe: () => () => undefined
             }
           }
@@ -408,4 +414,54 @@ describe("a switch held behind the unsaved-edits prompt, its mode removed meanwh
     expect(element.workspace).toBe("form");
     expect(journeys.log).toEqual(["dispose"]);
   });
+
+  /** The docs mode on the page, its document "a" open, with an inspector draft on its controller. */
+  async function docsOnPage() {
+    const element = mount();
+    const docs = countedMode("docs", true);
+    element.addMode(docs.mode);
+    expect(element.setMode("docs")).toBe(true);
+    await until(() => element.mode === "docs");
+    docs.mode.controller.select("fullName");
+    docs.mode.controller.setDraftProperty("fullName", "label", "Your name");
+    return { element, docs };
+  }
+
+  const menuAction = (element: DatumBuilderElement, action: string, confirm = false): void => {
+    element.shadowRoot!.querySelector<HTMLElement>("[data-document-menu]")!.click();
+    element.shadowRoot!.querySelector<HTMLElement>(`[data-document-action="${action}"]`)!.click();
+    if (confirm) {
+      element.shadowRoot!.querySelector<HTMLElement>(`[data-document-action="${action}"][data-confirm]`)!.click();
+    }
+  };
+  const phoneAction = (element: DatumBuilderElement, action: string): void =>
+    (element as unknown as { runPhoneDocumentAction(action: string): void }).runPhoneDocumentAction(action);
+
+  const held: Array<[string, (element: DatumBuilderElement) => void, string]> = [
+    ["the document menu's Duplicate", (element) => menuAction(element, "duplicate"), "duplicate a"],
+    ["the document menu's Delete", (element) => menuAction(element, "remove", true), "remove a"],
+    ["the phone drawer's Duplicate", (element) => phoneAction(element, "duplicate"), "duplicate a"],
+    ["the phone drawer's Delete", (element) => phoneAction(element, "remove"), "remove a"]
+  ];
+
+  for (const [what, run, logged] of held) {
+    it(`${what}: a Discard after the removal does nothing to the removed mode's documents`, async () => {
+      const { element, docs } = await docsOnPage();
+      run(element);
+      expect(docs.mode.controller.unsavedChangesPrompt()).toBeDefined();
+      element.removeMode("docs");
+      docs.mode.controller.answerUnsavedChangesPrompt("discard");
+      await settle();
+      expect(element.mode).toBe("form");
+      expect(docs.log).not.toContain(logged);
+    });
+
+    it(`${what}: a Discard runs it while the mode is still registered`, async () => {
+      const { element, docs } = await docsOnPage();
+      run(element);
+      docs.mode.controller.answerUnsavedChangesPrompt("discard");
+      await settle();
+      expect(docs.log).toContain(logged);
+    });
+  }
 });
