@@ -62,7 +62,17 @@ export interface PresentPrintDocumentOptions {
    * element left the page).
    */
   stillWanted?: (() => boolean) | undefined;
+  /** Run on each document written into the frame while it is still parsed off to one side: see {@link PrintDocumentPrepare}. */
+  prepare?: PrintDocumentPrepare | undefined;
 }
+
+/**
+ * Run on the print document once it is parsed into an inert document, before any of its nodes is
+ * brought into the frame: what it changes there is what the frame shows, and nothing the frame
+ * would fetch (a picture) has been asked for yet. The builder holds a form's remote pictures here
+ * until its author agrees to load them; a form's own print never sets one.
+ */
+export type PrintDocumentPrepare = (parsed: Document) => void;
 
 export interface PresentPrintResult extends PresentedPrintDocument {
   /** The frame `print()` was called in; absent when {@link PresentPrintDocumentOptions.beforePrint} or {@link PresentPrintDocumentOptions.stillWanted} refused. */
@@ -223,10 +233,12 @@ function copyAttributes(from: Element, to: Element): void {
  * side, its policy meta first (so nothing after it runs a handler), then the other head nodes,
  * the sheets as constructed ones (as `<style>` only where a browser has no `adoptedStyleSheets`),
  * and the body. Exported for a frame of the caller's own that shows the document on screen (the
- * builder's Print workspace preview), written the same way.
+ * builder's Print workspace preview), written the same way. `prepare` runs on the parsed document
+ * before any of it is brought in ({@link PrintDocumentPrepare}).
  */
-export function writePrintDocument(doc: Document, win: Window, html: string, hostDocument: Document): void {
+export function writePrintDocument(doc: Document, win: Window, html: string, hostDocument: Document, prepare?: PrintDocumentPrepare): void {
   const parsed = parsePrintDocument(html, hostDocument);
+  prepare?.(parsed);
   // A fresh, empty document in the same frame (the Document and its window stay): no write needed.
   doc.open();
   doc.close();
@@ -294,7 +306,7 @@ export async function presentPrintDocument(
   }
   const { frame, doc, win } = openFrame(hostDocument);
   try {
-    writePrintDocument(doc, win, html, hostDocument);
+    writePrintDocument(doc, win, html, hostDocument, options.prepare);
     await waitForPrintAssets(doc, timeoutMs);
     if (options.selfCheck) {
       const problems = options.selfCheck(doc);
@@ -304,7 +316,7 @@ export async function presentPrintDocument(
           `[datum-form-renderer] the "${options.theme ?? "chosen"}" print theme cannot print as it should (${problems.join("; ")}); printed with the "${fallback.theme}" print theme instead.`
         );
         presented = { html: fallback.html, theme: fallback.theme, fellBack: [...(options.fellBack ?? []), ...problems] };
-        writePrintDocument(doc, win, fallback.html, hostDocument);
+        writePrintDocument(doc, win, fallback.html, hostDocument, options.prepare);
         await waitForPrintAssets(doc, timeoutMs);
       }
       if (options.beforePrint && !options.beforePrint(presented)) {

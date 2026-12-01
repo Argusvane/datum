@@ -31,6 +31,7 @@ import type {
   PdfTimestamper
 } from "../pdf/pdf-provider.js";
 import type { PdfUnknownComponentPolicy } from "../pdf/pdf-abi.js";
+import type { PrintDocumentPrepare } from "./print-frame.js";
 import type { FormulaErrorPolicy } from "../../core/expressions/expression.js";
 import type { RenderFormPdfOptions, RenderFormPdfResult } from "../pdf/pdf-service.js";
 import type { PdfSignatureRequestSettings } from "../pdf/pdf-signer.js";
@@ -254,6 +255,12 @@ export interface PrintCallOptions {
   page?: { size?: PrintPageSize; margin?: string };
   /** Print in this locale (a BCP 47 tag) rather than the one the form shows; the live form's locale is left as it is. */
   locale?: string;
+  /**
+   * {@link print} only: run on the document once it is parsed, before any of it is in the print
+   * frame (`PrintDocumentPrepare`). The builder's test print holds a form's remote pictures there
+   * until its author agrees to load them. `datum-print` still carries the document as built.
+   */
+  prepare?: PrintDocumentPrepare;
 }
 
 /** The renditions a form offers a person ({@link DatumFormRendererElement.printRenditions}), and the one a print without a rendition asks for. */
@@ -450,6 +457,14 @@ export class DatumFormRendererElement extends HTMLElementBase {
   private reportedBindingId: string | undefined;
   private assetsValue: LiveAssets | undefined;
   private canvasHooksValue: CanvasHooks | undefined;
+  private creationScopeValue: { importNode(node: Node, deep?: boolean): Node } | undefined;
+  /**
+   * What a mount hands lit when {@link creationScope} is set: lit keeps the first draw's scope for
+   * the shadow root, so this one asks for the element's scope as it stands at each copy.
+   */
+  private readonly creationScopeProxy = {
+    importNode: (node: Node, deep?: boolean): Node => (this.creationScopeValue ?? this.ownerDocument).importNode(node, deep)
+  };
   private colorSchemeValue: "light" | "dark" | undefined;
   private messagesValue: ValidationMessageCatalog | undefined;
   private textsValue: FormTextCatalog | undefined;
@@ -675,6 +690,7 @@ export class DatumFormRendererElement extends HTMLElementBase {
       features: [this.quietFeature(), ...features, ...(journeyPage ? [journeyPage] : []), this.hostFeature(journeyPage)],
       host: this,
       journeyKit: kit,
+      ...(this.creationScopeValue !== undefined ? { creationScope: this.creationScopeProxy } : {}),
       // A features list without print leaves the page's own print to draw the form as on screen.
       browserPrint: this.allows("print"),
       // Read at every build or draw: a setter asks for one (`request`, `redraw`) rather than mounting again.
@@ -1139,6 +1155,20 @@ export class DatumFormRendererElement extends HTMLElementBase {
 
   public get canvasHooks(): CanvasHooks | undefined {
     return this.canvasHooksValue;
+  }
+
+  /**
+   * What the drawing's templates are copied into the page through (lit's `creationScope`); the
+   * page's document when unset. The builder canvas sets it, before the element first draws, to hold
+   * a definition's remote pictures before any `src` reaches the page. A later change applies to
+   * what is drawn next; one set only after the first draw is not used.
+   */
+  public set creationScope(value: { importNode(node: Node, deep?: boolean): Node } | undefined) {
+    this.creationScopeValue = value;
+  }
+
+  public get creationScope(): { importNode(node: Node, deep?: boolean): Node } | undefined {
+    return this.creationScopeValue;
   }
 
   /** The mounted form (`render/live`'s `LiveForm`): which adapter drew a node, what the binding does not draw. */
@@ -1882,7 +1912,7 @@ export class DatumFormRendererElement extends HTMLElementBase {
     if (prepared.fellBack) {
       console.warn(`[${DATUM_FORM_RENDERER_TAG}] the print theme cannot print as it should (${prepared.fellBack.join("; ")}); printed with the basic print theme instead.`);
     }
-    await this.presentPrint(prepared, token);
+    await this.presentPrint(prepared, token, options.prepare);
   }
 
   /**
@@ -1936,7 +1966,7 @@ export class DatumFormRendererElement extends HTMLElementBase {
   }
 
   /** Presents a prepared print through the print frame, after the cancelable `datum-print`: the half of {@link print} a preview never runs. */
-  private async presentPrint(prepared: PreparedPrint, token: number): Promise<void> {
+  private async presentPrint(prepared: PreparedPrint, token: number, prepare: PrintDocumentPrepare | undefined): Promise<void> {
     const { presentPrintDocument } = await loadPrintPipeline();
     if (token !== this.printToken) {
       return;
@@ -1950,6 +1980,7 @@ export class DatumFormRendererElement extends HTMLElementBase {
       selfCheck: prepared.selfCheck,
       fallback: prepared.fallback,
       stillWanted: () => token === this.printToken,
+      ...(prepare !== undefined ? { prepare } : {}),
       beforePrint: ({ html, theme, fellBack }) =>
         token === this.printToken &&
         this.dispatchEvent(

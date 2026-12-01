@@ -168,7 +168,7 @@ import { DATA_KEY_PROPERTY, buildValuePaths, holdsData } from "../../core/tree/d
 import { extractDependencies } from "../../rules/dependencies/dependency-extractor.js";
 import { DEFAULT_FORMULA_ERRORS, formulaErrorsHint, formulaErrorsOf } from "./formula-settings.js";
 import { assistantsChoiceOf, assistantsDraftValue, assistantsHint } from "./assistants-settings.js";
-import { guardRemoteImages, newRemoteLoadToken } from "./remote-images.js";
+import { guardRemoteImages, isRemoteContentConfirmed, newRemoteLoadToken, remoteImageCreationScope } from "./remote-images.js";
 import { showBuilderModal } from "./modal-place.js";
 
 /**
@@ -1304,8 +1304,15 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
   private watchedRoot: ParentNode | undefined;
   /** The renderer element that has the canvas's action and language listeners; a renderer built later takes its own. */
   private boundRenderer: DatumFormRendererElement | undefined;
-  /** Names the document load the canvas shows; a new one is made on every load, so confirmations never carry over. */
-  private loadToken = newRemoteLoadToken();
+  /** Names the canvas's load with no controller to name it. */
+  private readonly ownLoadToken = newRemoteLoadToken();
+  /**
+   * Names the document load the canvas shows: the drawn tree's controller's, made afresh on every load so
+   * confirmations never carry over, and read by Print too, so one confirmation shows the pictures in both.
+   */
+  private get loadToken(): string {
+    return this.sheetController()?.remoteLoadToken() ?? this.ownLoadToken;
+  }
   private inertQueued = false;
   /**
    * What the inspector reads of the form this canvas draws (`BuilderController.setDrawingSource`):
@@ -1339,9 +1346,6 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
     }
     if (reason === "add") {
       this.addedSincePaint = true;
-    }
-    if (reason === "init") {
-      this.loadToken = newRemoteLoadToken();
     }
     if (this.pendingEditOptions !== undefined && !this.ctrl?.unsavedChangesPrompt()) {
       // The prompt that held the hint's selection is gone. Apply and Discard follow with a
@@ -3055,6 +3059,9 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       this.rendererEl.printTheme = this.printThemeValue;
       // The drag grips are drawn inside the renderer's shadow root, so the set's CSS goes there too.
       this.rendererEl.extraStyles = CANVAS_CHROME_STYLES + CANVAS_HOOK_STYLES + (icons.css ?? "");
+      // A remote picture of the definition is held as it is drawn, not once it is on the page (the
+      // browser asks for it the moment it has a `src`); the guard on the shadow root draws its button.
+      this.rendererEl.creationScope = remoteImageCreationScope(() => isRemoteContentConfirmed(this.loadToken), () => this.ownerDocument);
       const functions = this.pluginFunctions();
       this.preview = new BuilderPreviewRuntime(controller.snapshot(), {
         ...(controller.dataSourceResolver() ? { dataSourceResolver: controller.dataSourceResolver() } : {}),

@@ -26,6 +26,10 @@ release across npm, Maven Central and PyPI. 0.1.0 is published to npm only. What
   followed and `allOf` parts merged are charged to a budget, and past it the import ends with the "more than
   10,000 places" message. An `allOf` nested more than 32 deep is left out with a note instead of overflowing the
   stack.
+- Builder: the Print workspace, its test print and the PDF designer's field previews no longer load a form
+  definition's remote images until the author agrees to load remote content for that form, and the canvas holds them
+  before they are drawn, so an image in an `html` component is not requested on the first draw. One agreement shows
+  the images on the canvas and in Print. See GHSA-wx9w-c7r7-xqx4.
 
 ### Changed
 
