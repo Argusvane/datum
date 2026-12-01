@@ -24,7 +24,7 @@ import type { Expression, IfExpression, RunScope } from "../../core/expressions/
 import { isEvaluableExpression, isScopedExpressionPath } from "../../core/expressions/condition-shape.js";
 import { kernelParseFormula } from "../../core/expressions/formula.js";
 import { formulaFunctionSignatures } from "../../core/expressions/function-table.js";
-import { readInlineOptions } from "../../core/schema/inline-options.js";
+import { readInlineOptions, type InlineOption } from "../../core/schema/inline-options.js";
 import {
   JOURNEY_END,
   journeyPageFormIds,
@@ -295,18 +295,36 @@ function expressionPathLabel(context: WordContext): (path: string) => string | u
   };
 }
 
-/** A value as the person filling the form would read it: the option's label when one stores it. */
-function valueText(raw: string, path: string, context: WordContext): string {
+/** The inline options of the choice field a path names exactly; empty for anything else. */
+function choiceOptionsOf(path: string, context: WordContext): { id: string; options: InlineOption[] } | undefined {
   const resolved = isScopedExpressionPath(path) ? undefined : componentOfPath(context.index, path);
-  if (resolved?.exact) {
-    const node = context.index.nodeById.get(resolved.id);
-    const option = readInlineOptions(node?.configuration).find((entry) => entry.value === raw);
-    if (option) {
-      return resolveText(option.label, addressOf.option(resolved.id, option.value, "label"), context.locale, context.sources);
-    }
+  if (!resolved?.exact) {
+    return undefined;
   }
-  // The editor writes a null literal as "null" (formatConditionValue): it reads as "empty".
-  return raw === "null" ? builderText("cond.value.empty", undefined, context.text) : raw;
+  const options = readInlineOptions(context.index.nodeById.get(resolved.id)?.configuration);
+  return options.length > 0 ? { id: resolved.id, options } : undefined;
+}
+
+/**
+ * A value as the person filling the form would read it, by the literal's type: a text names the
+ * option that stores it when there is one, only a real `null` reads as "empty", and a number or
+ * true/false is spelt as written. A choice stores its option's value as text and `=` is strict,
+ * so `tier = 2` never holds where `tier = "2"` does: under an equality (`strict`), a number
+ * compared with a choice field reads "the number 2" rather than passing for the option.
+ */
+function valueText(raw: ClauseValue, path: string, context: WordContext, strict = false): string {
+  if (raw === null) {
+    return builderText("cond.value.empty", undefined, context.text);
+  }
+  if (typeof raw === "string") {
+    const choice = choiceOptionsOf(path, context);
+    const option = choice?.options.find((entry) => entry.value === raw);
+    return choice && option ? resolveText(option.label, addressOf.option(choice.id, option.value, "label"), context.locale, context.sources) : raw;
+  }
+  const spelt = String(raw);
+  return strict && typeof raw === "number" && choiceOptionsOf(path, context) !== undefined
+    ? builderText("cond.value.number", { value: spelt }, context.text)
+    : spelt;
 }
 
 // --- expression text -------------------------------------------------------------------------
@@ -408,18 +426,19 @@ function formulaTokens(expression: Expression, context: WordContext): LogicToken
 /** A sentence's comparison, or the inverse of an `anyOf` ("is not A or B"). */
 type ClauseComparator = "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "isTrue" | "isFalse" | "anyOf" | "noneOf";
 
+/** A compared literal, its type kept: the text `"2"` and the number `2` read differently. */
+type ClauseValue = string | number | boolean | null;
+
 interface Clause {
   path: string;
   comparator: ClauseComparator;
-  /** As the literal spells them: a number as digits, `null` as "null". */
-  values: string[];
+  values: ClauseValue[];
 }
 
 const COMPARISON_OPERATORS: ReadonlySet<string> = new Set(["eq", "neq", "gt", "gte", "lt", "lte"]);
 
-function literalText(value: string | number | boolean | null): string {
-  return value === null ? "null" : String(value);
-}
+/** The comparators that hold only for the very value: a number never equals a choice's text. */
+const EQUALITY_COMPARATORS: ReadonlySet<ClauseComparator> = new Set(["eq", "neq", "anyOf", "noneOf"]);
 
 /** One comparison of a path with a literal, a bare path, or a negated path, as a clause. */
 function leafClause(expression: Expression): Clause | undefined {
@@ -435,7 +454,7 @@ function leafClause(expression: Expression): Clause | undefined {
     expression.left.kind === "path" &&
     expression.right.kind === "literal"
   ) {
-    return { path: expression.left.path, comparator: expression.operator as ClauseComparator, values: [literalText(expression.right.value)] };
+    return { path: expression.left.path, comparator: expression.operator as ClauseComparator, values: [expression.right.value] };
   }
   return undefined;
 }
@@ -465,7 +484,7 @@ function anyOfClause(expression: Expression): Clause | undefined {
   if (expression.kind !== "logical" || expression.operator !== "or") {
     return undefined;
   }
-  const values: string[] = [];
+  const values: ClauseValue[] = [];
   let path: string | undefined;
   const visit = (node: Expression): boolean => {
     if (node.kind === "logical") {
@@ -477,7 +496,7 @@ function anyOfClause(expression: Expression): Clause | undefined {
       } else if (path !== node.left.path) {
         return false;
       }
-      values.push(literalText(node.right.value));
+      values.push(node.right.value);
       return true;
     }
     return false;
@@ -572,15 +591,16 @@ function mergeClauses(join: "and" | "or", clauses: Clause[]): Clause[] {
 
 function clauseTokens(clause: Clause, context: WordContext): LogicToken[] {
   const tokens: LogicToken[] = [];
+  const strict = EQUALITY_COMPARATORS.has(clause.comparator);
   for (const part of builderTemplateParts(CLAUSE_KEYS[clause.comparator], context.text)) {
     if ("text" in part) {
       tokens.push({ kind: "word", text: part.text });
     } else if (part.slot === "field") {
       tokens.push(fieldToken(clause.path, context));
     } else if (part.slot === "value") {
-      tokens.push({ kind: "value", text: valueText(clause.values[0] ?? "", clause.path, context) });
+      tokens.push({ kind: "value", text: valueText(clause.values.length > 0 ? (clause.values[0] as ClauseValue) : "", clause.path, context, strict) });
     } else if (part.slot === "values") {
-      const texts = clause.values.map((value) => valueText(value, clause.path, context));
+      const texts = clause.values.map((value) => valueText(value, clause.path, context, strict));
       for (const piece of formatList(texts, { ...context.text, type: "disjunction" })) {
         tokens.push({ kind: piece.kind === "element" ? "value" : "word", text: piece.text });
       }
@@ -679,7 +699,7 @@ function ruleSentence(key: BuilderTextKey, target: LogicToken, fill: SlotFill, c
 /** A value rule's result: a literal as one value token, anything else as its printed formula. */
 function valueTokens(expression: Expression, context: WordContext): LogicToken[] {
   if (expression.kind === "literal") {
-    return [{ kind: "value", text: valueText(literalText(expression.value), "", context) }];
+    return [{ kind: "value", text: valueText(expression.value, "", context) }];
   }
   return formulaTokens(expression, context);
 }
@@ -1465,6 +1485,65 @@ function renameUnparsed(
   return diagnostics;
 }
 
+/**
+ * Equalities that never hold because of a literal's type: a number or true/false compared with
+ * a choice field, which stores its option's value as text. `=` and `!=` are strict
+ * (`kernelExprCompare`), so `tier = 2` is never true and `tier != 2` always is, where `tier = "2"`
+ * was meant; an ordering (`tier > 1`) reads a numeric text as a number and is left alone. One
+ * finding per value a rule compares a field with.
+ */
+function choiceComparedWithNonText(rules: LogicRule[], context: WordContext): LogicDiagnostic[] {
+  const diagnostics: LogicDiagnostic[] = [];
+  for (const rule of rules) {
+    if (rule.expression === undefined) {
+      continue;
+    }
+    const said = new Set<string>();
+    const stack: unknown[] = [rule.expression];
+    while (stack.length > 0) {
+      const node = stack.pop();
+      if (Array.isArray(node)) {
+        // A call's arguments, an `if`'s cases: in reading order once popped.
+        for (let at = node.length - 1; at >= 0; at -= 1) {
+          stack.push(node[at]);
+        }
+        continue;
+      }
+      if (!isRecord(node)) {
+        continue;
+      }
+      if (node.kind === "binary" && (node.operator === "eq" || node.operator === "neq") && isRecord(node.left) && isRecord(node.right)) {
+        const [field, literal] = node.left.kind === "path" ? [node.left, node.right] : [node.right, node.left];
+        const value = literal.kind === "literal" ? literal.value : undefined;
+        if (field.kind === "path" && typeof field.path === "string" && (typeof value === "number" || typeof value === "boolean")) {
+          const choice = choiceOptionsOf(field.path, context);
+          const spelt = String(value);
+          const key = `${choice?.id ?? ""}\u0000${spelt}`;
+          if (choice !== undefined && !said.has(key)) {
+            said.add(key);
+            diagnostics.push({
+              code: "choice-compared-with-non-text",
+              severity: "warning",
+              message: builderText(
+                "logic.diag.choiceNonText",
+                { target: rule.target.label, rule: ruleName(rule.ruleKey, context), field: context.labelOf(choice.id), value: spelt },
+                context.text
+              ),
+              ruleIds: [rule.id]
+            });
+          }
+        }
+      }
+      // Pushed right to left, so the findings come in reading order.
+      const children = Object.values(node).filter((entry) => typeof entry === "object" && entry !== null);
+      for (let at = children.length - 1; at >= 0; at -= 1) {
+        stack.push(children[at]);
+      }
+    }
+  }
+  return diagnostics;
+}
+
 /** Whether a component, or any container above it, is shown by a rule that runs in the browser only. */
 function hiddenByBrowserRule(componentId: string, context: WordContext): string | undefined {
   let at: string | undefined = componentId;
@@ -1625,6 +1704,7 @@ function buildLogicModelIn(context: WordContext, root: ComponentNode, options: L
     ...(options.renameNotes ? renameUnparsed(rules, sources, options.renameNotes, context) : []),
     ...missingReads(rules, context),
     ...laterStepReads(rules, context),
+    ...choiceComparedWithNonText(rules, context),
     ...scopeFindings(rules, context)
   ];
 

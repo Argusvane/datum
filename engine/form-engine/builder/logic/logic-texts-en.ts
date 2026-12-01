@@ -36,6 +36,8 @@ export const LOGIC_EN = {
   "cond.noneOf": "{field} is not {values}",
   "cond.custom": "a custom condition",
   "cond.value.empty": "empty",
+  // A number compared with a choice field, which stores its options as text: not the option.
+  "cond.value.number": "the number {value}",
   // The Logic workspace's rule list.
   "logic.group.form": "This form",
   "logic.group.steps": "Steps",
@@ -59,6 +61,7 @@ export const LOGIC_EN = {
   "logic.diag.serverCannotRun.clock": "{target}'s {rule} runs on the server only and reads today(): it runs only when the host gives the server the day.",
   "logic.diag.browserOnlyRequired": "{target}'s required rule runs in the browser only, so the server does not enforce it.",
   "logic.diag.secretReadsHidden": "{target}'s secret {rule} reads {field}, which a browser-only rule may hide: the server reads what the browser kept or dropped.",
+  "logic.diag.choiceNonText": "{target}'s {rule} compares {field} with {value}, which is not text, but {field} stores its options as text, so the two are never equal. Write \"{value}\" to compare with an option.",
   "logic.diag.showThem": "Show them",
   // The rule keys as the findings name them.
   "logic.ruleName.visibleWhen": "visibility rule",
