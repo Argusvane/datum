@@ -166,7 +166,7 @@ describe("<datum-form-builder> and a button group", () => {
 
     // Moving a button of the form's group into the new one, then undoing it.
     controller.applyDrop(
-      { getData: (key: string) => (key === BUILDER_DRAG_MIME_TYPE ? JSON.stringify({ kind: "existing-component", componentId: "later" }) : ""), setData: () => undefined },
+      { getData: (key: string) => (key === BUILDER_DRAG_MIME_TYPE ? JSON.stringify(controller.dragPayloadForComponent("later")) : ""), setData: () => undefined },
       added,
       "content",
       0

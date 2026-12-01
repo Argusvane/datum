@@ -164,7 +164,7 @@ describe("BuilderController.move", () => {
 
   it("gives a canvas drop the same convention: a gap among the children as they stand", () => {
     const ctrl = controller([node("a"), node("b"), node("c"), node("d")]);
-    const store = new Map([["application/x-datum-builder-drag", JSON.stringify({ kind: "existing-component", componentId: "a" })]]);
+    const store = new Map([["application/x-datum-builder-drag", JSON.stringify(ctrl.dragPayloadForComponent("a"))]]);
     const transfer = { setData: (k: string, v: string) => store.set(k, v), getData: (k: string) => store.get(k) ?? "" };
     ctrl.applyDrop(transfer, "root", "content", 2);
     expect(ids(ctrl)).toEqual(["b", "a", "c", "d"]);

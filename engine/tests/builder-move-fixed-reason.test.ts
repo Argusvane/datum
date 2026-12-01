@@ -44,7 +44,7 @@ describe("moving a fixed component", () => {
     const c = make();
     const reasons: string[] = [];
     c.on("change", (event) => reasons.push(event.reason));
-    c.applyDrop(drag({ kind: "existing-component", componentId: "w1" }), "root", "content", 0);
+    c.applyDrop(drag(c.dragPayloadForComponent("w1")), "root", "content", 0);
     expect(c.dropError).toBe(REASON);
     expect(reasons).toEqual(["edit"]);
     expect(order(c)).toEqual(["a", "w1"]);

@@ -271,12 +271,12 @@ describe("a button group in the builder", () => {
     ctrl.add("text", added, BUTTON_GROUP_SLOT_ID);
     expect(ctrl.dropError).toMatch(/not allowed/);
     expect(kids(added)).toEqual([]);
-    const move = { getData: () => JSON.stringify({ kind: "existing-component", componentId: "later" }), setData: () => undefined };
+    const move = { getData: () => JSON.stringify(ctrl.dragPayloadForComponent("later")), setData: () => undefined };
     ctrl.applyDrop(move, added, BUTTON_GROUP_SLOT_ID, 0);
     expect(kids(added)).toEqual(["later"]);
     expect(kids("actions")).toEqual(["send"]);
     // A text field dropped into a group is refused the same way.
-    ctrl.applyDrop({ getData: () => JSON.stringify({ kind: "existing-component", componentId: "name" }), setData: () => undefined }, added, BUTTON_GROUP_SLOT_ID, 0);
+    ctrl.applyDrop({ getData: () => JSON.stringify(ctrl.dragPayloadForComponent("name")), setData: () => undefined }, added, BUTTON_GROUP_SLOT_ID, 0);
     expect(kids(added)).toEqual(["later"]);
     ctrl.undo();
     expect(kids("actions")).toEqual(["send", "later"]);

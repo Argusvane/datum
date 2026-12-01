@@ -105,6 +105,7 @@ import {
 import { ComponentRegistry } from "../../registry/components/component-registry.js";
 import {
   applyDropIntent,
+  newDragSource,
   readDragPayload,
   toDropIntent,
   type BuilderDragPayload,
@@ -1801,6 +1802,8 @@ export class BuilderController {
   public cssClassWarning: string | undefined;
   /** The class vocabulary of the chosen binding ({@link cssClassNames}), keyed by the binding it came from. */
   private classNamesCache: { binding: LiveBinding | undefined; classes: string[] } | undefined;
+  /** What this builder's own drags carry as their source; see {@link dragPayloadForComponent}. */
+  private readonly dragSource = newDragSource();
   /** The drawing the component definitions bring ({@link componentDrawing}), keyed by the registry it was read from. */
   private drawingCache: { registry: ComponentRegistry | undefined; drawing: ComponentDrawing | undefined } | undefined;
 
@@ -7441,6 +7444,14 @@ export class BuilderController {
     return { kind: "template-component", component: this.newNodeForType(type) };
   }
 
+  /**
+   * What a drag of one of this form's components carries: its id, and this builder as the
+   * source, so another builder on the page (whose form may hold the same id) refuses the drop.
+   */
+  public dragPayloadForComponent(componentId: string): BuilderDragPayload {
+    return { kind: "existing-component", componentId, source: this.dragSource };
+  }
+
   public applyDrop(
     dataTransfer: DataTransferLike,
     parentId: string,
@@ -7472,6 +7483,12 @@ export class BuilderController {
     }
 
     if (payload.kind === "existing-component") {
+      // An id names a component in the form the drag began in: dropped here from another
+      // builder, the same id would move this form's own component, so only this builder's
+      // drags move anything.
+      if (payload.source !== this.dragSource) {
+        return;
+      }
       // A drag's data is anyone's to write: it cannot move what move() refuses (the root, a
       // fixed node, an id the tree does not hold).
       if (!this.parentOf(payload.componentId)) {
