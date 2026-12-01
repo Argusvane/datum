@@ -6862,16 +6862,18 @@ export class BuilderController {
   public setRules(componentId: string, rules: ComponentRules | undefined): void {
     this.assertFitsAt(componentId, 0, rules, "The rules");
     // Rules the component already has are no edit: no undo entry for the author to step through.
+    // A rules object with no rule in it (none, or only `undefined` ones) is no rules at all.
+    const next = rules && Object.values(rules).some((rule) => rule !== undefined) ? rules : undefined;
     const node = this.editor.componentTree().find(componentId);
-    const same = node !== undefined && canonicalJson(rules && Object.keys(rules).length > 0 ? rules : null) === canonicalJson(node.rules ?? null);
+    const same = node !== undefined && canonicalJson(next ?? null) === canonicalJson(node.rules ?? null);
     if (!same) {
-      this.editor.setRules(componentId, rules);
+      this.editor.setRules(componentId, next);
     }
     // An open draft is kept in step, as {@link setProperty} keeps it, even by rules the tree
     // already has: its Save would otherwise write the rules it was opened over straight back.
     const draft = this.drafts.get(componentId);
     if (draft) {
-      draft.rules = rules && Object.keys(rules).length > 0 ? structuredClone(rules) : undefined;
+      draft.rules = next && structuredClone(next);
     } else if (same) {
       return;
     }

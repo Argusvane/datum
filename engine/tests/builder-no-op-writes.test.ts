@@ -32,7 +32,10 @@ describe("a direct write that changes nothing", () => {
     ctrl.setRules("message", { requiredWhen: 'topic = "other"' });
     ctrl.setRules("email", undefined);
     ctrl.setRules("email", {});
+    // A caller outside TypeScript (a host's script, JSON read back) can spell a rule as undefined.
+    ctrl.setRules("email", { visibleWhen: undefined } as unknown as Parameters<typeof ctrl.setRules>[1]);
     expect(ctrl.canUndo()).toBe(false);
+    expect(ctrl.snapshot().children!.content!.find((node) => node.id === "email")).not.toHaveProperty("rules");
     expect(mutations).toEqual([]);
   });
 
