@@ -128,6 +128,51 @@ describe("a rename is one step of the history", () => {
     expect(ctrl.tests()?.scenarios[0]?.source).toContain("set total = 1");
   });
 
+  it("takes each late follow-up into its own rename's step when only renames were made since", () => {
+    const ctrl = make(form());
+    const source = (id: string) => ({ scenarios: [{ id: "test-1", source: `test "one"\n  set ${id} = 1\n` }] });
+    ctrl.setTests(source("amount"));
+    ctrl.renameId("amount", "a");
+    ctrl.renameId("a", "c");
+    ctrl.renameId("c", "d");
+    const mutations: BuilderMutationEvent[] = [];
+    ctrl.on("mutation", (event) => mutations.push(event));
+    // The scenarios' chunk came in after all three: each follow-up lands in the order of its rename.
+    expect(ctrl.followRename({ from: "amount", to: "a" }, () => ctrl.setTests(source("a")))).toBe(true);
+    expect(ctrl.followRename({ from: "a", to: "c" }, () => ctrl.setTests(source("c")))).toBe(true);
+    expect(ctrl.followRename({ from: "c", to: "d" }, () => ctrl.setTests(source("d")))).toBe(true);
+    expect(mutations).toEqual([]);
+    expect(ctrl.tests()).toEqual(source("d"));
+    for (const id of ["c", "a", "amount"]) {
+      ctrl.undo();
+      expect(ids(ctrl)[0]).toBe(id);
+      expect(ctrl.tests()).toEqual(source(id));
+    }
+    // Then the setTests that wrote the scenarios, and nothing more: no follow-up was a step of its own.
+    ctrl.undo();
+    expect(ctrl.canUndo()).toBe(false);
+    ctrl.redo();
+    for (const id of ["a", "c", "d"]) {
+      ctrl.redo();
+      expect(ids(ctrl)[0]).toBe(id);
+      expect(ctrl.tests()).toEqual(source(id));
+    }
+  });
+
+  it("makes a late follow-up its own step when an edit of the scenarios came between", () => {
+    const ctrl = make(form());
+    ctrl.setTests({ scenarios: [{ id: "test-1", source: 'test "one"\n  set amount = 1\n' }] });
+    ctrl.renameId("amount", "total");
+    ctrl.setTests({ scenarios: [{ id: "test-1", source: 'test "one"\n  set amount = 1\n  check\n' }] });
+    ctrl.renameId("b", "bee");
+    const joined = ctrl.followRename({ from: "amount", to: "total" }, () => {
+      ctrl.setTests({ scenarios: [{ id: "test-1", source: 'test "one"\n  set total = 1\n  check\n' }] });
+    });
+    expect(joined).toBe(false);
+    ctrl.undo();
+    expect(ctrl.tests()?.scenarios[0]?.source).toContain("set amount = 1\n  check");
+  });
+
   it("makes a follow-up its own step once something else was done, or for another rename", () => {
     const ctrl = make(form());
     ctrl.setTests({ scenarios: [{ id: "test-1", source: 'test "one"\n  set amount = 1\n' }] });

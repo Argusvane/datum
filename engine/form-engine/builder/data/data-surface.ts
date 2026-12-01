@@ -18,7 +18,7 @@
 import type { BuilderController, BuilderChangeReason } from "../controller/builder-controller.js";
 import { type BuilderTextCatalog, type BuilderTextKey } from "../logic/builder-texts.js";
 import { areaWords } from "./data-texts-en.js";
-import { builderTokens, esc, unsavedChangesPromptHtml } from "../web-component/builder-shared.js";
+import { builderTokens, composingKey, esc, unsavedChangesPromptHtml } from "../web-component/builder-shared.js";
 import { SURFACE_SHEET_STYLES, SurfaceSheet } from "../web-component/surface-sheet.js";
 import { mountJsonViewerAfter } from "../web-component/json-viewer-loader.js";
 import { HTMLElementBase, canDefineCustomElements } from "../../render/web-component/custom-element-base.js";
@@ -617,6 +617,10 @@ export class DatumBuilderDataElement extends HTMLElementBase {
     this.root.addEventListener("keydown", (event) => {
       const keyboard = event as KeyboardEvent;
       const target = keyboard.target as HTMLElement | null;
+      // An input method's Escape drops its candidate; it closes nothing here.
+      if (composingKey(keyboard)) {
+        return;
+      }
       if (keyboard.key === "Escape" && target?.closest?.("[data-import-dialog]")) {
         keyboard.preventDefault();
         this.escapeImport(target);

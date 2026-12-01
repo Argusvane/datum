@@ -107,6 +107,7 @@ import type { BuilderCommand } from "../history/command-history.js";
 import type { RenamedTextId } from "../controller/translation-rules.js";
 import { collectionPathOf, holdsData } from "../../core/tree/data-scope.js";
 import { kernelJsonAnswers } from "../../core/state/submittable-fold.js";
+import { kernelStructureLimits, kernelStructureMessage } from "../../core/expressions/definition-structure.js";
 import { journeyOwnership } from "../../core/journey/journey-path.js";
 import { BuilderController, type BuilderChangeEvent, type BuilderChangeReason, type TranslatableText } from "../controller/builder-controller.js";
 import { formulaFieldsOf, type FormulaField } from "../formula/formula-fields.js";
@@ -143,6 +144,7 @@ import {
   addJourney,
   canonicalJourneyConfiguration,
   chooseOpensAs,
+  declaredPageCount,
   duplicateJourney,
   journeyIdFromName,
   journeyLabel,
@@ -191,9 +193,10 @@ import {
   JOURNEY_ROUTES_SLOT,
   JourneyModeModel,
   journeyChange,
-  journeyHasOnePage
+  journeyHasOnePage,
+  writtenPageId
 } from "./journey-mode-model.js";
-import { journeyOwnNodeIds, journeyRenameEdits, journeyTreeOwnIds } from "./journey-references.js";
+import { journeyOwnNodeIds, journeyPageIds, journeyRenameEdits, journeyTreeOwnIds } from "./journey-references.js";
 
 // The id lives with the mode's loader, so naming the mode never carries the mode.
 import { JOURNEY_BUILDER_MODE } from "./journey-mode-loader.js";
@@ -949,9 +952,16 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
       this.formSteps.heard(event);
     });
     this.logicOff = registerLogicJourneyHost(options.form, this.logicHost());
-    // A presentation's own nodes keep their ids: the form neither makes one for a new
-    // component nor renames one onto it, which would leave the own entry unusable (rule A).
-    options.form.setOptions({ claimedIds: () => this.claimedOwnIds() }, { silent: true });
+    // A presentation's own nodes and its pages keep their ids: the form neither makes one for a
+    // new component nor renames one onto it, which would leave the own entry unusable (rule A)
+    // or the page under a component's id (`page.id-is-component-id`).
+    options.form.setOptions(
+      {
+        claimedIds: () => this.claimedJourneyIds(),
+        claimedIdHolder: (id) => (this.claimedPageIds().has(id) ? "a page of a journey" : undefined)
+      },
+      { silent: true }
+    );
     this.documentsSignature = this.signatureOfDocuments();
     this.settingsSignature = this.signatureOfSettings();
   }
@@ -1023,7 +1033,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
     this.formOff();
     this.formMutationOff();
     this.logicOff();
-    this.options.form.setOptions({ claimedIds: undefined }, { silent: true });
+    this.options.form.setOptions({ claimedIds: undefined, claimedIdHolder: undefined }, { silent: true });
     for (const entry of this.entries.values()) {
       entry.step?.dispose();
       entry.unsubscribe();
@@ -1537,7 +1547,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
   public addJourney(journey: Journey, options: { select?: boolean | undefined } = {}, also?: (map: FormTranslations) => FormTranslations): void {
     this.formSteps.stepped(() => {
       const blockBefore = this.model.configuration;
-      this.applyConfiguration(addJourney(this.model.configuration, journey), journey, "journeys", options.select ? journey.id : undefined);
+      this.applyConfiguration(addJourney(this.model.configuration, journey, this.heldPageCount()), journey, "journeys", options.select ? journey.id : undefined);
       // A journey that comes back (an agent taking its removal back) has its translations back.
       this.followTranslations(undefined, journey, {}, { before: blockBefore, also });
     });
@@ -1597,7 +1607,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
 
   public duplicateJourney(id: string, options: DuplicateJourneyOptions & { select?: boolean | undefined } = {}): Journey {
     const { select, ...rest } = options;
-    const copied = duplicateJourney(this.model.configuration, id, rest);
+    const copied = duplicateJourney(this.model.configuration, id, rest, this.heldPageCount());
     this.forgetPruned(copied.journey.id);
     // The copy carries the original's translations under its own id; its name is
     // worded otherwise, so that entry reads as source-changed until the author confirms it. The
@@ -2212,6 +2222,27 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
   }
 
   /**
+   * The pages the journeys hold toward the kernel's cap on pages in all (`kernelStructureLimits`),
+   * leaving out journey `exceptId`: what the block declares, and for a built designer whatever
+   * more its tree holds — a tree that cannot be written as it stands (a page id repeated, or an
+   * Undo that brought pages back past the cap) is kept off the block until it can. So no journey
+   * takes room another's open tree is still holding.
+   */
+  private heldPageCount(exceptId?: string): number {
+    const configuration = this.model.configuration;
+    const all = declaredPageCount(configuration);
+    let count = declaredPageCount(configuration, exceptId);
+    for (const entry of this.entries.values()) {
+      if (entry.id === exceptId || !entry.built || !this.model.journeys.some((listed) => listed.id === entry.id)) {
+        continue;
+      }
+      const pages = (entry.controller.snapshot().children?.[JOURNEY_PAGES_SLOT] ?? []).filter((node) => node.type === JOURNEY_PAGE_TYPE).length;
+      count += Math.max(0, pages - (all - declaredPageCount(configuration, entry.id)));
+    }
+    return count;
+  }
+
+  /**
    * The ids the presentations' own nodes carry, claimed for the form's controller:
    * every journey's as the catalog holds them, and every built designer's as its
    * tree stands — so an own node just added, renamed or removed is claimed or let go at once,
@@ -2225,6 +2256,37 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
           ids.add(id);
         }
       }
+    }
+    return ids;
+  }
+
+  /**
+   * The page ids the journeys hold, claimed for the form's controller alongside
+   * {@link claimedOwnIds}: every journey's as the catalog holds them, and every built
+   * designer's as its tree writes them. One the form already has is left out: that clash is
+   * already in the file and stays the advisory `page.id-is-component-id`, so it never
+   * holds back an edit of the component that has it.
+   */
+  private claimedPageIds(): Set<string> {
+    const ids = journeyPageIds(this.model.configuration);
+    for (const entry of this.entries.values()) {
+      if (entry.built) {
+        for (const page of entry.controller.snapshot().children?.[JOURNEY_PAGES_SLOT] ?? []) {
+          ids.add(writtenPageId(page));
+        }
+      }
+    }
+    for (const id of this.formIds()) {
+      ids.delete(id);
+    }
+    return ids;
+  }
+
+  /** Every id the form's controller must leave to the journeys: own nodes' and pages'. */
+  private claimedJourneyIds(): Set<string> {
+    const ids = this.claimedOwnIds();
+    for (const id of this.claimedPageIds()) {
+      ids.add(id);
     }
     return ids;
   }
@@ -2759,8 +2821,15 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
     }
     // A tree can hold a state the block cannot (a page id repeated for a moment): the catalog's
     // own shape check refuses it here, said once per reason like any unwritable tree, and the
-    // last journey that could be written stays.
-    const unusable = journeyUnusableProblems(next);
+    // last journey that could be written stays. So does a tree that would put the journeys past
+    // the kernel's cap on pages in all, which refuses the whole definition: an Undo or a Redo
+    // is not held to the cap as an add is, nor is a tree that was put right after another
+    // journey took the room. What the others declare is what the block would hold beside it.
+    const limits = kernelStructureLimits();
+    const unusable = [...journeyUnusableProblems(next)];
+    if (declaredPageCount(this.model.configuration, entry.id) + next.pages.length > limits.pages) {
+      unusable.push(kernelStructureMessage("journey.page.tooMany", limits.pages));
+    }
     if (unusable.length > 0) {
       const problem = unusable.join("; ");
       if (problem !== entry.lastProblem) {
@@ -2871,7 +2940,8 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
       pageIds: entry.pageIds,
       routeLinks: entry.routeLinks,
       references: entry.references,
-      unlisted: () => this.model.unlisted
+      unlisted: () => this.model.unlisted,
+      otherPages: () => this.heldPageCount(entry.id)
     });
     entry.previewSubject = {
       journeyId: entry.id,
@@ -3771,7 +3841,9 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
     const result = write();
     const after = this.model.configuration;
     if (after !== before && !sameData(after, before)) {
-      const written = [...marks].find(([entry, mark]) => entry.built && entry.controller.undoMark() !== mark)?.[0];
+      // An entry the write made (a journey not opened before, built for it) had no mark: its
+      // history began empty, so any step on it now is the write's.
+      const written = [...this.entries.values()].find((entry) => entry.built && entry.controller.undoMark() !== marks.get(entry));
       const block = this.blockCommand(before, after);
       (this.options.form as { recordStep?(command: BuilderCommand): void }).recordStep?.(written ? this.logicStep(written, block) : block);
     }

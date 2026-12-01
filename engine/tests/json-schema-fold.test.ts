@@ -118,3 +118,61 @@ describe("bounds and choices folded from several parts", () => {
     expect(node.description).toBe("Any day");
   });
 });
+
+describe("schemas nested inside parts that are folded together", () => {
+  it("folds a property two allOf parts both name", () => {
+    const [object] = readSchema({
+      type: "object",
+      properties: {
+        person: {
+          allOf: [
+            { type: "object", properties: { age: { type: "integer", minimum: 0, maximum: 200, title: "Age" } } },
+            { properties: { age: { maximum: 120 } } }
+          ]
+        }
+      }
+    });
+    const age = object!.children?.[0];
+    expect(age).toMatchObject({ key: "age", kind: "integer", minimum: 0, maximum: 120, label: "Age" });
+  });
+
+  it("folds a property a $ref's target and its sibling both name", () => {
+    const node = field({
+      $defs: { P: { type: "object", properties: { code: { type: "string", pattern: "^[A-Z]+$", maxLength: 10 } } } },
+      $ref: "#/$defs/P",
+      properties: { code: { maxLength: 3 } }
+    });
+    expect(node.children?.[0]).toMatchObject({ key: "code", kind: "string", pattern: "[A-Z]+", maxLength: 3 });
+  });
+
+  it("folds a list's items when two parts both describe them", () => {
+    const node = field({ allOf: [{ type: "array", items: { type: "string", maxLength: 10 } }, { items: { minLength: 2 } }] });
+    expect(node.items).toMatchObject({ kind: "string", minLength: 2, maxLength: 10 });
+  });
+
+  it("keeps both allOf lists when a $ref's target and its sibling each have one", () => {
+    const node = field({
+      $defs: { base: { allOf: [{ type: "object", properties: { a: { type: "string" } }, required: ["a"] }] } },
+      $ref: "#/$defs/base",
+      allOf: [{ properties: { b: { type: "string" } } }]
+    });
+    expect((node.children ?? []).map((child) => `${child.key}${child.required ? "!" : ""}`)).toEqual(["a!", "b"]);
+  });
+
+  it("folds the bounds beside a nullable $ref into the target's", () => {
+    const node = field({
+      $defs: { code: { type: "string", maxLength: 3, title: "Code" } },
+      maxLength: 10,
+      title: "Country code",
+      anyOf: [{ $ref: "#/$defs/code" }, { type: "null" }]
+    });
+    expect(node).toMatchObject({ kind: "string", maxLength: 3, nullable: true, label: "Country code" });
+  });
+
+  it("reads a property shared by both sides of a diamond once", () => {
+    const shared = { type: "object", properties: { name: { type: "string", title: "Name" } } };
+    const node = field({ $defs: { s: shared }, allOf: [{ $ref: "#/$defs/s" }, { $ref: "#/$defs/s" }] });
+    expect(node.children?.[0]).toMatchObject({ key: "name", kind: "string", label: "Name" });
+    expect(node.children?.[0]?.notes ?? []).toEqual([]);
+  });
+});

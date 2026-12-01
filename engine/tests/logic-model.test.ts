@@ -251,6 +251,36 @@ describe("a compared value worded by its type", () => {
   });
 });
 
+describe("a comparison worded and warned as a choice only for a single-choice answer", () => {
+  const OPTIONS = [
+    { value: "1", label: "One" },
+    { value: "2", label: "Two" }
+  ];
+  const root = form([
+    field("tags", "Tags", { type: "checkboxes", configuration: { options: OPTIONS } }),
+    field("ck", "Agree", { type: "checkbox", configuration: { options: OPTIONS } }),
+    field("count", "Count", { type: "number", configuration: { options: OPTIONS } }),
+    field("pick", "Pick", { type: "tier-picker", configuration: { options: OPTIONS } }),
+    field("a", "A", { rules: { visibleWhen: "tags = 2" } }),
+    field("b", "B", { rules: { visibleWhen: "ck = true" } }),
+    field("c", "C", { rules: { visibleWhen: "count = 2" } }),
+    field("d", "D", { rules: { visibleWhen: "pick = 2" } })
+  ]);
+  const definition = { id: "f", version: "1.0.0", schemaVersion: "1.0.0", kinds: { "tier-picker": "radio" }, root } as unknown as FormDefinition;
+  const model = buildLogicModel(root, { definition });
+  const sentence = (id: string): string => text(ruleById(model.rules, `form:${id}:visibleWhen`).sentence);
+
+  it("says nothing of a checkbox group, a lone checkbox or a number that carry options", () => {
+    expect(sentence("a")).toBe("Show A when Tags is 2");
+    expect(sentence("c")).toBe("Show C when Count is 2");
+    expect(model.diagnostics.filter((entry) => entry.code === "choice-compared-with-non-text").map((entry) => entry.ruleIds[0])).toEqual(["form:d:visibleWhen"]);
+  });
+
+  it("reads a custom type through the definition's kinds", () => {
+    expect(sentence("d")).toBe("Show D when Pick is the number 2");
+  });
+});
+
 describe("a data grid's row-bound formulas", () => {
   const root = form([
     field("kids", "Children", { type: "number" }),

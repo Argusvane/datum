@@ -567,7 +567,8 @@ Without `reportFold` the outcome carries none of these keys.
 
 **A server rule calling a function the server lacks is refused.** Under `warn` and `fail` the
 submission is refused with `formula.invalid` (`parameters.function`). Scope such a rule
-`run: "browser"`, or wire the function on the server.
+`run: "browser"`, or wire the function on the server. A journey route's `when` is always one the
+server runs, so wire the function.
 
 **On the PDF side** a layout `when` and a field source run in the PDF program only, whatever
 the form's rules do; they cannot be secret.
@@ -684,7 +685,10 @@ validator. Under `warn` a `formula function threw` line is logged and the verdic
 **A function the server lacks.** A rule the server runs (`run` is `both`, `server` or
 `server-secret`) that calls a function the server does not have refuses the submission under
 every policy word, `warn` included: the browser, which has the function, would enforce a rule the
-server read as absent. A rule scoped `run: "browser"` follows the policy. (ADR 0142.)
+server read as absent. A journey route's `when` counts as a rule the server runs, since the
+server reads it to walk the path it judges: a route that reads such a function refuses the
+submission too, rather than being taken in the browser and never on the server. A rule scoped
+`run: "browser"` follows the policy. (ADR 0142.)
 
 The builder always shows the problems whatever the policy, and never disables Save for one
 (ADR 0111).

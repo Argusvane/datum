@@ -335,6 +335,22 @@ describe("the form's history (the bar's Undo while Logic is on the page)", () =>
     expect(mode.journeys[0]!.pages[1]!.title).toBeUndefined();
   });
 
+  it("keeps the history of a journey whose designer the write itself built through the form's Undo and Redo", async () => {
+    const { form, mode, host } = await setup();
+    expect(host.create({ journeyId: "quick", pageId: "all", to: "$end", when: "consent" })).toBeDefined();
+    form.undo();
+    expect(routes(mode, "quick", 0)).toEqual([]);
+    await mode.selectJourney("quick");
+    expect(mode.journeyId).toBe("quick");
+    const quick = mode.controller;
+    // The rule's write was taken back on the journey's own history, not by building it again.
+    expect(quick.canRedo()).toBe(true);
+    form.redo();
+    expect(routes(mode, "quick", 0)).toEqual([{ when: "consent", to: "$end" }]);
+    expect(mode.controller).toBe(quick);
+    expect(quick.canUndo()).toBe(true);
+  });
+
   it("records no step for a write that changed nothing", async () => {
     const { form, host } = await setup();
     form.setProperties([{ componentId: "fullName", propertyPath: "label", value: "Name X" }]);

@@ -1789,14 +1789,14 @@ describe("a journey with nodes of its own", () => {
     const note = (): ComponentNode => content(apply, 1)[1]!;
     const fills = (): string => (content(apply, 0)[0]!.configuration as { fills: string }).fills;
     form.renameId("email", "contact_email");
-    form.renameId("annual_income", "income");
+    form.renameId("annual_income", "yearly_income");
     form.renameId("name", "full_name");
     expect(changes.map((change) => change.reason)).toEqual(["form-rename", "form-rename", "form-rename"]);
     // The open tree wrote exactly what the catalog's own rename wrote.
-    const expected = renameJourneyReferences(renameJourneyReferences(renameJourneyReferences(withRules, "email", "contact_email"), "annual_income", "income"), "name", "full_name");
+    const expected = renameJourneyReferences(renameJourneyReferences(renameJourneyReferences(withRules, "email", "contact_email"), "annual_income", "yearly_income"), "name", "full_name");
     expect(JSON.stringify(mode.journeyConfiguration?.journeys?.[0])).toBe(JSON.stringify(expected));
     expect(note().rules).toEqual({ visibleWhen: "contact_email", requiredWhen: "full_name" });
-    expect((content(apply, 1)[4]!.configuration as { to: string }).to).toBe("income");
+    expect((content(apply, 1)[4]!.configuration as { to: string }).to).toBe("yearly_income");
     expect(fills()).toBe("contact_email");
     // The one-page journey follows too.
     expect(JSON.stringify(mode.journeyConfiguration?.journeys?.[1])).toContain('"componentId":"contact_email"');
@@ -2067,6 +2067,152 @@ describe("journey designer regressions", () => {
     c.setProperty(n1!, "pageId", "start");
     expect(changes.at(-1)).toMatchObject({ reason: "page-rename", renamed: { journeyId: "j", from: "p1", to: "start" } });
     expect(errors).toEqual([]);
+  });
+
+  it("keeps a copied question's reference as written in a duplicated step, its label override and all", async () => {
+    const { mode, errors } = await activated({
+      journeys: [{ id: "j", pages: [{ id: "p1", components: [{ type: "journey-field", configuration: { componentId: "fullName", label: "Your name here" } }] }, { id: "p2", components: ["notes"] }] }]
+    });
+    const c = mode.controller;
+    const written = (): Journey => mode.journeyConfiguration?.journeys?.[0] as Journey;
+    expect(c.duplicate(pages(c)[0]!.id)).toBeDefined();
+    expect(written().pages.map((page) => page.id)).toEqual(["p1", "p1-2", "p2"]);
+    expect(written().pages[1]!.components).toEqual([{ type: "journey-field", configuration: { componentId: "fullName", label: "Your name here" } }]);
+    expect(written().pages[0]!.components).toEqual(written().pages[1]!.components);
+    // Undone, the copy goes; done again, it comes back written the same way.
+    c.undo();
+    expect(written().pages.map((page) => page.id)).toEqual(["p1", "p2"]);
+    c.redo();
+    expect(written().pages[1]!.components).toEqual([{ type: "journey-field", configuration: { componentId: "fullName", label: "Your name here" } }]);
+    expect(errors).toEqual([]);
+  });
+
+  it("gives a duplicated step, and Add unassigned's new step, a page id no node of the journey's own has", async () => {
+    const own = (id: string): Record<string, unknown> => ({ id, type: "text", configuration: { label: id } });
+    const { mode, errors } = await activated({
+      journeys: [{ id: "j", pages: [{ id: "p1", components: ["fullName"] }, { id: "p2", components: [own("p1-2"), own("step-4")] }] }]
+    });
+    const c = mode.controller;
+    const clashes = (): string[] => (mode.findings?.() ?? []).map((found) => found.message).filter((message) => message.includes("has the id of a step of the journey"));
+    expect(c.duplicate(pages(c)[0]!.id)).toBeDefined();
+    expect((pages(c)[1]!.configuration as { pageId?: unknown }).pageId).toBe("p1-3");
+    expect(clashes()).toEqual([]);
+    c.select(undefined);
+    expect(await mode.addUnassigned()).toBe(true);
+    expect((pages(c).at(-1)!.configuration as { pageId?: unknown }).pageId).toBe("step-5");
+    expect(clashes()).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+
+  it("claims every journey's page ids for the form: no component is renamed or added onto one", async () => {
+    const { form, mode } = await activated();
+    const shape = JSON.stringify(form.snapshot());
+    // A page of the catalog's journey, and one of an unopened journey.
+    for (const to of ["more", "all"]) {
+      form.renameId("notes", to);
+      expect(form.idError).toBe(`ID "${to}" is already used by a page of a journey.`);
+    }
+    expect(JSON.stringify(form.snapshot())).toBe(shape);
+    // A page given another id in the designer: the new id is claimed, the old one let go.
+    mode.controller.setProperty(pages(mode.controller)[1]!.id, "pageId", "extra");
+    form.renameId("notes", "extra");
+    expect(form.idError).toBe('ID "extra" is already used by a page of a journey.');
+    expect(form.claimedIds()).toEqual(expect.arrayContaining(["about", "finish", "all", "extra"]));
+    expect(form.claimedIds()).not.toContain("more");
+    // A page under a component's id already is left to the advisory finding until the component lets the id go.
+    mode.dispose?.();
+    const clash = await activated({ journeys: [{ id: "j", pages: [{ id: "notes", components: ["fullName"] }] }] });
+    expect(clash.form.claimedIds()).not.toContain("notes");
+    clash.form.renameId("notes", "remarks");
+    expect(clash.form.idError).toBeUndefined();
+    clash.form.renameId("remarks", "notes");
+    expect(clash.form.idError).toBe('ID "notes" is already used by a page of a journey.');
+  });
+
+  it("holds the journeys to the kernel's caps: 32 journeys, 64 routes on a step, 1,000 steps in all", async () => {
+    const { mode, errors } = await activated({ journeys: [{ id: "j", pages: [{ id: "p1", components: ["fullName"] }, { id: "p2", components: ["notes"] }] }] });
+    // Journeys: New and Duplicate stop at 32, with the kernel's words.
+    for (let n = 2; n <= 32; n += 1) {
+      await mode.newJourney({ from: "one-page", select: false });
+    }
+    expect(mode.journeys).toHaveLength(32);
+    await expect(mode.newJourney({ from: "one-page", select: false })).rejects.toThrow("A form may have at most 32 journeys.");
+    expect(() => mode.duplicateJourney("j")).toThrow("A form may have at most 32 journeys.");
+    expect(mode.journeys).toHaveLength(32);
+    expect(errors).toEqual([]);
+
+    // Routes: a step takes 64, and the 65th is refused as a drop is.
+    const c = mode.controller;
+    const page = pages(c)[0]!;
+    const route = (n: number): ComponentNode => ({ id: `r_${n}`, type: JOURNEY_ROUTE_TYPE, configuration: { to: "$end" } });
+    expect(c.insertComponents(Array.from({ length: 64 }, (_, n) => ({ node: route(n), parentId: page.id, slotId: JOURNEY_ROUTES_SLOT }))).ok).toBe(true);
+    expect(c.insertComponents([{ node: route(64), parentId: page.id, slotId: JOURNEY_ROUTES_SLOT }])).toMatchObject({ ok: false, error: "A step can have at most 64 Go to rules." });
+    expect(c.dropError).toBe("A step can have at most 64 Go to rules.");
+    expect(pages(c)[0]!.children?.[JOURNEY_ROUTES_SLOT]).toHaveLength(64);
+  });
+
+  it("holds a journey's steps to what the other journeys leave of the 1,000 in all", async () => {
+    const many = { id: "many", pages: Array.from({ length: 997 }, (_, n) => ({ id: `m${n}` })) };
+    const { mode } = await activated({ journeys: [{ id: "j", pages: [{ id: "p1", components: ["fullName"] }, { id: "p2", components: ["notes"] }] }, many] });
+    const c = mode.controller;
+    const step = (n: number): ComponentNode => ({ id: `s_${n}`, type: JOURNEY_PAGE_TYPE, configuration: { pageId: `s${n}` }, children: { [JOURNEY_CONTENT_SLOT]: [], [JOURNEY_ROUTES_SLOT]: [] } });
+    expect(c.insertComponents([{ node: step(1), parentId: c.rootId(), slotId: JOURNEY_PAGES_SLOT }]).ok).toBe(true);
+    expect(c.insertComponents([{ node: step(2), parentId: c.rootId(), slotId: JOURNEY_PAGES_SLOT }])).toMatchObject({ ok: false, error: "The journeys can have at most 1000 steps in all." });
+    expect(c.duplicate(pages(c)[0]!.id)).toBeUndefined();
+    expect(pages(c)).toHaveLength(3);
+    // A copy of the journey would pass the cap too.
+    expect(() => mode.duplicateJourney("j")).toThrow("The journeys may have at most 1000 pages in all.");
+  });
+
+  it("keeps the 1,000 steps in all when an Undo brings steps back that another journey took the room of", async () => {
+    const many = { id: "many", pages: Array.from({ length: 997 }, (_, n) => ({ id: `m${n}` })) };
+    const { mode, errors } = await activated({
+      journeys: [{ id: "j", pages: [{ id: "p1", components: ["fullName"] }, { id: "p2", components: ["notes"] }, { id: "p3", components: ["consent"] }] }, many]
+    });
+    const total = (): number => mode.journeys.reduce((sum, journey) => sum + journey.pages.length, 0);
+    const step: ComponentNode = { id: "s_1", type: JOURNEY_PAGE_TYPE, configuration: { pageId: "s1" }, children: { [JOURNEY_CONTENT_SLOT]: [], [JOURNEY_ROUTES_SLOT]: [] } };
+    const j = mode.controller;
+    j.remove(pages(j)[2]!.id);
+    await mode.selectJourney("many");
+    const m = mode.controller;
+    expect(m.insertComponents([{ node: step, parentId: m.rootId(), slotId: JOURNEY_PAGES_SLOT }]).ok).toBe(true);
+    expect(total()).toBe(1000);
+    await mode.selectJourney("j");
+    j.undo();
+    // The tree has its step back, but the block is not written past the cap: it is said, as an unwritable tree is.
+    expect(pages(j)).toHaveLength(3);
+    expect(total()).toBe(1000);
+    expect(errors).toEqual(['The journey "j" cannot be saved as it stands: The journeys may have at most 1000 pages in all.']);
+    // With room made, the next edit writes the tree.
+    await mode.selectJourney("many");
+    m.remove(pages(m).at(-1)!.id);
+    await mode.selectJourney("j");
+    j.setProperty(pages(j)[0]!.id, "title", "First");
+    expect(mode.journeys[0]!.pages).toHaveLength(3);
+    expect(total()).toBe(1000);
+  });
+
+  it("counts the steps an open journey holds but cannot write yet, so no other journey takes their room", async () => {
+    const many = { id: "many", pages: Array.from({ length: 997 }, (_, n) => ({ id: `m${n}` })) };
+    const { mode, errors } = await activated({ journeys: [{ id: "j", pages: [{ id: "p1", components: ["fullName"] }, { id: "p2", components: ["notes"] }] }, many] });
+    const total = (): number => mode.journeys.reduce((sum, journey) => sum + journey.pages.length, 0);
+    const step = (n: number): ComponentNode => ({ id: `s_${n}`, type: JOURNEY_PAGE_TYPE, configuration: { pageId: `s${n}` }, children: { [JOURNEY_CONTENT_SLOT]: [], [JOURNEY_ROUTES_SLOT]: [] } });
+    const j = mode.controller;
+    // A page id repeated: the tree cannot be written, and the block keeps the journey's two steps.
+    j.setProperty(pages(j)[1]!.id, "pageId", "p1");
+    expect(j.insertComponents([{ node: step(1), parentId: j.rootId(), slotId: JOURNEY_PAGES_SLOT }]).ok).toBe(true);
+    expect(mode.journeys[0]!.pages).toHaveLength(2);
+    // Another journey, a new one or a copy finds no room: the third step is the open tree's.
+    await mode.selectJourney("many");
+    const m = mode.controller;
+    expect(m.insertComponents([{ node: step(2), parentId: m.rootId(), slotId: JOURNEY_PAGES_SLOT }])).toMatchObject({ ok: false, error: "The journeys can have at most 1000 steps in all." });
+    expect(() => mode.addJourney({ id: "extra", pages: [{ id: "e1" }] })).toThrow("The journeys may have at most 1000 pages in all.");
+    // Put right, the tree is written within the cap.
+    await mode.selectJourney("j");
+    j.setProperty(pages(j)[1]!.id, "pageId", "p2");
+    expect(mode.journeys[0]!.pages).toHaveLength(3);
+    expect(total()).toBe(1000);
+    expect(errors.filter((message) => message.includes("1000"))).toEqual([]);
   });
 
   it("Add unassigned never puts a page after a closing exit page or past an Always → End route, where the form's Required would lapse", async () => {

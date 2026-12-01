@@ -18,6 +18,11 @@
 //   ({@link holdRemoteImages} on the parsed document), and shows them once the load is confirmed.
 // - The PDF designer draws its field previews through the same scope and parks what is left before
 //   they reach its canvas, whose guard shows them once confirmed there.
+// - A PDF the builder renders (the PDF workspace's preview, Try it's, an assistant's) resolves its
+//   pictures outside the page, through the PDF support's image resolver: that resolver is wrapped
+//   ({@link holdRemotePdfImages}), so a remote picture is left out of the PDF until confirmed.
+
+import type { PdfImageResolver } from "../../render/pdf/pdf-provider.js";
 
 /** Load tokens whose remote content the author has agreed to load this session. */
 const confirmedDocuments = new Set<string>();
@@ -90,6 +95,26 @@ export function onRemoteContentConfirmed(listener: (token: string) => void): () 
   confirmationListeners.add(listener);
   return () => {
     confirmationListeners.delete(listener);
+  };
+}
+
+/**
+ * `images` with every picture from another origin than `page()` held until `confirmed()`. A PDF
+ * fetches its pictures through the resolver, outside any document, where no guard sees them: a
+ * held one resolves to no picture, so the PDF leaves it out and says so (`image.unresolved`, with
+ * its address). Pictures of the page's origin go to `images` as before; a data URL never reaches a
+ * resolver. Asked at every picture, so the render after the author agrees draws them.
+ */
+export function holdRemotePdfImages(
+  images: PdfImageResolver | undefined,
+  confirmed: () => boolean,
+  page: () => { href: string; origin: string } = () => pageOf(document)
+): PdfImageResolver | undefined {
+  if (!images) {
+    return undefined;
+  }
+  return {
+    resolve: (url) => (isRemoteImage(url, page()) && !confirmed() ? Promise.resolve(undefined) : images.resolve(url))
   };
 }
 

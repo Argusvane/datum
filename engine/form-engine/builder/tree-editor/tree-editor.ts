@@ -10,6 +10,48 @@ import {
 
 const isObject = (value: unknown): boolean => typeof value === "object" && value !== null;
 
+/**
+ * A value as JSON with every object's keys sorted and `undefined` members left out, so two values
+ * that hold the same settings compare equal whatever order their keys were written in.
+ */
+function canonicalJson(value: unknown): string {
+  return JSON.stringify(value ?? null, (_key, entry: unknown) =>
+    isKeyedObject(entry) ? Object.fromEntries(Object.keys(entry).sort().filter((key) => entry[key] !== undefined).map((key) => [key, entry[key]])) : entry
+  );
+}
+
+/**
+ * What a step that took `from` to `to` leaves when it is made over `current`: `to` itself when
+ * `current` is still `from`, else `current` with only the paths the step changed set to `to`'s.
+ * A value written since without a step of its own (a catalog's name kept in step with the tree)
+ * is not the step's, and stays. Objects are followed key by key, an object absent on one side
+ * (a configuration the step added or took away whole) as an empty one; anything else (a list, a
+ * text) is one value, and where both changed it the step's wins.
+ */
+function stepOver(current: unknown, from: unknown, to: unknown): unknown {
+  if (canonicalJson(current) === canonicalJson(from)) {
+    return structuredClone(to);
+  }
+  if (canonicalJson(from) === canonicalJson(to)) {
+    return current;
+  }
+  const was = from ?? {};
+  const now = to ?? {};
+  if (!isKeyedObject(current) || !isKeyedObject(was) || !isKeyedObject(now)) {
+    return structuredClone(to);
+  }
+  const keys = [...Object.keys(now), ...Object.keys(current).filter((key) => !Object.prototype.hasOwnProperty.call(now, key))];
+  // `fromEntries`: a key named `__proto__` is a key like any other.
+  const out = Object.fromEntries(
+    keys.flatMap((key) => {
+      const value = stepOver(current[key], was[key], now[key]);
+      return value === undefined ? [] : [[key, value] as const];
+    })
+  );
+  // Taken away whole, it stays away unless something written since is left in it.
+  return to === undefined && Object.keys(out).length === 0 ? undefined : out;
+}
+
 /** A private deep copy of a children map, so the tree's own edits never reach what a step puts back. */
 function copyChildren(children: Record<string, ComponentNode[]> | undefined): Record<string, ComponentNode[]> | undefined {
   return children && structuredClone(children);
@@ -300,10 +342,17 @@ function restoreKeyOrder(target: Record<string, unknown>, order: readonly string
   }
 }
 
+/**
+ * Replaces a component's whole configuration. Undo and Redo set back only the paths the
+ * replacement changed (see `stepOver`), so a value written since with no undo entry of its own
+ * is not taken back with it.
+ */
 export class ReplaceConfigurationCommand extends ComponentCommand implements BuilderCommand {
   public readonly id = "REPLACE_CONFIGURATION";
 
+  /** The configuration as the first run found it; a Redo starts from it, not from what it finds then. */
   private previousValue: unknown;
+  private ran = false;
   private readonly nextConfiguration: unknown;
 
   constructor(
@@ -317,12 +366,16 @@ export class ReplaceConfigurationCommand extends ComponentCommand implements Bui
   }
 
   public execute(): void {
-    this.previousValue = this.tree.getConfiguration(this.componentId);
-    this.tree.replaceConfiguration(this.componentId, this.nextConfiguration);
+    const current = this.tree.getConfiguration(this.componentId);
+    if (!this.ran) {
+      this.previousValue = current;
+      this.ran = true;
+    }
+    this.tree.replaceConfiguration(this.componentId, stepOver(current, this.previousValue, this.nextConfiguration));
   }
 
   public undo(): void {
-    this.tree.replaceConfiguration(this.componentId, this.previousValue);
+    this.tree.replaceConfiguration(this.componentId, stepOver(this.tree.getConfiguration(this.componentId), this.nextConfiguration, this.previousValue));
   }
 }
 
@@ -354,13 +407,16 @@ export class SetRulesCommand extends ComponentCommand implements BuilderCommand 
 /**
  * Configuration and rules written together as one history entry. The properties panel edits
  * into a draft and commits on Save, so a session of typing has to undo as the single edit the
- * author perceives it to be — not one entry per keystroke.
+ * author perceives it to be — not one entry per keystroke. Undo and Redo set back only the
+ * paths the edit changed, as {@link ReplaceConfigurationCommand} does.
  */
 export class EditComponentCommand extends ComponentCommand implements BuilderCommand {
   public readonly id = "EDIT_COMPONENT";
 
+  /** The configuration and rules as the first run found them; a Redo starts from them. */
   private previousConfiguration: unknown;
   private previousRules: ComponentRules | undefined;
+  private ran = false;
   private readonly nextConfiguration: unknown;
   private readonly nextRules: ComponentRules | undefined;
 
@@ -376,15 +432,20 @@ export class EditComponentCommand extends ComponentCommand implements BuilderCom
   }
 
   public execute(): void {
-    this.previousConfiguration = this.tree.getConfiguration(this.componentId);
-    this.previousRules = this.tree.getRules(this.componentId);
-    this.tree.replaceConfiguration(this.componentId, this.nextConfiguration);
-    this.tree.setRules(this.componentId, this.nextRules);
+    const configuration = this.tree.getConfiguration(this.componentId);
+    const rules = this.tree.getRules(this.componentId);
+    if (!this.ran) {
+      this.previousConfiguration = configuration;
+      this.previousRules = rules;
+      this.ran = true;
+    }
+    this.tree.replaceConfiguration(this.componentId, stepOver(configuration, this.previousConfiguration, this.nextConfiguration));
+    this.tree.setRules(this.componentId, stepOver(rules, this.previousRules, this.nextRules) as ComponentRules | undefined);
   }
 
   public undo(): void {
-    this.tree.replaceConfiguration(this.componentId, this.previousConfiguration);
-    this.tree.setRules(this.componentId, this.previousRules);
+    this.tree.replaceConfiguration(this.componentId, stepOver(this.tree.getConfiguration(this.componentId), this.nextConfiguration, this.previousConfiguration));
+    this.tree.setRules(this.componentId, stepOver(this.tree.getRules(this.componentId), this.nextRules, this.previousRules) as ComponentRules | undefined);
   }
 }
 
@@ -538,6 +599,16 @@ export class TreeEditor {
   /** Ends the redo side with no entry made (see `BuilderController.dropRedo`). */
   public dropRedo(holding: (entry: object) => boolean): boolean {
     return this.history.dropRedo(holding);
+  }
+
+  /** The entries made after `entry` and not undone, oldest first; `undefined` when `entry` is not on the undo side. */
+  public entriesAfter(entry: object): readonly object[] | undefined {
+    return this.history.entriesAfter(entry);
+  }
+
+  /** Runs `run` with `entry` offered the commands run meanwhile in the top's place (see `CommandHistory.offerTo`). */
+  public offerTo<T>(entry: object, run: () => T): T {
+    return this.history.offerTo(entry, run);
   }
 
   /** The entry atop the undo side (opaque; compared by identity, see `BuilderController.undoMark`). */

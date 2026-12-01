@@ -1277,6 +1277,16 @@ export function kernelFormTestParseExpectField(
   second: FormTestToken
 ): FormTestExpectation | undefined {
   const line = state.line;
+  // A field stored at `page`, `layout` or `path` is value-checked with its path in backticks:
+  // bare, `expect page = 5` is the page check. Anything but a single literal after `=` or `!=`
+  // stays the formula it always was.
+  const quoted = kernelFormTestBacktickedWord(first.text);
+  if (quoted !== "") {
+    const checked = kernelFormTestParseExpectValue(state, quoted, first.start + 1, first.end - 1, first.end);
+    if (checked !== undefined) {
+      return checked.statement;
+    }
+  }
   if (first.text !== "" && kernelFormTestIsPath(first.text) && !kernelFormTestIsScopeRead(first.text)) {
     const w2 = kernelFormTestLower(second.text);
     const named = kernelFormTestStateOf(w2);
@@ -1297,22 +1307,11 @@ export function kernelFormTestParseExpectField(
       state.pos = third.end;
       return kernelFormTestFinish(state) ? { kind: "expectState", path: first.text, state: "notEmpty", line } : undefined;
     }
-    const next = kernelFormTestNextIndex(state, first.end);
-    const equals = kernelFormTestAtEquals(state, first.end);
-    const notEquals = next + 1 < state.end && state.text.charAt(next) === "!" && state.text.charAt(next + 1) === "=" ? next : -1;
-    if (equals >= 0 || notEquals >= 0) {
-      const literal = kernelFormTestReadLiteral(state, (equals >= 0 ? equals : notEquals) + (equals >= 0 ? 1 : 2), 0);
-      if (literal.ok) {
-        if (kernelFormTestNextIndex(state, literal.end) >= state.end) {
-          kernelFormTestAddRef(state, "path", first.text, first.start, first.end);
-          state.pos = literal.end;
-          return { kind: "expectValue", path: first.text, op: equals >= 0 ? "eq" : "ne", value: literal.value, line };
-        }
-      } else if (literal.lexical) {
-        kernelFormTestFailLiteral(state, literal);
-        return undefined;
-      }
-    } else if (/^[A-Za-z]+$/.test(second.text) && !kernelFormTestIsFormulaWord(w2)) {
+    const checked = kernelFormTestParseExpectValue(state, first.text, first.start, first.end, first.end);
+    if (checked !== undefined) {
+      return checked.statement;
+    }
+    if (kernelFormTestAtEquals(state, first.end) < 0 && !kernelFormTestAtNotEquals(state, first.end) && /^[A-Za-z]+$/.test(second.text) && !kernelFormTestIsFormulaWord(w2)) {
       const probe = kernelParseFormula(kernelFormTestFormulaText(state.text.slice(first.start, state.end)), state.signatures);
       if (!probe.ok) {
         kernelFormTestFail(state, "badState", second.start, second.end, { word: second.text });
@@ -1321,6 +1320,56 @@ export function kernelFormTestParseExpectField(
     }
   }
   return kernelFormTestParseExpectFormula(state, first.start);
+}
+
+/** The word inside a backticked `page`, `layout` or `path` (as written, any case), else empty. */
+export function kernelFormTestBacktickedWord(text: string): string {
+  if (text.length < 3 || text.charAt(0) !== "`" || text.charAt(text.length - 1) !== "`") {
+    return "";
+  }
+  const inner = text.slice(1, text.length - 1);
+  const lower = kernelFormTestLower(inner);
+  return lower === "page" || lower === "layout" || lower === "path" ? inner : "";
+}
+
+/** Whether `!=` opens after blanks from `from`. */
+export function kernelFormTestAtNotEquals(state: FormTestParserState, from: number): boolean {
+  const at = kernelFormTestNextIndex(state, from);
+  return at + 1 < state.end && state.text.charAt(at) === "!" && state.text.charAt(at + 1) === "=";
+}
+
+/**
+ * `<path> = <literal>` / `!= <literal>` with the path at `start..end` and the operator after
+ * `after`. `undefined` when the line is no such check (no operator, or more than one literal
+ * after it), so the caller tries a formula; otherwise the statement, itself `undefined` when the
+ * literal is lexically wrong and the problem is recorded.
+ */
+export function kernelFormTestParseExpectValue(
+  state: FormTestParserState,
+  path: string,
+  start: number,
+  end: number,
+  after: number
+): { statement: FormTestExpectation | undefined } | undefined {
+  const equals = kernelFormTestAtEquals(state, after);
+  const notEquals = kernelFormTestAtNotEquals(state, after);
+  if (equals < 0 && !notEquals) {
+    return undefined;
+  }
+  const literal = kernelFormTestReadLiteral(state, equals >= 0 ? equals + 1 : kernelFormTestNextIndex(state, after) + 2, 0);
+  if (literal.ok) {
+    if (kernelFormTestNextIndex(state, literal.end) < state.end) {
+      return undefined;
+    }
+    kernelFormTestAddRef(state, "path", path, start, end);
+    state.pos = literal.end;
+    return { statement: { kind: "expectValue", path, op: equals >= 0 ? "eq" : "ne", value: literal.value, line: state.line } };
+  }
+  if (literal.lexical) {
+    kernelFormTestFailLiteral(state, literal);
+    return { statement: undefined };
+  }
+  return undefined;
 }
 
 /** `expect <formula>`: the rest of the line from `from` goes to the formula parser; its paths become path refs. */
@@ -1426,5 +1475,8 @@ export const FORM_TEST_PARSE_FUNCTIONS: readonly ((...args: never[]) => unknown)
   kernelFormTestReadPageList,
   kernelFormTestIsScopeRead,
   kernelFormTestParseExpectField,
+  kernelFormTestBacktickedWord,
+  kernelFormTestAtNotEquals,
+  kernelFormTestParseExpectValue,
   kernelFormTestParseExpectFormula
 ];

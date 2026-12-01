@@ -63,6 +63,7 @@ import { assertLines, changedFields, recordStep, type TestsRecordRefusal } from 
 import { untestedRules, type TestsUntestedView } from "../form-tests/tests-coverage.js";
 import { scaffoldableKinds, scaffoldTestsForRule } from "../form-tests/tests-scaffold.js";
 import { buildLogicModel } from "../logic/logic-model.js";
+import { formulaSignaturesKey } from "../formula/feel-functions.js";
 import { loadTestsEditor, type TestsEditorModule } from "../form-tests/tests-editor-loader.js";
 import { addStepChoices, addStepFields } from "../form-tests/tests-add-step.js";
 import { TESTS_PANEL_STYLES } from "../form-tests/tests-panel-styles.js";
@@ -320,6 +321,8 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
   private entries: TestsEntryModel[] = [];
   /** The stored block as last parsed, to tell a change of `tests` from any other edit. */
   private testsKey = "";
+  /** The signatures the block was last read with ({@link formulaSignaturesKey}). */
+  private functionsKey = "";
   private results = new Map<string, FormTestScenarioResult>();
   private resultAt = new Map<string, number>();
   /** Results from before the last change of the form, shown dimmed until a run replaces them. */
@@ -447,7 +450,8 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
 
   /** The host's plugin functions: their signatures parse, their evaluators run. */
   public set formulaFunctions(value: FormulaFunctionsSource | undefined) {
-    if (value === this.functionsSource) {
+    // Set again, the same registry may hold other functions, so it is compared by what it holds.
+    if (value === this.functionsSource && formulaSignaturesKey(this.signatures()) === this.functionsKey) {
       return;
     }
     this.functionsSource = value;
@@ -921,11 +925,15 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
       return;
     }
     const tests = this.tests();
-    const key = JSON.stringify(tests ?? null);
+    // What the host's registry holds now is part of what the block was read with: a plugin
+    // registered later keeps the registry, and reading the block anew is what tells.
+    const functions = formulaSignaturesKey(this.signatures());
+    const key = functions + "\u0000" + JSON.stringify(tests ?? null);
     if (key === this.testsKey) {
       return;
     }
     this.testsKey = key;
+    this.functionsKey = functions;
     const before = new Map(this.entries.map((entry) => [entry.id, entry.source]));
     this.entries = runner.parse(tests);
     // The pins are the entries': a different block pins differently.

@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import { moveValuePathsInTests, renameInTests } from "../../form-engine/builder/form-tests/tests-rename.js";
 import { kernelParseFormTests } from "../../form-engine/core/form-tests/form-test-parse.js";
 import type { FormTestConfiguration } from "../../form-engine/core/form-tests/form-test-types.js";
+import { createTestsRunner } from "../../form-engine/builder/form-tests/tests-runner.js";
+import type { FormDefinition } from "../../form-engine/core/schema/types.js";
 
 // Following a component's rename into the form's tests: the
 // parser's reference spans say where a name sits, so only real references change.
@@ -394,13 +396,53 @@ describe("a new id the Tests language would read as something else", () => {
     for (const to of ["page", "Layout", "path"]) {
       const value = renamed(block('test "v"', "  expect n = 5"), "n", to)!;
       expect(value).toBe(block('test "v"', `  expect \`${to}\` = 5`));
-      expect(stepOf(value)).toMatchObject({ kind: "expectFormula", expression: { kind: "binary", left: { kind: "path", path: to } } });
+      expect(stepOf(value)).toMatchObject({ kind: "expectValue", path: to, op: "eq", value: 5 });
       const formula = renamed(block('test "f"', "  expect n + 1 = 6"), "n", to)!;
       expect(formula).toBe(block('test "f"', `  expect \`${to}\` + 1 = 6`));
       expect(stepOf(formula)).toMatchObject({ kind: "expectFormula" });
     }
     const later = renamed(block('test "f"', "  expect sum(n, 1) = 6", "  expect n visible", "  set n = 1"), "n", "page");
     expect(later).toBe(block('test "f"', "  expect sum(page, 1) = 6", "  expect page visible", "  set page = 1"));
+  });
+
+  it("keeps a list value check a value check, a set compared as one, into a word and out again", async () => {
+    const source = block('test "t"', '  set tags = ("a", "b")', '  expect tags = ("b", "a")', '  expect tags != ("a")');
+    const into = renamed(source, "tags", "page")!;
+    expect(into).toBe(block('test "t"', '  set page = ("a", "b")', '  expect `page` = ("b", "a")', '  expect `page` != ("a")'));
+    const parsed = kernelParseFormTests(into, []);
+    expect(parsed.problems).toEqual([]);
+    expect(parsed.scenarios[0]!.steps.slice(1)).toMatchObject([
+      { kind: "expectValue", path: "page", op: "eq", value: ["b", "a"] },
+      { kind: "expectValue", path: "page", op: "ne", value: ["a"] }
+    ]);
+    const statuses = async (id: string, text: string): Promise<string | undefined> => {
+      const form = {
+        id: "f",
+        version: "1.0.0",
+        schemaVersion: "1.0.0",
+        root: {
+          id: "form",
+          type: "form",
+          configuration: {},
+          children: { content: [{ id, type: "checkboxes", configuration: { label: "Tags", options: [{ value: "a", label: "A" }, { value: "b", label: "B" }] } }] }
+        }
+      } as unknown as FormDefinition;
+      const runner = createTestsRunner({ definition: () => form, root: () => form.root });
+      const outcome = await runner.run(runner.parse({ scenarios: [{ id: "s", source: text }] }));
+      return outcome.results.get("s")?.status;
+    };
+    expect(await statuses("tags", source)).toBe("passed");
+    expect(await statuses("page", into)).toBe("passed");
+    // Out of the word again, the backticks go with it; into another word, they stay single.
+    expect(renamed(into, "page", "tags")).toBe(source);
+    expect(renamed(into, "page", "layout")).toBe(block('test "t"', '  set layout = ("a", "b")', '  expect `layout` = ("b", "a")', '  expect `layout` != ("a")'));
+  });
+
+  it("backticks a value check's path that a move of the data makes one of those words, and drops them when it moves off", () => {
+    const source = block('test "t"', '  set tags = ("a")', '  expect tags = ("a")');
+    const into = moveValuePathsInTests(tests(source), [{ from: "tags", to: "page" }], [])?.scenarios[0]!.source;
+    expect(into).toBe(block('test "t"', '  set page = ("a")', '  expect `page` = ("a")'));
+    expect(moveValuePathsInTests(tests(into!), [{ from: "page", to: "tags" }], [])?.scenarios[0]!.source).toBe(source);
   });
 
   it("keeps a backticked read's own ticks, adding none", () => {

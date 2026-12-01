@@ -99,6 +99,76 @@ describe("readComponentJson", () => {
     const odd: ComponentNode = { ...field, rules: { visibleWhen: { custom: true } as never } };
     expect(read(componentJsonText(odd), odd).ok).toBe(true);
   });
+  it("refuses a rule key the form does not apply, naming the nearest one", () => {
+    const node: ComponentNode = { id: "a", type: "text", configuration: { label: "A" } };
+    const result = readComponentJson(
+      JSON.stringify({ id: "a", type: "text", configuration: { label: "A" }, rules: { visiblewhen: "x = 1", requredWhen: "true" } }),
+      node,
+      { idEditable: true }
+    );
+    expect(result.ok).toBe(false);
+    expect(!result.ok && result.problem.message).toBe('"visiblewhen" is not a rule the form applies, so it would never run. Did you mean "visibleWhen"?');
+    const typo = read(JSON.stringify({ id: "fullName", configuration: field.configuration, rules: { requiredWhen: "true", requredWhen: "true" } }));
+    expect(!typo.ok && typo.problem.message).toMatch(/"requredWhen" is not a rule .* Did you mean "requiredWhen"\?$/);
+    const far = read(JSON.stringify({ id: "fullName", configuration: field.configuration, rules: { requiredWhen: "true", shout: "true" } }));
+    expect(!far.ok && far.problem.message).toMatch(/^"shout" is not a rule the form applies, so it would never run\. A rule is one of: visibleWhen, /);
+    // Placed at the key, as the other shape problems are.
+    expect(!result.ok && result.problem.line).toBe(1);
+  });
+
+  it("suggests the rule an author's word stands for, saying when its condition goes inside not(...)", () => {
+    const node: ComponentNode = { id: "a", type: "text", configuration: { label: "A" } };
+    const said = (key: string): string => {
+      const result = readComponentJson(JSON.stringify({ id: "a", type: "text", configuration: { label: "A" }, rules: { [key]: "x = 1" } }), node, { idEditable: true });
+      return !result.ok ? result.problem.message : "";
+    };
+    const suggestions: Record<string, string> = {
+      required: "requiredWhen",
+      visible: "visibleWhen",
+      readonly: "readonlyWhen",
+      readOnly: "readonlyWhen",
+      default: "defaultValue",
+      calculate: "value"
+    };
+    for (const [key, rule] of Object.entries(suggestions)) {
+      expect(said(key)).toBe(`"${key}" is not a rule the form applies, so it would never run. Did you mean "${rule}"?`);
+    }
+    for (const key of ["hidden", "hiddenWhen"]) {
+      expect(said(key)).toBe(
+        `"${key}" is not a rule the form applies, so it would never run. Did you mean "visibleWhen"? It shows the component when its formula holds, so put the condition for hiding it inside not(...).`
+      );
+    }
+    expect(said("disabledWhen")).toBe(
+      '"disabledWhen" is not a rule the form applies, so it would never run. Did you mean "enabledWhen"? It enables the component when its formula holds, so put the condition for disabling it inside not(...).'
+    );
+  });
+
+  it("places a refused rule at its key inside rules, not at a setting of the same name", () => {
+    const node: ComponentNode = { id: "a", type: "text", configuration: { label: "A", required: true } };
+    const text = JSON.stringify({ id: "a", type: "text", configuration: { label: "A", required: true }, rules: { required: "x = 1" } }, null, 2);
+    const result = readComponentJson(text, node, { idEditable: true });
+    expect(result.ok).toBe(false);
+    expect(!result.ok && result.problem.offset).toBe(text.lastIndexOf('"required"'));
+    expect(!result.ok && result.problem.line).toBe(text.slice(0, text.lastIndexOf('"required"')).split("\n").length);
+  });
+
+  it("keeps an unknown rule the component already carries whatever order its keys are written in", () => {
+    const legacy: ComponentNode = { ...field, rules: { requiredWhen: "true", hostOnly: { run: "server", formula: "x = 1" } } as never };
+    const reordered = read(JSON.stringify({ id: "fullName", configuration: field.configuration, rules: { requiredWhen: "true", hostOnly: { formula: "x = 1", run: "server" } } }), legacy);
+    expect(reordered.ok).toBe(true);
+  });
+
+  it("keeps an unknown rule key the component already carries, and lets one be taken off", () => {
+    const legacy: ComponentNode = { ...field, rules: { requiredWhen: "true", hostOnly: "x = 1" } as never };
+    expect(read(componentJsonText(legacy), legacy).ok).toBe(true);
+    expect(read(JSON.stringify({ id: "fullName", configuration: field.configuration, rules: { requiredWhen: "true", hostOnly: null } }), legacy).ok).toBe(true);
+    // Changing it is a new rule under a name the form does not apply.
+    const changed = read(JSON.stringify({ id: "fullName", configuration: field.configuration, rules: { requiredWhen: "true", hostOnly: "x = 2" } }), legacy);
+    expect(!changed.ok && changed.problem.message).toMatch(/^"hostOnly" is not a rule the form applies/);
+    // Every key the form applies is taken.
+    const all = ["visibleWhen", "requiredWhen", "enabledWhen", "readonlyWhen", "validWhen", "value", "defaultValue", "filter", "navigationGating", "minRows", "maxRows"];
+    expect(read(JSON.stringify({ id: "fullName", configuration: field.configuration, rules: Object.fromEntries(all.map((key) => [key, "true"])) })).ok).toBe(true);
+  });
 });
 
 describe("componentJsonChanges", () => {

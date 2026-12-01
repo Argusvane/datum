@@ -19,6 +19,7 @@ import { standardFieldCapabilities } from "../form-engine/registry/capabilities/
 import { buildValuePaths, findDataKeyProblems } from "../form-engine/core/tree/data-scope.js";
 import type { ComponentDefinition } from "../form-engine/core/schema/contracts.js";
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
+import { runKernel } from "../form-engine/validation/wasm/portable-kernel.js";
 
 const STANDARD = ["text", "textarea", "number", "checkbox", "select", "radio", "checkboxes", "date", "file", "container", "panel", "fieldset"];
 const all = (type: string): boolean => STANDARD.includes(type);
@@ -154,8 +155,53 @@ describe("building components from a model", () => {
     // A container holds no answer of its own to require.
     expect(nodes.profile!.configuration).not.toHaveProperty("required");
     expect(nodes.profile!.children!.content![0]).toMatchObject({ id: "bio", configuration: { description: "About you" } });
-    // Nothing is required inside an entry: the form checks it outside any.
-    expect(nodes.orders!.children!.content![0]!.configuration).not.toHaveProperty("required");
+    // A field inside an entry is required at each entry, which the form checks.
+    expect(nodes.orders!.children!.content![0]).toMatchObject({ id: "sku", configuration: { required: true } });
+  });
+
+  it("carries a list's bounds and its entries' requirements into the data grid", () => {
+    const model = dataModelFromJsonSchema({
+      type: "object",
+      properties: {
+        lines: {
+          type: "array",
+          minItems: 1,
+          maxItems: 5,
+          items: { type: "object", required: ["sku"], properties: { sku: { type: "string" }, qty: { type: "integer" } } }
+        },
+        many: { type: "array", maxItems: 10_000, items: { type: "object", properties: { a: { type: "string" } } } }
+      }
+    });
+    const [lines, many] = generateComponents(model.root.children!, { hasType: withGrid }).components.map((component) => component.node);
+    expect(lines).toMatchObject({ type: "dataGrid", configuration: { minRows: 1, maxRows: 5 } });
+    expect(lines!.children!.content!.map((row) => [row.id, (row.configuration as { required?: boolean } | undefined)?.required])).toEqual([
+      ["sku", true],
+      ["qty", undefined]
+    ]);
+    // A grid holds no more than its cap, so a larger bound is written as the cap.
+    expect(many!.configuration).toMatchObject({ maxRows: 500 });
+    expect(many!.configuration).not.toHaveProperty("minRows");
+
+    // The kernel holds the built form to the schema: at least one row, and each row's sku.
+    const form = { id: "form", type: "form", configuration: {}, children: { content: [lines!] } } as ComponentNode;
+    const codes = (values: Record<string, unknown>) =>
+      runKernel({ formId: "f", locale: "en", form, values }, []).errors.map((error) => `${error.code}@${error.path}`);
+    expect(codes({ lines: [] })).toEqual(["rows.min@lines"]);
+    expect(codes({ lines: [{ qty: 1 }] })).toEqual(["required@lines[0].sku"]);
+    expect(codes({ lines: Array.from({ length: 6 }, () => ({ sku: "a" })) })).toEqual(["rows.max@lines"]);
+    expect(codes({ lines: [{ sku: "a" }] })).toEqual([]);
+  });
+
+  it("keeps an entry's requirements on a repeating section built where there is no data grid", () => {
+    const model = dataModelFromJsonSchema({
+      type: "object",
+      properties: { lines: { type: "array", minItems: 1, items: { type: "object", required: ["sku"], properties: { sku: { type: "string" } } } } }
+    });
+    const [lines] = generateComponents(model.root.children!, { hasType: all }).components.map((component) => component.node);
+    expect(lines).toMatchObject({ type: "panel", collection: { itemFields: ["sku"] } });
+    // A panel has no row bounds of its own.
+    expect(lines!.configuration).not.toHaveProperty("minRows");
+    expect(lines!.children!.content![0]).toMatchObject({ id: "sku", configuration: { required: true } });
   });
 
   it("files a list under an object by its whole path, and reports what it cannot build", () => {
@@ -380,5 +426,54 @@ describe("from a sample to a built form", () => {
     // One undo takes it all back.
     controller.undo();
     expect(controller.snapshot().children!.content!.map((node) => node.id)).toEqual(["send"]);
+  });
+});
+
+describe("a list's row bounds that a data grid cannot hold as they are", () => {
+  const rows = { type: "object", properties: { a: { type: "string" } } };
+  const grid = (list: Record<string, unknown>) => {
+    const model = dataModelFromJsonSchema({ type: "object", properties: { lines: { type: "array", items: rows, ...list } } });
+    const [built] = generateComponents(model.root.children!, { hasType: withGrid }).components;
+    return { node: model.root.children![0]!, configuration: built!.node.configuration as Record<string, unknown>, notes: built!.notes.map((note) => note.code) };
+  };
+
+  it("keeps the fewest rows and drops the most, with a note, when the most is below the fewest", () => {
+    const built = grid({ minItems: 5, maxItems: 3 });
+    expect(built.configuration.minRows).toBe(5);
+    expect(built.configuration).not.toHaveProperty("maxRows");
+    expect(built.notes).toContain("rows-disagree");
+  });
+
+  it("does the same, and notes it on reading, when two folded parts disagree", () => {
+    const built = grid({ allOf: [{ minItems: 4 }, { maxItems: 2 }] });
+    expect(built.node.notes?.map((note) => note.code)).toContain("bounds-disagree");
+    expect(built.configuration.minRows).toBe(4);
+    expect(built.configuration).not.toHaveProperty("maxRows");
+    expect(built.notes).toContain("rows-disagree");
+  });
+
+  it("notes a bound held to the grid's cap", () => {
+    const built = grid({ minItems: 600, maxItems: 900 });
+    expect(built.configuration).toMatchObject({ minRows: 500, maxRows: 500 });
+    expect(built.notes.filter((code) => code === "rows-capped")).toHaveLength(1);
+  });
+
+  it("adds no note to bounds a grid holds as they are", () => {
+    expect(grid({ minItems: 1, maxItems: 5 }).notes).toEqual([]);
+  });
+});
+
+describe("folded bounds that leave no value", () => {
+  const read = (schema: Record<string, unknown>) =>
+    dataModelFromJsonSchema({ type: "object", properties: { a: schema } }).root.children![0]!.notes?.map((note) => note.code) ?? [];
+
+  it("are noted for numbers, lengths and lists alike", () => {
+    expect(read({ type: "number", allOf: [{ minimum: 10 }, { maximum: 5 }] })).toContain("bounds-disagree");
+    expect(read({ type: "string", allOf: [{ minLength: 4 }, { maxLength: 2 }] })).toContain("bounds-disagree");
+    expect(read({ type: "array", items: { type: "string" }, allOf: [{ minItems: 3 }, { maxItems: 1 }] })).toContain("bounds-disagree");
+  });
+
+  it("are not noted when a value meets them", () => {
+    expect(read({ type: "number", allOf: [{ minimum: 5 }, { maximum: 5 }] })).toEqual([]);
   });
 });

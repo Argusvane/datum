@@ -70,7 +70,44 @@ describe("mintSelfSignedCertificate", () => {
     expect(certificate.ca).toBe(false);
     // The BIT STRING wraps the DER ECDSA signature, whatever shape the signer handed back.
     expect(ecdsaSignatureToDer(new Uint8Array(64).fill(1))[0]).toBe(0x30);
-    expect(ecdsaSignatureToDer(new Uint8Array([0x30, 0x02, 0x02, 0x00]))).toEqual(new Uint8Array([0x30, 0x02, 0x02, 0x00]));
+    const already = new Uint8Array([0x30, 0x06, 0x02, 0x01, 0x01, 0x02, 0x01, 0x02]);
+    expect(ecdsaSignatureToDer(already)).toEqual(already);
+  });
+
+  it("reads an r‖s that starts with 0x30 as r‖s, not as DER", () => {
+    // One r‖s in 256 starts with the SEQUENCE tag; passed through, its certificate never verifies.
+    const raw = new Uint8Array(64).fill(7);
+    raw[0] = 0x30;
+    raw[32] = 0x30;
+    const der = ecdsaSignatureToDer(raw);
+    expect(der).not.toEqual(raw);
+    expect(der[0]).toBe(0x30);
+    // SEQUENCE { INTEGER 0x30 07…, INTEGER 0x30 07… }: neither half needs a leading zero.
+    expect(der[1]).toBe(68);
+    expect([...der.subarray(2, 4)]).toEqual([0x02, 32]);
+    expect([...der.subarray(4, 36)]).toEqual([...raw.subarray(0, 32)]);
+    expect([...der.subarray(36, 38)]).toEqual([0x02, 32]);
+    expect([...der.subarray(38)]).toEqual([...raw.subarray(32)]);
+  });
+
+  it("verifies when the signer's r‖s starts with 0x30", async () => {
+    const key = await p256();
+    let starts = 0;
+    // Sign until WebCrypto hands back an r‖s whose first byte is 0x30 (one in 256), then mint with it.
+    const sign = async (tbs: Uint8Array): Promise<Uint8Array> => {
+      for (let attempt = 0; attempt < 8192; attempt += 1) {
+        const raw = await key.sign(tbs);
+        if (raw[0] === 0x30) {
+          starts += 1;
+          return raw;
+        }
+      }
+      throw new Error("no r‖s started with 0x30 in 8192 signatures");
+    };
+    const der = await mintSelfSignedCertificate({ spki: key.spki, subject: { commonName: "Sequence tag" }, notBefore: "2026-01-01T00:00:00.000Z", notAfter: "2027-01-01T00:00:00.000Z", sign });
+    expect(starts).toBe(1);
+    const certificate = new X509Certificate(Buffer.from(der));
+    expect(certificate.verify(certificate.publicKey)).toBe(true);
   });
 
   it("reads as a certificate to openssl", async () => {

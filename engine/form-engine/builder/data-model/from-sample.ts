@@ -203,6 +203,10 @@ function toNode(shape: Shape, key: string, path: string, words: BuilderWords, co
     }
     case "object": {
       const node: DataModelNode = { key, path, kind: "object", children: [], ...(shape.nullable ? { nullable: true } : {}) };
+      // Each member is a place, so an object with more than the cap ends here, before its keys are made.
+      if (count.places + shape.keys.size > MAX_SCHEMA_NODES) {
+        throw new Error(words.text("dataModel.sample.tooBig", { max: MAX_SCHEMA_NODES.toLocaleString("en-US") }));
+      }
       for (const { name, key: childKey, note } of assignKeys([...shape.keys.keys()])) {
         const child = toNode(shape.keys.get(name)!, childKey, joinDataModelPath(path, childKey), words, count);
         if (childKey !== name) {

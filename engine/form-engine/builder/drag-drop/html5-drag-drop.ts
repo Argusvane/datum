@@ -18,6 +18,11 @@ export interface DataTransferLike {
 export interface ExistingComponentDragPayload {
   kind: "existing-component";
   componentId: string;
+  /**
+   * The builder the drag began in ({@link newDragSource}). An id names a component only in its
+   * own form, so a builder moves nothing on a drop whose source is not its own.
+   */
+  source?: string;
 }
 
 export interface TemplateComponentDragPayload {
@@ -47,6 +52,15 @@ export interface InsertTemplateIntent {
 
 export type BuilderDropIntent = MoveExistingIntent | InsertTemplateIntent;
 
+/**
+ * A name for one builder's drags, unlike any other builder's on this page or in another
+ * window: two builders' forms can hold the same ids.
+ */
+export function newDragSource(): string {
+  const random = globalThis.crypto?.randomUUID?.();
+  return random ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+}
+
 export function serializeDragPayload(payload: BuilderDragPayload): string {
   return JSON.stringify(payload);
 }
@@ -67,7 +81,8 @@ export function deserializeDragPayload(raw: string): BuilderDragPayload | undefi
     if (parsed !== null && typeof parsed === "object" && parsed.kind === "existing-component" && typeof parsed.componentId === "string") {
       return {
         kind: parsed.kind,
-        componentId: parsed.componentId
+        componentId: parsed.componentId,
+        ...(typeof parsed.source === "string" ? { source: parsed.source } : {})
       };
     }
 

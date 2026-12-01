@@ -20,6 +20,7 @@ import { builderText, formulaErrorText, type BuilderTextCatalog, type BuilderTex
 import type { FormulaFunctionRow, FormulaSnippet } from "./feel-functions.js";
 import { feelName } from "./feel-functions.js";
 import { isKnownFormulaPath, suggestFormulaField, type FormulaField } from "./formula-fields.js";
+import { composingKey } from "../composing-key.js";
 
 export type { FormulaField } from "./formula-fields.js";
 
@@ -308,7 +309,8 @@ export function mountFormulaTextarea(parent: HTMLElement, options: FormulaEditor
   const onInput = (): void => changed();
   const onBlur = (): void => committed();
   const onKeydown = (event: KeyboardEvent): void => {
-    if (event.key !== "Enter") {
+    // An input method's Enter picks a candidate (a name in a text literal): it is not a commit.
+    if (event.key !== "Enter" || composingKey(event)) {
       return;
     }
     if (options.multiline === true && !(event.ctrlKey || event.metaKey)) {

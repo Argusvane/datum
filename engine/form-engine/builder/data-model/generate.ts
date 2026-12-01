@@ -1,5 +1,5 @@
 import type { ComponentNode } from "../../core/schema/types.js";
-import { DATA_GRID_COMPONENT_TYPE } from "../../core/schema/data-grid.js";
+import { DATA_GRID_COMPONENT_TYPE, DATA_GRID_ROWS_CAP } from "../../core/schema/data-grid.js";
 import type { InsertComponentEntry } from "../controller/builder-controller.js";
 import {
   humanizeKey,
@@ -173,12 +173,32 @@ class Generator {
     }
 
     // Required: on an answer only — never a container or a section, whose place holds no value
-    // of its own to check — never inside an entry (the form checks it outside any), never a
-    // checkbox (false is an answer), and a list only when it must have an entry.
+    // of its own to check (a grid's bounds say how many entries it must have) — never a checkbox
+    // (false is an answer), and a list only when it must have an entry. A field inside an entry
+    // is checked at each entry, in the browser and the kernel alike.
     const holdsAnswer = !isList && !(node.kind === "object" && type === "container");
     const listRequired = node.kind === "array" ? (node.minItems ?? 0) >= 1 : true;
-    if (node.required && holdsAnswer && !node.nullable && !inEntry && type !== "checkbox" && listRequired) {
+    if (node.required && holdsAnswer && !node.nullable && type !== "checkbox" && listRequired) {
       configuration.required = true;
+    }
+    const notes = [...mapping.notes];
+    if (isList && type === DATA_GRID_COMPONENT_TYPE) {
+      let { minItems, maxItems } = node;
+      if (minItems !== undefined && maxItems !== undefined && maxItems < minItems) {
+        // A grid whose most rows is below its fewest uses the fewest, so only that is written.
+        notes.push(this.note("rows-disagree", "dataModel.map.rowsDisagree", { min: minItems, max: maxItems }));
+        maxItems = undefined;
+      }
+      // A grid holds no more than its cap however many entries a list allows.
+      if ((minItems ?? 0) > DATA_GRID_ROWS_CAP || (maxItems ?? 0) > DATA_GRID_ROWS_CAP) {
+        notes.push(this.note("rows-capped", "dataModel.map.rowsCapped", { cap: DATA_GRID_ROWS_CAP }));
+      }
+      if (minItems !== undefined) {
+        configuration.minRows = Math.min(minItems, DATA_GRID_ROWS_CAP);
+      }
+      if (maxItems !== undefined) {
+        configuration.maxRows = Math.min(maxItems, DATA_GRID_ROWS_CAP);
+      }
     }
     if (type === "text" || type === "textarea") {
       if (node.pattern) {
@@ -231,7 +251,11 @@ class Generator {
     } else if (template?.children) {
       out.children = structuredClone(template.children);
     }
-    return { node: out, path: node.path, notes: mapping.notes };
+    return { node: out, path: node.path, notes };
+  }
+
+  private note(code: string, key: "dataModel.map.rowsDisagree" | "dataModel.map.rowsCapped", params: Record<string, number>): DataModelNote {
+    return { code, level: "warning", message: builderText(key, params, this.options.text) };
   }
 
   public children(nodes: readonly DataModelNode[], parentKeys: readonly string[], inEntry: boolean): ComponentNode[] {

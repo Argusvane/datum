@@ -72,6 +72,8 @@ function formController(initial: FormTranslations) {
   return {
     held,
     form: {
+      // The load its layouts belong to, which the mode reads for the remote-picture agreement.
+      remoteLoadToken: () => "load-stand-in",
       translations: () => held.map,
       rewriteTranslations: (rewrite: (map: FormTranslations) => FormTranslations) => {
         held.map = rewrite(held.map);

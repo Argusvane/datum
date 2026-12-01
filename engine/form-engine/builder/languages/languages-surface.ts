@@ -37,7 +37,7 @@ import type { BuilderTextCatalog, BuilderTextKey } from "../logic/builder-texts.
 import { areaWords } from "./languages-texts-en.js";
 import { openExportDialog, openImportDialog } from "./languages-exchange-dialog.js";
 import type { ExchangeHost } from "./languages-exchange-dialog.js";
-import { builderTokens, esc, nextChromePartId } from "../web-component/builder-shared.js";
+import { builderTokens, composingKey, esc, nextChromePartId } from "../web-component/builder-shared.js";
 import type { BuilderTextOptions } from "../logic/builder-texts.js";
 import { HTMLElementBase, canDefineCustomElements } from "../../render/web-component/custom-element-base.js";
 import type { FormDefinition, LocalizationConfiguration } from "../../core/schema/types.js";
@@ -1920,8 +1920,8 @@ export class DatumBuilderLanguagesElement extends HTMLElementBase {
         return;
       }
       // Enter that commits an input-method candidate (Safari sends it after the composition
-      // has ended, with keyCode 229) is the composition's, not a command.
-      if (keyboard.key === "Enter" && (keyboard.isComposing || keyboard.keyCode === 229)) {
+      // has ended, with keyCode 229), and Escape that drops one, are the composition's, not a command.
+      if ((keyboard.key === "Enter" || keyboard.key === "Escape") && composingKey(keyboard)) {
         return;
       }
       if (keyboard.key === "Enter" && target?.hasAttribute?.("data-languages-add-code")) {

@@ -15,6 +15,7 @@
  */
 import { escapeHtml } from "../../render/core/escape-html.js";
 import { placePopover } from "../popover-place.js";
+import { composingKey } from "../composing-key.js";
 import type { JourneyShape } from "./journey-from-form.js";
 import { JOURNEY_STAKES_TEXT } from "./journey-components.js";
 import type { BuilderTextOptions } from "../logic/builder-texts.js";
@@ -209,6 +210,11 @@ export function createJourneyAddPopover(host: HTMLElement, context: JourneyAddPo
     }
   });
   host.addEventListener("keydown", (event) => {
+    // An input method's Enter and Escape pick or drop a candidate in the name box: they neither
+    // start a journey from half-composed text nor close the popover.
+    if (composingKey(event as KeyboardEvent)) {
+      return;
+    }
     const key = (event as KeyboardEvent).key;
     if (key === "Escape") {
       event.preventDefault();

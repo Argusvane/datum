@@ -59,7 +59,7 @@ A page or journey `validation`:
 | `onUnavailable` | `block` or `continue` | `block` | What a check that gets no verdict does: keep the person on the page with a message, or let them on |
 | `end` | `client` or `server` | `client` | On the journey only. What Submit does on the last page: `server` asks your server to check the whole journey before the answers are signed or delivered |
 
-A condition is a [formula](/formulas). A route with no `when` always matches. A route whose `when` cannot be read never matches: under `formula-errors="fail"` (the default) the form does not open, and under `warn` the route is never taken.
+A condition is a [formula](/formulas). A route with no `when`, or a blank one, always matches. A route whose `when` cannot be read never matches: under `formula-errors="fail"` (the default) the form does not open, and under `warn` the route is never taken. A `when` that calls a function your server lacks is the exception: your server walks the journey too, so it refuses the submission under either setting.
 
 ## Pages and the routes between them
 
@@ -513,5 +513,7 @@ A journey with errors still runs: the path passes over what it cannot follow. Th
 | `condition.reads-clock`, `rule.reads-clock` | warning | A condition or rule reads `today()` or `age()`, which a server judges by its own clock |
 | `calc.reads-branch`, `calc.input-left-out` | warning | A calculation reads an answer some paths never ask |
 | `rule.reads-host`, `rule.server-cannot-run`, `rule.browser-only-required` | warning or error | A rule a server cannot run or does not enforce as the browser does |
+
+The builder also compiles each route's condition as the runtime does and says on the route what that finds: `condition.refused` (error) for a condition the runtime refuses, such as a `matches` pattern of a risky shape or a run scope a route cannot take, and `condition.not-boolean` (warning) for one that comes to a number or text rather than yes or no, so it never holds. A condition that does not parse is `condition.invalid` alone.
 
 Codes for a page's own fields start with `field.`, `map.` or `own.`, and `presentation.entry-unusable` names an own entry that was ignored: an alias of a field of another kind, a worked-out value reading another page, a field kept in the browser that fills nothing, an id that clashes.

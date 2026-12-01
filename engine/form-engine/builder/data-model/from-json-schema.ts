@@ -45,6 +45,7 @@ const READ_KEYWORDS: ReadonlySet<string> = new Set([
   "exclusiveMaximum",
   "multipleOf",
   "minItems",
+  "maxItems",
   "contentEncoding",
   "nullable"
 ]);
@@ -62,7 +63,6 @@ const QUIET_KEYWORDS: ReadonlySet<string> = new Set([
   "writeOnly",
   "deprecated",
   "additionalProperties",
-  "maxItems",
   "uniqueItems",
   "contentMediaType"
 ]);
@@ -95,6 +95,8 @@ interface ReadContext {
   ignored: Set<string>;
   /** The words of the notes read here. */
   words: BuilderWords;
+  /** Each choice value's key (see `valueKey`), by the object or string it was made from. */
+  keys: { objects: WeakMap<object, string>; strings: Map<string, string> };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -294,6 +296,14 @@ const LOWER_BOUNDS: ReadonlySet<string> = new Set(["minimum", "exclusiveMinimum"
 /** Keywords whose tightest value is the smallest: every part's upper bound must hold. */
 const UPPER_BOUNDS: ReadonlySet<string> = new Set(["maximum", "exclusiveMaximum", "maxLength", "maxItems"]);
 
+/** The lower and upper bound a value of each kind must lie between. */
+const BOUND_PAIRS: Partial<Record<DataModelKind, readonly [string, string]>> = {
+  number: ["minimum", "maximum"],
+  integer: ["minimum", "maximum"],
+  string: ["minLength", "maxLength"],
+  array: ["minItems", "maxItems"]
+};
+
 /** Keywords a form keeps one of, so two parts asking for different ones cannot both be kept. */
 const SINGLE_VALUED: ReadonlySet<string> = new Set(["pattern", "format"]);
 
@@ -302,31 +312,82 @@ function allowedValues(schema: Record<string, unknown>): readonly unknown[] | un
   return "const" in schema ? [schema.const] : Array.isArray(schema.enum) ? schema.enum : undefined;
 }
 
-/** A value as a key that equal JSON values share. */
-function valueKey(value: unknown): string {
+/**
+ * A value as a key that equal JSON values share. A diamond of shared definitions folds the
+ * same choices thousands of times, so each object's or string's key is made once per read and
+ * kept: made afresh, one large value would cost its whole length at every fold.
+ */
+function valueKey(value: unknown, context: ReadContext): string {
+  const { objects, strings } = context.keys;
+  if (typeof value === "string") {
+    let key = strings.get(value);
+    if (key === undefined) {
+      key = JSON.stringify(value);
+      strings.set(value, key);
+    }
+    return key;
+  }
+  if (value !== null && typeof value === "object") {
+    let key = objects.get(value);
+    if (key === undefined) {
+      key = JSON.stringify(value) ?? "undefined";
+      objects.set(value, key);
+    }
+    return key;
+  }
   return JSON.stringify(value) ?? "undefined";
+}
+
+/** The most of a value a note shows. */
+const SHOWN_VALUE_LENGTH = 80;
+
+/** A value as a note shows it: its key, cut short when long. */
+function shownValue(value: unknown, context: ReadContext): string {
+  const key = valueKey(value, context);
+  return key.length > SHOWN_VALUE_LENGTH ? `${key.slice(0, SHOWN_VALUE_LENGTH)}…` : key;
 }
 
 /**
  * Schemas that all describe one value — an `allOf`'s parts, or a `$ref`'s target and the
  * siblings beside it — folded into one that asks for all of them. Properties are merged and
- * `required` joined; of the bounds the tightest is kept, and of the choices those every part
- * allows. What a form cannot hold together (two patterns, two formats, choices with none in
- * common) keeps the first part's, with a note. Anything else is laid over in order, so a later
- * title or description stands, as a `$ref`'s sibling title does over its target's.
+ * `required` joined; a property or the `items` that more than one part describes becomes an
+ * `allOf` of each part's schema, folded in turn when it is read; the `allOf` lists are joined.
+ * Of the bounds the tightest is kept, and of the choices those every part allows. What a form
+ * cannot hold together (two patterns, two formats, choices with none in common) keeps the first
+ * part's, with a note. Anything else is laid over in order, so a later title or description
+ * stands, as a `$ref`'s sibling title does over its target's.
  */
 function foldSchemas(parts: ReadonlyArray<Record<string, unknown>>, context: ReadContext, notes: DataModelNote[]): Record<string, unknown> {
   const merged: Record<string, unknown> = {};
-  const properties: Record<string, unknown> = {};
+  // Each property's schemas in the order the parts give them; a Map, as a property may be
+  // called `__proto__`.
+  const properties = new Map<string, Set<unknown>>();
+  const items = new Set<unknown>();
+  const allOf: unknown[] = [];
   const required: string[] = [];
   for (const part of parts) {
-    chargeExpansion(context, sizeOf(part) + sizeOf(part.properties) + sizeOf(part.required) + sizeOf(part.enum));
+    chargeExpansion(context, sizeOf(part) + sizeOf(part.properties) + sizeOf(part.required) + sizeOf(part.enum) + sizeOf(part.allOf));
     for (const keyword of Object.keys(part)) {
       const value = part[keyword];
       const held = Object.hasOwn(merged, keyword) ? merged[keyword] : undefined;
       if (keyword === "properties") {
         if (isRecord(value)) {
-          mergeProperties(properties, value);
+          for (const name of Object.keys(value)) {
+            const schemas = properties.get(name) ?? new Set<unknown>();
+            addPart(schemas, value[name]);
+            properties.set(name, schemas);
+          }
+        }
+      } else if (keyword === "items") {
+        // A tuple's `items` is a list of schemas, which the reader only notes; the first stands.
+        if (!Array.isArray(value)) {
+          addPart(items, value);
+        } else if (!Array.isArray(held)) {
+          merged.items = value;
+        }
+      } else if (keyword === "allOf" && Array.isArray(value)) {
+        for (const entry of value) {
+          allOf.push(entry);
         }
       } else if (keyword === "required") {
         if (Array.isArray(value)) {
@@ -342,7 +403,7 @@ function foldSchemas(parts: ReadonlyArray<Record<string, unknown>>, context: Rea
         notes.push({
           code: "parts-disagree",
           level: "warning",
-          message: context.words.text("dataModel.schema.partsDisagree", { keyword, kept: valueKey(held), other: valueKey(value) })
+          message: context.words.text("dataModel.schema.partsDisagree", { keyword, kept: shownValue(held, context), other: shownValue(value, context) })
         });
       } else {
         defineOwn(merged, keyword, value);
@@ -350,8 +411,18 @@ function foldSchemas(parts: ReadonlyArray<Record<string, unknown>>, context: Rea
     }
     foldChoices(merged, part, context, notes);
   }
-  if (Object.keys(properties).length > 0) {
-    merged.properties = properties;
+  if (properties.size > 0) {
+    const folded: Record<string, unknown> = {};
+    for (const [name, schemas] of properties) {
+      defineOwn(folded, name, allOfParts(schemas));
+    }
+    merged.properties = folded;
+  }
+  if (items.size > 0 && !Array.isArray(merged.items)) {
+    merged.items = allOfParts(items);
+  }
+  if (allOf.length > 0) {
+    merged.allOf = allOf;
   }
   if (required.length > 0) {
     merged.required = [...new Set(required)];
@@ -368,8 +439,8 @@ function foldChoices(merged: Record<string, unknown>, part: Record<string, unkno
   const ours = allowedValues(merged);
   let common: readonly unknown[] = theirs;
   if (ours !== undefined) {
-    const allowed = new Set(theirs.map(valueKey));
-    common = ours.filter((value) => allowed.has(valueKey(value)));
+    const allowed = new Set(theirs.map((value) => valueKey(value, context)));
+    common = ours.filter((value) => allowed.has(valueKey(value, context)));
     if (common.length === 0) {
       notes.push({ code: "no-common-choice", level: "warning", message: context.words.text("dataModel.schema.noCommonChoice") });
       return;
@@ -449,21 +520,41 @@ function flatten(
   return { schema: current, stack: refs };
 }
 
-/** Sets `name` on `target` as a plain data property (see `mergeProperties`). */
+/**
+ * Sets `name` on `target` as a plain data property. Assigning it would run the `__proto__` setter
+ * for a property of that name, swapping the prototype of `target` and losing the property;
+ * defining it keeps it an ordinary own key, which the key assignment downstream then renames as
+ * it does at the top level.
+ */
 function defineOwn(target: Record<string, unknown>, name: string, value: unknown): void {
   Object.defineProperty(target, name, { value, enumerable: true, writable: true, configurable: true });
 }
 
 /**
- * Copies `source`'s own properties onto `target` as plain data properties. `Object.assign` would
- * run the `__proto__` setter for a property of that name, swapping the prototype of `target`
- * and losing the property; defining it keeps it an ordinary own key, which the key assignment
- * downstream then renames as it does at the top level.
+ * Adds `schema` to the schemas one value must meet. A bare `allOf` adds its parts, so a property
+ * folded at every level of a chain of definitions stays one flat list; and a schema already
+ * there is not added again, so the two sides of a diamond of shared definitions add one.
  */
-function mergeProperties(target: Record<string, unknown>, source: Record<string, unknown>): void {
-  for (const name of Object.keys(source)) {
-    defineOwn(target, name, source[name]);
+function addPart(schemas: Set<unknown>, schema: unknown): void {
+  if (isRecord(schema) && Array.isArray(schema.allOf) && Object.keys(schema).length === 1) {
+    for (const part of schema.allOf) {
+      schemas.add(part);
+    }
+  } else {
+    schemas.add(schema);
   }
+}
+
+/** The schemas one value must meet as one: the only one, or an `allOf` that `flatten` folds. */
+function allOfParts(schemas: ReadonlySet<unknown>): unknown {
+  if (schemas.size === 1) {
+    return [...schemas][0];
+  }
+  if (schemas.has(false)) {
+    return false;
+  }
+  const parts = [...schemas].filter(isRecord);
+  return parts.length === 0 ? true : parts.length === 1 ? parts[0] : { allOf: parts };
 }
 
 /** Whether an object schema is the attachment a file field stores (`{ storage, name, type, size }`). */
@@ -548,7 +639,12 @@ function read(
       if (isRecord(first)) {
         const { [combinator]: _dropped, ...rest } = schema;
         const inner = flatten(first, context, refs, []);
-        schema = inner === "cycle" ? rest : { ...inner.schema, ...rest };
+        // The keywords beside the choice hold too, as a $ref's siblings do (see `foldSchemas`).
+        const folded: DataModelNote[] = [];
+        schema = inner === "cycle" ? rest : foldSchemas([inner.schema, rest], context, folded);
+        for (const note of folded) {
+          addNote(node, note);
+        }
       }
     }
   }
@@ -577,6 +673,16 @@ function read(
     kind = "unknown";
   }
   node.kind = kind;
+  const bounds = BOUND_PAIRS[kind];
+  if (bounds) {
+    // Folded parts can each be met alone and none together: `allOf: [{ minimum: 10 }, { maximum: 5 }]`.
+    const [low, high] = bounds;
+    const min = schema[low];
+    const max = schema[high];
+    if (typeof min === "number" && typeof max === "number" && min > max) {
+      addNote(node, { code: "bounds-disagree", level: "warning", message: context.words.text("dataModel.schema.boundsDisagree", { low, high, min, max }) });
+    }
+  }
   if (nullable && kind !== "null") {
     node.nullable = true;
   }
@@ -653,8 +759,13 @@ function read(
     }
     const properties = isRecord(schema.properties) ? schema.properties : {};
     const required = new Set(Array.isArray(schema.required) ? schema.required.filter((entry): entry is string => typeof entry === "string") : []);
+    const names = Object.keys(properties);
+    // Each property is a place, so an object with more than the cap ends here, before its keys are made.
+    if (context.count + names.length > MAX_SCHEMA_NODES) {
+      throw new Error(context.words.text("dataModel.schema.tooBig", { max: MAX_SCHEMA_NODES.toLocaleString("en-US") }));
+    }
     node.children = [];
-    for (const { name, key: childKey, note } of assignKeys(Object.keys(properties))) {
+    for (const { name, key: childKey, note } of assignKeys(names)) {
       const child = read(properties[name], childKey, joinDataModelPath(path, childKey), context, refs, depth + 1);
       if (childKey !== name) {
         child.sourceKey = name;
@@ -682,6 +793,9 @@ function read(
     if (typeof schema.minItems === "number" && schema.minItems >= 1) {
       node.minItems = Math.floor(schema.minItems);
     }
+    if (typeof schema.maxItems === "number" && Number.isFinite(schema.maxItems) && schema.maxItems >= 0) {
+      node.maxItems = Math.floor(schema.maxItems);
+    }
   }
   return node;
 }
@@ -695,7 +809,7 @@ export function dataModelFromJsonSchema(schema: unknown, given?: BuilderWords): 
   if (!isRecord(schema)) {
     throw new Error(words.text("dataModel.schema.notObject"));
   }
-  const context: ReadContext = { count: 0, expanded: 0, root: schema, targets: new Map(), ignored: new Set(), words };
+  const context: ReadContext = { count: 0, expanded: 0, root: schema, targets: new Map(), ignored: new Set(), words, keys: { objects: new WeakMap(), strings: new Map() } };
   const root = read(schema, "", "", context, [], 0);
   if (root.kind !== "object") {
     throw new Error(words.text("dataModel.schema.topObject"));

@@ -41,14 +41,8 @@ import { MODAL_BACKDROP_CLIP, MODAL_H, MODAL_INSET, MODAL_W } from "./modal-plac
 /** Re-exported so the builder panels keep one escaper, shared with the form markup. */
 export const esc = escapeHtml;
 
-/**
- * Whether a key belongs to an input method composing text (Japanese, Chinese, Korean): its Enter
- * picks a candidate and its Escape cancels the composition, so neither is a box's Apply, Discard
- * or Close. Safari sends the Enter that ends a composition after it has ended, with keyCode 229.
- */
-export function composingKey(event: KeyboardEvent): boolean {
-  return event.isComposing || event.keyCode === 229;
-}
+/** Re-exported so the panels keep reading it from here with the rest of the shared chrome. */
+export { composingKey } from "../composing-key.js";
 
 /**
  * A sentence whose template is the catalog's but which holds markup (a name, a `<code>` id):

@@ -209,8 +209,7 @@ export function dataModelFromForm(root: ComponentNode, options: DataModelFromFor
     node: ComponentNode,
     classification: Extract<DataModelClassification, { role: "value" }>,
     key: string,
-    path: string,
-    inEntry: boolean
+    path: string
   ): DataModelNode => {
     const configuration = record(node.configuration);
     const out: DataModelNode = { key, path, kind: classification.kind, componentId: node.id, componentType: node.type };
@@ -220,13 +219,6 @@ export function dataModelFromForm(root: ComponentNode, options: DataModelFromFor
     labelled(node, out);
     if (configuration.required === true) {
       out.required = true;
-      if (inEntry) {
-        addNote(out, {
-          code: "required-in-entry",
-          level: "warning",
-          message: "Required inside a section's entry: the form checks it outside any entry, so a sandboxed submit is refused until the browser can collect entries."
-        });
-      }
     }
     if (node.rules?.requiredWhen) {
       out.requiredWhen = true;
@@ -329,7 +321,7 @@ export function dataModelFromForm(root: ComponentNode, options: DataModelFromFor
       visit(node, object, inEntry);
       return;
     }
-    const value = valueNode(node, classification, key, path, inEntry);
+    const value = valueNode(node, classification, key, path);
     children.push(value);
     byComponent.set(node.id, value);
   };

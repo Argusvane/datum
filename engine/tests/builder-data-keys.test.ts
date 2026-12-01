@@ -148,7 +148,7 @@ describe("the builder and data keys", () => {
     expect(ctrl.dropError).toMatch(/one place, text_1/);
     expect(contentIds(ctrl)).toEqual(["first", "box", "name"]);
 
-    ctrl.applyDrop(transfer({ kind: "existing-component", componentId: "name" }), "box", "content", 1);
+    ctrl.applyDrop(transfer(ctrl.dragPayloadForComponent("name")), "box", "content", 1);
     expect(ctrl.dropError).toMatch(/one place, box.name/);
     expect(contentIds(ctrl)).toEqual(["first", "box", "name"]);
   });

@@ -26,7 +26,7 @@ import { paperOnlyApplies, readComponentPrintSettings } from "../../render/core/
 import type { DataSourceResult, DataSourceSet } from "../../core/schema/contracts.js";
 import type { FormChromeConfiguration } from "../../core/schema/form-chrome.js";
 import { assertValidComponentId, componentIdProblem, isValidComponentId } from "../../core/tree/component-id.js";
-import { ComponentTree } from "../../core/tree/component-tree.js";
+import { ComponentTree, assertListSegment } from "../../core/tree/component-tree.js";
 import { kernelComponentTooDeep, kernelMaxComponentDepth } from "../../core/expressions/compile.js";
 import { kernelStructureLimitsInverted, kernelStructureMessage, kernelStructureNameMax, kernelStructureVersionMax } from "../../core/expressions/definition-structure.js";
 import { NESTING_MAX, nestsPast } from "../../core/tree/nesting.js";
@@ -105,6 +105,7 @@ import {
 import { ComponentRegistry } from "../../registry/components/component-registry.js";
 import {
   applyDropIntent,
+  newDragSource,
   readDragPayload,
   toDropIntent,
   type BuilderDragPayload,
@@ -535,6 +536,11 @@ export interface BuilderControllerOptions {
    */
   copied?: ((copy: ComponentNode, renames: ReadonlyMap<string, string>) => void) | undefined;
   /**
+   * What holds a claimed id, worded for its refusal ("a page of a journey"). Absent, or
+   * `undefined` for the id: a page-only field of a journey.
+   */
+  claimedIdHolder?: ((id: string) => string | undefined) | undefined;
+  /**
    * What a new node of `type` is numbered under (`<prefix>_<n>`), when not its type: a
    * journey's worked-out value (`journey-value`), whose type starts with the prefix
    * the designer keeps for its own nodes. `undefined` keeps the type. Read each time an id is
@@ -606,6 +612,13 @@ export interface BuilderControllerOptions {
    * take only what a page-only layout may hold. `undefined`: anything.
    */
   otherSlots?: ((type: string) => Omit<SlotDefinition, "id"> | undefined) | undefined;
+  /**
+   * The most children a declared slot of a node of `type` may hold, read at each insert and
+   * move, laid over the slot's own `max`, and what a refusal past it says: a journey's pages
+   * and a page's routes, held to the caps the kernel refuses a definition past. `undefined`:
+   * the slot as declared.
+   */
+  slotLimit?: ((type: string, slotId: string) => { max: number; message: string } | undefined) | undefined;
 }
 
 /**
@@ -858,6 +871,72 @@ interface ComponentDraft {
 }
 
 /**
+ * Open drafts' rules as a step rewrote them (a removal's references cleared from them, a moved
+ * row key followed into them), as a part of that step: Undo puts each draft's rules back as
+ * they were and Redo rewrites them again, so a draft never keeps reading an id the form no
+ * longer has. A draft whose rules the author has changed since, or one gone (saved,
+ * discarded), is left as it is. A rename follows its id instead ({@link DraftRenameCommand}).
+ */
+class DraftRulesCommand implements BuilderCommand {
+  public readonly id = "DRAFT_RULES";
+
+  constructor(
+    private readonly drafts: ReadonlyMap<string, ComponentDraft>,
+    private readonly changes: ReadonlyArray<{ id: string; before: ComponentRules | undefined; after: ComponentRules | undefined }>
+  ) {}
+
+  public execute(): void {
+    this.set("before", "after");
+  }
+
+  public undo(): void {
+    this.set("after", "before");
+  }
+
+  private set(from: "before" | "after", to: "before" | "after"): void {
+    for (const change of this.changes) {
+      const draft = this.drafts.get(change.id);
+      if (draft && canonicalJson(draft.rules ?? null) === canonicalJson(change[from] ?? null)) {
+        draft.rules = structuredClone(change[to]);
+      }
+    }
+  }
+}
+
+/**
+ * A rename's id followed into the open drafts' rules, as a part of the rename's step: every read
+ * of `from` reads `to`, and Undo follows `to` back to `from`, Redo forward again. Each time it is
+ * the drafts open then that follow, a draft opened since the rename too, so none is left reading
+ * an id the form no longer has; only the reads of the id change, and the rest of what the author
+ * typed stays as it is.
+ */
+class DraftRenameCommand implements BuilderCommand {
+  public readonly id = "DRAFT_RULES";
+
+  constructor(
+    private readonly drafts: ReadonlyMap<string, ComponentDraft>,
+    private readonly from: string,
+    private readonly to: string
+  ) {}
+
+  public execute(): void {
+    this.follow(this.from, this.to);
+  }
+
+  public undo(): void {
+    this.follow(this.to, this.from);
+  }
+
+  private follow(from: string, to: string): void {
+    for (const draft of this.drafts.values()) {
+      if (isPlainObject(draft.rules)) {
+        draft.rules = renameRules(draft.rules, from, to).rules;
+      }
+    }
+  }
+}
+
+/**
  * Trims a {@link FormIdentity}'s fields. A field left blank is not a new value: it takes the
  * `fallback`'s (the committed identity, on Save), because a form with no id or version is
  * not something a host can store or submit against. `keepWhitespace` is the draft path's —
@@ -1094,8 +1173,10 @@ function canonicalJson(value: unknown): string {
  * (removed where `after` has none), its other paths left as they are: a step through the
  * history re-set into an open draft. Objects are followed key by key; anything else (an
  * array, a text) is one value. `undefined` when nothing is left where `after` has nothing.
+ * With `keepEdited`, a path where the draft no longer holds `before`'s value is the author's
+ * own pending edit, and stays as they left it.
  */
-function restoreTouchedPaths(draft: unknown, before: unknown, after: unknown): unknown {
+function restoreTouchedPaths(draft: unknown, before: unknown, after: unknown, keepEdited = false): unknown {
   if (canonicalJson(before) === canonicalJson(after)) {
     return draft;
   }
@@ -1104,7 +1185,7 @@ function restoreTouchedPaths(draft: unknown, before: unknown, after: unknown): u
   if (isPlainObject(from) && isPlainObject(to) && isPlainObject(draft)) {
     const out: Record<string, unknown> = { ...draft };
     for (const key of new Set([...Object.keys(from), ...Object.keys(to)])) {
-      const value = restoreTouchedPaths(draft[key], from[key], to[key]);
+      const value = restoreTouchedPaths(draft[key], from[key], to[key], keepEdited);
       if (value === undefined) {
         delete out[key];
       } else {
@@ -1112,6 +1193,9 @@ function restoreTouchedPaths(draft: unknown, before: unknown, after: unknown): u
       }
     }
     return after === undefined && Object.keys(out).length === 0 ? undefined : out;
+  }
+  if (keepEdited && canonicalJson(draft) !== canonicalJson(before)) {
+    return draft;
   }
   return after === undefined ? undefined : structuredClone(after);
 }
@@ -1220,6 +1304,9 @@ function setNestedValue(target: Record<string, unknown>, path: string, value: un
   }
   let cursor: Record<string, unknown> | unknown[] = target;
   for (const part of parts) {
+    if (Array.isArray(cursor)) {
+      assertListSegment(cursor, part, path);
+    }
     const index = listIndexOf(cursor, part);
     const current = index !== undefined ? (cursor as unknown[])[index] : (cursor as Record<string, unknown>)[part];
     if (!isPlainObject(current) && !Array.isArray(current)) {
@@ -1232,6 +1319,9 @@ function setNestedValue(target: Record<string, unknown>, path: string, value: un
     cursor = (index !== undefined ? (cursor as unknown[])[index] : (cursor as Record<string, unknown>)[part]) as
       | Record<string, unknown>
       | unknown[];
+  }
+  if (Array.isArray(cursor)) {
+    assertListSegment(cursor, last, path);
   }
   const index = listIndexOf(cursor, last);
   if (index !== undefined) {
@@ -1396,6 +1486,9 @@ function defaultRoot(): ComponentNode {
  */
 const RECENT_STEPS_KEPT = 32;
 
+/** A container's switch between holding its children's answers in a record of its own and leaving them where it sits. */
+const SCOPE_DATA_PROPERTY = "scopeData";
+
 const FORM_TOO_DEEP = `The form would nest more than ${NESTING_MAX} levels deep (rules, settings and components together).`;
 
 /** Throws, in words, for a form nested past {@link NESTING_MAX}: one the builder cannot open. */
@@ -1415,6 +1508,16 @@ function normalizeRoot(root: ComponentNode | undefined): ComponentNode {
   // (a rule tree, or components in components); the validator refuses the same form.
   assertOpenable(root);
   return structuredClone(normalizeDataGrids(root ?? defaultRoot()));
+}
+
+/**
+ * A copy of `root` to try an edit on before it is made. Deep: a snapshot copies the components
+ * but shares their records (a configuration, a collection), and an edit tried on the copy writes
+ * some of those in place (a rename's collection path and row fields), which must never reach the
+ * committed tree, where the real edit would then find nothing to change and Undo nothing to restore.
+ */
+function scratchTreeOf(root: ComponentNode): ComponentTree {
+  return new ComponentTree(structuredClone(root));
 }
 
 /**
@@ -1529,6 +1632,14 @@ function invertedLimitNotes(node: ComponentNode): BuilderNote[] {
     notes.push({ target: "max", message, severity: "warning", code });
   }
   return notes;
+}
+
+/** Puts a copy of `configuration` on `componentId` in a scratch tree ({@link scratchTreeOf}). */
+function replaceScratchConfiguration(scratch: ComponentTree, componentId: string, configuration: unknown): void {
+  const node = scratch.find(componentId);
+  if (node) {
+    node.configuration = structuredClone(configuration) as ComponentNode["configuration"];
+  }
 }
 
 /** Whether a configuration change may move where answers are stored. */
@@ -1682,6 +1793,8 @@ export class BuilderController {
   private renameSteppedToAnnounce: BuilderRenameStepped | undefined;
   /** The last rename's history entry while it is still the last thing done ({@link followRename}). */
   private openRename: RenameStep | undefined;
+  /** A rename's step below the top of the history taking a late follow-up of its own ({@link followRename}). */
+  private lateJoin: RenameStep | undefined;
   /** The latest renames and moves of data, newest last, so a late follow-up of one an Undo took back is known as such ({@link followRename}). */
   private recentSteps: RenameStep[] = [];
   /** The rename or move of data a Redo just made again: open to follow-ups once the Redo is through. */
@@ -1724,6 +1837,10 @@ export class BuilderController {
   private claimedIdsHook: BuilderControllerOptions["claimedIds"];
   /** {@link BuilderControllerOptions.copied}. */
   private copiedHook: BuilderControllerOptions["copied"];
+  /** {@link BuilderControllerOptions.claimedIdHolder}. */
+  private claimedIdHolderHook: BuilderControllerOptions["claimedIdHolder"];
+  /** {@link BuilderControllerOptions.slotLimit}. */
+  private slotLimitHook: BuilderControllerOptions["slotLimit"];
   /** {@link BuilderControllerOptions.idPrefix}. */
   private idPrefixHook: BuilderControllerOptions["idPrefix"];
   /** {@link BuilderControllerOptions.canvasRoot}. */
@@ -1777,6 +1894,8 @@ export class BuilderController {
    * Why the selection's data key cannot be saved: a key that is not usable, or one
    * that puts its answer where another component's already is. Checked only for a key the
    * draft changes, so an edit to anything else is never held up by the form as it was.
+   * A container's Scope data switch moves answers as a key does, so a draft that changes it is
+   * checked the same way and its problem is told here too ({@link problemsOf} puts it under the switch).
    * Follows the selection the way {@link idError} does, and blocks {@link commitDraft} the same way.
    */
   public dataKeyError: string | undefined;
@@ -1794,6 +1913,8 @@ export class BuilderController {
   public cssClassWarning: string | undefined;
   /** The class vocabulary of the chosen binding ({@link cssClassNames}), keyed by the binding it came from. */
   private classNamesCache: { binding: LiveBinding | undefined; classes: string[] } | undefined;
+  /** What this builder's own drags carry as their source; see {@link dragPayloadForComponent}. */
+  private readonly dragSource = newDragSource();
   /** The drawing the component definitions bring ({@link componentDrawing}), keyed by the registry it was read from. */
   private drawingCache: { registry: ComponentRegistry | undefined; drawing: ComponentDrawing | undefined } | undefined;
 
@@ -1846,7 +1967,7 @@ export class BuilderController {
    * rename.
    */
   private mutated(mutation: BuilderMutationEvent): void {
-    if (this.openRename?.isJoining()) {
+    if (this.openRename?.isJoining() || this.lateJoin?.isJoining()) {
       return;
     }
     if (mutation.action === "execute" && this.joinDepth > 0 && this.joinedStep !== undefined && this.editor.undoMark() === this.joinedStep) {
@@ -2048,11 +2169,17 @@ export class BuilderController {
     if ("copied" in options) {
       this.copiedHook = options.copied;
     }
+    if ("claimedIdHolder" in options) {
+      this.claimedIdHolderHook = options.claimedIdHolder;
+    }
     if ("idPrefix" in options) {
       this.idPrefixHook = options.idPrefix;
     }
     if ("otherSlots" in options) {
       this.otherSlotsHook = options.otherSlots;
+    }
+    if ("slotLimit" in options) {
+      this.slotLimitHook = options.slotLimit;
     }
     // What the canvas draws the tree as: a swap of any of the three is a sheet of another kind,
     // drawn once, whole (the canvas takes its renderer off the runtime for it; see canvasRevision).
@@ -2163,12 +2290,29 @@ export class BuilderController {
     return registry;
   }
 
-  /** `registry`, which `editor` now reads, and its constraints, the slots the other-slots hook adds laid over them. */
+  /** `registry`, which `editor` now reads, and its constraints, the slots the other-slots hook adds and the slot limits laid over them. */
   private useRegistry(editor: RegistryBackedTreeEditor, registry: ComponentRegistry, types: readonly string[]): void {
     const declared = editor.constraintsResolver();
+    const limited = (type: string): ReturnType<ParentConstraintsResolver> => {
+      const constraints = declared(type);
+      const slots = constraints?.children?.slots;
+      if (!this.slotLimitHook || !constraints || !slots) {
+        return constraints;
+      }
+      return {
+        ...constraints,
+        children: {
+          ...constraints.children,
+          slots: slots.map((slot) => {
+            const limit = this.slotLimitHook?.(type, slot.id);
+            return limit === undefined || (slot.max !== undefined && slot.max <= limit.max) ? slot : { ...slot, max: limit.max, maxMessage: limit.message };
+          })
+        }
+      };
+    };
     this.resolver = (type) => {
       const otherSlots = this.otherSlotsHook?.(type);
-      return otherSlots ? { ...declared(type), otherSlots } : declared(type);
+      return otherSlots ? { ...limited(type), otherSlots } : limited(type);
     };
     this.componentRegistry = registry;
     this.registeredTypes = types;
@@ -4312,9 +4456,9 @@ export class BuilderController {
       this.cssClassError = check.error;
       this.cssClassWarning = check.warning;
     }
-    if (propertyPath === DATA_KEY_PROPERTY) {
+    if (propertyPath === DATA_KEY_PROPERTY || propertyPath === SCOPE_DATA_PROPERTY) {
       // Checked while typing too: the author learns the key clashes before Save refuses it.
-      this.dataKeyError = this.checkDataKeyFor(componentId);
+      this.dataKeyError = this.dataPlaceErrorFor(componentId);
     }
     this.emitChange("edit", meta);
   }
@@ -4399,18 +4543,25 @@ export class BuilderController {
     } catch (error) {
       return error instanceof Error ? error.message : this.builderWords().text("controller.idInvalid");
     }
-    return this.renameDataProblem(currentId, nextId);
+    // A Save writes the draft's configuration with the id: a data key it clears or sets moves
+    // the answer as much as the id does, so the two are checked together.
+    return this.renameDataProblem(currentId, nextId, this.drafts.get(currentId)?.configuration);
   }
 
   /**
    * Whether re-seating `currentId` under `nextId` would put its answer where another component's
    * is: a component with no data key of its own is stored under its id, so a new id moves its
-   * answer. The Save's check ({@link validateId}) and {@link renameId}'s.
+   * answer. With `configuration`, the component holds that one as well, as when a Save writes an
+   * edited data key with the new id. The Save's checks ({@link validateId},
+   * {@link checkDataKeyFor}) and {@link renameId}'s.
    */
-  private renameDataProblem(currentId: string, nextId: string): string | undefined {
+  private renameDataProblem(currentId: string, nextId: string, configuration?: unknown): string | undefined {
     return this.dataPathProblemAfter((tree) => {
       const node = tree.find(currentId);
       if (node) {
+        if (configuration !== undefined) {
+          node.configuration = structuredClone(configuration) as ComponentNode["configuration"];
+        }
         node.id = nextId;
         followCollectionPath(node, currentId, nextId);
       }
@@ -4457,6 +4608,11 @@ export class BuilderController {
     const keyProblem = this.checkDataKeyFor(componentId);
     if (keyProblem) {
       problems.push({ target: DATA_KEY_PROPERTY, message: keyProblem });
+    } else {
+      const scopeProblem = this.checkScopeDataFor(componentId);
+      if (scopeProblem) {
+        problems.push({ target: SCOPE_DATA_PROPERTY, message: scopeProblem });
+      }
     }
     problems.push(...this.identityProblemsFor(componentId));
     problems.push(...this.rowBoundProblemsFor(componentId));
@@ -4831,13 +4987,42 @@ export class BuilderController {
     if (problem) {
       return problem;
     }
-    return this.dataPathProblemAfter((tree) => {
-      const node = tree.find(componentId);
-      if (node) {
-        const configuration = isPlainObject(node.configuration) ? (node.configuration as Record<string, unknown>) : {};
-        node.configuration = { ...configuration, [DATA_KEY_PROPERTY]: blank(edited) ? undefined : edited };
-      }
-    });
+    const node = this.editor.componentTree().find(componentId);
+    const configuration = isPlainObject(node?.configuration) ? (node.configuration as Record<string, unknown>) : {};
+    return this.renameDataProblem(componentId, this.seatAfterSave(componentId), { ...configuration, [DATA_KEY_PROPERTY]: blank(edited) ? undefined : edited });
+  }
+
+  /**
+   * Why `componentId`'s edited Scope data switch cannot be saved: the answers under the container
+   * would move where another component's already is. `undefined` while the draft leaves the
+   * switch as committed. Checked with the rest of the draft and the id the Save will take, as the
+   * Save writes them together.
+   */
+  private checkScopeDataFor(componentId: string): string | undefined {
+    const draft = this.drafts.get(componentId);
+    if (!draft) {
+      return undefined;
+    }
+    const read = (configuration: unknown): unknown => (isPlainObject(configuration) ? configuration[SCOPE_DATA_PROPERTY] : undefined) ?? null;
+    if (sameData(read(draft.configuration), read(this.editor.componentTree().find(componentId)?.configuration))) {
+      return undefined;
+    }
+    return this.renameDataProblem(componentId, this.seatAfterSave(componentId), draft.configuration);
+  }
+
+  /** Why the draft's data key or Scope data switch cannot be saved (see {@link dataKeyError}). */
+  private dataPlaceErrorFor(componentId: string): string | undefined {
+    return this.checkDataKeyFor(componentId) ?? this.checkScopeDataFor(componentId);
+  }
+
+  /**
+   * The id `componentId` will have once its draft is saved: the draft's, when the Save can take
+   * it. A component with no data key stores its answer under its id, so a draft's data checks
+   * use the id it will have, as the id box checks the id with the draft's data key.
+   */
+  private seatAfterSave(componentId: string): string {
+    const nextId = (this.drafts.get(componentId)?.id ?? componentId).trim();
+    return nextId !== componentId && isValidComponentId(nextId) && !this.editor.componentTree().find(nextId) ? nextId : componentId;
   }
 
   /**
@@ -4867,7 +5052,7 @@ export class BuilderController {
     const committed = this.editor.snapshot();
     const keyOf = (problem: DataKeyProblem): string => `${problem.code}:${problem.path}`;
     const before = new Set(findDataKeyProblems(committed).map(keyOf));
-    const scratch = new ComponentTree(committed);
+    const scratch = scratchTreeOf(committed);
     try {
       mutate(scratch);
     } catch {
@@ -4946,7 +5131,7 @@ export class BuilderController {
       this.emitChange("edit");
       return false;
     }
-    const dataKeyError = this.checkDataKeyFor(componentId);
+    const dataKeyError = this.dataPlaceErrorFor(componentId);
     this.dataKeyError = dataKeyError;
     if (dataKeyError) {
       this.emitChange("edit");
@@ -5067,7 +5252,7 @@ export class BuilderController {
     this.releaseHeldAction(componentId);
     if (nextId !== componentId) {
       // `renameId` re-seats the node and moves the selection; it emits its own change.
-      if (!this.renameWith(componentId, nextId, edit) && edit) {
+      if (!this.renameWith(componentId, nextId, edit, nextConfiguration) && edit) {
         this.editor.execute(edit);
         this.emitChange("edit");
       }
@@ -5190,10 +5375,10 @@ export class BuilderController {
   }
 
   /** Why `id` cannot be taken although no node has it: something beside the tree owns it ({@link BuilderControllerOptions.claimedIds}). */
-  private claimedIdError(id: string): string | undefined {
+  public claimedIdError(id: string): string | undefined {
     for (const claimed of this.claimedIdsHook?.() ?? []) {
       if (claimed === id) {
-        return `ID "${id}" is already used by a page-only field of a journey.`;
+        return `ID "${id}" is already used by ${this.claimedIdHolderHook?.(id) ?? "a page-only field of a journey"}.`;
       }
     }
     return undefined;
@@ -5596,7 +5781,7 @@ export class BuilderController {
     // binding does not declare is worth flagging the moment the component is selected.
     this.refreshCssClassChecks();
     // The data key only while a draft changes it (see dataKeyError).
-    this.dataKeyError = draft && componentId ? this.checkDataKeyFor(componentId) : undefined;
+    this.dataKeyError = draft && componentId ? this.dataPlaceErrorFor(componentId) : undefined;
     this.emit("selection", { selectedComponentId: componentId });
     this.emitChange("select");
   }
@@ -6225,17 +6410,11 @@ export class BuilderController {
     // puts the rules and blocks that name it back. Its translations go in the same entry, from
     // every language (delete prunes), and come back with it.
     const prune = removed ? this.pruneOwnersCommand(collectIds(removed)) : undefined;
-    const steps = [...references, ...(prune ? [prune] : []), removal];
+    // A rule an open draft holds would write the reference back at its Save, whether or not
+    // the committed tree had one to clear. Cleared in the same entry, an Undo gives it back.
+    const drafted = options.removeReferences && removed && taken ? this.draftRulesCommand((id, rules) => rulesWithout(rules, taken.ids, rowKeysOf(taken, id))) : undefined;
+    const steps = [...(drafted ? [drafted] : []), ...references, ...(prune ? [prune] : []), removal];
     this.editor.execute(steps.length > 1 ? new CompositeCommand("REMOVE_COMPONENT", steps) : removal);
-    if (options.removeReferences && removed && taken) {
-      // A rule an open draft holds would write the reference back at its Save, whether or not
-      // the committed tree had one to clear.
-      for (const [id, draft] of this.drafts) {
-        if (isPlainObject(draft.rules)) {
-          draft.rules = rulesWithout(draft.rules as ComponentRules, taken.ids, rowKeysOf(taken, id));
-        }
-      }
-    }
     // A draft for a component that no longer exists would be committed onto nothing, so it
     // goes with the subtree it belonged to.
     this.drafts.delete(componentId);
@@ -6677,26 +6856,35 @@ export class BuilderController {
   }
 
   /**
-   * Writes rules straight to the tree (one undo entry). The Rules tab goes through
+   * Writes rules straight to the tree (one undo entry; none for the rules it has). The Rules tab goes through
    * {@link setDraftRules} instead; this is the direct path for a host driving the builder.
    */
   public setRules(componentId: string, rules: ComponentRules | undefined): void {
     this.assertFitsAt(componentId, 0, rules, "The rules");
-    this.editor.setRules(componentId, rules);
-    // An open draft is kept in step, as {@link setProperty} keeps it: its Save would otherwise
-    // write the rules it was opened over straight back.
+    // Rules the component already has are no edit: no undo entry for the author to step through.
+    // A rules object with no rule in it (none, or only `undefined` ones) is no rules at all.
+    const next = rules && Object.values(rules).some((rule) => rule !== undefined) ? rules : undefined;
+    const node = this.editor.componentTree().find(componentId);
+    const same = node !== undefined && canonicalJson(next ?? null) === canonicalJson(node.rules ?? null);
+    if (!same) {
+      this.editor.setRules(componentId, next);
+    }
+    // An open draft is kept in step, as {@link setProperty} keeps it, even by rules the tree
+    // already has: its Save would otherwise write the rules it was opened over straight back.
     const draft = this.drafts.get(componentId);
     if (draft) {
-      draft.rules = rules && Object.keys(rules).length > 0 ? structuredClone(rules) : undefined;
+      draft.rules = next && structuredClone(next);
+    } else if (same) {
+      return;
     }
     this.emitChange("edit");
   }
 
   /**
-   * Writes a configuration value straight to the tree (one undo entry per call). The
-   * properties panel goes through {@link setDraftProperty} instead; this stays the direct path
-   * for a host driving the builder programmatically. An open draft is kept in step so the
-   * canvas preview does not fall behind the tree.
+   * Writes a configuration value straight to the tree (one undo entry per call; none for the
+   * value it has). The properties panel goes through {@link setDraftProperty} instead; this
+   * stays the direct path for a host driving the builder programmatically. An open draft is
+   * kept in step so the canvas preview does not fall behind the tree.
    */
   public setProperty(componentId: string, propertyPath: string, value: unknown): void {
     assertSafePropertyPath(propertyPath);
@@ -6713,6 +6901,16 @@ export class BuilderController {
       ? structuredClone(node.configuration)
       : {};
     setNestedValue(nextConfiguration, propertyPath, value);
+    // A value the component already has is no edit: no undo entry for the author to step through.
+    // An open draft is still kept in step, as by any other write.
+    if (canonicalJson(nextConfiguration) === canonicalJson(node.configuration ?? {})) {
+      if (this.keepDraftsInStep([{ componentId, propertyPath, value }])) {
+        this.idError = undefined;
+        this.refreshCssClassChecks();
+        this.emitChange("edit");
+      }
+      return;
+    }
     this.refuseRepeatedChromeId(componentId, node.configuration, nextConfiguration);
     this.refuseReservedPageId(node.configuration, nextConfiguration);
     const fold = this.gridColumnFoldFor(componentId, nextConfiguration);
@@ -6724,16 +6922,16 @@ export class BuilderController {
     );
     const steps: BuilderCommand[] = [set, ...(fold ? [fold] : []), ...(swept ? [swept] : [])];
     const command = steps.length > 1 ? new CompositeCommand(set.id, steps) : set;
-    // A key that moves where answers are stored takes what reads them by path along, in one step.
-    const moved = movesData(node.configuration, nextConfiguration) ? this.executeMovingData(command) : (this.editor.execute(command), undefined);
-    this.announceRenames(renamedTexts);
-    const draft = this.drafts.get(componentId);
-    if (draft) {
-      if (!isPlainObject(draft.configuration)) {
-        draft.configuration = {};
-      }
-      setNestedValue(draft.configuration as Record<string, unknown>, propertyPath, structuredClone(value));
+    // A key that moves where answers are stored takes what reads them by path along, in one step,
+    // and is refused when it would put the answer where another component's is.
+    const moving = movesData(node.configuration, nextConfiguration);
+    const clash = moving ? this.dataPathProblemAfter((scratch) => replaceScratchConfiguration(scratch, componentId, nextConfiguration)) : undefined;
+    if (clash) {
+      throw new Error(clash);
     }
+    const moved = moving ? this.executeMovingData(command) : (this.editor.execute(command), undefined);
+    this.announceRenames(renamedTexts);
+    this.keepDraftsInStep([{ componentId, propertyPath, value }]);
     this.idError = undefined;
     this.refreshCssClassChecks();
     // Heard inside the step a move of data opened, so a follow-up made as it is heard joins it.
@@ -6773,19 +6971,21 @@ export class BuilderController {
   }
 
   /**
-   * Writes several configuration values straight to the tree as **one** undo entry: the PDF
-   * designer filling every field of a template at once, say. Each is written as
+   * Writes several configuration values straight to the tree as **one** undo entry (none when
+   * every value is as it was): the PDF designer filling every field of a template at once, say.
+   * Each is written as
    * {@link setProperty} writes it, in order, and a grid's column fold joins the same entry.
    * An edit with `target: "rules"` sets the node's rule `propertyPath` (a key of its `rules`;
    * `undefined` removes it) in the same entry instead — a journey following a rename into the
    * rules of a presentation's own nodes; one with `target: "children"` puts `value`
-   * as the node's whole children map, checked only for how deep it nests — a journey following a
+   * as the node's whole children map, checked for how deep it nests and where its answers land — a journey following a
    * rename into nodes that share an id, which no edit by id reaches. Every id is checked first, so an unknown one
    * throws before anything is written. The translations of an option, message, tab or header
    * or footer part an edit deletes go in the same entry. Translations are written
    * with {@link setTranslations}, never here. `unrecorded` writes them with no entry at all, as
    * {@link setPropertyUnrecorded} does: a journey's tree following a form rename, which the form's
-   * step re-derives on its Undo and Redo.
+   * step re-derives on its Undo and Redo. A recorded batch that would put two components' answers
+   * in one place throws before anything is written, as {@link setProperty} does.
    */
   public setProperties(
     edits: ReadonlyArray<{ componentId: string; propertyPath: string; value: unknown; target?: "rules" | "children" | undefined }>,
@@ -6847,6 +7047,21 @@ export class BuilderController {
       setNestedValue(configuration, edit.propertyPath, edit.value);
       next.set(edit.componentId, configuration);
     }
+    // A batch that leaves every component as it was is no edit: no undo entry, and nothing heard.
+    const same = (before: unknown, after: unknown): boolean => canonicalJson(before) === canonicalJson(after);
+    if (
+      [...next].every(([componentId, configuration]) => same(tree.find(componentId)?.configuration ?? {}, configuration)) &&
+      [...nextRules].every(([componentId, rules]) => same(tree.find(componentId)?.rules ?? {}, rules)) &&
+      edits.every((edit) => edit.target !== "children" || same(tree.find(edit.componentId)?.children, edit.value))
+    ) {
+      // An open draft is still kept in step, as by any other write.
+      if (this.keepDraftsInStep(edits)) {
+        this.idError = undefined;
+        this.refreshCssClassChecks();
+        this.emitChange("edit");
+      }
+      return;
+    }
     for (const [componentId, configuration] of next) {
       this.refuseReservedPageId(tree.find(componentId)?.configuration, configuration);
     }
@@ -6885,22 +7100,27 @@ export class BuilderController {
     }
     const command = commands.length === 1 ? first : new CompositeCommand(first.id, commands);
     const moving = [...next].some(([componentId, configuration]) => movesData(tree.find(componentId)?.configuration, configuration));
+    // Refused, as a single write is, when the batch would put two answers in one place: a key that
+    // moves, or a children map whose components store their answers anywhere. An unrecorded batch
+    // follows a step already made elsewhere, and is not this write's to refuse.
+    const clash = (moving || edits.some((edit) => edit.target === "children")) && !options.unrecorded
+      ? this.dataPathProblemAfter((scratch) => {
+          for (const edit of edits) {
+            if (edit.target === "children") {
+              scratch.replaceChildren(edit.componentId, structuredClone(edit.value) as Record<string, ComponentNode[]>);
+            }
+          }
+          for (const [componentId, configuration] of next) {
+            replaceScratchConfiguration(scratch, componentId, configuration);
+          }
+        })
+      : undefined;
+    if (clash) {
+      throw new Error(clash);
+    }
     const moved = options.unrecorded ? (this.editor.executeUnrecorded(command), undefined) : moving ? this.executeMovingData(command) : (this.editor.execute(command), undefined);
     this.announceRenames(renamedTexts);
-    for (const edit of edits) {
-      const draft = this.drafts.get(edit.componentId);
-      if (draft && edit.target === "rules") {
-        // An open draft keeps step with the tree, as its configuration does.
-        const rules = isPlainObject(draft.rules) ? { ...(draft.rules as Record<string, unknown>) } : {};
-        writeRule(rules, edit.propertyPath, edit.value);
-        draft.rules = Object.keys(rules).length > 0 ? (rules as ComponentRules) : undefined;
-      } else if (draft && edit.target !== "children") {
-        if (!isPlainObject(draft.configuration)) {
-          draft.configuration = {};
-        }
-        setNestedValue(draft.configuration as Record<string, unknown>, edit.propertyPath, edit.value);
-      }
-    }
+    this.keepDraftsInStep(edits);
     this.idError = undefined;
     this.refreshCssClassChecks();
     // Heard inside the step a move of data opened, so a follow-up made as it is heard joins it.
@@ -6909,6 +7129,34 @@ export class BuilderController {
     } else {
       this.emitChange("edit");
     }
+  }
+
+  /**
+   * Each edit of a direct write (a setting, or a rule with `target: "rules"`) written into its
+   * component's open draft too, so the draft's Save never writes back what it was opened over and
+   * the canvas preview does not fall behind the tree. Whether any edit had a draft open.
+   */
+  private keepDraftsInStep(edits: ReadonlyArray<{ componentId: string; propertyPath: string; value: unknown; target?: "rules" | "children" | undefined }>): boolean {
+    let kept = false;
+    for (const edit of edits) {
+      const draft = this.drafts.get(edit.componentId);
+      if (!draft || edit.target === "children") {
+        continue;
+      }
+      kept = true;
+      if (edit.target === "rules") {
+        const rules = isPlainObject(draft.rules) ? { ...(draft.rules as Record<string, unknown>) } : {};
+        writeRule(rules, edit.propertyPath, edit.value);
+        draft.rules = Object.keys(rules).length > 0 ? (rules as ComponentRules) : undefined;
+      } else {
+        if (!isPlainObject(draft.configuration)) {
+          draft.configuration = {};
+        }
+        // A copy: the caller editing its object later never changes what Save commits.
+        setNestedValue(draft.configuration as Record<string, unknown>, edit.propertyPath, structuredClone(edit.value));
+      }
+    }
+    return kept;
   }
 
   /**
@@ -6924,15 +7172,16 @@ export class BuilderController {
    * {@link BuilderChangeEvent.renamed}; an Undo or Redo of it, {@link BuilderChangeEvent.renameStepped}.
    */
   public renameId(currentId: string, nextIdRaw: string): void {
-    this.renameWith(currentId, nextIdRaw, undefined);
+    this.renameWith(currentId, nextIdRaw, undefined, undefined);
   }
 
   /**
    * {@link renameId}, with `edit` (an edit of the component made against `currentId`, a Save's)
-   * as the first part of the rename's entry. Whether the rename was made: when it is not, `edit`
-   * has not run and is the caller's to make.
+   * as the first part of the rename's entry, and `configuration` the component's configuration
+   * once it has run. Whether the rename was made: when it is not, `edit` has not run and is the
+   * caller's to make.
    */
-  private renameWith(currentId: string, nextIdRaw: string, edit: BuilderCommand | undefined): boolean {
+  private renameWith(currentId: string, nextIdRaw: string, edit: BuilderCommand | undefined, configuration: unknown): boolean {
     const tree = this.editor.componentTree();
     const node = tree.find(currentId);
     if (!node) {
@@ -6962,7 +7211,7 @@ export class BuilderController {
         this.emitChange("edit");
         return false;
       }
-      const clash = this.renameDataProblem(currentId, nextId);
+      const clash = this.renameDataProblem(currentId, nextId, edit ? configuration : undefined);
       if (clash) {
         this.idError = clash;
         this.emitChange("edit");
@@ -6981,7 +7230,7 @@ export class BuilderController {
       let renamedOnly: Map<string, string> | undefined;
       if (edit) {
         placesBefore = dataPlacesOf(tree);
-        const scratch = new ComponentTree(this.editor.snapshot());
+        const scratch = scratchTreeOf(this.editor.snapshot());
         renameNodeCommand(scratch, currentId, nextId).execute();
         renamedOnly = dataPlacesOf(scratch);
       }
@@ -7145,10 +7394,15 @@ export class BuilderController {
             rewritten.push(id);
           }
         }
-        const draft = this.drafts.get(id);
-        if (draft && isPlainObject(draft.rules)) {
-          draft.rules = Object.fromEntries(Object.entries(draft.rules).map(([key, rule]) => [key, renameRowKeysInRuleSource(rule, keys)])) as ComponentRules;
-        }
+      }
+      // The drafts' rules follow as a part of the step too, so its Undo takes them back.
+      const drafted = this.draftRulesCommand((id, rules) => {
+        const collection = rows.get(id);
+        const keys = collection === undefined ? undefined : keysByCollection.get(collection);
+        return keys ? (Object.fromEntries(Object.entries(rules).map(([key, rule]) => [key, renameRowKeysInRuleSource(rule, keys)])) as ComponentRules) : rules;
+      });
+      if (drafted) {
+        this.editor.execute(drafted);
       }
     }
     const [one] = commands;
@@ -7165,8 +7419,9 @@ export class BuilderController {
    * the last thing done, and again on the change a Redo of it makes. While the rename is undone,
    * `run` is not run at all: it would write what the Undo took away and cost the Redo; the Redo
    * announces the rename again ({@link BuilderChangeEvent.historyStep}) for it to follow then.
-   * After another edit, or for a rename the builder does not know, `run` writes a step of its
-   * own. Whether it joined.
+   * Behind later renames or moves of data alone, it still joins the rename's entry, so quick
+   * renames whose scenarios land late each keep theirs. After any other edit, or for a rename
+   * the builder does not know, `run` writes a step of its own. Whether it joined.
    */
   public followRename(rename: { from: string; to: string }, run: () => void): boolean {
     // `rename` is the rename's ids, or the first value path an edit moved (`dataMoved[0]`), a
@@ -7185,6 +7440,20 @@ export class BuilderController {
     }
     if (known?.isUndone()) {
       return false;
+    }
+    // Below the top behind later renames and moves of data only, the step still takes it: those
+    // write no scenarios but through follow-ups of their own, which land in the order the steps
+    // were made, after this one. So each Undo takes one rename's scenarios back with its id. Any
+    // other step since (an edit of the scenarios among them) makes it a step of its own.
+    const since = known === undefined ? undefined : this.editor.entriesAfter(known);
+    if (known !== undefined && since !== undefined && since.length > 0 && since.every((entry) => entry instanceof RenameStep)) {
+      this.lateJoin = known;
+      try {
+        this.editor.offerTo(known, () => known.join(run));
+      } finally {
+        this.lateJoin = undefined;
+      }
+      return true;
     }
     run();
     return false;
@@ -7278,17 +7547,32 @@ export class BuilderController {
     if (first) {
       this.editor.execute(commands.length === 1 ? first : new CompositeCommand("RENAME_RULES", commands));
     }
+    // The drafts' rules follow as a part of the rename's entry, so its Undo takes them back.
     for (const [draftId, draft] of this.drafts) {
+      if (isPlainObject(draft.rules)) {
+        report(draftId, renameRules(draft.rules, from, to).unparsed);
+      }
+    }
+    this.editor.execute(new DraftRenameCommand(this.drafts, from, to));
+    return { rules, unparsed };
+  }
+
+  /**
+   * Each open draft's rules as `rewrite` leaves them, as one command for the step being made
+   * ({@link DraftRulesCommand}); `undefined` when it leaves every draft's rules as they are.
+   */
+  private draftRulesCommand(rewrite: (componentId: string, rules: ComponentRules) => ComponentRules | undefined): DraftRulesCommand | undefined {
+    const changes: { id: string; before: ComponentRules | undefined; after: ComponentRules | undefined }[] = [];
+    for (const [id, draft] of this.drafts) {
       if (!isPlainObject(draft.rules)) {
         continue;
       }
-      const followed = renameRules(draft.rules, from, to);
-      report(draftId, followed.unparsed);
-      if (followed.rules !== draft.rules) {
-        draft.rules = followed.rules;
+      const after = rewrite(id, draft.rules);
+      if (canonicalJson(after ?? null) !== canonicalJson(draft.rules)) {
+        changes.push({ id, before: structuredClone(draft.rules), after: structuredClone(after) });
       }
     }
-    return { rules, unparsed };
+    return changes.length > 0 ? new DraftRulesCommand(this.drafts, changes) : undefined;
   }
 
   /**
@@ -7347,7 +7631,11 @@ export class BuilderController {
         if (node && was && this.ownSignature(node) === this.ownSignature(was)) {
           continue;
         }
-        if (!node || !was || structural || !this.restoreIntoDraft(id, draft, was, node)) {
+        // A step that changes the tree's shape (a rename, a removal) changes another component only
+        // in its rules, as it follows the id or clears the references to it: that component's
+        // draft is re-set like any other step's, so the author's pending edits stay.
+        const rulesOnly = node !== undefined && was !== undefined && this.ownSignature(node, "rules") === this.ownSignature(was, "rules");
+        if (!node || !was || (structural && !rulesOnly) || !this.restoreIntoDraft(id, draft, was, node)) {
           this.drafts.delete(id);
           // A prompt asking about that draft would ask about nothing; it goes with it, and so
           // does the action it held (a forced change never leaves a prompt stranded).
@@ -7367,9 +7655,9 @@ export class BuilderController {
     }
   }
 
-  /** A node's own content, children left out: what a draft of it edits. */
-  private ownSignature(node: ComponentNode): string {
-    return JSON.stringify({ ...node, children: undefined });
+  /** A node's own content, children (and `without`) left out: what a draft of it edits. */
+  private ownSignature(node: ComponentNode, without?: keyof ComponentNode): string {
+    return JSON.stringify({ ...node, children: undefined, ...(without ? { [without]: undefined } : {}) });
   }
 
   /**
@@ -7385,7 +7673,10 @@ export class BuilderController {
       return false;
     }
     draft.configuration = restoreTouchedPaths(isPlainObject(draft.configuration) ? draft.configuration : {}, was.configuration, now.configuration) ?? {};
-    const rules = restoreTouchedPaths(draft.rules ?? {}, was.rules, now.rules);
+    // A rule the author edited in the draft keeps their text: the step's own rewrite of the
+    // drafts' rules (a rename followed, a removal's references) has already been taken back or
+    // made again on it, and the tree's copy of the rule would lose what they added.
+    const rules = restoreTouchedPaths(draft.rules ?? {}, was.rules, now.rules, true);
     draft.rules = isPlainObject(rules) && Object.keys(rules).length > 0 ? (rules as ComponentRules) : undefined;
     return this.hasPendingChanges(id);
   }
@@ -7410,6 +7701,14 @@ export class BuilderController {
 
   public dragPayloadForType(type: string): BuilderDragPayload {
     return { kind: "template-component", component: this.newNodeForType(type) };
+  }
+
+  /**
+   * What a drag of one of this form's components carries: its id, and this builder as the
+   * source, so another builder on the page (whose form may hold the same id) refuses the drop.
+   */
+  public dragPayloadForComponent(componentId: string): BuilderDragPayload {
+    return { kind: "existing-component", componentId, source: this.dragSource };
   }
 
   public applyDrop(
@@ -7443,6 +7742,12 @@ export class BuilderController {
     }
 
     if (payload.kind === "existing-component") {
+      // An id names a component in the form the drag began in: dropped here from another
+      // builder, the same id would move this form's own component, so only this builder's
+      // drags move anything.
+      if (payload.source !== this.dragSource) {
+        return;
+      }
       // A drag's data is anyone's to write: it cannot move what move() refuses (the root, a
       // fixed node, an id the tree does not hold).
       if (!this.parentOf(payload.componentId)) {

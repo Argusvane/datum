@@ -6,6 +6,7 @@ import type { FormTestConfiguration } from "../form-engine/core/form-tests/form-
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
 import { BuilderController } from "../form-engine/builder/controller/builder-controller.js";
 import { renameInTests } from "../form-engine/builder/form-tests/tests-rename.js";
+import { formulaFunctionSignatures } from "../form-engine/core/expressions/function-table.js";
 import type { BuilderMode } from "../form-engine/builder/web-component/builder-modes.js";
 import { PANEL_DRAWER_WIDTHS, clearPanelMemory, panelMemoryKey, panelMemoryStore, readPanelMemory, writePanelMemory } from "../form-engine/builder/web-component/panel-memory.js";
 
@@ -489,6 +490,33 @@ describe("a rename and a move of the data are one step with the scenarios they r
     expect(sourceOf(element)).toContain("expect fullName2 visible");
     await new Promise((resolve) => setTimeout(resolve, 30));
     expect(follows).toBe(1);
+  });
+
+  it("quick renames whose scenarios land once the chunk is in each keep theirs in their own step", async () => {
+    let release!: () => void;
+    loadGate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    chunkNotLoaded = true;
+    renameStub = (tests, from, to, signatures, options) =>
+      renameInTests(tests, from, to, signatures as Parameters<typeof renameInTests>[3], options as Parameters<typeof renameInTests>[4]);
+    const element = await mount((el) => {
+      el.tests = TESTS;
+    });
+    const ctrl = element.controller;
+    ctrl.renameId("fullName", "a");
+    ctrl.renameId("a", "c");
+    ctrl.renameId("c", "b");
+    release();
+    await until(() => sourceOf(element).includes("expect b visible"));
+    const id = (): string | undefined => ctrl.snapshot().children?.content?.[0]?.id;
+    for (const back of ["c", "a", "fullName"]) {
+      ctrl.undo();
+      expect(id()).toBe(back);
+      expect(sourceOf(element)).toContain(`expect ${back} visible`);
+    }
+    // Three renames, three entries: no follow-up was a step of its own.
+    expect(ctrl.canUndo()).toBe(false);
   });
 
   it("a data key edit tells each mode where the data went at once, and the scenarios follow in the edit's step", async () => {
@@ -1080,7 +1108,24 @@ describe("the Logic surface's pins, fed by the shell", () => {
     expect((root as ComponentNode).id).toBe("root");
     expect((definition as { root: ComponentNode }).root).toBe(root);
     expect(entries).toEqual([{ id: "test-1" }]);
-    expect(signatures).toEqual([]);
+    // Coverage reads the rules with exactly these: the built-ins, none of the host's wired here.
+    expect(signatures).toEqual(formulaFunctionSignatures());
+  });
+
+  it("reads the pins anew with the built-ins and the host's functions when the registry, set again, holds others", async () => {
+    const pinsOf = vi.fn((..._args: unknown[]) => PINS);
+    pinsStub = { parseTestsEntries: () => [], testsPinsOf: pinsOf };
+    const signatures: Array<{ name: string; min: number; max: number }> = [];
+    const registry = { table: () => [], signatures: () => signatures.slice() };
+    const element = await mountInLogic((el) => {
+      el.tests = TESTS;
+      el.formulaFunctions = registry as never;
+    });
+    await until(() => pinsOf.mock.calls.length === 1);
+    signatures.push({ name: "isPrime", min: 1, max: 1 });
+    element.formulaFunctions = registry as never;
+    await until(() => pinsOf.mock.calls.length === 2);
+    expect(pinsOf.mock.calls[1]![3]).toEqual([...formulaFunctionSignatures(), { name: "isPrime", min: 1, max: 1 }]);
   });
 
   it("draws nothing until the chunk has answered", async () => {

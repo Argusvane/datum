@@ -564,7 +564,7 @@ function calculateEntries(rule: LogicRule, expression: Expression | undefined, c
   const inRow = placed.path.includes("[") || /(^|[^A-Za-z0-9_.])(row|ancestor)\./.test(rule.formula);
   let picks = false;
   if (expression !== undefined && expression.kind === "literal" && expression.value !== null) {
-    lines.steps.push(`${testsValueCheckHead(placed.path, rule.target.id)} ${testsLiteral(expression.value) as string}`);
+    lines.steps.push(`${testsValueCheckHead(placed.path)} ${testsLiteral(expression.value) as string}`);
   } else if (inRow) {
     let worked: unknown;
     try {
@@ -574,10 +574,10 @@ function calculateEntries(rule: LogicRule, expression: Expression | undefined, c
     }
     const literal = worked !== null && worked !== undefined && !(typeof worked === "number" && !Number.isFinite(worked)) ? testsLiteral(worked) : undefined;
     if (literal !== undefined) {
-      lines.steps.push(`${testsValueCheckHead(placed.path, rule.target.id)} ${literal}`);
+      lines.steps.push(`${testsValueCheckHead(placed.path)} ${literal}`);
     } else {
       picks = true;
-      lines.steps.push(`${testsValueCheckHead(placed.path, rule.target.id)} ""  # ${builderText("tests.scaffold.pick.true", { formula: oneLine(rule.formula).replace(/"/g, "'") }, ctx.text)}`);
+      lines.steps.push(`${testsValueCheckHead(placed.path)} ""  # ${builderText("tests.scaffold.pick.true", { formula: oneLine(rule.formula).replace(/"/g, "'") }, ctx.text)}`);
     }
   } else {
     // `=` binds tighter than the logical operators and looser than arithmetic: only a formula that

@@ -211,7 +211,7 @@ describe("BuilderController", () => {
     const ids = ctrl.snapshot().children!.content!.map((n) => n.id);
 
     // Move the first card to the end.
-    ctrl.applyDrop(dataTransferWith({ kind: "existing-component", componentId: ids[0] }), "root", "content", 3);
+    ctrl.applyDrop(dataTransferWith(ctrl.dragPayloadForComponent(ids[0]!)), "root", "content", 3);
     expect(ctrl.snapshot().children!.content!.map((n) => n.id)).toEqual([ids[1], ids[2], ids[0]]);
   });
 
@@ -223,8 +223,8 @@ describe("BuilderController", () => {
     const before = ctrl.canUndo();
 
     // index === currentIndex and index === currentIndex + 1 are both no-ops.
-    ctrl.applyDrop(dataTransferWith({ kind: "existing-component", componentId: ids[0] }), "root", "content", 0);
-    ctrl.applyDrop(dataTransferWith({ kind: "existing-component", componentId: ids[0] }), "root", "content", 1);
+    ctrl.applyDrop(dataTransferWith(ctrl.dragPayloadForComponent(ids[0]!)), "root", "content", 0);
+    ctrl.applyDrop(dataTransferWith(ctrl.dragPayloadForComponent(ids[0]!)), "root", "content", 1);
     expect(ctrl.snapshot().children!.content!.map((n) => n.id)).toEqual(ids);
     expect(ctrl.canUndo()).toBe(before);
   });
@@ -1265,7 +1265,7 @@ describe("BuilderController — unsaved changes prompt", () => {
     ctrl.select(first);
     ctrl.setDraftProperty(first, "label", "Again");
     const ids = ctrl.snapshot().children!.content!.map((n) => n.id);
-    ctrl.applyDrop(dropOf({ kind: "existing-component", componentId: ids[1] }), "root", "content", 3);
+    ctrl.applyDrop(dropOf(ctrl.dragPayloadForComponent(ids[1]!)), "root", "content", 3);
     expect(ctrl.unsavedChangesPrompt()).toEqual({ componentId: first, action: "drop" });
     expect(ctrl.snapshot().children!.content!.map((n) => n.id)).toEqual(ids);
     ctrl.answerUnsavedChangesPrompt("discard");
@@ -1275,7 +1275,7 @@ describe("BuilderController — unsaved changes prompt", () => {
 
   it("moves the component being edited without asking — its draft goes with it", () => {
     const { ctrl, first } = withDraft();
-    ctrl.applyDrop(dropOf({ kind: "existing-component", componentId: first }), "root", "content", 2);
+    ctrl.applyDrop(dropOf(ctrl.dragPayloadForComponent(first)), "root", "content", 2);
 
     expect(ctrl.unsavedChangesPrompt()).toBeUndefined();
     expect(ctrl.snapshot().children!.content!.map((n) => n.id)[1]).toBe(first);
@@ -2132,7 +2132,7 @@ describe("copies, drafts, constraints, drops", () => {
     const before = state(c);
     expect(c.move("bx", { parentId: "a", slotId: "content", index: 0 })).toBe(false);
     c.add("text", "a", "content");
-    drop(c, { kind: "existing-component", componentId: "bx" }, "a", "content", 0);
+    drop(c, c.dragPayloadForComponent("bx"), "a", "content", 0);
     expect(state(c)).toBe(before);
     expect(node(c, "a").children).toBeUndefined();
   });

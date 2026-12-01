@@ -579,6 +579,12 @@ export class DatumFormBuilderElement extends ElementBase {
    * author brought by New or Open, not one `src` brought: while it is, `src` is refused.
    */
   private definitionAssigned = false;
+  /**
+   * Whether the layouts were assigned on their own (`pdfConfiguration`) since the form was loaded:
+   * a PDF mode made after that does not let the form's earlier agreement to load remote pictures
+   * cover them.
+   */
+  private pdfAssignedOnItsOwn = false;
   /** Whether the author edited while the `src` fetch on its way was pending: its form is then not put over the edits. */
   private editedWhileSrcLoads = false;
   /** What the page hears about the form just set (entries left out), once the builder has taken it. */
@@ -1380,6 +1386,7 @@ export class DatumFormBuilderElement extends ElementBase {
     }
     this.seedBeforeReplace ??= this.seed;
     this.seed = value ?? { ...DEFAULT_FORM_IDENTITY, root: startingFormRoot() };
+    this.pdfAssignedOnItsOwn = false;
     // A header or footer part that cannot key a translation loads (it is drawn in the form's own
     // language) and is told, once, with how it is put right.
     const chrome = value === undefined ? undefined : this.refusal(() => chromePartProblem(value));
@@ -2056,6 +2063,7 @@ export class DatumFormBuilderElement extends ElementBase {
     // `null` drops the layouts, as `undefined` does.
     const layouts = value ?? undefined;
     this.seed = layouts ? { ...this.seed, pdf: layouts } : (({ pdf: _dropped, ...rest }) => rest)(this.seed);
+    this.pdfAssignedOnItsOwn = true;
     if (this.pdfModeValue) {
       this.pdfModeValue.pdfConfiguration = layouts ?? { layouts: [] };
     }
@@ -3856,6 +3864,7 @@ export class DatumFormBuilderElement extends ElementBase {
       // saves a form `src` or Open would then refuse.
       definitionBytes: (pdf) => ({ size: utf8Length(JSON.stringify(this.composeDefinition(pdf))), limit: this.maxDefinitionBytesValue }),
       pdf: this.seed.pdf,
+      pdfAssigned: this.pdfAssignedOnItsOwn,
       layoutId: this.initialPdfLayoutId,
       onChange: (detail) => {
         const definition = this.definition;

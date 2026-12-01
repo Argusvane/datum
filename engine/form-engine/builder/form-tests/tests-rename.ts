@@ -33,7 +33,8 @@
  * - the new id is written so the language reads it back as that component (`tests-names.ts`): a
  *   bare formula read is backticked where the id would read as something else (`True`, `and`,
  *   `page` opening the line), and a value check `expect <path> =` whose path becomes `page`,
- *   `layout` or `path` is written over the backticked id, since `expect page = 5` is a page check.
+ *   `layout` or `path` has it in backticks, since `expect page = 5` is a page check (and loses
+ *   them when it stops being one of those words).
  * Edits are applied back to front per source, so one rewrite never moves the next one's span.
  *
  * Pages and journeys: the journeys mode announces a page node's rename (a page id is
@@ -127,15 +128,30 @@ function formulaLines(scenario: FormTestScenario): ReadonlySet<number> {
   return lines;
 }
 
-/** The lines of the scenario's `expect <path> = <literal>` steps, where the path opens the line. */
+/** The lines of the scenario's `expect <path> = <literal>` and `!= <literal>` steps, where the path opens the line. */
 function valueCheckLines(scenario: FormTestScenario): ReadonlySet<number> {
   const lines = new Set<number>();
   for (const step of scenario.steps) {
-    if (step.kind === "expectValue" && step.op === "eq") {
+    if (step.kind === "expectValue") {
       lines.add(step.line);
     }
   }
   return lines;
+}
+
+/**
+ * The edit writing `next` as the path of a value check at `start..end` of `source`: in backticks
+ * exactly when it is a word the line would read as another check (`expect page = 5` is the page
+ * check), so a path that becomes one gains them and one that stops being one drops them; the
+ * span covers the backticks the path already has.
+ */
+function valueCheckPathEdit(source: string, start: number, end: number, next: string): { start: number; end: number; text: string } {
+  const ticked = source.charAt(start - 1) === "`" && source.charAt(end) === "`";
+  return {
+    start: ticked ? start - 1 : start,
+    end: ticked ? end + 1 : end,
+    text: testsValuePathIsWord(next) ? "`" + next + "`" : next
+  };
 }
 
 /**
@@ -206,6 +222,8 @@ function renameInSource(
       // parser normalised on the way.
       const current = source.slice(ref.span.start, ref.span.end);
       let next: string | undefined;
+      let start = ref.span.start;
+      let end = ref.span.end;
       if (kind === "path") {
         if (!PATH_KINDS.has(ref.kind)) {
           continue;
@@ -217,10 +235,8 @@ function renameInSource(
           continue;
         } else {
           next = renameSegments(current, from, to);
-          // The whole path is the new id, a word the line would read as another check: the
-          // component is checked as a formula over its backticked id instead.
-          if (next !== undefined && ref.kind === "path" && valueChecks.has(ref.span.line) && testsValuePathIsWord(next)) {
-            next = "`" + next + "`";
+          if (next !== undefined && ref.kind === "path" && valueChecks.has(ref.span.line)) {
+            ({ start, end, text: next } = valueCheckPathEdit(source, start, end, next));
           }
         }
       } else {
@@ -231,8 +247,8 @@ function renameInSource(
         }
         next = to;
       }
-      if (next !== undefined && next !== current) {
-        edits.set(ref.span.start, { start: ref.span.start, end: ref.span.end, text: next });
+      if (next !== undefined && next !== source.slice(start, end)) {
+        edits.set(start, { start, end, text: next });
       }
     }
   }
@@ -329,6 +345,7 @@ function moveInSource(source: string, moves: readonly ValuePathMove[], signature
       }
     }
     const formulas = formulaLines(scenario);
+    const valueChecks = valueCheckLines(scenario);
     for (const ref of scenario.refs) {
       const current = source.slice(ref.span.start, ref.span.end);
       let next = current;
@@ -346,7 +363,8 @@ function moveInSource(source: string, moves: readonly ValuePathMove[], signature
         next = move?.to ?? current;
       }
       if (next !== current) {
-        edits.set(ref.span.start, { start: ref.span.start, end: ref.span.end, text: next });
+        const edit = ref.kind === "path" && valueChecks.has(ref.span.line) ? valueCheckPathEdit(source, ref.span.start, ref.span.end, next) : { start: ref.span.start, end: ref.span.end, text: next };
+        edits.set(edit.start, edit);
       }
     }
   }

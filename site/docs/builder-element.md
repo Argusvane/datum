@@ -182,6 +182,8 @@ Functions that plugins contribute to the formula language are listed in the Logi
 
 A source without `functions()` lists and parses the names, and a call to one works out to nothing while authoring.
 
+A registry can change after you hand it over, when a plugin is registered or removed later. The Logic workspace and the Tests panel compare what `signatures()` returns, not the object, so they pick up the change at their next redraw. To have every panel pick it up at once, set `formulaFunctions` again to the same registry.
+
 ## More properties
 
 | Property | What it is |

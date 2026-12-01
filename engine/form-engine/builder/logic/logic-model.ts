@@ -25,6 +25,7 @@ import { isEvaluableExpression, isScopedExpressionPath } from "../../core/expres
 import { kernelParseFormula } from "../../core/expressions/formula.js";
 import type { FormulaFunctionSignature } from "../../core/expressions/formula-types.js";
 import { formulaFunctionSignatures } from "../../core/expressions/function-table.js";
+import { kernelEngineKind, kernelKindBase } from "../../core/schema/component-kinds.js";
 import { readInlineOptions, type InlineOption } from "../../core/schema/inline-options.js";
 import {
   JOURNEY_END,
@@ -226,6 +227,8 @@ interface WordContext {
   authoredKinds: ReadonlyMap<string, { kind: LogicRuleKind; stored: string }> | undefined;
   /** What a stored formula is parsed with: the built-ins, and the host's plugin functions when given. */
   signatures: FormulaFunctionSignature[];
+  /** The definition's `kinds` map, so a custom type reads as the engine type it stands for. */
+  kinds: unknown;
 }
 
 /** A definition text as the Logic workspace names things by: the string in the form's default language. */
@@ -280,7 +283,7 @@ function createWordContext(
     return componentId === root.id ? builderText("logic.group.form", undefined, text) : componentId;
   };
   const signatures = options.signatures !== undefined ? [...options.signatures] : formulaFunctionSignatures();
-  return { index, locale, text, sources, labelOf, authoredKinds: options.authoredKinds, signatures };
+  return { index, locale, text, sources, labelOf, authoredKinds: options.authoredKinds, signatures, kinds: options.definition?.kinds };
 }
 
 /** A path as a field token: its component's name and id, or the path as written. */
@@ -317,6 +320,18 @@ function choiceOptionsOf(path: string, context: WordContext): { id: string; opti
 }
 
 /**
+ * The options of the field a path names exactly when its answer is one option's value as text
+ * (a select or radio, or a custom type standing for one): the only answer a number or true/false
+ * compared with `=` can never be equal to for want of quotes. A checkbox group's answer is a
+ * record of flags and a lone checkbox's a boolean, whatever `options` they carry.
+ */
+function singleChoiceOptionsOf(path: string, context: WordContext): { id: string; options: InlineOption[] } | undefined {
+  const choice = choiceOptionsOf(path, context);
+  const type = choice === undefined ? undefined : context.index.nodeById.get(choice.id)?.type;
+  return type !== undefined && kernelEngineKind(kernelKindBase(type, context.kinds)) === "choice" ? choice : undefined;
+}
+
+/**
  * A value as the person filling the form would read it, by the literal's type: a text names the
  * option that stores it when there is one, only a real `null` reads as "empty", and a number or
  * true/false is spelt as written. A choice stores its option's value as text and `=` is strict,
@@ -333,7 +348,7 @@ function valueText(raw: ClauseValue, path: string, context: WordContext, strict 
     return choice && option ? resolveText(option.label, addressOf.option(choice.id, option.value, "label"), context.locale, context.sources) : raw;
   }
   const spelt = String(raw);
-  return strict && typeof raw === "number" && choiceOptionsOf(path, context) !== undefined
+  return strict && typeof raw === "number" && singleChoiceOptionsOf(path, context) !== undefined
     ? builderText("cond.value.number", { value: spelt }, context.text)
     : spelt;
 }
@@ -1527,7 +1542,7 @@ function choiceComparedWithNonText(rules: LogicRule[], context: WordContext): Lo
         const [field, literal] = node.left.kind === "path" ? [node.left, node.right] : [node.right, node.left];
         const value = literal.kind === "literal" ? literal.value : undefined;
         if (field.kind === "path" && typeof field.path === "string" && (typeof value === "number" || typeof value === "boolean")) {
-          const choice = choiceOptionsOf(field.path, context);
+          const choice = singleChoiceOptionsOf(field.path, context);
           const spelt = String(value);
           const key = `${choice?.id ?? ""}\u0000${spelt}`;
           if (choice !== undefined && !said.has(key)) {

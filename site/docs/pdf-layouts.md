@@ -190,7 +190,9 @@ A logo or picture.
 | `alt` | Alternative text, translated. Empty marks the image as decorative | Empty |
 | `width`, `height` | Points | Left out, the kernel sizes the picture |
 
-A picture the page cannot fetch is left out with `image.unresolved`.
+A picture the page cannot fetch is left out with `image.unresolved`. The fetcher `createPdfSupport` gives sends no referrer.
+
+In the builder's PDF previews (Preview PDF, Try it's, an assistant's) a picture on another origin than the builder's page is left out the same way, with `image.unresolved`, until the author agrees to load the form's remote content with **Load remote content?** on the canvas. The next preview draws it. This holds for a form's `image` component too. Layouts the host assigns on their own (`pdfConfiguration`) after the author agreed are not covered by that agreement: their pictures wait until the author agrees again on a layout's canvas.
 
 ### pdf-signature
 

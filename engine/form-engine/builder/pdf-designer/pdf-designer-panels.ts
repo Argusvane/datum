@@ -13,6 +13,7 @@ import { MAX_PDF_TEMPLATE_BYTES } from "../../core/schema/pdf-layout.js";
 import type { PdfTemplateSource } from "../../core/schema/pdf-layout.js";
 import { escapeHtml } from "../../render/core/escape-html.js";
 import { placePopover } from "../popover-place.js";
+import { composingKey } from "../composing-key.js";
 import { beginDialogDrag, captureDialogFrame, type DialogFrameState } from "../web-component/dialog-frame.js";
 import type { PdfAreaReport, PdfFillReport } from "../../render/pdf/pdf-abi.js";
 import type { PdfTemplateOption } from "../../render/pdf/pdf-provider.js";
@@ -554,6 +555,11 @@ export function createAddPopover(host: HTMLElement, context: AddPopoverContext):
     })();
   });
   host.addEventListener("keydown", (event) => {
+    // An input method's Enter and Escape pick or drop a candidate in the name box: they neither
+    // make a layout from half-composed text nor close the popover.
+    if (composingKey(event as KeyboardEvent)) {
+      return;
+    }
     const key = (event as KeyboardEvent).key;
     if (key === "Enter" && (event.target as HTMLElement | null)?.hasAttribute("data-add-name")) {
       event.preventDefault();

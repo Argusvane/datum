@@ -6,9 +6,9 @@
  * - a value path (`set total = 5`, `expect total = 5`) is bare, and the words an `expect` line
  *   starts with come first: `expect page = 5` is a page check, `expect layout = 5` a PDF layout
  *   check and `expect path = 5` a journey path check, in any case
- *   (`core/form-tests/form-test-parse.ts`, `kernelFormTestParseExpect`). A value path has no
- *   backticks, so a field so named is checked as a formula over its backticked id instead
- *   (`` expect `page` = 5 ``), which the judge reads by id as it reads any formula;
+ *   (`core/form-tests/form-test-parse.ts`, `kernelFormTestParseExpect`). A field stored at one
+ *   of those words is value-checked with its path in backticks (`` expect `page` = 5 ``), which
+ *   the parser reads as a value check, so a list compares as the set it is, as any value check's does;
  * - a formula read (`expect total + 1 = 6`) is spelt as the formula grammar spells it
  *   (`feelName`: bare, else in backticks), except that this language reads a bare `TRUE`,
  *   `False` or `Null` as the literal in any case (`kernelFormTestFormulaText`), so those are
@@ -47,10 +47,10 @@ export function testsValuePathIsWord(path: string): boolean {
 }
 
 /**
- * The start of a value check, `expect <path> =`, for the component `id` stored at `path`: the
- * value path as written, or, where the language would read `expect <path> =` as another
- * statement, a formula over the component's backticked id.
+ * The start of a value check, `expect <path> =`, for a component stored at `path`: the value
+ * path as written, in backticks where the language would read `expect <path> =` as another
+ * statement.
  */
-export function testsValueCheckHead(path: string, id: string): string {
-  return testsValuePathIsWord(path) ? `expect ${backticked(id)} =` : `expect ${path} =`;
+export function testsValueCheckHead(path: string): string {
+  return testsValuePathIsWord(path) ? `expect ${backticked(path)} =` : `expect ${path} =`;
 }

@@ -283,4 +283,22 @@ describe("a rule calling one of the host's plugin functions", () => {
     await until(() => !invalid());
     expect(inside(surface).querySelector('[data-logic-rule="form:y:visibleWhen"]')?.textContent).toMatch(/isPrime\(\s*Age\s*\)/);
   });
+
+  it("is read anew when the same live registry gains or loses the function", async () => {
+    const { element, surface, ctrl } = await mountInLogic();
+    // A live registry, as a host wires one: a plugin registered later keeps the same object.
+    const signatures: Array<{ name: string; min: number; max: number }> = [];
+    const registry = { table: () => [], signatures: () => signatures.slice() };
+    element.formulaFunctions = registry as never;
+    ctrl.setRules("y", { visibleWhen: "isPrime(age)" });
+    const invalid = (): Element | null => inside(surface).querySelector('[data-logic-diagnostic="formula-invalid"]');
+    await until(() => invalid());
+    signatures.push({ name: "isPrime", min: 1, max: 1 });
+    element.formulaFunctions = registry as never;
+    await until(() => !invalid());
+    // Rolled back, the next paint finds it gone without the host setting anything.
+    signatures.length = 0;
+    ctrl.setRules("x", { visibleWhen: "age > 1" });
+    await until(() => invalid());
+  });
 });

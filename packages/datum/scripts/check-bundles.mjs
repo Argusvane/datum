@@ -152,8 +152,10 @@ const BASE_BUDGETS_KB = {
   // can import the bytes they checked from a blob: URL. Measured with the integrity check inlined
   // (src/integrity.ts: the font, worker and data checks against the manifest): datum-pdf.js
   // 1,620,899 B (1582.9 KB), 8,191 B more than as an entry with a chunk beside it; datum-pdf-pages.js
-  // 511,671 B (499.7 KB), 4,511 B more. Each plus 3 KB, rounded up.
-  "datum-pdf.js": 1586,
+  // 511,671 B (499.7 KB), 4,511 B more. Each plus 3 KB, rounded up. datum-pdf.js raised by 1 KB
+  // for the kernel's journey route compile and its r‖s reading of a certificate's signature (CI
+  // measured 1586.2 KB).
+  "datum-pdf.js": 1587,
   "datum-pdf-pages.js": 503
 };
 const BUDGETS_KB = effectiveBudgets(BASE_BUDGETS_KB, guards, problems);
@@ -189,7 +191,13 @@ for (const [name, budget] of Object.entries(BUDGETS_KB)) {
 // writes, list-restoring Undo, drags kept to their builder, the Logic sentences' typed values and
 // plugin functions, and the journey designer's ids, caps and route findings (measured against
 // main on one machine with all of them merged: datum-builder.js +1,798 B, datum-form.js +29 B).
-const GZIP_BASE = { "datum-form.js": 208_677, "datum-builder.js": 525_119 };
+// It was raised by 2 KB more for the review of those fixes: held document actions, the
+// workspace check on every way into a designer, input-method keys in the palette and the New
+// boxes, the deep scratch trees and Scope data check on Save, draft rules that follow Undo, the
+// list path check, the journey page count over unwritten trees, and the registry-content keys
+// (the last fourteen fixes with these, against main on one machine: datum-builder.js +3,306 B,
+// datum-form.js +151 B).
+const GZIP_BASE = { "datum-form.js": 208_677, "datum-builder.js": 527_167 };
 const GZIP_ALLOWANCE = 4 * 1024;
 const pairGzip = (name) => [name, ...coreOf(name.replace(/\.js$/, ""))].reduce((total, part) => total + gzipSync(readFileSync(join(dist, part)), { level: 9 }).length, 0);
 for (const [name, base] of Object.entries(GZIP_BASE)) {
@@ -209,7 +217,10 @@ const FORM_PDF_CHUNK_BUDGET_KB = 91;
 // surface's session, surface and styles; the runtime it builds comes from datum-builder.js. The
 // journey diagnostics it shows are a chunk of their own it shares with `debug`. The page-only
 // fields went to a chunk of their own and the preview to another, which keeps this one in budget.
-const JOURNEY_DESIGNER_CHUNK_BUDGET_KB = 81; // measured 77,047 B (75.2 KB) plus 2 KB, rounded up
+// Raised by 3 KB for the copy hook, the structure caps, the route findings, the page count over
+// unwritten trees and the input-method keys in its New box: 81.9 KB measured on one machine,
+// against 79.8 KB on main.
+const JOURNEY_DESIGNER_CHUNK_BUDGET_KB = 84; // measured 77,047 B (75.2 KB) plus 2 KB, rounded up; then the raise above
 // The PDF designer's chunk, which the PDF mode loads the first time a layout is opened, Preview
 // PDF or Add is used: the designers over a custom layout and a populated form, the PDF component
 // table and its English, the page viewer, the Preview dialog, the Add popover, the template

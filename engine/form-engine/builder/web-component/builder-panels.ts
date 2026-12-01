@@ -1332,10 +1332,26 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
   private drawingSignal: string | undefined;
   /** The Move to... dialog and the keyboard move mode, once their chunk is in. */
   private mover: CanvasMoveType | undefined;
+  /**
+   * What the Delete prompt on the page names, as it was put up: the controller and what
+   * describeDelete said then. The prompt is static markup, so a change under it is checked
+   * against this (see {@link syncDeleteConfirm}).
+   */
+  private deleteConfirmFor: { controller: BuilderController; componentId: string; described: string } | undefined;
 
   constructor() {
     super();
     defineDatumFormRendererElement();
+  }
+
+  public override set controller(controller: BuilderController | undefined) {
+    super.controller = controller;
+    // Another controller's tree under the prompt (a mode switch): it named a component of the old one.
+    this.syncDeleteConfirm();
+  }
+
+  public override get controller(): BuilderController | undefined {
+    return super.controller;
   }
 
   protected override onControllerChange(reason: BuilderChangeReason, event?: BuilderChangeEvent): void {
@@ -1348,6 +1364,8 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
     if (reason === "add") {
       this.addedSincePaint = true;
     }
+    // A form loaded from scratch is another form, even where an id and its label are the same.
+    this.syncDeleteConfirm(reason === "init");
     if (this.pendingEditOptions !== undefined && !this.ctrl?.unsavedChangesPrompt()) {
       // The prompt that held the hint's selection is gone. Apply and Discard follow with a
       // selection event (which settles the target); Keep editing and a refused Apply send none,
@@ -3803,10 +3821,11 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
     const controller = this.ctrl;
     const host = this.root.querySelector<HTMLElement>("[data-canvas-prompt]");
     const pending = controller && !controller.isFixedNode(componentId) ? describeDelete(controller, componentId, this.wordsFor(undefined)) : undefined;
-    if (!host || !pending) {
+    if (!host || !controller || !pending) {
       return;
     }
     host.innerHTML = deleteConfirmHtml(pending, this.wordsFor(undefined));
+    this.deleteConfirmFor = { controller, componentId, described: JSON.stringify(pending) };
     const dialog = host.querySelector<HTMLDialogElement>("dialog")!;
     if (typeof dialog.showModal === "function") {
       showBuilderModal(dialog);
@@ -3816,7 +3835,30 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
     dialog.querySelector<HTMLElement>("[data-confirm-cancel]")?.focus();
   }
 
+  /**
+   * Takes the Delete prompt down when the form under it no longer is the one it asked about:
+   * another controller on the canvas, a form loaded from scratch (`stale`), or the component it
+   * names gone or described differently (renamed, its subtree or what names it changed). The
+   * prompt's Delete would otherwise remove whatever has that id now.
+   */
+  private syncDeleteConfirm(stale = false): void {
+    const shown = this.deleteConfirmFor;
+    if (!shown) {
+      return;
+    }
+    const controller = this.ctrl;
+    if (!stale && controller === shown.controller) {
+      const id = shown.componentId;
+      const now = controller.isFixedNode(id) ? undefined : describeDelete(controller, id, this.wordsFor(undefined));
+      if (now && JSON.stringify(now) === shown.described) {
+        return;
+      }
+    }
+    this.closeDeleteConfirm();
+  }
+
   private closeDeleteConfirm(): void {
+    this.deleteConfirmFor = undefined;
     const host = this.root.querySelector<HTMLElement>("[data-canvas-prompt]");
     const dialog = host?.querySelector<HTMLDialogElement>("dialog");
     if (!host || !dialog) {
@@ -4704,10 +4746,10 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       const handle = path.find((el) => el?.dataset?.dbHandle !== undefined);
       const componentId = handle?.dataset.dbHandle;
       const node = path.find((el) => el?.classList?.contains?.("db-node"));
-      if (!dragEvent.dataTransfer || !componentId) {
+      if (!dragEvent.dataTransfer || !componentId || !this.ctrl) {
         return;
       }
-      writeDragPayload(dragEvent.dataTransfer, { kind: "existing-component", componentId });
+      writeDragPayload(dragEvent.dataTransfer, this.ctrl.dragPayloadForComponent(componentId));
       dragEvent.dataTransfer.effectAllowed = "move";
       // Drag the whole field, not the grip that started it.
       if (node && typeof dragEvent.dataTransfer.setDragImage === "function") {
@@ -4823,6 +4865,11 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       // In a field of the form being tried, undo is the field's own, never the builder's.
       if (undoKey && this.previewingValue && this.rendererEl && keyEvent.composedPath().includes(this.rendererEl)) {
         keyEvent.stopPropagation();
+        return;
+      }
+      // A modal dialog over the canvas (the Delete prompt, Move to...) keeps Undo away from the
+      // form under it, as Languages does: the dialog asks about the form as it stands.
+      if (undoKey && (keyEvent.target as HTMLElement | null)?.closest?.("dialog")) {
         return;
       }
       if ((keyEvent.metaKey || keyEvent.ctrlKey) && keyEvent.key.toLowerCase() === "z") {
@@ -9071,10 +9118,12 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     if (!controller || !descriptor) {
       return undefined;
     }
+    // A rule calling one of the host's plugin functions is read as the formula editor reads it.
+    const signatures = formulaSignatures(this.formulaFunctionsValue);
     if (descriptor.target) {
-      return ruleExpressionOf((controller.draftProperty(nodeId, descriptor.target.propertyPath) ?? undefined));
+      return ruleExpressionOf(controller.draftProperty(nodeId, descriptor.target.propertyPath) ?? undefined, signatures);
     }
-    return ruleExpressionOf(controller.draftRules(nodeId)?.[descriptor.key as RuleKey]);
+    return ruleExpressionOf(controller.draftRules(nodeId)?.[descriptor.key as RuleKey], signatures);
   }
 
   /** A rule as the draft stores it (a formula string, or the object form), or `undefined` for none. */

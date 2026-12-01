@@ -9,6 +9,7 @@ import { HTMLElementBase, canDefineCustomElements } from "../../render/web-compo
 import { rankCommands, type BuilderCommand, type BuilderCommandGroup, type RankedCommand } from "./palette-filter.js";
 import type { BuilderTextCatalog, BuilderTextKey } from "../logic/builder-texts.js";
 import { areaWords } from "./palette-texts-en.js";
+import { composingKey } from "../composing-key.js";
 import { MODAL_BACKDROP_CLIP, MODAL_H, MODAL_INSET, MODAL_W, showBuilderModal } from "../web-component/modal-place.js";
 
 export const DATUM_BUILDER_PALETTE_TAG = "datum-builder-palette";
@@ -237,6 +238,11 @@ export class DatumBuilderPaletteElement extends HTMLElementBase {
       }
     });
     this.root.addEventListener("keydown", (event) => {
+      // A key an input method is composing with (its Enter picks a candidate, its arrows move
+      // among them) is the composition's, never a command's.
+      if (composingKey(event as KeyboardEvent)) {
+        return;
+      }
       const key = (event as KeyboardEvent).key;
       if (key === "ArrowDown" || key === "ArrowUp") {
         event.preventDefault();

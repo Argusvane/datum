@@ -119,6 +119,7 @@ import { loadPdfDesigner, type PdfDesignerModule } from "./pdf-designer-loader.j
 import type { AddPopover, PreviewDialog } from "./pdf-designer-panels.js";
 import { PDF_DESIGNER_PANEL_STYLES } from "./pdf-panel-styles.js";
 import { MODAL_INSET, followModalBox } from "../web-component/modal-place.js";
+import { holdRemotePdfImages, isRemoteContentConfirmed } from "../web-component/remote-images.js";
 import { embeddedTemplateProblem, sameTemplate, templateProvenance, type DefinitionBudget } from "./pdf-template-source.js";
 import { PdfModeModel, type PdfModeSeed } from "./pdf-mode-model.js";
 import type { PdfTemplateDesigner } from "./pdf-template-designer.js";
@@ -182,7 +183,8 @@ export interface PdfBuilderModeOptions {
   /**
    * The form's own controller, for a populated form's "Create form fields": the
    * fields the template needs go into the form there, as one undoable insert on the Form tab.
-   * Absent, the button is not offered.
+   * Absent, the button is not offered. Its load token (`remoteLoadToken`) also says whether the
+   * author agreed to load the form's remote pictures, which the PDF previews wait for.
    */
   form?(): BuilderController | undefined;
   /**
@@ -256,6 +258,12 @@ export interface PdfBuilderModeOptions {
   title?(): string | undefined;
   /** The definition's `pdf` block to start from; none gets the layout derived from the form. */
   pdf?: PdfConfiguration | undefined;
+  /**
+   * Whether `pdf` came on its own (a host's `pdfConfiguration`) rather than with the form's load:
+   * then an agreement the author gave the form's remote pictures before the mode was made does not
+   * cover the layouts' pictures, as it does not when they are assigned to a mode already made.
+   */
+  pdfAssigned?: boolean | undefined;
   /** Which layout to put on the page first; absent, the default. */
   layoutId?: string | undefined;
   onChange?(detail: PdfBuilderModeChangeDetail): void;
@@ -603,6 +611,15 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
   private previewBusy = false;
   private formulaFunctionsValue: FormulaFunctionsSource | undefined;
   /**
+   * The form's load whose agreement to load remote pictures covers the layouts too (the form
+   * controller's `remoteLoadToken`), and whether the author had agreed to it already when the
+   * layouts came. Layouts seeded with a load are part of it, so its agreement covers them
+   * whenever it is given; layouts assigned on their own (`pdfConfiguration`) only by one given
+   * after they came, as the author agreed to what was there then. Unset until the mode meets a
+   * form controller.
+   */
+  private layoutsLoad: { token: string; agreedBefore: boolean } | undefined;
+  /**
    * Set while the mode pushes an edit into an open tree itself — a layout's new name, a form
    * rename followed into its condition — so the controller's own change is not reported twice.
    */
@@ -634,6 +651,7 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
     this.options = options;
     this.textCatalog = options.textCatalog ? () => options.textCatalog?.() : undefined;
     this.model = new PdfModeModel(this.seed(), options.layoutId);
+    this.pairLayouts(options.pdfAssigned === true);
     // The first seed is told like every later one: a definition saved from here drops them.
     this.reportUnusable();
 
@@ -859,6 +877,7 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
 
   public set pdfConfiguration(value: PdfConfiguration) {
     this.reseed({ ...this.seed(), pdf: value });
+    this.pairLayouts(true);
   }
 
   /** The mode's part of Try it: the PDF card's label, and Preview PDF with the tried runtime in the mode's own dialog from any workspace. */
@@ -912,6 +931,7 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
 
   public reseed(seed: PdfModeSeed): void {
     this.model.reseed(seed);
+    this.pairLayouts(false);
     this.pruned.clear();
     this.reportUnusable();
     // Another form's layouts: every designer starts over.
@@ -1869,7 +1889,8 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
       {
         provider: support.provider,
         fonts: support.fonts,
-        images: support.images,
+        // A remote picture of the form or the layout waits for the author's agreement, as on the canvas.
+        images: holdRemotePdfImages(support.images, () => this.remoteContentConfirmed()),
         theme: support.theme,
         binding: support.binding,
         themes: support.themes,
@@ -1881,6 +1902,32 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
   }
 
   // --- internals ---------------------------------------------------------------
+
+  /**
+   * Whether the author agreed to load this form's remote pictures: on the Form side (the form's
+   * controller names the load, and Print reads the same token) or on a layout's canvas, whose guard
+   * asks under the designer's own controller. Each belongs to this load of the definition: another
+   * definition reseeds the mode, and its designers start over. The Form side's agreement counts
+   * only for the load the layouts belong to ({@link layoutsLoad}). With no form controller, only a
+   * layout's canvas can agree.
+   */
+  private remoteContentConfirmed(): boolean {
+    const form = this.options.form?.();
+    if (form) {
+      const token = form.remoteLoadToken();
+      this.layoutsLoad ??= { token, agreedBefore: false };
+      if (token === this.layoutsLoad.token && !this.layoutsLoad.agreedBefore && isRemoteContentConfirmed(token)) {
+        return true;
+      }
+    }
+    return [...this.entries.values()].some((entry) => isRemoteContentConfirmed(entry.controller.remoteLoadToken()));
+  }
+
+  /** Ties the layouts to the form's current load (see {@link layoutsLoad}); `assigned` when they came on their own. */
+  private pairLayouts(assigned: boolean): void {
+    const token = this.options.form?.()?.remoteLoadToken();
+    this.layoutsLoad = token === undefined ? undefined : { token, agreedBefore: assigned && isRemoteContentConfirmed(token) };
+  }
 
   private seed(): PdfModeSeed {
     return { pdf: this.options.pdf, root: this.options.formRoot(), title: this.title() };

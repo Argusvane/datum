@@ -12,6 +12,8 @@ export interface BuilderCommand {
 export class CommandHistory {
   private readonly done: BuilderCommand[] = [];
   private readonly undone: BuilderCommand[] = [];
+  /** An entry below the top offered the commands run meanwhile in its place ({@link offerTo}). */
+  private offered: BuilderCommand | undefined;
 
   public peekUndo(): BuilderCommand | undefined {
     return this.done[this.done.length - 1];
@@ -23,8 +25,8 @@ export class CommandHistory {
 
   public execute(command: BuilderCommand): void {
     command.execute();
-    // A part of the step atop the history is no entry of its own, so what can be redone stays.
-    if (this.done[this.done.length - 1]?.absorb?.(command)) {
+    // A part of the step atop the history (or of the entry offered it) is no entry of its own, so what can be redone stays.
+    if ((this.offered ?? this.done[this.done.length - 1])?.absorb?.(command)) {
       return;
     }
     // New commands invalidate redo history by design.
@@ -73,6 +75,26 @@ export class CommandHistory {
       this.undone.length = 0;
     }
     return drop;
+  }
+
+  /** The entries made after `entry` and not undone, oldest first; `undefined` when `entry` is not on the undo side. */
+  public entriesAfter(entry: object): readonly BuilderCommand[] | undefined {
+    const at = this.done.indexOf(entry as BuilderCommand);
+    return at < 0 ? undefined : this.done.slice(at + 1);
+  }
+
+  /**
+   * Runs `run` with `entry`, on the undo side, offered the commands run meanwhile in the top's
+   * place: what it absorbs is a part of it, what it refuses an entry of its own as ever.
+   */
+  public offerTo<T>(entry: object, run: () => T): T {
+    const before = this.offered;
+    this.offered = this.done.includes(entry as BuilderCommand) ? (entry as BuilderCommand) : before;
+    try {
+      return run();
+    } finally {
+      this.offered = before;
+    }
   }
 
   public canUndo(): boolean {
