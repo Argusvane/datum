@@ -116,6 +116,42 @@ describe("readComponentJson", () => {
     expect(!result.ok && result.problem.line).toBe(1);
   });
 
+  it("suggests the rule an author's word stands for, saying when its condition goes inside not(...)", () => {
+    const node: ComponentNode = { id: "a", type: "text", configuration: { label: "A" } };
+    const said = (key: string): string => {
+      const result = readComponentJson(JSON.stringify({ id: "a", type: "text", configuration: { label: "A" }, rules: { [key]: "x = 1" } }), node, { idEditable: true });
+      return !result.ok ? result.problem.message : "";
+    };
+    const suggestions: Record<string, string> = {
+      required: "requiredWhen",
+      visible: "visibleWhen",
+      readonly: "readonlyWhen",
+      readOnly: "readonlyWhen",
+      default: "defaultValue",
+      calculate: "value"
+    };
+    for (const [key, rule] of Object.entries(suggestions)) {
+      expect(said(key)).toBe(`"${key}" is not a rule the form applies, so it would never run. Did you mean "${rule}"?`);
+    }
+    for (const key of ["hidden", "hiddenWhen"]) {
+      expect(said(key)).toBe(
+        `"${key}" is not a rule the form applies, so it would never run. Did you mean "visibleWhen"? It shows the component when its formula holds, so put the condition for hiding it inside not(...).`
+      );
+    }
+    expect(said("disabledWhen")).toBe(
+      '"disabledWhen" is not a rule the form applies, so it would never run. Did you mean "enabledWhen"? It enables the component when its formula holds, so put the condition for disabling it inside not(...).'
+    );
+  });
+
+  it("places a refused rule at its key inside rules, not at a setting of the same name", () => {
+    const node: ComponentNode = { id: "a", type: "text", configuration: { label: "A", required: true } };
+    const text = JSON.stringify({ id: "a", type: "text", configuration: { label: "A", required: true }, rules: { required: "x = 1" } }, null, 2);
+    const result = readComponentJson(text, node, { idEditable: true });
+    expect(result.ok).toBe(false);
+    expect(!result.ok && result.problem.offset).toBe(text.lastIndexOf('"required"'));
+    expect(!result.ok && result.problem.line).toBe(text.slice(0, text.lastIndexOf('"required"')).split("\n").length);
+  });
+
   it("keeps an unknown rule key the component already carries, and lets one be taken off", () => {
     const legacy: ComponentNode = { ...field, rules: { requiredWhen: "true", hostOnly: "x = 1" } as never };
     expect(read(componentJsonText(legacy), legacy).ok).toBe(true);

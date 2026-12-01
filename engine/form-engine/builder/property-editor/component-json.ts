@@ -97,9 +97,44 @@ function editDistance(a: string, b: string): number {
   return previous[b.length] as number;
 }
 
-/** The rule key nearest to a misspelt or mis-cased `key`, ignoring case: within a third of its length, two edits at least. */
-function nearestRuleKey(key: string): string | undefined {
+/**
+ * The words an author reaches for that are no rule key, lower-cased, with the rule that does
+ * their work. `inverted` marks a rule that holds when the word's condition does not: a hidden
+ * or disabled condition goes inside `not(...)`.
+ */
+const RULE_KEY_ALIASES: ReadonlyMap<string, { key: string; inverted?: true }> = new Map([
+  ["required", { key: "requiredWhen" }],
+  ["visible", { key: "visibleWhen" }],
+  ["shown", { key: "visibleWhen" }],
+  ["showwhen", { key: "visibleWhen" }],
+  ["hidden", { key: "visibleWhen", inverted: true }],
+  ["hiddenwhen", { key: "visibleWhen", inverted: true }],
+  ["hide", { key: "visibleWhen", inverted: true }],
+  ["hidewhen", { key: "visibleWhen", inverted: true }],
+  ["enabled", { key: "enabledWhen" }],
+  ["disabled", { key: "enabledWhen", inverted: true }],
+  ["disabledwhen", { key: "enabledWhen", inverted: true }],
+  ["readonly", { key: "readonlyWhen" }],
+  ["valid", { key: "validWhen" }],
+  ["validation", { key: "validWhen" }],
+  ["default", { key: "defaultValue" }],
+  ["calculate", { key: "value" }],
+  ["calculated", { key: "value" }],
+  ["calculation", { key: "value" }],
+  ["formula", { key: "value" }]
+]);
+
+/**
+ * The rule a misspelt, mis-cased or misnamed `key` most likely meant: a word from
+ * {@link RULE_KEY_ALIASES}, else the rule key nearest by spelling, ignoring case (within a
+ * third of its length, two edits at least).
+ */
+function nearestRuleKey(key: string): { key: string; inverted?: true } | undefined {
   const wanted = key.toLowerCase();
+  const alias = RULE_KEY_ALIASES.get(wanted);
+  if (alias !== undefined) {
+    return alias;
+  }
   const allowed = Math.max(2, Math.ceil(wanted.length / 3));
   let best: { key: string; distance: number } | undefined;
   for (const candidate of RULE_KEYS) {
@@ -108,7 +143,21 @@ function nearestRuleKey(key: string): string | undefined {
       best = { key: candidate, distance };
     }
   }
-  return best?.key;
+  return best === undefined ? undefined : { key: best.key };
+}
+
+/** What a refusal of the rule key `key` suggests instead, as a sentence. */
+function ruleKeySuggestion(key: string): string {
+  const near = nearestRuleKey(key);
+  if (near === undefined) {
+    return `A rule is one of: ${RULE_KEYS.join(", ")}.`;
+  }
+  if (near.inverted === true) {
+    return near.key === "visibleWhen"
+      ? `Did you mean "visibleWhen"? It shows the component when its formula holds, so put the condition for hiding it inside not(...).`
+      : `Did you mean "enabledWhen"? It enables the component when its formula holds, so put the condition for disabling it inside not(...).`;
+  }
+  return `Did you mean "${near.key}"?`;
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -143,11 +192,52 @@ function placed(text: string, message: string, offset: number | undefined): Comp
   return offset === undefined ? { message } : { message, offset, ...lineColumnAt(text, offset) };
 }
 
-/** Where a top-level key is written, for a shape problem about it: its first `"key":` in the text. */
-function keyOffset(text: string, key: string): number | undefined {
-  const pattern = new RegExp(`${JSON.stringify(key).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*:`);
-  const match = pattern.exec(text);
-  return match ? match.index : undefined;
+/**
+ * Where a key is written, for a shape problem about it: its first `"key":` in the text, or with
+ * `parent`, the key itself inside the top-level object `parent` names (a rule inside `"rules"`,
+ * never a configuration setting that happens to share its name). `text` is JSON that parsed.
+ */
+function keyOffset(text: string, key: string, parent?: string): number | undefined {
+  if (parent === undefined) {
+    const pattern = new RegExp(`${JSON.stringify(key).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*:`);
+    const match = pattern.exec(text);
+    return match ? match.index : undefined;
+  }
+  // Each open object or array, with the key it sits under; a string read is a key when a colon follows it.
+  const open: Array<{ object: boolean; under: string | undefined }> = [];
+  let lastKey: string | undefined;
+  let at = 0;
+  while (at < text.length) {
+    const ch = text.charAt(at);
+    if (ch === '"') {
+      let end = at + 1;
+      while (end < text.length && text.charAt(end) !== '"') {
+        end += text.charAt(end) === "\\" ? 2 : 1;
+      }
+      const value = JSON.parse(text.slice(at, end + 1)) as string;
+      let next = end + 1;
+      while (next < text.length && " \t\n\r".includes(text.charAt(next))) {
+        next += 1;
+      }
+      const top = open[open.length - 1];
+      if (text.charAt(next) === ":" && top?.object === true) {
+        if (open.length === 2 && top.under === parent && value === key) {
+          return at;
+        }
+        lastKey = value;
+      }
+      at = end + 1;
+      continue;
+    }
+    if (ch === "{" || ch === "[") {
+      const top = open[open.length - 1];
+      open.push({ object: ch === "{", under: top?.object === true ? lastKey : undefined });
+    } else if (ch === "}" || ch === "]") {
+      open.pop();
+    }
+    at += 1;
+  }
+  return undefined;
 }
 
 class JsonSyntaxError extends Error {
@@ -335,9 +425,9 @@ export function readComponentJson(text: string, node: ComponentNode, options: Co
         : { message: error instanceof Error ? error.message : "The JSON does not parse." }
     };
   }
-  const refuse = (message: string, key?: string): ComponentJsonRead => ({
+  const refuse = (message: string, key?: string, parent?: string): ComponentJsonRead => ({
     ok: false,
-    problem: placed(text, message, key !== undefined ? keyOffset(text, key) : undefined)
+    problem: placed(text, message, key !== undefined ? keyOffset(text, key, parent) : undefined)
   });
   if (!isPlainObject(parsed)) {
     return refuse('The JSON must be one object: { "id": …, "type": …, "configuration": { … } }.');
@@ -393,23 +483,18 @@ export function readComponentJson(text: string, node: ComponentNode, options: Co
     const current = (node.rules ?? {}) as Record<string, unknown>;
     for (const [key, rule] of Object.entries(parsed.rules)) {
       if (isPrototypeName(key)) {
-        return refuse(`"${key}" cannot be a rule name: it is a name every object has.`, key);
+        return refuse(`"${key}" cannot be a rule name: it is a name every object has.`, key, "rules");
       }
       // Only a rule the text changes is checked: one the component already carries applies as it is.
       // The compile copies a key it does not know as written and never runs it, so a misspelt
       // key (`visiblewhen`) would sit in the definition doing nothing.
       const changed = rule !== null && !(Object.prototype.hasOwnProperty.call(current, key) && same(rule, current[key]));
       if (changed && !kernelIsRuleKey(key)) {
-        const near = nearestRuleKey(key);
-        return refuse(
-          `"${key}" is not a rule the form applies, so it would never run. ` +
-            (near !== undefined ? `Did you mean "${near}"?` : `A rule is one of: ${RULE_KEYS.join(", ")}.`),
-          key
-        );
+        return refuse(`"${key}" is not a rule the form applies, so it would never run. ${ruleKeySuggestion(key)}`, key, "rules");
       }
       // A rule is a formula string, or the object form { formula, run }.
       if (changed && !isRuleSourceShape(rule)) {
-        return refuse(`The rule "${key}" is not a valid rule: a formula string, or { "formula", "run" }.`, key);
+        return refuse(`The rule "${key}" is not a valid rule: a formula string, or { "formula", "run" }.`, key, "rules");
       }
     }
     const kept = Object.fromEntries(Object.entries(parsed.rules).filter(([, rule]) => rule !== null && rule !== undefined));
