@@ -176,6 +176,51 @@ describe("the builder's PDF previews hold a definition's remote pictures", () =>
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
+  it("does not carry the Form side's agreement to layouts assigned after it", async () => {
+    const fetchSpy = vi.fn(async () => pngResponse());
+    const form = new BuilderController();
+    const { mode, runtime } = modeOver(layout({ id: "img", src: LAYOUT_IMAGE }), fetchSpy as unknown as typeof fetch, { form: () => form });
+
+    confirmRemoteContent(form.remoteLoadToken());
+    const other = "https://other-tracker.example/b.png";
+    mode.pdfConfiguration = layout({ id: "img", src: other });
+    const result = await mode.renderPdf({ layoutId: "paper", runtime });
+
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(result.warnings).toContainEqual(expect.objectContaining({ code: "image.unresolved", message: expect.stringContaining(other) }));
+  });
+
+  it("does not carry it to layouts assigned on their own before the mode was made", async () => {
+    const fetchSpy = vi.fn(async () => pngResponse());
+    const form = new BuilderController();
+    confirmRemoteContent(form.remoteLoadToken());
+    const { mode, runtime } = modeOver(layout({ id: "img", src: LAYOUT_IMAGE }), fetchSpy as unknown as typeof fetch, { form: () => form, pdfAssigned: true });
+
+    await mode.renderPdf({ layoutId: "paper", runtime });
+
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("takes the Form side's agreement for layouts assigned before it, and for the next form's own layouts", async () => {
+    const fetchSpy = vi.fn(async () => pngResponse());
+    const form = new BuilderController();
+    const { mode, runtime } = modeOver(layout(), fetchSpy as unknown as typeof fetch, { form: () => form });
+
+    mode.pdfConfiguration = layout({ id: "img", src: LAYOUT_IMAGE });
+    confirmRemoteContent(form.remoteLoadToken());
+    await mode.renderPdf({ layoutId: "paper", runtime });
+    expect(fetchedUrls(fetchSpy)).toEqual([LAYOUT_IMAGE]);
+
+    // Another definition: the form loads first, then the mode starts over on its layouts.
+    form.setOptions({ initialRoot: structuredClone(FORM) });
+    mode.reseed({ pdf: layout({ id: "img", src: LAYOUT_IMAGE }), root: structuredClone(FORM) });
+    await mode.renderPdf({ layoutId: "paper", runtime });
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    confirmRemoteContent(form.remoteLoadToken());
+    await mode.renderPdf({ layoutId: "paper", runtime });
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+  });
+
   it("still draws a data URL picture and fetches a same-origin one, as before", async () => {
     const fetchSpy = vi.fn(async () => pngResponse());
     const sameOrigin = new URL("/logo.png", document.baseURI).href;
