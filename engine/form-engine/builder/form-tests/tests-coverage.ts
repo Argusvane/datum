@@ -30,15 +30,15 @@ export interface TestsUntestedView {
  * and two entries may share one (the later is reported `duplicateName` and still runs), so each is
  * handed over under its id and the ids are mapped back to entries afterwards.
  *
- * `signatures` is part of the call for symmetry with the scaffold and the runner: the entries are
- * already parsed with the signatures in force, so nothing is parsed again here. `text` words the
- * rules' sentences in the builder's language; the pins do not depend on it.
+ * `signatures` are the functions in force: the entries are already parsed with them, and the
+ * rules are read with them too, so a rule calling a plugin function reads its fields and can be
+ * pinned. `text` words the rules' sentences in the builder's language; the pins do not depend on it.
  */
 function viewOf(
   root: ComponentNode,
   definition: FormDefinition,
   entries: readonly TestsEntryModel[],
-  _signatures: readonly FormulaFunctionSignature[],
+  signatures: readonly FormulaFunctionSignature[],
   text?: BuilderTextOptions
 ): TestsUntestedView {
   const byId = new Map<string, TestsEntryModel>();
@@ -52,7 +52,7 @@ function viewOf(
   }
   // The root is the builder's committed tree, which may be ahead of the definition's own copy.
   const words = text === undefined ? undefined : { ...(text.locale !== undefined ? { locale: text.locale } : {}), ...(text.catalog !== undefined ? { catalog: text.catalog } : {}) };
-  const report = coverageOf({ ...definition, root }, covered, { reach: "written", ...(words !== undefined ? { text: words } : {}) });
+  const report = coverageOf({ ...definition, root }, covered, { reach: "written", signatures, ...(words !== undefined ? { text: words } : {}) });
   const pins = new Map<string, TestsPin[]>();
   const rules = report.rules.map((rule) => {
     const pinning: TestsPin[] = [];

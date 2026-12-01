@@ -764,7 +764,8 @@ differs from the expected one. Run it in your plugin's tests, as validators are 
 (`validation/parity/index.ts`).
 
 The builder's autocomplete, signature hints, Variables panel and snippet toolbar list a wired
-plugin's functions beside the built-ins. In the builder, Try it evaluates plugin functions when
+plugin's functions beside the built-ins. The Logic workspace and the Tests panel read a rule
+that calls one as they read any other rule. In the builder, Try it evaluates plugin functions when
 the host wires them (the shell's `formulaFunctions` or the `plugins` of `<datum-form-builder>`).
 In the shipped packages/datum bundles a plugin registers through `plugins.register`
 (`packages/datum/src/plugins.ts`) and must carry its sandbox source with the

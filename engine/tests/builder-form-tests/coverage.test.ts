@@ -283,6 +283,28 @@ describe("coverageOf text", () => {
   });
 });
 
+describe("coverageOf signatures", () => {
+  it("reads a rule calling a plugin function with the signatures given, as the Logic workspace does", () => {
+    const root = {
+      id: "form",
+      type: "form",
+      configuration: {},
+      children: {
+        content: [
+          { id: "count", type: "number", configuration: { label: "Count" } },
+          { id: "odd", type: "text", configuration: { label: "Odd" }, rules: { visibleWhen: "isPrime(count)" } }
+        ]
+      }
+    };
+    const definition = { id: "plugin", version: "1.0.0", schemaVersion: "1.0.0", root } as unknown as FormDefinition;
+    const signatures = [...formulaFunctionSignatures(), { name: "isPrime", min: 1, max: 1 }];
+    const sentence = (report: ReturnType<typeof coverageOf>): string => report.rules.find((rule) => rule.id === "form:odd:visibleWhen")!.sentence;
+    expect(sentence(coverageOf(definition, [], { signatures }))).toBe("Show Odd when isPrime(Count)");
+    // Without them the call does not parse, and the rule reads as its text.
+    expect(sentence(coverageOf(definition, []))).toBe("Show Odd when isPrime(count)");
+  });
+});
+
 describe("coversRule, by kind", () => {
   const model = buildLogicModel(FORM.root, { definition: FORM });
   const rule = (id: string): LogicRule => {

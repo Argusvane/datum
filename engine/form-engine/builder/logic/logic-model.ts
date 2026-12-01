@@ -23,6 +23,7 @@
 import type { Expression, IfExpression, RunScope } from "../../core/expressions/expression.js";
 import { isEvaluableExpression, isScopedExpressionPath } from "../../core/expressions/condition-shape.js";
 import { kernelParseFormula } from "../../core/expressions/formula.js";
+import type { FormulaFunctionSignature } from "../../core/expressions/formula-types.js";
 import { formulaFunctionSignatures } from "../../core/expressions/function-table.js";
 import { readInlineOptions, type InlineOption } from "../../core/schema/inline-options.js";
 import {
@@ -91,6 +92,12 @@ export interface LogicModelOptions {
   journeys?: readonly Journey[] | undefined;
   /** Whether a journey's routes are editable here (the builder has a Journeys mode that writes them). Default: read-only. */
   journeysEditable?: boolean | undefined;
+  /**
+   * The functions a formula may call: the built-ins and the host's plugin functions, as the
+   * formula editor parses with. Absent: the built-ins alone, so a rule calling a plugin function
+   * is listed as a formula that does not parse.
+   */
+  signatures?: readonly FormulaFunctionSignature[] | undefined;
 }
 
 // --- the tree, indexed once per walk ------------------------------------------------------
@@ -217,6 +224,8 @@ interface WordContext {
   /** Always a name: the caller's, else the configuration's, else the id. */
   labelOf: (componentId: string) => string;
   authoredKinds: ReadonlyMap<string, { kind: LogicRuleKind; stored: string }> | undefined;
+  /** What a stored formula is parsed with: the built-ins, and the host's plugin functions when given. */
+  signatures: FormulaFunctionSignature[];
 }
 
 /** A definition text as the Logic workspace names things by: the string in the form's default language. */
@@ -250,6 +259,7 @@ function createWordContext(
     translations?: FormTranslations | undefined;
     translationCatalog?: TranslationCatalog | undefined;
     definition?: FormDefinition | undefined;
+    signatures?: readonly FormulaFunctionSignature[] | undefined;
   }
 ): WordContext {
   const index = indexTree(root);
@@ -269,7 +279,8 @@ function createWordContext(
     // The form itself reads as "This form" rather than as its id.
     return componentId === root.id ? builderText("logic.group.form", undefined, text) : componentId;
   };
-  return { index, locale, text, sources, labelOf, authoredKinds: options.authoredKinds };
+  const signatures = options.signatures !== undefined ? [...options.signatures] : formulaFunctionSignatures();
+  return { index, locale, text, sources, labelOf, authoredKinds: options.authoredKinds, signatures };
 }
 
 /** A path as a field token: its component's name and id, or the path as written. */
@@ -1006,7 +1017,7 @@ function isWrittenTree(source: unknown): boolean {
 }
 
 function formRule(node: ComponentNode, ruleKey: string, source: unknown, context: WordContext): LogicRule {
-  const expression = ruleExpression(source);
+  const expression = ruleExpression(source, context.signatures);
   const text = ruleText(source);
   const run = ruleRun(source);
   const kind = ruleKindOf(node, ruleKey, expression, context, text);
@@ -1127,7 +1138,7 @@ function journeyRules(journey: Journey, context: WordContext, editable: boolean)
   for (const page of journey.pages) {
     const written = page.routes ?? [];
     written.forEach((route, routeIndex) => {
-      const routeWhen = ruleExpression(route.when);
+      const routeWhen = ruleExpression(route.when, context.signatures);
       const destinationLabel = routeDestinationLabel(journey, route.to, context);
       const target: LogicToken = { kind: "document", text: destinationLabel };
       rules.push({
@@ -1155,7 +1166,7 @@ function pdfRules(definition: FormDefinition, context: WordContext): LogicRule[]
   const group = groupOf("outputs", context);
   const rules: LogicRule[] = [];
   for (const layout of readPdfConfiguration(definition)) {
-    const layoutWhen = ruleExpression(layout.when);
+    const layoutWhen = ruleExpression(layout.when, context.signatures);
     if (layoutWhen === undefined) {
       continue;
     }
@@ -1441,7 +1452,7 @@ function invalidFormulas(rules: LogicRule[], sources: Map<string, unknown>, cont
     if (text === undefined || text.trim() === "") {
       continue;
     }
-    const parsed = kernelParseFormula(text, formulaFunctionSignatures());
+    const parsed = kernelParseFormula(text, context.signatures);
     const message = parsed.ok ? "" : formulaErrorText(parsed.code, parsed.params, context.text);
     diagnostics.push({
       code: "formula-invalid",
@@ -1550,7 +1561,7 @@ function hiddenByBrowserRule(componentId: string, context: WordContext): string 
   while (at !== undefined) {
     const node = context.index.nodeById.get(at);
     const visibleWhen = isRecord(node?.rules) ? (node.rules as Record<string, unknown>).visibleWhen : undefined;
-    if (visibleWhen !== undefined && visibleWhen !== null && ruleExpression(visibleWhen) !== undefined && ruleRun(visibleWhen) === "browser") {
+    if (visibleWhen !== undefined && visibleWhen !== null && ruleExpression(visibleWhen, context.signatures) !== undefined && ruleRun(visibleWhen) === "browser") {
       return at;
     }
     at = context.index.parentOf.get(at);
