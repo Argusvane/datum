@@ -63,6 +63,19 @@ describe("a direct write that moves an answer onto another's", () => {
     expect(ctrl.getProperty("email", "dataKey")).toBe("full_name");
   });
 
+  it("is refused by setProperties for a children map, recorded, and nothing is written", () => {
+    const ctrl = contactRequestController();
+    const before = structuredClone(ctrl.snapshot());
+    const children = structuredClone(ctrl.snapshot().children!.content!.find((node) => node.id === "details")!.children!);
+    children.content!.find((node) => node.id === "message")!.configuration = { label: "Message", dataKey: "full_name" };
+    expect(() => ctrl.setProperties([{ componentId: "details", target: "children", propertyPath: "children", value: children }])).toThrow(/one place/);
+    expect(ctrl.snapshot()).toEqual(before);
+    expect(ctrl.canUndo()).toBe(false);
+    // Unrecorded, it follows a step made elsewhere, and is not this write's to refuse.
+    ctrl.setProperties([{ componentId: "details", target: "children", propertyPath: "children", value: children }], { unrecorded: true });
+    expect(clashes(ctrl.snapshot())).toEqual(["duplicate-path"]);
+  });
+
   it("is a data-path-conflict for the agent's set_properties", async () => {
     const builder = agentBuilder();
     const result = await builder.execute("set_properties", { edits: [{ componentId: "email", propertyPath: "dataKey", value: "full_name" }] });

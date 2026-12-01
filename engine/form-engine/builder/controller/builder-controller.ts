@@ -6976,7 +6976,7 @@ export class BuilderController {
    * An edit with `target: "rules"` sets the node's rule `propertyPath` (a key of its `rules`;
    * `undefined` removes it) in the same entry instead — a journey following a rename into the
    * rules of a presentation's own nodes; one with `target: "children"` puts `value`
-   * as the node's whole children map, checked only for how deep it nests — a journey following a
+   * as the node's whole children map, checked for how deep it nests and where its answers land — a journey following a
    * rename into nodes that share an id, which no edit by id reaches. Every id is checked first, so an unknown one
    * throws before anything is written. The translations of an option, message, tab or header
    * or footer part an edit deletes go in the same entry. Translations are written
@@ -7098,9 +7098,10 @@ export class BuilderController {
     }
     const command = commands.length === 1 ? first : new CompositeCommand(first.id, commands);
     const moving = [...next].some(([componentId, configuration]) => movesData(tree.find(componentId)?.configuration, configuration));
-    // Refused, as a single write is, when the batch would put two answers in one place. An
-    // unrecorded batch follows a step already made elsewhere, and is not this write's to refuse.
-    const clash = moving && !options.unrecorded
+    // Refused, as a single write is, when the batch would put two answers in one place: a key that
+    // moves, or a children map whose components store their answers anywhere. An unrecorded batch
+    // follows a step already made elsewhere, and is not this write's to refuse.
+    const clash = (moving || edits.some((edit) => edit.target === "children")) && !options.unrecorded
       ? this.dataPathProblemAfter((scratch) => {
           for (const edit of edits) {
             if (edit.target === "children") {
