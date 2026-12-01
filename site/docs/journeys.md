@@ -513,4 +513,6 @@ A journey with errors still runs: the path passes over what it cannot follow. Th
 | `calc.reads-branch`, `calc.input-left-out` | warning | A calculation reads an answer some paths never ask |
 | `rule.reads-host`, `rule.server-cannot-run`, `rule.browser-only-required` | warning or error | A rule a server cannot run or does not enforce as the browser does |
 
+The builder also compiles each route's condition as the runtime does and says on the route what that finds: `condition.refused` (error) for a condition the runtime refuses, such as a `matches` pattern of a risky shape or a run scope a route cannot take, and `condition.not-boolean` (warning) for one that comes to a number or text rather than yes or no, so it never holds. A condition that does not parse is `condition.invalid` alone.
+
 Codes for a page's own fields start with `field.`, `map.` or `own.`, and `presentation.entry-unusable` names an own entry that was ignored: an alias of a field of another kind, a worked-out value reading another page, a field kept in the browser that fills nothing, an id that clashes.
