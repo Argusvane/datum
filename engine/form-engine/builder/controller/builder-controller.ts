@@ -1464,6 +1464,16 @@ function normalizeRoot(root: ComponentNode | undefined): ComponentNode {
 }
 
 /**
+ * A copy of `root` to try an edit on before it is made. Deep: a snapshot copies the components
+ * but shares their records (a configuration, a collection), and an edit tried on the copy writes
+ * some of those in place (a rename's collection path and row fields), which must never reach the
+ * committed tree, where the real edit would then find nothing to change and Undo nothing to restore.
+ */
+function scratchTreeOf(root: ComponentNode): ComponentTree {
+  return new ComponentTree(structuredClone(root));
+}
+
+/**
  * A node that follows its id when the id changes: the collection path that equals the old id
  * becomes the new one, so a repeating section or data grid whose path was seeded from its id
  * keeps reading "path else id" after a rename (for a node without a path nothing
@@ -1577,10 +1587,7 @@ function invertedLimitNotes(node: ComponentNode): BuilderNote[] {
   return notes;
 }
 
-/**
- * Puts a copy of `configuration` on `componentId` in a scratch tree made from the committed one,
- * whose nodes share the committed configurations: replaced, never edited in place.
- */
+/** Puts a copy of `configuration` on `componentId` in a scratch tree ({@link scratchTreeOf}). */
 function replaceScratchConfiguration(scratch: ComponentTree, componentId: string, configuration: unknown): void {
   const node = scratch.find(componentId);
   if (node) {
@@ -4503,12 +4510,8 @@ export class BuilderController {
     return this.dataPathProblemAfter((tree) => {
       const node = tree.find(currentId);
       if (node) {
-        // The scratch tree shares the committed tree's records, so they are replaced, never edited.
         if (configuration !== undefined) {
           node.configuration = structuredClone(configuration) as ComponentNode["configuration"];
-        }
-        if (node.collection) {
-          node.collection = { ...node.collection };
         }
         node.id = nextId;
         followCollectionPath(node, currentId, nextId);
@@ -4966,7 +4969,7 @@ export class BuilderController {
     const committed = this.editor.snapshot();
     const keyOf = (problem: DataKeyProblem): string => `${problem.code}:${problem.path}`;
     const before = new Set(findDataKeyProblems(committed).map(keyOf));
-    const scratch = new ComponentTree(committed);
+    const scratch = scratchTreeOf(committed);
     try {
       mutate(scratch);
     } catch {
@@ -6829,7 +6832,6 @@ export class BuilderController {
     // A key that moves where answers are stored takes what reads them by path along, in one step,
     // and is refused when it would put the answer where another component's is.
     const moving = movesData(node.configuration, nextConfiguration);
-    // The scratch copy shares the tree's configurations, so the write replaces one rather than edit it.
     const clash = moving ? this.dataPathProblemAfter((scratch) => replaceScratchConfiguration(scratch, componentId, nextConfiguration)) : undefined;
     if (clash) {
       throw new Error(clash);
@@ -7119,7 +7121,7 @@ export class BuilderController {
       let renamedOnly: Map<string, string> | undefined;
       if (edit) {
         placesBefore = dataPlacesOf(tree);
-        const scratch = new ComponentTree(this.editor.snapshot());
+        const scratch = scratchTreeOf(this.editor.snapshot());
         renameNodeCommand(scratch, currentId, nextId).execute();
         renamedOnly = dataPlacesOf(scratch);
       }

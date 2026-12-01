@@ -75,4 +75,37 @@ describe("an inspector Save of a new id and a new data key", () => {
     ctrl.discardDraft("items");
     expect(ctrl.snapshot().children!.content!.find((node) => node.id === "items")!.collection).toEqual({ collectionPath: "items" });
   });
+  it("leaves the committed tree alone when a Save renames a repeating section: Undo puts its collection path back", () => {
+    const form = contactRequestRoot();
+    form.children!.content!.push({ id: "items", type: "repeatingSection", collection: { collectionPath: "items" }, configuration: { label: "Items" }, children: { content: [] } } as ComponentNode);
+    const ctrl = contactRequestController({ root: form, tests: null });
+    ctrl.select("items");
+    ctrl.setDraftProperty("items", "label", "Things");
+    ctrl.setDraftId("items", "things");
+    expect(ctrl.commitDraft("items")).toBe(true);
+    expect(ctrl.snapshot().children!.content!.find((node) => node.id === "things")!.collection).toEqual({ collectionPath: "things" });
+    ctrl.undo();
+    expect(ctrl.snapshot().children!.content!.find((node) => node.id === "items")!.collection).toEqual({ collectionPath: "items" });
+    ctrl.redo();
+    expect(ctrl.snapshot().children!.content!.find((node) => node.id === "things")!.collection).toEqual({ collectionPath: "things" });
+  });
+
+  it("leaves the committed tree alone when a Save renames a row field: Undo puts the section's row fields back", () => {
+    const form = contactRequestRoot();
+    form.children!.content!.push({
+      id: "items",
+      type: "repeatingSection",
+      collection: { collectionPath: "items", itemFields: ["sku"] },
+      configuration: { label: "Items" },
+      children: { content: [{ id: "sku", type: "text", configuration: { label: "SKU" } }] }
+    } as ComponentNode);
+    const ctrl = contactRequestController({ root: form, tests: null });
+    ctrl.select("sku");
+    ctrl.setDraftProperty("sku", "label", "Code");
+    ctrl.setDraftId("sku", "code");
+    expect(ctrl.commitDraft("sku")).toBe(true);
+    expect(ctrl.snapshot().children!.content!.find((node) => node.id === "items")!.collection!.itemFields).toEqual(["code"]);
+    ctrl.undo();
+    expect(ctrl.snapshot().children!.content!.find((node) => node.id === "items")!.collection!.itemFields).toEqual(["sku"]);
+  });
 });
