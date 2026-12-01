@@ -2241,7 +2241,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
    * The page ids the journeys hold, claimed for the form's controller alongside
    * {@link claimedOwnIds}: every journey's as the catalog holds them, and every built
    * designer's as its tree writes them. One the form already has is left out: that clash is
-   * already in the file and stays the advisory `page.id-is-component-id` (ADR 0115), so it never
+   * already in the file and stays the advisory `page.id-is-component-id`, so it never
    * holds back an edit of the component that has it.
    */
   private claimedPageIds(): Set<string> {
