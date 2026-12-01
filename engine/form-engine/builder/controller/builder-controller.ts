@@ -1537,6 +1537,17 @@ function invertedLimitNotes(node: ComponentNode): BuilderNote[] {
   return notes;
 }
 
+/**
+ * Puts a copy of `configuration` on `componentId` in a scratch tree made from the committed one,
+ * whose nodes share the committed configurations: replaced, never edited in place.
+ */
+function replaceScratchConfiguration(scratch: ComponentTree, componentId: string, configuration: unknown): void {
+  const node = scratch.find(componentId);
+  if (node) {
+    node.configuration = structuredClone(configuration) as ComponentNode["configuration"];
+  }
+}
+
 /** Whether a configuration change may move where answers are stored. */
 function movesData(before: unknown, after: unknown): boolean {
   const read = (value: unknown, key: string): unknown => (isPlainObject(value) ? value[key] : undefined);
@@ -6715,6 +6726,13 @@ export class BuilderController {
    * value it has). The properties panel goes through {@link setDraftProperty} instead; this
    * stays the direct path for a host driving the builder programmatically. An open draft is
    * kept in step so the canvas preview does not fall behind the tree.
+  /**
+   * Writes a configuration value straight to the tree (one undo entry per call). The
+   * properties panel goes through {@link setDraftProperty} instead; this stays the direct path
+   * for a host driving the builder programmatically. An open draft is kept in step so the
+   * canvas preview does not fall behind the tree. A `dataKey` or `scopeData` that would put an
+   * answer where another component's is is refused with the clash in words, before anything is
+   * written, as a repeated chrome id is.
    */
   public setProperty(componentId: string, propertyPath: string, value: unknown): void {
     assertSafePropertyPath(propertyPath);
@@ -6746,8 +6764,15 @@ export class BuilderController {
     );
     const steps: BuilderCommand[] = [set, ...(fold ? [fold] : []), ...(swept ? [swept] : [])];
     const command = steps.length > 1 ? new CompositeCommand(set.id, steps) : set;
-    // A key that moves where answers are stored takes what reads them by path along, in one step.
-    const moved = movesData(node.configuration, nextConfiguration) ? this.executeMovingData(command) : (this.editor.execute(command), undefined);
+    // A key that moves where answers are stored takes what reads them by path along, in one step,
+    // and is refused when it would put the answer where another component's is.
+    const moving = movesData(node.configuration, nextConfiguration);
+    // The scratch copy shares the tree's configurations, so the write replaces one rather than edit it.
+    const clash = moving ? this.dataPathProblemAfter((scratch) => replaceScratchConfiguration(scratch, componentId, nextConfiguration)) : undefined;
+    if (clash) {
+      throw new Error(clash);
+    }
+    const moved = moving ? this.executeMovingData(command) : (this.editor.execute(command), undefined);
     this.announceRenames(renamedTexts);
     const draft = this.drafts.get(componentId);
     if (draft) {
@@ -6808,7 +6833,8 @@ export class BuilderController {
    * or footer part an edit deletes go in the same entry. Translations are written
    * with {@link setTranslations}, never here. `unrecorded` writes them with no entry at all, as
    * {@link setPropertyUnrecorded} does: a journey's tree following a form rename, which the form's
-   * step re-derives on its Undo and Redo.
+   * step re-derives on its Undo and Redo. A recorded batch that would put two components' answers
+   * in one place throws before anything is written, as {@link setProperty} does.
    */
   public setProperties(
     edits: ReadonlyArray<{ componentId: string; propertyPath: string; value: unknown; target?: "rules" | "children" | undefined }>,
@@ -6917,6 +6943,23 @@ export class BuilderController {
     }
     const command = commands.length === 1 ? first : new CompositeCommand(first.id, commands);
     const moving = [...next].some(([componentId, configuration]) => movesData(tree.find(componentId)?.configuration, configuration));
+    // Refused, as a single write is, when the batch would put two answers in one place. An
+    // unrecorded batch follows a step already made elsewhere, and is not this write's to refuse.
+    const clash = moving && !options.unrecorded
+      ? this.dataPathProblemAfter((scratch) => {
+          for (const edit of edits) {
+            if (edit.target === "children") {
+              scratch.replaceChildren(edit.componentId, structuredClone(edit.value) as Record<string, ComponentNode[]>);
+            }
+          }
+          for (const [componentId, configuration] of next) {
+            replaceScratchConfiguration(scratch, componentId, configuration);
+          }
+        })
+      : undefined;
+    if (clash) {
+      throw new Error(clash);
+    }
     const moved = options.unrecorded ? (this.editor.executeUnrecorded(command), undefined) : moving ? this.executeMovingData(command) : (this.editor.execute(command), undefined);
     this.announceRenames(renamedTexts);
     for (const edit of edits) {
