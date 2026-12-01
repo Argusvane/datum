@@ -26,13 +26,13 @@ release across npm, Maven Central and PyPI. 0.1.0 is published to npm only. What
   followed and `allOf` parts merged are charged to a budget, and past it the import ends with the "more than
   10,000 places" message. An `allOf` nested more than 32 deep is left out with a note instead of overflowing the
   stack.
-- Builder: the Print workspace, its test print and the PDF designer's field previews no longer load a form
-  definition's remote images until the author agrees to load remote content for that form, and the canvas holds them
-  before they are drawn, so an image in an `html` component is not requested on the first draw. One agreement shows
-  the images on the canvas and in Print. The PDF previews hold them too: Preview PDF in the PDF workspace, Try it's
-  Preview PDF and an assistant's `preview_pdf` leave a remote image out with `image.unresolved` until the author
-  agrees, and draw it in the next preview after. The PDF image fetcher (`createPdfSupport`'s) sends no referrer. See
-  GHSA-wx9w-c7r7-xqx4.
+- Builder: the Print workspace, its test print and the PDF designer's field previews no longer load a form definition's
+  remote images until the author agrees to load remote content for that form, and the canvas holds them before they are
+  drawn, so an image in an `html` component is not requested on the first draw. One agreement shows the images on the
+  canvas and in Print. The PDF previews hold them too: Preview PDF in the PDF workspace, Try it's Preview PDF and an
+  assistant's `preview_pdf` leave a remote image out with `image.unresolved` until the author agrees, and draw it in the
+  next preview after. The PDF image fetcher (`createPdfSupport`'s) sends no referrer. Layouts a host assigns through
+  `pdfConfiguration` after the author agreed wait for a new agreement on a layout's canvas. See GHSA-wx9w-c7r7-xqx4.
 
 ### Changed
 
@@ -80,6 +80,8 @@ release across npm, Maven Central and PyPI. 0.1.0 is published to npm only. What
 - The conformance suite's runner on `qjs-wasi.wasm` holds each call to the servers' stack check, so a run that
   would end as a trap on a server is no answer there either. The new vector DEF-17 checks the caps at their
   boundaries on every host.
+- Builder: a drag of an existing component carries the builder it came from: build its payload with
+  `controller.dragPayloadForComponent(id)`; `applyDrop` refuses an `existing-component` payload without its `source`.
 
 ### Removed
 
@@ -134,9 +136,13 @@ release across npm, Maven Central and PyPI. 0.1.0 is published to npm only. What
   mode `modes` no longer lists.
 - Builder: importing a JSON Schema keeps a $ref target's properties and requirements when the referring schema adds its
   own, and folds allOf parts and $ref siblings to the tightest bounds and the choices every part allows, noting two
-  patterns or formats that disagree instead of keeping the last.
+  patterns or formats that disagree instead of keeping the last. A property or list items that several parts describe
+  are folded rather than replaced, sibling allOf lists are joined, the keywords beside a nullable $ref (OpenAPI 3.1)
+  fold into it, and the fold stays prompt when a shared enum holds a large value or two parts carry long patterns that
+  disagree.
 - Builder: importing a sample or schema that has both "first name" and "first_name" keeps "first_name" as it is and
-  numbers the converted key ("first_name_2"), instead of moving the usable key aside.
+  numbers the converted key ("first_name_2"), instead of moving the usable key aside. Numbering the keys of thousands of
+  names a key cannot hold (CJK, emoji) takes one pass, and the 10,000-place cap is checked first.
 - Builder: Logic, coverage and the Tests panel read a rule that calls one of the host's plugin functions, instead of
   listing it as a formula that does not parse and leaving it out of the checks.
 - Builder: a workspace switch held behind the unsaved-edits prompt no longer enters a workspace the host took away while
@@ -149,25 +155,34 @@ release across npm, Maven Central and PyPI. 0.1.0 is published to npm only. What
 - Builder: Logic words a compared value by its type: `tier = 2` against text options no longer reads as the option,
   `"null"` no longer reads "empty", and a number or true/false compared with a choice field is a warning.
 - Builder: a data grid built from an imported list keeps the list's minItems and maxItems as its minRows and maxRows,
-  and its row fields keep their required flag.
+  and its row fields keep their required flag. A list whose maxItems is below its minItems keeps only its minimum, with
+  a note; a row bound held to the 500 cap, and folded schema bounds that no value meets, are noted.
 - Builder: undoing a write at or past the end of a list (such as a new option) puts the list back at its old length
-  instead of leaving an empty entry at the end.
+  instead of leaving an empty entry at the end. A property path that steps into a list by anything but an index
+  (`options.length`, `options.01`), or more than 1000 past its end, is refused before anything is written.
 - Builder: duplicating a journey step gives the copy a step id of its own (`income` → `income-2`), so the journey is
-  still saved and a rename of the original is followed, and a worked-out value on the copy reads the copied fields.
+  still saved and a rename of the original is followed, and a worked-out value on the copy reads the copied fields; a
+  copied question keeps a label override, and the copy's step id is not one of the journey's own fields' ids.
 - Builder: Enter and Escape typed through an input method (Japanese, Chinese, Korean) pick or cancel the composition
-  instead of applying or discarding the inspector's or Header & footer's draft, adding an option row, or committing or
-  cancelling a document rename.
+  instead of applying or discarding the inspector's or Header & footer's draft, adding an option row, committing or
+  cancelling a document or language rename, committing a single-line formula, running the command palette's top command,
+  or making a journey or PDF layout from the New box's half-composed name; the Logic and Data workspaces' Escape waits
+  for the composition too.
 - Builder: a test's `expect <formula>` keeps reading a component by its id when its data key changes, and follows the
   rename of a component that has a data key.
 - Builder: a rename, Write a test and Add step write an id the Tests language would read as something else (`True`,
-  `and`, `page`, `layout`, `path`) in backticks, so the test reads that field.
+  `and`, `page`, `layout`, `path`) in backticks, so the test reads that field. ``expect `page` = <value>`` (likewise
+  `layout`, `path`) is a value check on a field stored at that word, so a list compares as a set, and a data-key move
+  writes it so too.
 - Builder: dropping a component dragged from another builder on the same page no longer moves this form's component of
   the same id; palette items still drop across builders.
 - Builder: the canvas's Delete prompt closes when the form under it changes (the host loads another form, another mode
   takes the canvas, the component is renamed or removed), so its Delete never removes another form's component with the
   same id; Ctrl+Z inside the prompt no longer steps the form back.
 - Builder: a host's `setProperty` or `setProperties` that changes a data key or a container's `scopeData` so that two
-  components would store their answers in one place is now refused, as a rename or an inspector Save already is.
+  components would store their answers in one place is now refused, as a rename or an inspector Save already is; a
+  recorded `children` write is checked the same way, and the inspector refuses a Save that turns a container's Scope
+  data off when its answers would land where another component's already are.
 - A journey route whose condition cannot be read is never taken under `formulaErrors: "warn"` (the builder's Try it
   included), where it used to be taken for every answer.
 - Builder: the inspector's JSON view refuses a rule key the form never runs (`visiblewhen`, `requredWhen`) and names the
@@ -183,14 +198,26 @@ release across npm, Maven Central and PyPI. 0.1.0 is published to npm only. What
 - Builder: a journey route whose condition is a field on its own whose answer is never true or false (a text, a number,
   a choice of texts) is warned about as `condition.not-boolean`, since the route is never taken.
 - Builder: undoing a rename, or a removal that also removed references, now also undoes what it changed in an open
-  draft's rules, and Redo applies it again; before, the draft kept reading the new id or lost the rule for good.
+  draft's rules, and Redo applies it again; before, the draft kept reading the new id or lost the rule for good. Undoing
+  a rename follows the id back into every open draft's rules, and keeps what the author typed in a rule the rename or
+  removal touched.
 - Builder: the Journeys designer holds journeys to the caps a definition is checked against: New and Duplicate journey
-  stop at 32 journeys or 1,000 steps in all, and a step takes at most 64 Go to rules.
+  stop at 32 journeys or 1,000 steps in all, and a step takes at most 64 Go to rules; the steps an open journey cannot
+  save yet count toward the 1,000, and an Undo or Redo that would pass it is not saved and is reported.
 - Builder: the form's Undo of a Go to rule written in the Logic workspace no longer builds the journey's designer again,
-  so the journey keeps its own undo history.
+  so the journey keeps its own undo history, including for a journey not opened before the write.
 - PDF kernel: a self-signed certificate whose signer hands back an r‖s starting with 0x30 (one in 256, WebCrypto
   included) is minted with that signature in DER, instead of carrying it as it was and never verifying; the submissions
   server mints its signing identity this way.
+- A journey route whose condition calls a function the server lacks now refuses the submission under `formulaErrors:
+  "warn"` too, as a server-run form rule does, instead of the server walking a path the browser never took.
+- Builder: a Journeys or PDF designer whose workspace `features` or `hidden-workspaces` leaves out is no longer
+  reachable from the command palette, the document label, `setMode`, `selectDocument` or `newDocument`, nor by a switch
+  held behind the unsaved-edits prompt; a document's Duplicate or Delete held behind the prompt does nothing once the
+  host has removed its mode.
+- Builder: quick renames made before the Tests code loads each keep their scenario rewrite in their own undo step.
+- Builder: an inspector Save that renames a repeating section or a row field and changes anything else leaves the
+  collection's path to the rename itself, so Undo puts it back with the id.
 
 ## [0.1.0] - 2026-11-26
 
