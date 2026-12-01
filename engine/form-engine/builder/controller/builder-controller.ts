@@ -6687,11 +6687,16 @@ export class BuilderController {
   }
 
   /**
-   * Writes rules straight to the tree (one undo entry). The Rules tab goes through
+   * Writes rules straight to the tree (one undo entry; none for the rules it has). The Rules tab goes through
    * {@link setDraftRules} instead; this is the direct path for a host driving the builder.
    */
   public setRules(componentId: string, rules: ComponentRules | undefined): void {
     this.assertFitsAt(componentId, 0, rules, "The rules");
+    // Rules the component already has are no edit: no undo entry for the author to step through.
+    const node = this.editor.componentTree().find(componentId);
+    if (node && canonicalJson(rules && Object.keys(rules).length > 0 ? rules : null) === canonicalJson(node.rules ?? null)) {
+      return;
+    }
     this.editor.setRules(componentId, rules);
     // An open draft is kept in step, as {@link setProperty} keeps it: its Save would otherwise
     // write the rules it was opened over straight back.
@@ -6703,10 +6708,10 @@ export class BuilderController {
   }
 
   /**
-   * Writes a configuration value straight to the tree (one undo entry per call). The
-   * properties panel goes through {@link setDraftProperty} instead; this stays the direct path
-   * for a host driving the builder programmatically. An open draft is kept in step so the
-   * canvas preview does not fall behind the tree.
+   * Writes a configuration value straight to the tree (one undo entry per call; none for the
+   * value it has). The properties panel goes through {@link setDraftProperty} instead; this
+   * stays the direct path for a host driving the builder programmatically. An open draft is
+   * kept in step so the canvas preview does not fall behind the tree.
    */
   public setProperty(componentId: string, propertyPath: string, value: unknown): void {
     assertSafePropertyPath(propertyPath);
@@ -6723,6 +6728,10 @@ export class BuilderController {
       ? structuredClone(node.configuration)
       : {};
     setNestedValue(nextConfiguration, propertyPath, value);
+    // A value the component already has is no edit: no undo entry for the author to step through.
+    if (canonicalJson(nextConfiguration) === canonicalJson(node.configuration ?? {})) {
+      return;
+    }
     this.refuseRepeatedChromeId(componentId, node.configuration, nextConfiguration);
     this.refuseReservedPageId(node.configuration, nextConfiguration);
     const fold = this.gridColumnFoldFor(componentId, nextConfiguration);
@@ -6783,8 +6792,9 @@ export class BuilderController {
   }
 
   /**
-   * Writes several configuration values straight to the tree as **one** undo entry: the PDF
-   * designer filling every field of a template at once, say. Each is written as
+   * Writes several configuration values straight to the tree as **one** undo entry (none when
+   * every value is as it was): the PDF designer filling every field of a template at once, say.
+   * Each is written as
    * {@link setProperty} writes it, in order, and a grid's column fold joins the same entry.
    * An edit with `target: "rules"` sets the node's rule `propertyPath` (a key of its `rules`;
    * `undefined` removes it) in the same entry instead — a journey following a rename into the
@@ -6856,6 +6866,15 @@ export class BuilderController {
       const configuration = next.get(edit.componentId) ?? (isPlainObject(node.configuration) ? structuredClone(node.configuration) : {});
       setNestedValue(configuration, edit.propertyPath, edit.value);
       next.set(edit.componentId, configuration);
+    }
+    // A batch that leaves every component as it was is no edit: no undo entry, and nothing heard.
+    const same = (before: unknown, after: unknown): boolean => canonicalJson(before) === canonicalJson(after);
+    if (
+      [...next].every(([componentId, configuration]) => same(tree.find(componentId)?.configuration ?? {}, configuration)) &&
+      [...nextRules].every(([componentId, rules]) => same(tree.find(componentId)?.rules ?? {}, rules)) &&
+      edits.every((edit) => edit.target !== "children" || same(tree.find(edit.componentId)?.children, edit.value))
+    ) {
+      return;
     }
     for (const [componentId, configuration] of next) {
       this.refuseReservedPageId(tree.find(componentId)?.configuration, configuration);
