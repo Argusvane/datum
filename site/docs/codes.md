@@ -178,6 +178,7 @@ The caps behind the `tooMany` and `tooLong` codes are tabled in [Limits](/limits
 | `component.path.tooLong` | refused | A collection path or data path over 512 characters |
 | `component.pattern.tooLong` | refused | A `pattern` over 2,000 characters |
 | `component.pattern.invalid` | refused | A `pattern` that does not compile, so no answer can match it |
+| `component.pattern.tooDeep` | refused | A `pattern` whose groups nest more than 16 levels deep |
 | `component.limits.inverted` | warned | A minimum above its maximum, so the form ignores both |
 | `component.dataGrid.bounds` | warned | A data grid's minimum rows, maximum rows or rows to start with is not a whole number from 0 to 500, or the minimum is above the maximum |
 | `component.dataGrid.boundsRule` | warned | A rows formula on a component that is not a data grid, where it does nothing |
@@ -211,6 +212,7 @@ The caps behind the `tooMany` and `tooLong` codes are tabled in [Limits](/limits
 | `pdf.tooMany` | refused | More than 64 layouts |
 | `kinds.invalid`, `kinds.type.invalid`, `kinds.type.engine`, `kinds.base.invalid` | refused | The [kinds map](/definition#the-kinds-map) is not an object, names a type that is empty or over 128 characters, maps one of the engine's own types, or names a base that is not allowed |
 | `kinds.tooMany` | refused | More than 4,096 entries in `kinds` |
+| `formula.tooDeep` | refused | A formula nested more than 10 levels deep, under every `formulaErrors` word. `where` names the rule and `limit` the cap; the formula's own problem, `tooDeep`, is in `problems` |
 | `validateOn.invalid` | warned | `validateOn` is neither `submit` nor `commitAfterError`; it is read as `commitAfterError` |
 | `definition.problemsTruncated` | | More problems were found than the 200 listed |
 
@@ -234,7 +236,7 @@ The caps behind the `tooMany` and `tooLong` codes are tabled in [Limits](/limits
 | `chainedCompare` | `a < b < c`, which the grammar refuses |
 | `numberTooLarge` | A number literal past the range of a double |
 | `badUnit` | `dateAdd` or `dateDiff` with a literal unit other than days, weeks, months or years |
-| `tooDeep` | Nesting past 100 levels in a formula (`max`) |
+| `tooDeep` | Nesting past 10 levels in a formula (`max`). The structure list refuses the definition with `formula.tooDeep` as well |
 | `pattern.risky` | A `matches` call with a literal pattern of a runaway shape, while `riskyPatterns` is `refuse` (`pattern`) |
 | `invalidRule` | A rule that is not a formula or the object form, an expression tree among them (`got` is `tree`). The key is dropped |
 | `runScope` | A `run` the rule's place may not take. The rule runs on both sides |

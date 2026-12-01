@@ -50,7 +50,7 @@ Operators, loosest binding first:
 
 - `not(x)` is the way to write not.
 - Comparisons do not chain: `a < b < c` is an error, write `a < b and b < c`.
-- Formulas nest at most 100 levels deep.
+- Formulas nest at most 10 levels deep: parentheses, calls, `if`, lists and prefix operators each count one. A long chain such as `a + b + c` is no nesting. See [Limits](/limits#formulas).
 
 ```
 if age < 18 then "minor" else if age < 65 then "adult" else "senior"

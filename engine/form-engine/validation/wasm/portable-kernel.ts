@@ -5,6 +5,7 @@ import {
   kernelCompileDefinition,
   kernelFormulaPolicy,
   kernelRegexRisky,
+  kernelRegexTooDeep,
   kernelProblemRunsOnServer,
   kernelComponentTooDeep,
   kernelComponentTreeFault,
@@ -704,14 +705,15 @@ function kernelStableKeys(object: Record<string, unknown>): string[] {
 }
 
 /**
- * The recursive writer. Past 200 levels the rest of the value goes to {@link
- * kernelStableWriteDeep}, which keeps its own stack: a request nested thousands of levels deep
- * (a deep literal an author wrote) is written whole, for the host's limits to refuse it typed,
- * never a stack overflow in the host before them.
+ * The recursive writer. Past 16 levels the rest of the value goes to {@link
+ * kernelStableWriteDeep}, which keeps its own stack: a value nested deeper (a `public` answer's
+ * definition with a deep configuration, a deep answer) is written whole and costs the guest's C
+ * stack, fixed at 64 KiB on the server hosts, no more than 16 levels of this writer. The
+ * shallow levels stay recursive, where nearly every answer ends.
  */
 function kernelStableWrite(input: unknown, depth?: number): string | undefined {
   const level = depth === undefined ? 0 : depth;
-  if (level > 200) {
+  if (level > 16) {
     return kernelStableWriteDeep(input);
   }
   if (Array.isArray(input)) {
@@ -3490,8 +3492,13 @@ export function kernelResolveText(defaultText: string, address: KernelTextAddres
 /** Mirrors `compilePattern`: anchored, unicode, `null` for an uncompilable source. The kernel
  * logs such a pattern as a definition problem where it checks the component and, under
  * `formulaErrors: "fail"`, fails the check closed ({@link kernelRunFieldConstraints}), as the
- * browser's stage does under the same word; `check` reports it (`component.pattern.invalid`). */
+ * browser's stage does under the same word; `check` reports it (`component.pattern.invalid`).
+ * A source whose groups nest past the cap (`kernelRegexTooDeep`) is never compiled: it is no
+ * pattern here, as `check` refuses it (`component.pattern.tooDeep`). */
 export function kernelCompilePattern(source: string): RegExp | null {
+  if (kernelRegexTooDeep(source)) {
+    return null;
+  }
   try {
     // The pattern alone first: inside the anchors a stray `)` and `(` pair up (`)(a+)+(`), so a
     // source that is no pattern would run, unread by the risky check.

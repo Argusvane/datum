@@ -725,8 +725,13 @@ export function kernelInspectDefinition(
   const form = read as unknown as FormDefinition;
   if (op === "check") {
     // The structure first: a definition past a size cap is answered with the size
-    // problems alone, so nothing below runs over it.
-    const found = kernelStructureCheck(read, Array.isArray(request.types) ? (request.types as string[]) : undefined, isJourney);
+    // problems alone, so nothing below runs over it. Past the gate the structure pass compiles
+    // the formulas once, to refuse any nested past its cap, and the compile is kept for below.
+    let compiled: ReturnType<typeof kernelCompileDefinition> | undefined;
+    const found = kernelStructureCheck(read, Array.isArray(request.types) ? (request.types as string[]) : undefined, isJourney, function () {
+      compiled = kernelCompileDefinition(form.root, form.journey, form.pdf, parse, signatures, request.riskyPatterns);
+      return compiled.problems;
+    });
     if (found.sizeGate) {
       return {
         ok: true,
@@ -740,7 +745,7 @@ export function kernelInspectDefinition(
         verdict: "fail"
       };
     }
-    const checked = kernelCompileDefinition(form.root, form.journey, form.pdf, parse, signatures, request.riskyPatterns);
+    const checked = compiled ?? kernelCompileDefinition(form.root, form.journey, form.pdf, parse, signatures, request.riskyPatterns);
     const misplacedSecret = kernelHoldsSecretSource(form.journey) || kernelHoldsSecretSource(form.pdf);
     const problems = kernelRedactSecretProblems(checked.problems, form.root, misplacedSecret);
     const warnings = kernelRedactSecretProblems(checked.warnings === undefined ? [] : checked.warnings, form.root, misplacedSecret);

@@ -40,6 +40,8 @@ interface HostInstance {
   dispose?(): void | Promise<void>;
   /** The evaluation time of the last call, when the host measures it apart from its own start (the qjs-wasi guest). */
   readonly lastEvalMs?: number | undefined;
+  /** The bytes of C stack the last call used, when the host reads them (the qjs-wasi guest, through its stack guard). */
+  readonly lastStackBytes?: number | undefined;
 }
 
 interface WorkerModule {
@@ -167,6 +169,11 @@ export class ProgramSession {
       }
       throw new StartupError("runtime_error", error instanceof Error ? error.message : String(error));
     }
+  }
+
+  /** The bytes of C stack the last call used on the server hosts' engine; `undefined` on any other host. */
+  public get lastStackBytes(): number | undefined {
+    return this.instance.lastStackBytes;
   }
 
   /** A call's time: the evaluation alone when the host measures it, else the whole call. */

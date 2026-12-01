@@ -203,6 +203,35 @@ export const deepOwnNode = (depth: number): string =>
     def["journey"]["journeys"][0]["pages"][0]["components"].push(SPLICE as unknown as string);
   }, chainText(depth + 1));
 
+// ---- DEF-17: nesting held to the servers' fixed stack ---------------------------------------
+
+/** A formula nested `levels` deep in calls, the costliest nesting for the parser: `abs(abs(…abs(1)…)) = 1`. */
+export const nestedFormula = (levels: number): string => "abs(".repeat(levels) + "1" + ")".repeat(levels) + " = 1";
+
+/** A pattern whose groups nest `levels` deep: `((…(a)…))`. */
+export const nestedPattern = (levels: number): string => "(".repeat(levels) + "a" + ")".repeat(levels);
+
+/** A `between` whose left operand is a chain of `terms` additions: the lowering copies the chain, a tree as deep as it is long. */
+export const longBetweenChain = (terms: number): string => Array.from({ length: terms }, () => "name").join(" + ") + " between 1 and 2";
+
+/** A component that carries `rules` (and `configuration`), for the base form or a patch of its root. */
+export const ruledComponent = (id: string, rules: Node, configuration: Node = {}): Node => ({ id, type: "text", configuration, rules });
+
+/** The base definition with one more text component carrying `rules`, and `configuration` on it. */
+export const withRuledComponent = (id: string, rules: Node, configuration: Node = {}, edit?: (def: Def) => void): string =>
+  edited((def) => {
+    contentOf(def).push(ruledComponent(id, rules, configuration));
+    edit?.(def);
+  });
+
+/** The base definition with a component whose configuration holds a value `levels` deep, built as text. */
+export const deepConfiguration = (levels: number): string => {
+  const marker = JSON.stringify(SPLICE);
+  const out = edited((def) => contentOf(def).push(textComponent("deepConfiguration", { deep: SPLICE })));
+  const at = out.indexOf(marker);
+  return out.slice(0, at) + '{"c":'.repeat(levels) + "1" + "}".repeat(levels) + out.slice(at + marker.length);
+};
+
 // ---- DEF-07: prototype names ----------------------------------------------------------------
 
 /**

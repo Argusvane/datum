@@ -1,4 +1,4 @@
-import { kernelFormulaPolicy, kernelRegexRisky } from "../../core/expressions/compile.js";
+import { kernelFormulaPolicy, kernelRegexRisky, kernelRegexTooDeep } from "../../core/expressions/compile.js";
 import type { FormulaErrorPolicy } from "../../core/expressions/expression.js";
 import { addressOf, resolveText, type FormTranslations, type TextSources, type TranslationCatalog } from "../../core/localization/translations.js";
 import type { ValidationContext, ValidationResult, ValidationStage } from "../../core/schema/contracts.js";
@@ -597,9 +597,13 @@ function inputStateFailure(
  *
  * Returns `undefined` for an expression this runtime cannot compile — validation is not the
  * place to report an authoring mistake, and failing every value because of a typo in the
- * builder would be worse than not enforcing it.
+ * builder would be worse than not enforcing it. A source whose groups nest past the kernel's cap
+ * is not compiled either, as the kernel does not compile it.
  */
 export function compilePattern(source: string): RegExp | undefined {
+  if (kernelRegexTooDeep(source)) {
+    return undefined;
+  }
   try {
     // The pattern alone first, as the kernel does: inside the anchors a stray `)` and `(` pair up.
     new RegExp(source, "u");

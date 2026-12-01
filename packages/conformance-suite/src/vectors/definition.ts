@@ -46,8 +46,16 @@ import {
   wideForm,
   riskyMatches,
   edited,
-  textComponent
+  textComponent,
+  nestedFormula,
+  nestedPattern,
+  longBetweenChain,
+  ruledComponent,
+  withRuledComponent,
+  deepConfiguration
 } from "../fixtures/definitions.js";
+import { validValues } from "../fixtures/base-form.js";
+import type { Json } from "../observation.js";
 import type { Expectation } from "../predicates.js";
 import { all, TESTS, vector } from "./helpers.js";
 import type { Fixture, Gate, Variant, Vector, VectorInput } from "./schema.js";
@@ -495,5 +503,49 @@ export const DEFINITION_VECTORS: Vector[] = [
       variant("validate-on-submit-is-silent", () => edited((def) => { def["root"]["configuration"] = { ...(def["root"]["configuration"] ?? {}), validateOn: "submit" }; }), all(ok, warnings({ excludes: ["validateOn.invalid"] })), { programOnly: true })
     ],
     applies: ON_BUILDER()
+  }),
+  def({
+    id: "DEF-17",
+    title:
+      "Nesting held to the servers' fixed stack: a formula 10 levels deep and a pattern's groups 16 levels deep are read and give a verdict; one level more is refused at the check (formula.tooDeep, component.pattern.tooDeep) under every formula policy; a long between chain and a deep configuration are answered",
+    severity: "S2",
+    input: request("check"),
+    fixture: textFixture(() => withRuledComponent("deep", { visibleWhen: nestedFormula(11) })),
+    // The 5,000-term chain is read, copied and run in the sandbox: more than the base budget on a loaded runner.
+    limits: { programBudgetMultiple: 4 },
+    expect: all(refusal("formula.tooDeep", "rules:deep:visibleWhen"), structure({ includes: ["formula.tooDeep"] })),
+    variants: [
+      variant("formula-10-levels-is-read", () => withRuledComponent("deep", { visibleWhen: nestedFormula(10) }), all(ok, verdictIs("ok"), structure({ excludes: ["formula.tooDeep"] }))),
+      variant(
+        "formula-11-levels-under-warn",
+        () => withRuledComponent("deep", { visibleWhen: nestedFormula(11) }, {}, (def) => void (def["root"]["configuration"] = { ...(def["root"]["configuration"] ?? {}), formulaErrors: "warn" })),
+        refusal("formula.tooDeep", "rules:deep:visibleWhen")
+      ),
+      variant("pattern-16-groups-is-read", () => edited((def) => contentOf(def).push(textComponent("deep", { pattern: nestedPattern(16) }))), all(ok, verdictIs("ok"), structure({ excludes: ["component.pattern.tooDeep"] }))),
+      variant("pattern-17-groups", () => edited((def) => contentOf(def).push(textComponent("deep", { pattern: nestedPattern(17) }))), refusal("component.pattern.tooDeep", "root > content > deep")),
+      variant("between-chain-5000-terms-is-read", () => withRuledComponent("deep", { visibleWhen: longBetweenChain(5000) }), all(ok, verdictIs("ok"))),
+      variant("public-op-configuration-300-deep", () => deepConfiguration(300), ok, { input: request("public") }),
+      variant("run-formula-10-levels-gives-a-verdict", undefined, { op: "accepted", value: true }, {
+        input: { kind: "values", values: { ...(validValues() as Record<string, Json>), deep: "x" } },
+        fixture: { definition: "base+patch", patch: withRootComponent(ruledComponent("deep", { visibleWhen: nestedFormula(10), requiredWhen: nestedFormula(10) })) }
+      }),
+      variant("run-pattern-16-groups-gives-a-verdict", undefined, { op: "accepted", value: true }, {
+        input: { kind: "values", values: { ...(validValues() as Record<string, Json>), deep: "a" } },
+        fixture: { definition: "base+patch", patch: withRootComponent(textComponent("deep", { pattern: nestedPattern(16) })) }
+      }),
+      variant("run-between-chain-5000-terms-gives-a-verdict", undefined, { op: "accepted", value: true }, {
+        input: { kind: "values", values: validValues() as Json },
+        fixture: { definition: "base+patch", patch: withRootComponent(ruledComponent("deep", { visibleWhen: longBetweenChain(5000) })) }
+      })
+    ],
+    applies: ON_BUILDER("a formula nested 11 levels: 422 with formula.tooDeep")
   })
 ];
+
+/** A patch of the base root that adds `component` to its content. */
+function withRootComponent(component: Record<string, unknown>): (root: Record<string, unknown>) => Record<string, unknown> {
+  return (root) => {
+    const children = root["children"] as Record<string, unknown[]>;
+    return { ...root, children: { ...children, content: [...(children["content"] ?? []), component] } };
+  };
+}

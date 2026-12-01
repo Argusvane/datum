@@ -1855,8 +1855,8 @@ export function kernelRegexClass(source: string, at: number): { node: KernelRege
 /**
  * A regular expression source as a tree of branches, elements and groups, or `null` when it is
  * not well formed (a stray parenthesis, an unclosed class, a trailing backslash: the pattern's own
- * compile refuses those) and `"deep"` when groups nest more than 32 deep. An explicit stack, so a
- * long or deeply nested source is no recursion; the tree is at most 32 groups deep, which keeps
+ * compile refuses those) and `"deep"` when groups nest more than {@link kernelRegexNestingMax} deep. An explicit stack, so a
+ * long or deeply nested source is no recursion; the tree is at most 16 groups deep, which keeps
  * the passes that walk it recursively inside the guest's stack.
  */
 export function kernelRegexParse(source: string): KernelRegexNode | "deep" | null {
@@ -1909,7 +1909,7 @@ export function kernelRegexParse(source: string): KernelRegexNode | "deep" | nul
           i += flags[0].length;
         }
       }
-      if (frames.length > 32) {
+      if (frames.length > kernelRegexNestingMax()) {
         return "deep";
       }
       frames.push({ group, seq: [], from });
@@ -2374,6 +2374,55 @@ export function kernelRegexPatternMax(): number {
 }
 
 /**
+ * The deepest the groups of a regular expression may nest: 16. {@link kernelRegexParse} reads no
+ * deeper (a deeper source is risky), and the risk analysis walks the tree it builds recursively,
+ * about 1 KB of the guest's C stack a level, while the engine's own compile of a pattern recurses
+ * once per group in native code. A `matches` call at the bottom of the deepest formula analyses
+ * its pattern there, so the two add up: at 16 levels they stay inside the 64 KiB the server hosts
+ * fix. A pattern nested deeper is never compiled (`component.pattern.tooDeep` at Save).
+ */
+export function kernelRegexNestingMax(): number {
+  return 16;
+}
+
+/**
+ * How deep the groups of `source` nest: a `(` outside a class opens one, a `)` closes one, a
+ * backslash escapes the character after it, and a `[` opens a class that the next unescaped `]`
+ * closes. A count over the text, linear and with no recursion, read before anything compiles the
+ * source; for a source that is no pattern it is a count all the same.
+ */
+export function kernelRegexNesting(source: string): number {
+  let depth = 0;
+  let deepest = 0;
+  let inClass = false;
+  for (let i = 0; i < source.length; i += 1) {
+    const ch = source.charAt(i);
+    if (ch === "\\") {
+      i += 1;
+    } else if (inClass) {
+      if (ch === "]") {
+        inClass = false;
+      }
+    } else if (ch === "[") {
+      inClass = true;
+    } else if (ch === "(") {
+      depth += 1;
+      if (depth > deepest) {
+        deepest = depth;
+      }
+    } else if (ch === ")" && depth > 0) {
+      depth -= 1;
+    }
+  }
+  return deepest;
+}
+
+/** Whether `source` nests its groups past {@link kernelRegexNestingMax}: such a pattern is never compiled. */
+export function kernelRegexTooDeep(source: string): boolean {
+  return kernelRegexNesting(source) > kernelRegexNestingMax();
+}
+
+/**
  * Whether a regular expression source has a shape that can take exponential (or high-degree
  * polynomial) time on some text. The source is parsed ({@link kernelRegexParse}: groups, branches,
  * quantifiers, classes) and every group repeated without bound, or 8 or more times, is read
@@ -2387,7 +2436,7 @@ export function kernelRegexPatternMax(): number {
  * - branches that can take the same text (`(a|a)+`, `(a|aa)+`, `(\d|\d\d)+`, also in a group
  *   inside the loop); disjoint branches (`(a|b)+`, `(ab|ac)+`) are not.
  * A back-reference with a repeat (`\1+`, `\k<name>*`, `\1{2,}`) is risky anywhere. Groups nested
- * more than 32 deep and a source that takes more than 3,000 steps to read ({@link kernelRegexStepsMax}) count as risky; a
+ * more than 16 deep ({@link kernelRegexNestingMax}) and a source that takes more than 3,000 steps to read ({@link kernelRegexStepsMax}) count as risky; a
  * source that is not a valid pattern answers `false` (the compile of the pattern refuses it on its
  * own). Never throws; the parse is linear, with an explicit stack.
  */
@@ -2403,7 +2452,10 @@ export function kernelRegexRisky(source: string): boolean {
   if (root === null) {
     // A source this reader cannot follow, but the engine accepts as a pattern on its own, has
     // syntax it does not know: fail closed. One the engine refuses is the pattern compile's to
-    // report.
+    // report. One nested past the cap is never handed to the engine, and is risky.
+    if (kernelRegexTooDeep(source)) {
+      return true;
+    }
     try {
       new RegExp(source, "u");
       return true;
@@ -2570,6 +2622,9 @@ export const COMPILE_FUNCTIONS: readonly ((...args: never[]) => unknown)[] = [
   kernelRegexWalk,
   kernelRegexOptionalMax,
   kernelRegexPatternMax,
+  kernelRegexNestingMax,
+  kernelRegexNesting,
+  kernelRegexTooDeep,
   kernelRegexStepsMax,
   kernelRegexRisky,
   kernelRiskyMatchesIn,
