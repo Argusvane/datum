@@ -252,6 +252,38 @@ describe("checkJourneyTree", () => {
     expect(check.findings.errors).toBe(2);
   });
 
+  it("says on the route what the compile says of its condition: a refused one is an error, one that never comes to yes or no a warning, each once", () => {
+    const tree = treeFromJourney({
+      id: "j",
+      pages: [
+        {
+          id: "a",
+          components: ["fullName", "email"],
+          routes: [
+            { when: 'matches(fullName, "(a+)+$")', to: "b" },
+            { when: 'fullName + "x"', to: "b" },
+            { when: 'fullName = "x" and', to: "b" },
+            { when: 'fullName = "x"', to: "b" }
+          ]
+        },
+        { id: "b", components: ["notes"] }
+      ]
+    });
+    const check = checkJourneyTree(form(), tree, "j");
+    const codes = (routeIndex: number): string[] => (check.findings.byNode.get(routeNode(tree, 0, routeIndex).id) ?? []).map((finding) => `${finding.severity}:${finding.code}`);
+    expect(codes(0)).toEqual(["error:condition.refused"]);
+    expect(check.findings.byNode.get(routeNode(tree, 0, 0).id)?.[0]?.message).toBe(
+      'The pattern "(a+)+$" in this rule\'s condition repeats a repeat (or a back-reference), which can take very long on some text, so the form refuses it unless the host allows risky patterns. With formula mistakes set to Fail, the form does not open.'
+    );
+    expect(codes(1)).toEqual(["warning:condition.not-boolean"]);
+    // Said once: the diagnostics' own condition.invalid, not the compile's parse problem again.
+    expect(codes(2)).toEqual(["error:condition.invalid"]);
+    expect(codes(3)).toEqual([]);
+    // A run scope a route cannot take is refused too.
+    const scoped = treeFromJourney({ id: "j", pages: [{ id: "a", components: ["fullName"], routes: [{ when: { formula: 'fullName = "x"', run: "server" }, to: "b" }] }, { id: "b", components: ["notes"] }] });
+    expect(checkJourneyTree(form(), scoped, "j").findings.byNode.get(routeNode(scoped, 0, 0).id)?.map((finding) => finding.code)).toEqual(["condition.refused"]);
+  });
+
   it("puts a repeated page id's finding on the page that repeats it", () => {
     const tree = treeFromJourney({
       id: "j",

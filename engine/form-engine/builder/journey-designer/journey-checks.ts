@@ -33,6 +33,11 @@
 import type { ComponentNode } from "../../core/schema/types.js";
 import type { Journey } from "../../core/schema/journey.js";
 import { diagnoseJourney, type JourneyDiagnostic } from "../../core/journey/journey-diagnostics.js";
+import { kernelCompileJourney, kernelConditionWarnings, kernelRiskGuardParser } from "../../core/expressions/compile.js";
+import { kernelParseFormula } from "../../core/expressions/formula.js";
+import type { FormulaProblem } from "../../core/expressions/formula-types.js";
+import { formulaFunctionSignatures } from "../../core/expressions/function-table.js";
+import { formulaProblemText } from "../logic/builder-texts.js";
 import { journeyOwnership } from "../../core/journey/journey-path.js";
 import type { JourneyOwnership } from "../../core/journey/journey-types.js";
 import type { UnlistedJourney } from "./journey-catalog.js";
@@ -303,8 +308,11 @@ const QUESTION_CODES: readonly string[] = ["page.unknown-component", "page.entry
 /** The codes about a form component the tray draws, with their fix-its. */
 const TRAY_CODES: readonly string[] = ["component.unassigned", "component.hidden-required", "calc.input-left-out"];
 
+/** A finding to place: a `JourneyDiagnostic`, or one of the designer's own said of a page or route the same way. */
+type PlaceableDiagnostic = Omit<JourneyDiagnostic, "code"> & { code: string };
+
 /** Places `diagnostics` on the nodes they concern (see the module comment). */
-export function placeJourneyFindings(diagnostics: readonly JourneyDiagnostic[], placement: JourneyNodePlacement): PlacedJourneyFindings {
+export function placeJourneyFindings(diagnostics: readonly PlaceableDiagnostic[], placement: JourneyNodePlacement): PlacedJourneyFindings {
   const placed: PlacedJourneyFindings = { root: [], byNode: new Map(), unassigned: new Map(), errors: 0, warnings: 0 };
   const treePages = new Map(journeyPageNodes(placement.tree).map((node) => [node.id, node]));
   const add = (list: Map<string, JourneyFinding[]>, key: string, finding: JourneyFinding): void => {
@@ -320,7 +328,7 @@ export function placeJourneyFindings(diagnostics: readonly JourneyDiagnostic[], 
    * a page repeating an id carries its own findings; else the first page written
    * under its id, as routes find it.
    */
-  const pageFor = (diagnostic: JourneyDiagnostic): (typeof placement.pages)[number] | undefined => {
+  const pageFor = (diagnostic: PlaceableDiagnostic): (typeof placement.pages)[number] | undefined => {
     const { pageId, pageIndex } = diagnostic;
     if (pageId === undefined) {
       return undefined;
@@ -339,7 +347,7 @@ export function placeJourneyFindings(diagnostics: readonly JourneyDiagnostic[], 
    * its `ownNodeId` names, else — for `presentation.entry-unusable` — the entry its `entryId`
    * names; looked for on the finding's page, or on every page when it names none.
    */
-  const ownNodeFor = (diagnostic: JourneyDiagnostic, pageNodeId: string | undefined): string | undefined => {
+  const ownNodeFor = (diagnostic: PlaceableDiagnostic, pageNodeId: string | undefined): string | undefined => {
     const named = diagnostic.ownNodeId;
     const nodeId = named !== undefined && named !== "" ? named : diagnostic.code === "presentation.entry-unusable" ? diagnostic.entryId : undefined;
     if (nodeId === undefined) {
@@ -447,6 +455,53 @@ function unlistedFindings(journeyId: string, unlisted: readonly UnlistedJourney[
 }
 
 /**
+ * What the compile says of each route condition that `diagnoseJourney` reads as a condition:
+ * the runtimes compile the journey before they walk it (`kernelCompileJourney`, under the
+ * guard that refuses a risky `matches` pattern), so a condition the compile refuses
+ * (`condition.refused`: a risky pattern, a run scope a route cannot take) stops the form
+ * opening under the default `fail` policy and is never taken under `warn`, an error; and one
+ * that provably comes to no yes-or-no (`condition.not-boolean`, `kernelConditionWarnings`)
+ * never holds, a warning. A route `diagnoseJourney` already finds `condition.invalid` is
+ * left to that finding, so the problem is said once. Each route is compiled on its own, so
+ * a page id two pages share still finds its route.
+ */
+function routeCompileFindings(journey: Journey, diagnostics: readonly JourneyDiagnostic[], text: BuilderTextOptions | undefined): PlaceableDiagnostic[] {
+  const out: PlaceableDiagnostic[] = [];
+  const parse = kernelRiskGuardParser(kernelParseFormula, "refuse");
+  const signatures = formulaFunctionSignatures();
+  journey.pages.forEach((page, pageIndex) => {
+    (page.routes ?? []).forEach((route, routeIndex) => {
+      if (route.when === undefined) {
+        return;
+      }
+      const invalid = diagnostics.some(
+        (diagnostic) => diagnostic.code === "condition.invalid" && diagnostic.pageIndex === pageIndex && diagnostic.routeIndex === routeIndex
+      );
+      if (invalid) {
+        return;
+      }
+      const problems: FormulaProblem[] = [];
+      const compiled = kernelCompileJourney({ journeys: [{ id: journey.id, pages: [{ id: page.id, routes: [route] }] }] }, parse, signatures, problems);
+      const place = { journeyId: journey.id, pageId: page.id, pageIndex, routeIndex };
+      const [problem] = problems;
+      if (problem !== undefined) {
+        const params = problem.params as Record<string, string | number> | undefined;
+        const message =
+          problem.code === "pattern.risky"
+            ? builderText("journey.check.routeRisky", { pattern: String(params?.pattern ?? "") }, text)
+            : builderText("journey.check.routeRefused", { problem: formulaProblemText(problem.code, params, text) }, text);
+        out.push({ ...place, severity: "error", code: "condition.refused", message });
+        return;
+      }
+      if (kernelConditionWarnings(undefined, compiled, undefined).length > 0) {
+        out.push({ ...place, severity: "warning", code: "condition.not-boolean", message: builderText("journey.check.routeNotBoolean", undefined, text) });
+      }
+    });
+  });
+  return out;
+}
+
+/**
  * Writes the designer's tree as a journey, diagnoses it over the form under `formRoot`, and
  * places the findings. A tree that cannot be written (a route condition that is not an expression,
  * a value no select offers) gives no journey, and says why as a root finding.
@@ -486,7 +541,8 @@ export function checkJourneyTree(formRoot: ComponentNode, tree: ComponentNode, j
   const { journey, placement } = written;
   const diagnostics = diagnoseJourney(formRoot, journey, { isValueless: options.isValueless });
   const { names } = options;
-  const findings = placeJourneyFindings(names ? diagnostics.map((diagnostic) => ({ ...diagnostic, message: wordDiagnostic(diagnostic, names) })) : diagnostics, placement);
+  const worded: PlaceableDiagnostic[] = names ? diagnostics.map((diagnostic) => ({ ...diagnostic, message: wordDiagnostic(diagnostic, names) })) : diagnostics;
+  const findings = placeJourneyFindings([...worded, ...routeCompileFindings(journey, diagnostics, options.text)], placement);
   findings.root.unshift(...extra);
   for (const finding of extra) {
     findings[finding.severity === "error" ? "errors" : "warnings"] += 1;
