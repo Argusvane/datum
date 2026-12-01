@@ -3398,8 +3398,8 @@ export class DatumFormBuilderElement extends ElementBase {
         this.emitFormChange(held);
       }
     } else {
-      // Partial updates go straight to the controller: `options` on the element merges into the
-      // stored options and re-applies the initial root, which would reset the tree.
+      // Partial updates go straight to the controller: they change no form, so they need none of
+      // the shell repaint an `options` assignment on the element brings.
       if (pending.has("preview")) {
         reached("preview");
         builder.controller.setOptions({
