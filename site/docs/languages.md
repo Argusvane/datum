@@ -140,7 +140,7 @@ A language in the file that the form does not have is listed with an "Add" box t
 | Replace existing translations | The file's text replaces it |
 | Fill blanks only | It is kept, and only empty cells are filled |
 
-- A text in the file whose `source` no longer matches the form's default is imported and flagged "Source changed".
+- A text in the file whose `source` no longer matches the form's default is imported and flagged "Source changed". So is one the file marks `stale` (its status column, or XLIFF's `subState="datum:stale"`), even into a form that has no translation there. When you refresh a stale translation in the file, set its status to `fresh`.
 - A text the form does not have is skipped.
 - An XML document type in an XLIFF file is refused.
 - A file is read with limits:
