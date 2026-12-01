@@ -29,6 +29,10 @@
  *   longer holds (another loaded, a step undone) is dropped, never written into what is there now.
  * - "Print a test page" prints through the renderer's own `print()`, so the host hears
  *   `datum-print` as it would from the live form (the surface sends the event on from itself).
+ * - The form's remote pictures are held on the sheet and in the test print as on the canvas
+ *   (`remote-images.ts`): parked in the print document before any of it is in a frame, with a
+ *   "Load remote content?" button over the sheet, until the author agrees for this load of the
+ *   form, here or on the canvas.
  */
 import type { BuilderChangeEvent, BuilderController } from "../controller/builder-controller.js";
 import type { BuilderTextCatalog, BuilderTextKey } from "../logic/builder-texts.js";
@@ -57,6 +61,7 @@ import { PRINT_RENDITIONS, type PrintRendition } from "../../core/schema/print.j
 import { declaredDefaultLocale, localeDisplayName, supportedLocaleCodes } from "../../core/localization/supported-locales.js";
 import { defaultFormText } from "../../core/localization/form-texts.js";
 import { loadTestsPanel } from "../web-component/tests-panel-loader.js";
+import { confirmRemoteContent, holdRemoteImages, isRemoteContentConfirmed, onRemoteContentConfirmed, pageOf } from "../web-component/remote-images.js";
 import {
   PRINT_SLOTS,
   clearComponentPrintEdits,
@@ -162,6 +167,8 @@ export class DatumBuilderPrintElement extends HTMLElementBase {
   private readonly root: ShadowRoot;
   private ctrl: BuilderController | undefined;
   private unsubscribe: (() => void) | undefined;
+  /** Stops hearing the author's agreements to load remote pictures. */
+  private stopHearingRemote: (() => void) | undefined;
   private definitionSource: (() => FormDefinition | undefined) | undefined;
   private functionsSource: FormulaFunctionsSource | undefined;
   private testsEnabledValue = true;
@@ -235,6 +242,12 @@ export class DatumBuilderPrintElement extends HTMLElementBase {
 
   public connectedCallback(): void {
     this.subscribe();
+    // The author agreed to load this form's remote pictures (here or on the canvas): the sheet shows them.
+    this.stopHearingRemote ??= onRemoteContentConfirmed((token) => {
+      if (token === this.ctrl?.remoteLoadToken()) {
+        this.scheduleRefresh(0);
+      }
+    });
     this.paint();
     this.scheduleRefresh(0);
     if (typeof ResizeObserver !== "undefined" && !this.resizeObserver) {
@@ -256,6 +269,8 @@ export class DatumBuilderPrintElement extends HTMLElementBase {
     this.closeInsertMenu();
     this.unsubscribe?.();
     this.unsubscribe = undefined;
+    this.stopHearingRemote?.();
+    this.stopHearingRemote = undefined;
     this.resizeObserver?.disconnect();
     this.resizeObserver = undefined;
     this.stopDrawing();
@@ -524,6 +539,7 @@ export class DatumBuilderPrintElement extends HTMLElementBase {
         <section class="pane" data-print-pane>
           <div class="toolbar" role="toolbar" data-print-toolbar></div>
           <p class="note fallback" data-tone="warning" role="status" data-print-fallback hidden></p>
+          <p class="note remote" data-print-remote hidden><button type="button" class="btn small" data-print-remote-load></button></p>
           <div class="scroller" data-print-scroller tabindex="0" role="group">
             <div class="sheet-box" data-print-zoom-box><div class="sheet" data-print-sheet></div></div>
             <p class="chromium" data-print-chromium data-print-word="printing.slots.chromium"></p>
@@ -551,7 +567,8 @@ export class DatumBuilderPrintElement extends HTMLElementBase {
               ? this.t("printing.break.forcedUnnamed")
               : this.t("printing.break.forced", { label: sectionTitle }),
         frameTitle: () => this.t("printing.frame")
-      }
+      },
+      prepare: (parsed) => this.holdPictures(parsed)
     });
     this.settingsKey = undefined;
     this.toolbarKey = undefined;
@@ -1094,6 +1111,46 @@ export class DatumBuilderPrintElement extends HTMLElementBase {
     }
   }
 
+  /**
+   * The form's remote pictures in a print document still parsed off to one side, held (their
+   * address parked in `data-remote-src`) until the author agrees to load them for this load of the
+   * form, on the canvas or with the button over the sheet. Nothing of the document is in a frame
+   * yet, so nothing has been asked for.
+   */
+  private holdPictures(parsed: Document): void {
+    const token = this.ctrl?.remoteLoadToken();
+    if (token !== undefined && isRemoteContentConfirmed(token)) {
+      return;
+    }
+    holdRemoteImages(parsed, pageOf(this.ownerDocument));
+  }
+
+  /** The button over the sheet while the sheet holds remote pictures. */
+  private paintRemote(): void {
+    const notice = this.root.querySelector<HTMLElement>("[data-print-remote]");
+    if (!notice) {
+      return;
+    }
+    const shown = this.ctrl && hasContent(this.ctrl.snapshot()) ? this.preview?.frame.contentDocument : undefined;
+    notice.hidden = (shown?.querySelectorAll("img[data-remote-src]").length ?? 0) === 0;
+    const button = notice.querySelector<HTMLElement>("[data-print-remote-load]");
+    const label = this.t("canvas.remoteLoad");
+    if (button && button.textContent !== label) {
+      button.textContent = label;
+    }
+  }
+
+  /** The author's agreement to load the form's remote pictures, asked as the canvas asks it. */
+  private loadRemotePictures(): void {
+    const token = this.ctrl?.remoteLoadToken();
+    const win = this.ownerDocument.defaultView;
+    if (token === undefined || typeof win?.confirm !== "function" || win.confirm(this.t("canvas.remoteConfirm")) !== true) {
+      return;
+    }
+    // Every view of this load hears it: the canvas shows them, and the sheet is drawn again with them.
+    confirmRemoteContent(token);
+  }
+
   /** `selfCheckProblems`: why the sheet fell back to the basic theme after its own check (the sheet's, not the prepared print's). */
   private paintFallback(prepared: PreparedPrint | undefined, selfCheckProblems?: readonly string[]): void {
     const notice = this.root.querySelector<HTMLElement>("[data-print-fallback]");
@@ -1353,6 +1410,10 @@ export class DatumBuilderPrintElement extends HTMLElementBase {
     }
     if (hit("[data-print-test]")) {
       void this.printTestPage();
+      return;
+    }
+    if (hit("[data-print-remote-load]")) {
+      this.loadRemotePictures();
     }
   }
 
@@ -1844,6 +1905,7 @@ export class DatumBuilderPrintElement extends HTMLElementBase {
       this.problem = undefined;
       this.lastPrepared = undefined;
       this.paintFallback(undefined);
+      this.paintRemote();
       this.paintPages();
       return;
     }
@@ -1896,6 +1958,7 @@ export class DatumBuilderPrintElement extends HTMLElementBase {
       this.preview.markSelected(this.selectedId);
     }
     this.paintFallback(prepared, shown?.fellBack);
+    this.paintRemote();
     this.paintPages();
     this.applyZoom();
   }
@@ -1908,7 +1971,7 @@ export class DatumBuilderPrintElement extends HTMLElementBase {
       return;
     }
     try {
-      await renderer.print({ rendition: this.rendition, page: { size: this.paper }, locale: this.printLocale() });
+      await renderer.print({ rendition: this.rendition, page: { size: this.paper }, locale: this.printLocale(), prepare: (parsed) => this.holdPictures(parsed) });
     } catch (error) {
       this.say(error instanceof Error ? error.message : String(error));
     }

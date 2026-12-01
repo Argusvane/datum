@@ -17,7 +17,7 @@
  * - Measuring goes through one seam (`measure`), which reads the boxes the print document's own
  *   break rules name; a test environment with no layout hands its own.
  */
-import { waitForPrintAssets, writePrintDocument } from "../../render/web-component/print-frame.js";
+import { waitForPrintAssets, writePrintDocument, type PrintDocumentPrepare } from "../../render/web-component/print-frame.js";
 import type { PrintPageSize, PrintSlotPiece } from "../../render/print/index.js";
 import type { PreparedPrint } from "../../render/print/document.js";
 import type { PrintModel, PrintNode } from "../../render/print/model.js";
@@ -126,6 +126,11 @@ export interface PrintPreviewOptions {
   select(componentId: string): void;
   measure(): PrintMeasurer;
   words: PrintPreviewWords;
+  /**
+   * Run on each document the sheet shows while it is still parsed off to one side, before any of
+   * it is in the frame (`writePrintDocument`): the surface holds the form's remote pictures there.
+   */
+  prepare?: PrintDocumentPrepare | undefined;
 }
 
 /** What the sheet shows after a write. */
@@ -296,7 +301,7 @@ export class PrintPreview {
     this.margin = cssLengthPx(model.page.margin);
     // The frame behind is laid out at the paper's width while it is written and measured.
     this.applySize();
-    writePrintDocument(doc, win, prepared.html, this.sheet.ownerDocument);
+    writePrintDocument(doc, win, prepared.html, this.sheet.ownerDocument, this.options.prepare);
     await waitForPrintAssets(doc, 1500);
     if (token !== this.token) {
       return undefined;
@@ -310,7 +315,7 @@ export class PrintPreview {
       fellBack = [...(prepared.fellBack ?? []), ...problems];
       this.margin = cssLengthPx(model.page.margin);
       this.applySize();
-      writePrintDocument(doc, win, basic.html, this.sheet.ownerDocument);
+      writePrintDocument(doc, win, basic.html, this.sheet.ownerDocument, this.options.prepare);
       await waitForPrintAssets(doc, 1500);
       if (token !== this.token) {
         return undefined;

@@ -44,6 +44,11 @@ export interface FieldPreviewOptions {
    */
   kinds?: Readonly<Record<string, string>> | undefined;
   dir?: "ltr" | "rtl" | undefined;
+  /**
+   * What the drawing's templates are copied into the page through (lit's `creationScope`); the
+   * page's document when left out. The PDF designer holds a definition's remote pictures there.
+   */
+  creationScope?: { importNode(node: Node, deep?: boolean): Node } | undefined;
 }
 
 let sharedDatum: LiveBinding | undefined;
@@ -213,7 +218,8 @@ export function renderFieldPreview(node: PresentationField, locale: string, opti
       ?data-required=${state.required}
       data-readonly
     >${content}</div>`,
-    element
+    element,
+    options.creationScope !== undefined ? { creationScope: options.creationScope } : undefined
   );
   const wrapper = element.firstElementChild;
   if (resolved?.adapter.after && wrapper instanceof HTMLElement) {

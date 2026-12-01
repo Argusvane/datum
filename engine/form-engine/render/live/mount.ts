@@ -367,6 +367,13 @@ export interface LiveMountOptions {
   /** The host's form texts, over the form's translations and the binding's pack. */
   texts?: FormTextCatalog | undefined;
   canvasHooks?: CanvasHooks | undefined;
+  /**
+   * What the drawing's templates are copied into the page through (lit's `creationScope`), read
+   * once, at mount, and kept by the shadow root from its first draw; the page's document when left
+   * out. The builder canvas holds a definition's remote pictures there before any `src` reaches the
+   * page.
+   */
+  creationScope?: { importNode(node: Node, deep?: boolean): Node } | undefined;
   /** What draws a journey's pages (the journeys chunk's kit); without it a journey draws whole. */
   journeyKit?: JourneyRenderKit | undefined;
   dataSources?: DataSourceSet | undefined;
@@ -699,6 +706,7 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
   /** How long a field's `ready` may take; `undefined` when it may take as long as it takes. */
   const budgetMs = readyBudgetOf(options.readyBudgetMs, binding.id);
   const pack: LanguagePack | undefined = binding.texts !== undefined || binding.messages !== undefined ? { texts: binding.texts, messages: binding.messages } : undefined;
+  const litOptions = options.creationScope !== undefined ? { creationScope: options.creationScope } : undefined;
 
   // ── State the draws share ──
   let mounted = true;
@@ -2206,7 +2214,8 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
           aria-busy=${ifDefined(formState.busy !== undefined ? "true" : undefined)}
           @submit=${onSubmit}
         >${regionOf("alerts", d)}${regionOf("header", d)}${regionOf("languages", d)}${regionOf("summary-top", d)}${regionOf("page-header", d)}${body}${regionOf("page-actions", d)}${regionOf("summary-bottom", d)}${regionOf("footer", d)}${regionOf("live", d)}</form>`,
-        root
+        root,
+        litOptions
       );
     } catch (thrown) {
       // lit's commit threw part way (a ref callback, a directive): what it drew stays, and a
@@ -2483,7 +2492,7 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
    */
   function clearRoot(): void {
     try {
-      render(nothing, root);
+      render(nothing, root, litOptions);
     } catch (thrown) {
       console.error(`[binding ${binding.id}] taking the form out of the page failed on unmount`, thrown);
       formElement()?.remove();
@@ -2498,7 +2507,7 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
     if (typeof url === "string") {
       detail.url = url;
     }
-    render(html`<p class="datum-live-alert" role="alert">${words()("formNotShown")}</p>`, root);
+    render(html`<p class="datum-live-alert" role="alert">${words()("formNotShown")}</p>`, root, litOptions);
     error(detail);
   }
 

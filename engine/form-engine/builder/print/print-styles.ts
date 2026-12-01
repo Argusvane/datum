@@ -95,7 +95,7 @@ export function printStyles(): string {
     .field-error, .field-note { margin: 0; font-size: var(--db-text-sm); }
     .field-error { color: var(--db-danger); }
     .pane { display: flex; flex-direction: column; gap: var(--db-gap, 12px); min-width: 0; min-height: 0; }
-    .pane > .toolbar, .pane > .fallback, .pane > .empty-state { flex: none; }
+    .pane > .toolbar, .pane > .fallback, .pane > .remote, .pane > .empty-state { flex: none; }
     /* The preview's bar is the canvas's bar: a white pill at the end edge, 32px tools at the small size, the primary action last. */
     .toolbar {
       align-self: flex-end; max-width: 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--db-space-1); padding: var(--db-space-1);
@@ -118,7 +118,7 @@ export function printStyles(): string {
     .samples .field { min-width: 0; }
     .samples .field[hidden] { display: none; }
     .samples textarea { height: 4.75em; min-height: 3.5em; }
-    .fallback { margin: 0; }
+    .fallback, .remote { margin: 0; }
     /* The sheet lies on the builder's backdrop, as the form's sheet does on the canvas. */
     .scroller { position: relative; flex: 1 1 auto; overflow: auto; min-height: 0; border-radius: var(--db-radius-xl); padding: var(--db-space-1) var(--db-space-1) var(--db-space-4); }
     .scroller:focus-visible { outline: 2px solid var(--db-focus); outline-offset: -2px; }

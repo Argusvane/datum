@@ -23,7 +23,9 @@ import { flattenComponentTree } from "../../render/core/component-model.js";
 import type { DataSourceResolver } from "../../render/core/component-options.js";
 import { foldPresentation } from "../../render/core/presentation-tree.js";
 import { buildRuntimeRenderOutput } from "../../render/core/runtime-render-bridge.js";
-import { renderFieldPreview } from "../../render/live/field-preview.js";
+import { renderFieldPreview, type FieldPreviewOptions } from "../../render/live/field-preview.js";
+import type { PresentationField } from "../../render/core/presentation-tree.js";
+import { holdRemoteImages, pageOf, remoteImageCreationScope } from "../web-component/remote-images.js";
 import { deriveDefaultPdfLayout } from "../../render/pdf/default-layout.js";
 import {
   pdfComponentDefinitions,
@@ -200,6 +202,21 @@ export function bindableCollections(formRoot: ComponentNode, locale: string, sou
     }));
 }
 
+/**
+ * A designer's preview always holds the form's remote pictures, whatever was agreed elsewhere: it
+ * is drawn through a scope that keeps a template's remote picture from reaching the page and makes
+ * the others lazy (so a detached one is never fetched), and every one still naming a remote address
+ * is parked before the preview is handed out. The canvas shows its own copy, and its guard draws the
+ * "Load remote content?" button and shows the pictures once the author agrees there.
+ */
+const heldPreviewScope = remoteImageCreationScope(() => false);
+
+function heldPreview(field: PresentationField, locale: string, options: FieldPreviewOptions): HTMLElement {
+  const element = renderFieldPreview(field, locale, { ...options, creationScope: heldPreviewScope });
+  holdRemoteImages(element, pageOf(element.ownerDocument));
+  return element;
+}
+
 export async function createPdfDesigner(options: PdfDesignerOptions): Promise<PdfDesigner> {
   const locale = options.locale ?? "en";
   const sources: TextSources = { translations: options.translations, catalog: options.translationCatalog };
@@ -272,7 +289,7 @@ export async function createPdfDesigner(options: PdfDesignerOptions): Promise<Pd
       if (!bound || bound.container || previews.has(field.model.id)) {
         continue;
       }
-      previews.set(field.model.id, renderFieldPreview(field, locale, { words: tree.text, dir: output.meta.textDirection }));
+      previews.set(field.model.id, heldPreview(field, locale, { words: tree.text, dir: output.meta.textDirection }));
     }
   };
   await refresh(options.values ?? {});

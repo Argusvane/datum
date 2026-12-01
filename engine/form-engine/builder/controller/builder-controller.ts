@@ -44,6 +44,7 @@ import {
 } from "../../core/tree/data-scope.js";
 import { TABS_COMPONENT_TYPE, readTabDescriptors } from "../../render/core/tab-slots.js";
 import { isInlineOption } from "../../core/schema/inline-options.js";
+import { newRemoteLoadToken } from "../web-component/remote-images.js";
 import { normalizeLocaleTag, resolveLocalizedText } from "../../core/localization/localized-text.js";
 import type { TranslationCatalog } from "../../core/schema/contracts.js";
 import {
@@ -1607,6 +1608,8 @@ export class BuilderController {
   private types: BuilderComponentType[] = DEFAULT_TYPES;
   private selectedId: string | undefined;
   private counter = 1;
+  /** Names this load of the document for the remote-picture confirmation ({@link remoteLoadToken}). */
+  private remoteLoad = newRemoteLoadToken();
   private locale = "en";
   /** Committed `FormDefinition.localization` — what the Languages workspace's actions and {@link setLocalization} have written. */
   private localizationValue: LocalizationConfiguration | undefined;
@@ -2124,6 +2127,8 @@ export class BuilderController {
       }
       this.selectedId = undefined;
       this.counter = 1;
+      // Another load: the author's agreement to load the last one's remote pictures does not carry over.
+      this.remoteLoad = newRemoteLoadToken();
       this.drafts.clear();
       this.heldAction = undefined;
       // What the last form refused or flagged belongs to that form, not this one.
@@ -3794,6 +3799,16 @@ export class BuilderController {
   /** The id of the root the canvas draws: {@link canvasSnapshot}'s with a {@link BuilderControllerOptions.canvasView} hook, else {@link rootId}. */
   public canvasRootId(): string {
     return this.canvasViewHook ? this.canvasSnapshot().id : this.rootId();
+  }
+
+  /**
+   * Names the load of the document this controller holds, for the author's one agreement to load
+   * its remote pictures (`remote-images.ts`), which every view of it reads: the canvas, Print. Made
+   * afresh whenever a document (or another set of definitions) is loaded, never the definition's
+   * own id, which its author chooses.
+   */
+  public remoteLoadToken(): string {
+    return this.remoteLoad;
   }
 
   /** The journey page the canvas draws its tree as ({@link BuilderControllerOptions.canvasJourneyView}); `undefined`: the whole form. */
