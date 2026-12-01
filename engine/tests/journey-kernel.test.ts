@@ -10,11 +10,12 @@ import {
   kernelPrepareDefinition,
   runKernel as kernelRun,
   PORTABLE_KERNEL_FUNCTIONS,
+  runInspect,
   type KernelValidator
 } from "../form-engine/validation/wasm/portable-kernel.js";
 import { JsonWasmAbi, WASM_ABI_VERSION, WasmValidationHost } from "../form-engine/validation/wasm/wasm-validation-host.js";
 import { InProcessWasmHostAdapter } from "../form-engine/validation/wasm/in-process-host.js";
-import { formulaFunctionSignatures } from "../form-engine/core/expressions/function-table.js";
+import { FORMULA_FUNCTION_NAMES, formulaFunctionSignatures } from "../form-engine/core/expressions/function-table.js";
 import { kernelCompileJourney } from "../form-engine/core/expressions/compile.js";
 import { kernelParseFormula } from "../form-engine/core/expressions/formula.js";
 import type { FormulaProblem } from "../form-engine/core/expressions/formula-types.js";
@@ -943,6 +944,64 @@ describe("journey kernel: formulas in a journey's conditions", () => {
       { code: "formula.invalid", stage: "definition", source: "wasm", parameters: { where: "journey:apply:page:residency:route:0", message: expect.any(String) } }
     ]);
     expect(refused.values).toBeUndefined();
+  });
+});
+
+/**
+ * A route the server walks is a rule the server runs: one whose condition calls a function the
+ * server does not have refuses the submission under every policy word, `warn` included, as a form
+ * rule the server runs does. Read as never holding instead, the server would walk a path the
+ * browser, which has the function, never takes, and refuse an answer that path never asks.
+ */
+describe("journey kernel: a route that calls a function the server lacks", () => {
+  const form: ComponentNode = {
+    id: "form",
+    type: "form",
+    configuration: {},
+    children: {
+      content: [
+        { id: "a", type: "text", configuration: {} },
+        { id: "b", type: "text", configuration: { required: true } },
+        { id: "c", type: "text", configuration: {} }
+      ]
+    }
+  };
+  const lacking: Journey = {
+    id: "j",
+    pages: [
+      { id: "p", components: ["a"], routes: [{ when: "isX(a)", to: "r" }] },
+      { id: "q", components: ["b"] },
+      { id: "r", components: ["c"] }
+    ]
+  };
+
+  it("refuses the submission under warn as under fail, naming the function, and check says fail", () => {
+    for (const formulaErrors of ["warn", "fail", undefined]) {
+      const outcome = runKernel({ formId: "f", values: { a: "x", c: "y" }, locale: "en", form, journey: lacking, ...(formulaErrors ? { formulaErrors } : {}) } as never, []);
+      expect(
+        outcome.errors.map((error) => [error.code, error.parameters?.where, error.parameters?.function]),
+        String(formulaErrors)
+      ).toEqual([["formula.invalid", "journey:j:page:p:route:0", "isX"]]);
+      expect(outcome.values).toBeUndefined();
+    }
+    const checked = runInspect(
+      { abi: WASM_ABI_VERSION, op: "check", definition: { id: "f", version: "1", schemaVersion: "1", root: { ...form, configuration: { formulaErrors: "warn" } }, journey: { journeys: [lacking] } } } as never,
+      formulaFunctionSignatures(),
+      [...FORMULA_FUNCTION_NAMES]
+    ) as { verdict: string };
+    expect(checked.verdict).toBe("fail");
+  });
+
+  it("reads a blank condition with a scope a route cannot take as no condition: the route is always taken, the scope reported", () => {
+    const problems: FormulaProblem[] = [];
+    const scoped = { ...lacking, pages: [{ ...lacking.pages[0]!, routes: [{ when: { formula: "", run: "server" }, to: "r" }] }, ...lacking.pages.slice(1)] };
+    const compiled = kernelCompileJourney({ journeys: [scoped] }, kernelParseFormula, formulaFunctionSignatures(), problems) as { journeys: Journey[] };
+    expect(problems.map((problem) => [problem.code, problem.where])).toEqual([["runScope", "journey:j:page:p:route:0"]]);
+    expect(compiled.journeys[0]!.pages[0]!.routes).toEqual([{ to: "r" }]);
+    // One that does not parse, scoped or not, never holds.
+    const broken = { ...scoped, pages: [{ ...scoped.pages[0]!, routes: [{ when: { formula: "a = ", run: "server" }, to: "r" }] }, ...scoped.pages.slice(1)] };
+    const again = kernelCompileJourney({ journeys: [broken] }, kernelParseFormula, formulaFunctionSignatures(), []) as { journeys: Journey[] };
+    expect(again.journeys[0]!.pages[0]!.routes).toEqual([{ to: "r", when: { kind: "literal", value: false } }]);
   });
 });
 

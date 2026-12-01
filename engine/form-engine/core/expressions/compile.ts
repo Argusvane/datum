@@ -699,8 +699,15 @@ export function kernelCompileJourney(
           // be dropped: one the compile reported (a formula that does not parse, a refused tree)
           // never holds, as a `validWhen` that cannot be read never passes. Under `fail` the
           // problem refuses the definition first; under `warn` the route is never taken. A blank
-          // formula is no condition, as for every rule.
-          if (routeCopy.when === undefined && problems.length > reported) {
+          // formula is no condition, as for every rule, whatever `run` it was written with: a
+          // scope the route cannot take is reported, and says nothing of whether it can be read.
+          let unread = false;
+          for (let at = reported; at < problems.length; at += 1) {
+            if ((problems[at] as FormulaProblem).code !== "runScope") {
+              unread = true;
+            }
+          }
+          if (routeCopy.when === undefined && unread) {
             routeCopy.when = { kind: "literal", value: false };
           }
           routes.push(routeCopy);
@@ -1548,9 +1555,10 @@ export function publicDefinition(definition: FormDefinition): FormDefinition {
 /**
  * Whether the rule a compile problem sits at runs on the server: `where` is
  * `rules:<componentId>:<key>` and the author's own rule under that key (a string, or the object
- * form with its `run`) is one the server applies ({@link kernelRuleRunsOn}). Anything else (a
- * journey condition, a PDF layout, a browser-only key, a component the index lacks) is the
- * browser's alone.
+ * form with its `run`) is one the server applies ({@link kernelRuleRunsOn}); or `where` is a
+ * journey route's condition (`journey:<journeyId>:page:<pageId>:route:<n>`), which the server
+ * reads to walk the path it judges. Anything else (a journey's own node, a PDF layout, a
+ * browser-only key, a component the index lacks) is the browser's alone.
  */
 export function kernelProblemRunsOnServer(
   index: { nodeById: Record<string, ComponentNode> },
@@ -1559,6 +1567,10 @@ export function kernelProblemRunsOnServer(
   // Own members only (never `Object.prototype.constructor`); local, since this module imports no kernel code.
   const own = <T>(record: Record<string, T>, name: string): T | undefined =>
     Object.prototype.hasOwnProperty.call(record, name) ? record[name] : undefined;
+  if (where.indexOf("journey:") === 0) {
+    const route = where.lastIndexOf(":route:");
+    return route > 0 && where.indexOf(":page:") > 0 && where.indexOf(":page:") < route && /^[0-9]+$/.test(where.slice(route + 7));
+  }
   if (where.indexOf("rules:") !== 0) {
     return false;
   }
