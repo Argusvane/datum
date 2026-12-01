@@ -75,10 +75,22 @@ const MAX_DEPTH = 32;
  */
 export const MAX_SCHEMA_NODES = 10_000;
 
+/**
+ * The most work one read spends folding schemas together: each `$ref` followed and each `allOf`
+ * part folded in counts one, and each keyword, property and `required` entry it copies one
+ * more. A diamond of `allOf`s doubles this work at every level without emitting a place, so
+ * `MAX_SCHEMA_NODES` alone never stops it; past this cap the read ends with the same error.
+ */
+const MAX_SCHEMA_EXPANSION = 10 * MAX_SCHEMA_NODES;
+
 interface ReadContext {
   /** Places read so far. */
   count: number;
+  /** Work spent folding `$ref`s and `allOf` parts in so far (see `MAX_SCHEMA_EXPANSION`). */
+  expanded: number;
   root: Record<string, unknown>;
+  /** Each `$ref` followed so far, by its pointer, to what it points at. */
+  targets: Map<string, unknown>;
   /** Keywords met that nothing here reads. */
   ignored: Set<string>;
   /** The words of the notes read here. */
@@ -263,8 +275,30 @@ function isConstBranch(value: unknown): value is Record<string, unknown> {
   return isRecord(value) && "const" in value;
 }
 
-/** A schema with its `$ref` resolved and its `allOf` folded in, siblings laid over (the 2020-12 reading). */
-function flatten(schema: Record<string, unknown>, context: ReadContext, stack: readonly string[], notes: DataModelNote[]): { schema: Record<string, unknown>; stack: readonly string[] } | "cycle" {
+/** How many entries a keyword's value holds, for the expansion budget. */
+function sizeOf(value: unknown): number {
+  return isRecord(value) ? Object.keys(value).length : Array.isArray(value) ? value.length : 0;
+}
+
+/** Charges `work` to the read's expansion budget, and throws past `MAX_SCHEMA_EXPANSION`. */
+function chargeExpansion(context: ReadContext, work: number): void {
+  context.expanded += work;
+  if (context.expanded > MAX_SCHEMA_EXPANSION) {
+    throw new Error(context.words.text("dataModel.schema.tooBig", { max: MAX_SCHEMA_NODES.toLocaleString("en-US") }));
+  }
+}
+
+/**
+ * A schema with its `$ref` resolved and its `allOf` folded in, siblings laid over (the 2020-12
+ * reading). An `allOf` nested more than `MAX_DEPTH` deep is left out, with a note.
+ */
+function flatten(
+  schema: Record<string, unknown>,
+  context: ReadContext,
+  stack: readonly string[],
+  notes: DataModelNote[],
+  depth = 0
+): { schema: Record<string, unknown>; stack: readonly string[] } | "cycle" {
   let current = schema;
   let refs = stack;
   let hops = 0;
@@ -279,13 +313,18 @@ function flatten(schema: Record<string, unknown>, context: ReadContext, stack: r
     if (refs.includes(ref)) {
       return "cycle";
     }
-    const target = resolvePointer(context.root, ref);
+    let target = context.targets.get(ref);
+    if (!context.targets.has(ref)) {
+      target = resolvePointer(context.root, ref);
+      context.targets.set(ref, target);
+    }
     if (!isRecord(target)) {
       notes.push({ code: "ref-missing", level: "warning", message: context.words.text("dataModel.ref.missing", { ref }) });
       const { $ref: _ignored, ...rest } = current;
       current = rest;
       break;
     }
+    chargeExpansion(context, 1 + sizeOf(target) + sizeOf(current));
     const { $ref: _ref, ...siblings } = current;
     current = { ...target, ...siblings };
     refs = [...refs, ref];
@@ -296,14 +335,20 @@ function flatten(schema: Record<string, unknown>, context: ReadContext, stack: r
     let merged: Record<string, unknown> = {};
     const properties: Record<string, unknown> = {};
     const required: string[] = [];
-    for (const part of allOf) {
+    const parts = depth < MAX_DEPTH ? allOf : [];
+    if (parts.length < allOf.length && !notes.some((note) => note.code === "too-deep")) {
+      notes.push({ code: "too-deep", level: "warning", message: context.words.text("dataModel.schema.tooDeep") });
+    }
+    for (const part of parts) {
       if (!isRecord(part)) {
         continue;
       }
-      const flat = flatten(part, context, refs, notes);
+      chargeExpansion(context, 1);
+      const flat = flatten(part, context, refs, notes, depth + 1);
       if (flat === "cycle") {
         continue;
       }
+      chargeExpansion(context, sizeOf(flat.schema) + sizeOf(flat.schema.properties) + sizeOf(flat.schema.required));
       if (isRecord(flat.schema.properties)) {
         mergeProperties(properties, flat.schema.properties);
       }
@@ -318,6 +363,7 @@ function flatten(schema: Record<string, unknown>, context: ReadContext, stack: r
     if (Array.isArray(rest.required)) {
       required.push(...rest.required.filter((entry): entry is string => typeof entry === "string"));
     }
+    chargeExpansion(context, sizeOf(merged) + sizeOf(rest) + sizeOf(rest.properties) + sizeOf(rest.required));
     current = { ...merged, ...rest };
     if (Object.keys(properties).length > 0) {
       current.properties = properties;
@@ -575,7 +621,7 @@ export function dataModelFromJsonSchema(schema: unknown, given?: BuilderWords): 
   if (!isRecord(schema)) {
     throw new Error(words.text("dataModel.schema.notObject"));
   }
-  const context: ReadContext = { count: 0, root: schema, ignored: new Set(), words };
+  const context: ReadContext = { count: 0, expanded: 0, root: schema, targets: new Map(), ignored: new Set(), words };
   const root = read(schema, "", "", context, [], 0);
   if (root.kind !== "object") {
     throw new Error(words.text("dataModel.schema.topObject"));

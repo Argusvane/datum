@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { dataModelFromJsonSchema } from "../form-engine/builder/data-model/from-json-schema.js";
+import { readDataModelInput } from "../form-engine/builder/data-model/read-input.js";
 import { escapeHtml } from "../form-engine/render/core/escape-html.js";
 import {
   journeyAddPopoverHtml,
@@ -37,6 +38,83 @@ describe("a __proto__ property in an imported JSON Schema", () => {
     expect(names).toEqual(["a", "b", "__proto___key"]);
     expect(Object.getPrototypeOf({})).toBe(Object.prototype);
     expect(({} as Record<string, unknown>).type).toBeUndefined();
+  });
+});
+
+/**
+ * `$defs.d0 … d(levels-1)`, each an `allOf` of two `$ref`s to the next: a diamond that doubles
+ * per level. With `width`, each definition also carries that many properties of its own.
+ */
+function diamondSchema(levels: number, width = 0): string {
+  const properties = Object.fromEntries(Array.from({ length: width }, (_, index) => [`p${index}`, {}]));
+  const own = width > 0 ? { properties } : {};
+  const defs: Record<string, unknown> = {};
+  for (let level = 0; level < levels; level += 1) {
+    const next = { $ref: `#/$defs/d${level + 1}` };
+    defs[`d${level}`] = level === levels - 1 ? { type: "string", ...own } : { ...own, allOf: [next, next] };
+  }
+  return JSON.stringify({ type: "object", properties: { a: { $ref: "#/$defs/d0" } }, $defs: defs });
+}
+
+describe("an imported JSON Schema's allOf expansion is bounded", () => {
+  it("ends a 30-level diamond of shared definitions promptly, with the too-many-places error", () => {
+    const started = performance.now();
+    const read = readDataModelInput(diamondSchema(30), "auto");
+    expect(performance.now() - started).toBeLessThan(1000);
+    expect(read.ok).toBe(false);
+    expect(read.ok === false && read.error).toMatch(/10,000 places/);
+  });
+
+  it("ends as promptly when each definition of the diamond carries hundreds of properties to copy", () => {
+    const text = diamondSchema(30, 500);
+    const started = performance.now();
+    const read = readDataModelInput(text, "auto");
+    expect(performance.now() - started).toBeLessThan(1000);
+    expect(read.ok).toBe(false);
+    expect(read.ok === false && read.error).toMatch(/10,000 places/);
+  });
+
+  it("stops a deeply nested allOf with the too-deep note, not a stack overflow", () => {
+    const text = '{"type":"object","properties":{"a":' + '{"allOf":['.repeat(20_000) + "{}" + "]}".repeat(20_000) + "}}";
+    const read = readDataModelInput(text, "schema");
+    expect(read.ok).toBe(true);
+    const child = read.ok ? read.model.root.children?.[0] : undefined;
+    expect(child?.notes?.map((note) => note.code)).toContain("too-deep");
+  });
+
+  it("still reads a schema that uses one $ref from several places, each in full", () => {
+    const schema = {
+      $schema: "https://json-schema.org/draft/2020-12/schema",
+      type: "object",
+      $defs: {
+        address: {
+          type: "object",
+          required: ["street"],
+          properties: { street: { type: "string", title: "Street" }, city: { type: "string" } }
+        },
+        named: { allOf: [{ $ref: "#/$defs/address" }, { properties: { name: { type: "string" } } }] }
+      },
+      properties: {
+        home: { $ref: "#/$defs/address" },
+        work: { $ref: "#/$defs/address", title: "Work" },
+        billing: { allOf: [{ $ref: "#/$defs/address" }, { $ref: "#/$defs/named" }] }
+      }
+    };
+    const read = readDataModelInput(JSON.stringify(schema), "auto");
+    expect(read.ok).toBe(true);
+    const children = read.ok ? read.model.root.children ?? [] : [];
+    const shape = children.map((child) => ({
+      key: child.key,
+      kind: child.kind,
+      label: child.label,
+      fields: (child.children ?? []).map((field) => `${field.key}:${field.kind}${field.required ? "!" : ""}`)
+    }));
+    expect(shape).toEqual([
+      { key: "home", kind: "object", label: undefined, fields: ["street:string!", "city:string"] },
+      { key: "work", kind: "object", label: "Work", fields: ["street:string!", "city:string"] },
+      { key: "billing", kind: "object", label: undefined, fields: ["street:string!", "city:string", "name:string"] }
+    ]);
+    expect(children.every((child) => !child.notes?.length)).toBe(true);
   });
 });
 
