@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { BuilderController } from "../form-engine/builder/controller/builder-controller.js";
 import type { ComponentDefinition } from "../form-engine/core/schema/contracts.js";
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
-import { contactRequestController } from "./fixtures/agent-builder.js";
+import { contactRequestController, contactRequestRoot } from "./fixtures/agent-builder.js";
 
 /**
  * A rename follows the old id into an open draft's rules, and a removal with its references
@@ -83,5 +83,30 @@ describe("an open draft's rules through the Undo and Redo of the step that rewro
     expect(ctrl.draftRules("qty")).toEqual({ visibleWhen: 'row.sku == "x"' });
     ctrl.redo();
     expect(ctrl.draftRules("qty")).toEqual({ visibleWhen: 'row.code == "x"' });
+  });
+
+  it("keep the author's own edit of a rule the tree holds too when a rename is undone", () => {
+    const root = contactRequestRoot();
+    root.children!.content!.find((node) => node.id === "email")!.rules = { visibleWhen: "not(empty(full_name))" };
+    const ctrl = contactRequestController({ root });
+    ctrl.select("email");
+    ctrl.setDraftRules("email", { visibleWhen: "not(empty(full_name)) and true" });
+    ctrl.renameId("full_name", "name");
+    expect(ctrl.draftRules("email")).toEqual({ visibleWhen: "not(empty(name)) and true" });
+    ctrl.undo();
+    expect(ctrl.draftRules("email")).toEqual({ visibleWhen: "not(empty(full_name)) and true" });
+    ctrl.redo();
+    expect(ctrl.draftRules("email")).toEqual({ visibleWhen: "not(empty(name)) and true" });
+  });
+
+  it("keep the author's own edit of a rule the tree holds too when a removal is undone", () => {
+    const root = contactRequestRoot();
+    root.children!.content!.find((node) => node.id === "email")!.rules = { visibleWhen: "not(empty(full_name))" };
+    const ctrl = contactRequestController({ root });
+    ctrl.select("email");
+    ctrl.setDraftRules("email", { visibleWhen: "not(empty(full_name)) and true", requiredWhen: "true" });
+    ctrl.remove("full_name", { removeReferences: true });
+    ctrl.undo();
+    expect(ctrl.draftRules("email")).toEqual({ visibleWhen: "not(empty(full_name)) and true", requiredWhen: "true" });
   });
 });

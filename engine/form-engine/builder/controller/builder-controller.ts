@@ -1140,8 +1140,10 @@ function canonicalJson(value: unknown): string {
  * (removed where `after` has none), its other paths left as they are: a step through the
  * history re-set into an open draft. Objects are followed key by key; anything else (an
  * array, a text) is one value. `undefined` when nothing is left where `after` has nothing.
+ * With `keepEdited`, a path where the draft no longer holds `before`'s value is the author's
+ * own pending edit, and stays as they left it.
  */
-function restoreTouchedPaths(draft: unknown, before: unknown, after: unknown): unknown {
+function restoreTouchedPaths(draft: unknown, before: unknown, after: unknown, keepEdited = false): unknown {
   if (canonicalJson(before) === canonicalJson(after)) {
     return draft;
   }
@@ -1150,7 +1152,7 @@ function restoreTouchedPaths(draft: unknown, before: unknown, after: unknown): u
   if (isPlainObject(from) && isPlainObject(to) && isPlainObject(draft)) {
     const out: Record<string, unknown> = { ...draft };
     for (const key of new Set([...Object.keys(from), ...Object.keys(to)])) {
-      const value = restoreTouchedPaths(draft[key], from[key], to[key]);
+      const value = restoreTouchedPaths(draft[key], from[key], to[key], keepEdited);
       if (value === undefined) {
         delete out[key];
       } else {
@@ -1158,6 +1160,9 @@ function restoreTouchedPaths(draft: unknown, before: unknown, after: unknown): u
       }
     }
     return after === undefined && Object.keys(out).length === 0 ? undefined : out;
+  }
+  if (keepEdited && canonicalJson(draft) !== canonicalJson(before)) {
+    return draft;
   }
   return after === undefined ? undefined : structuredClone(after);
 }
@@ -7563,7 +7568,11 @@ export class BuilderController {
         if (node && was && this.ownSignature(node) === this.ownSignature(was)) {
           continue;
         }
-        if (!node || !was || structural || !this.restoreIntoDraft(id, draft, was, node)) {
+        // A step that changes the tree's shape (a rename, a removal) changes another component only
+        // in its rules, as it follows the id or clears the references to it: that component's
+        // draft is re-set like any other step's, so the author's pending edits stay.
+        const rulesOnly = node !== undefined && was !== undefined && this.ownSignature(node, "rules") === this.ownSignature(was, "rules");
+        if (!node || !was || (structural && !rulesOnly) || !this.restoreIntoDraft(id, draft, was, node)) {
           this.drafts.delete(id);
           // A prompt asking about that draft would ask about nothing; it goes with it, and so
           // does the action it held (a forced change never leaves a prompt stranded).
@@ -7583,9 +7592,9 @@ export class BuilderController {
     }
   }
 
-  /** A node's own content, children left out: what a draft of it edits. */
-  private ownSignature(node: ComponentNode): string {
-    return JSON.stringify({ ...node, children: undefined });
+  /** A node's own content, children (and `without`) left out: what a draft of it edits. */
+  private ownSignature(node: ComponentNode, without?: keyof ComponentNode): string {
+    return JSON.stringify({ ...node, children: undefined, ...(without ? { [without]: undefined } : {}) });
   }
 
   /**
@@ -7601,7 +7610,10 @@ export class BuilderController {
       return false;
     }
     draft.configuration = restoreTouchedPaths(isPlainObject(draft.configuration) ? draft.configuration : {}, was.configuration, now.configuration) ?? {};
-    const rules = restoreTouchedPaths(draft.rules ?? {}, was.rules, now.rules);
+    // A rule the author edited in the draft keeps their text: the step's own rewrite of the
+    // drafts' rules (a rename followed, a removal's references) has already been taken back or
+    // made again on it, and the tree's copy of the rule would lose what they added.
+    const rules = restoreTouchedPaths(draft.rules ?? {}, was.rules, now.rules, true);
     draft.rules = isPlainObject(rules) && Object.keys(rules).length > 0 ? (rules as ComponentRules) : undefined;
     return this.hasPendingChanges(id);
   }
