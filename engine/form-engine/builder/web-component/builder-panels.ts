@@ -9118,10 +9118,12 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     if (!controller || !descriptor) {
       return undefined;
     }
+    // A rule calling one of the host's plugin functions is read as the formula editor reads it.
+    const signatures = formulaSignatures(this.formulaFunctionsValue);
     if (descriptor.target) {
-      return ruleExpressionOf((controller.draftProperty(nodeId, descriptor.target.propertyPath) ?? undefined));
+      return ruleExpressionOf(controller.draftProperty(nodeId, descriptor.target.propertyPath) ?? undefined, signatures);
     }
-    return ruleExpressionOf(controller.draftRules(nodeId)?.[descriptor.key as RuleKey]);
+    return ruleExpressionOf(controller.draftRules(nodeId)?.[descriptor.key as RuleKey], signatures);
   }
 
   /** A rule as the draft stores it (a formula string, or the object form), or `undefined` for none. */

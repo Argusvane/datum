@@ -93,3 +93,22 @@ describe("a Rules-tab formula box's Try one chip", () => {
     expect(root.querySelector<HTMLTextAreaElement>('textarea[data-rule-formula][data-rule="visibleWhen"]')!.value).toBe(example);
   });
 });
+
+describe("the Rules tab's own notes on a rule calling a plugin function", () => {
+  it("reads the rule with the host's functions, so the note that it is never worked out is made", () => {
+    const controller = new BuilderController({
+      initialRoot: {
+        id: "root",
+        type: "form",
+        configuration: {},
+        children: { content: [{ id: "intro", type: "html", configuration: {}, rules: { value: "isPrime(7)" } }] }
+      } as ComponentNode
+    });
+    const panel = document.createElement(DATUM_BUILDER_PROPERTIES_TAG) as DatumBuilderPropertiesElement;
+    panel.formulaFunctions = { table: () => [], signatures: () => [{ name: "isPrime", min: 1, max: 1 }] } as never;
+    panel.controller = controller;
+    document.body.append(panel);
+    const notes = (panel as unknown as { ruleNotes(controller: BuilderController, nodeId: string): Map<string, Array<{ message: string }>> }).ruleNotes(controller, "intro");
+    expect(notes.get("value")?.map((note) => note.message)).toEqual([expect.stringContaining("Never worked out")]);
+  });
+});
