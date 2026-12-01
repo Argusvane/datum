@@ -247,17 +247,22 @@ export function assignKeys(names: readonly string[]): Array<{ name: string; key:
   // Every usable name keeps its key, so each is taken before any made one is: `first name`
   // listed before `first_name` becomes `first_name_2`, never the other way round.
   const used = new Set(names.filter((name) => dataKeyFromName(name) === name));
+  // The next number to try for each made key. Every one below it is taken already, and stays
+  // taken, so each name picks up where the last one with its base stopped; starting again at
+  // 2 made thousands of names that all become `field` (any CJK or emoji name) take seconds.
+  const next = new Map<string, number>();
   return names.map((name) => {
     const base = dataKeyFromName(name);
     if (base === name) {
       return { name, key: name };
     }
-    let key = base;
-    let counter = 2;
+    let counter = next.get(base) ?? 1;
+    let key = counter === 1 ? base : `${base}_${counter}`;
     while (used.has(key)) {
-      key = `${base}_${counter}`;
       counter += 1;
+      key = `${base}_${counter}`;
     }
+    next.set(base, counter + 1);
     used.add(key);
     return {
       name,

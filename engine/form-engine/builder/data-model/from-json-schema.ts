@@ -741,8 +741,13 @@ function read(
     }
     const properties = isRecord(schema.properties) ? schema.properties : {};
     const required = new Set(Array.isArray(schema.required) ? schema.required.filter((entry): entry is string => typeof entry === "string") : []);
+    const names = Object.keys(properties);
+    // Each property is a place, so an object with more than the cap ends here, before its keys are made.
+    if (context.count + names.length > MAX_SCHEMA_NODES) {
+      throw new Error(context.words.text("dataModel.schema.tooBig", { max: MAX_SCHEMA_NODES.toLocaleString("en-US") }));
+    }
     node.children = [];
-    for (const { name, key: childKey, note } of assignKeys(Object.keys(properties))) {
+    for (const { name, key: childKey, note } of assignKeys(names)) {
       const child = read(properties[name], childKey, joinDataModelPath(path, childKey), context, refs, depth + 1);
       if (childKey !== name) {
         child.sourceKey = name;

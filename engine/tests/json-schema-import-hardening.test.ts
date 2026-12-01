@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { assignKeys } from "../form-engine/builder/data-model/data-model.js";
 import { dataModelFromJsonSchema } from "../form-engine/builder/data-model/from-json-schema.js";
 import { readDataModelInput } from "../form-engine/builder/data-model/read-input.js";
 import { escapeHtml } from "../form-engine/render/core/escape-html.js";
@@ -159,6 +160,38 @@ describe("an imported JSON Schema's fold stays prompt when its values are large"
     const notes = read.ok ? read.model.root.children?.[0]?.notes ?? [] : [];
     expect(notes.map((note) => note.code)).toEqual(["parts-disagree"]);
     expect(notes[0]!.message.length).toBeLessThan(400);
+  });
+});
+
+describe("keys for many names that convert to the same one", () => {
+  /** `count` distinct names of CJK characters, none of which a key may hold. */
+  const cjkNames = (count: number) => Array.from({ length: count }, (_, index) => String.fromCodePoint(0x4e00 + (index % 20_000)) + String.fromCodePoint(0x4e00 + Math.floor(index / 20_000)));
+
+  it("are numbered in one pass, as before", () => {
+    const names = cjkNames(10_000);
+    const started = performance.now();
+    const keys = assignKeys(names).map((entry) => entry.key);
+    expect(performance.now() - started).toBeLessThan(1000);
+    expect(keys.slice(0, 3)).toEqual(["field", "field_2", "field_3"]);
+    expect(new Set(keys).size).toBe(names.length);
+  });
+
+  it("still skip a usable name, and a made key, that a later number would take", () => {
+    const keys = assignKeys(["名", "field_2", "姓", "a b", "a_b", "名前", "a-b c", "a_b_2", "!"]).map((entry) => entry.key);
+    expect(keys).toEqual(["field", "field_2", "field_3", "a_b_3", "a_b", "field_4", "a-b_c", "a_b_2", "field_5"]);
+  });
+
+  it("are not made for an object with more members than a read may hold", () => {
+    const sample = JSON.stringify(Object.fromEntries(cjkNames(12_000).map((name) => [name, 1])));
+    const started = performance.now();
+    const read = readDataModelInput(sample, "sample");
+    expect(performance.now() - started).toBeLessThan(1000);
+    expect(read.ok === false && read.error).toMatch(/10,000/);
+    const schema = JSON.stringify({ type: "object", properties: Object.fromEntries(cjkNames(12_000).map((name) => [name, {}])) });
+    const schemaStarted = performance.now();
+    const schemaRead = readDataModelInput(schema, "schema");
+    expect(performance.now() - schemaStarted).toBeLessThan(1000);
+    expect(schemaRead.ok === false && schemaRead.error).toMatch(/10,000/);
   });
 });
 
