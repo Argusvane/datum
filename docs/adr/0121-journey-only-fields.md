@@ -137,7 +137,10 @@ step may hold, the usability rules A to I, how the fields run in the browser, an
     tree's, so an own node added, renamed or removed is claimed or let go at once, even while its tree cannot
     be written; a reference written with an id of its own claims none. The Data workspace's model import and a
     PDF template's "Create form fields" plan around `claimedIds()`, and `insertComponents` and
-    `replaceContent` refuse a claimed id as a rename does.
+    `replaceContent` refuse a claimed id as a rename does. Every journey's page ids are claimed the same way,
+    from the catalog and every open tree, since a component under a page's id is `page.id-is-component-id`;
+    the refusal names "a page of a journey" (`claimedIdHolder`). A page id the form already has is left
+    unclaimed, so a clash already in the file stays the advisory finding (ADR 0115, decision 6).
 
 13. **The builder reads the same ownership.** `diagnoseJourney` (`core/journey/journey-diagnostics.ts`) judges
     a journey's own nodes node by node, for the designer to draw each finding on its node. What is in use is

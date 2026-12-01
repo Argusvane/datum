@@ -1789,14 +1789,14 @@ describe("a journey with nodes of its own", () => {
     const note = (): ComponentNode => content(apply, 1)[1]!;
     const fills = (): string => (content(apply, 0)[0]!.configuration as { fills: string }).fills;
     form.renameId("email", "contact_email");
-    form.renameId("annual_income", "income");
+    form.renameId("annual_income", "yearly_income");
     form.renameId("name", "full_name");
     expect(changes.map((change) => change.reason)).toEqual(["form-rename", "form-rename", "form-rename"]);
     // The open tree wrote exactly what the catalog's own rename wrote.
-    const expected = renameJourneyReferences(renameJourneyReferences(renameJourneyReferences(withRules, "email", "contact_email"), "annual_income", "income"), "name", "full_name");
+    const expected = renameJourneyReferences(renameJourneyReferences(renameJourneyReferences(withRules, "email", "contact_email"), "annual_income", "yearly_income"), "name", "full_name");
     expect(JSON.stringify(mode.journeyConfiguration?.journeys?.[0])).toBe(JSON.stringify(expected));
     expect(note().rules).toEqual({ visibleWhen: "contact_email", requiredWhen: "full_name" });
-    expect((content(apply, 1)[4]!.configuration as { to: string }).to).toBe("income");
+    expect((content(apply, 1)[4]!.configuration as { to: string }).to).toBe("yearly_income");
     expect(fills()).toBe("contact_email");
     // The one-page journey follows too.
     expect(JSON.stringify(mode.journeyConfiguration?.journeys?.[1])).toContain('"componentId":"contact_email"');
@@ -2067,6 +2067,31 @@ describe("journey designer regressions", () => {
     c.setProperty(n1!, "pageId", "start");
     expect(changes.at(-1)).toMatchObject({ reason: "page-rename", renamed: { journeyId: "j", from: "p1", to: "start" } });
     expect(errors).toEqual([]);
+  });
+
+  it("claims every journey's page ids for the form: no component is renamed or added onto one", async () => {
+    const { form, mode } = await activated();
+    const shape = JSON.stringify(form.snapshot());
+    // A page of the catalog's journey, and one of an unopened journey.
+    for (const to of ["more", "all"]) {
+      form.renameId("notes", to);
+      expect(form.idError).toBe(`ID "${to}" is already used by a page of a journey.`);
+    }
+    expect(JSON.stringify(form.snapshot())).toBe(shape);
+    // A page given another id in the designer: the new id is claimed, the old one let go.
+    mode.controller.setProperty(pages(mode.controller)[1]!.id, "pageId", "extra");
+    form.renameId("notes", "extra");
+    expect(form.idError).toBe('ID "extra" is already used by a page of a journey.');
+    expect(form.claimedIds()).toEqual(expect.arrayContaining(["about", "finish", "all", "extra"]));
+    expect(form.claimedIds()).not.toContain("more");
+    // A page under a component's id already is left to the advisory finding until the component lets the id go.
+    mode.dispose?.();
+    const clash = await activated({ journeys: [{ id: "j", pages: [{ id: "notes", components: ["fullName"] }] }] });
+    expect(clash.form.claimedIds()).not.toContain("notes");
+    clash.form.renameId("notes", "remarks");
+    expect(clash.form.idError).toBeUndefined();
+    clash.form.renameId("remarks", "notes");
+    expect(clash.form.idError).toBe('ID "notes" is already used by a page of a journey.');
   });
 
   it("Add unassigned never puts a page after a closing exit page or past an Always → End route, where the form's Required would lapse", async () => {

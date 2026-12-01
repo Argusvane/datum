@@ -552,7 +552,16 @@ export function planComponents(shared: BuilderToolsShared, scope: BuilderCallSco
       continue;
     }
     if (claimed.has(id)) {
-      record(failures, new ToolRefusal("duplicate-id", `The id "${id}" is owned by a page-only field of a journey.`, "A journey page-only field owns this id; pick another.", { id, position: item.position, claimed: true }));
+      const page = /page of a journey/.test(controller.claimedIdError(id) ?? "");
+      record(
+        failures,
+        new ToolRefusal(
+          "duplicate-id",
+          `The id "${id}" is owned by ${page ? "a page" : "a page-only field"} of a journey.`,
+          page ? "A journey page owns this id; pick another." : "A journey page-only field owns this id; pick another.",
+          { id, position: item.position, claimed: true }
+        )
+      );
       item.failed = true;
       continue;
     }

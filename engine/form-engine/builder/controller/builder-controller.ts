@@ -535,6 +535,11 @@ export interface BuilderControllerOptions {
    */
   copied?: ((copy: ComponentNode, renames: ReadonlyMap<string, string>) => void) | undefined;
   /**
+   * What holds a claimed id, worded for its refusal ("a page of a journey"). Absent, or
+   * `undefined` for the id: a page-only field of a journey.
+   */
+  claimedIdHolder?: ((id: string) => string | undefined) | undefined;
+  /**
    * What a new node of `type` is numbered under (`<prefix>_<n>`), when not its type: a
    * journey's worked-out value (`journey-value`), whose type starts with the prefix
    * the designer keeps for its own nodes. `undefined` keeps the type. Read each time an id is
@@ -1724,6 +1729,8 @@ export class BuilderController {
   private claimedIdsHook: BuilderControllerOptions["claimedIds"];
   /** {@link BuilderControllerOptions.copied}. */
   private copiedHook: BuilderControllerOptions["copied"];
+  /** {@link BuilderControllerOptions.claimedIdHolder}. */
+  private claimedIdHolderHook: BuilderControllerOptions["claimedIdHolder"];
   /** {@link BuilderControllerOptions.idPrefix}. */
   private idPrefixHook: BuilderControllerOptions["idPrefix"];
   /** {@link BuilderControllerOptions.canvasRoot}. */
@@ -2047,6 +2054,9 @@ export class BuilderController {
     }
     if ("copied" in options) {
       this.copiedHook = options.copied;
+    }
+    if ("claimedIdHolder" in options) {
+      this.claimedIdHolderHook = options.claimedIdHolder;
     }
     if ("idPrefix" in options) {
       this.idPrefixHook = options.idPrefix;
@@ -5190,10 +5200,10 @@ export class BuilderController {
   }
 
   /** Why `id` cannot be taken although no node has it: something beside the tree owns it ({@link BuilderControllerOptions.claimedIds}). */
-  private claimedIdError(id: string): string | undefined {
+  public claimedIdError(id: string): string | undefined {
     for (const claimed of this.claimedIdsHook?.() ?? []) {
       if (claimed === id) {
-        return `ID "${id}" is already used by a page-only field of a journey.`;
+        return `ID "${id}" is already used by ${this.claimedIdHolderHook?.(id) ?? "a page-only field of a journey"}.`;
       }
     }
     return undefined;
