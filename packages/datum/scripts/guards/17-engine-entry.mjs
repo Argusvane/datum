@@ -56,8 +56,10 @@ const DOM_GLOBALS = ["document", "window", "customElements", "HTMLElement"];
 const SANDBOX = "__datum_register"; // the QuickJS sandbox program (check-bundles.mjs SANDBOX)
 const KERNEL = "PDFAcroForm"; // pdf-lib (check-bundles.mjs KERNEL)
 
-// Measured with the journeys runtime in: 315,512 B (308.1 KB), plus 3 KB, rounded up.
-export const budgets = { "datum-engine.js": 312 };
+// Measured with the journeys runtime in: 315,512 B (308.1 KB), plus 3 KB, rounded up. Raised by
+// 1 KB for a journey route that reads as never taken when its condition cannot be read, and the
+// route sites the server runs (CI measured 312.2 KB).
+export const budgets = { "datum-engine.js": 313 };
 
 export default function guard({ files, read, expect, sourcesOf }) {
   const name = "datum-engine.js";
