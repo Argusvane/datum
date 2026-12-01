@@ -22,7 +22,8 @@
  */
 import type { ComponentDefinition } from "../../core/schema/contracts.js";
 import type { TextAddress, TextSources } from "../../core/localization/translations.js";
-import { JOURNEY_END, type Journey } from "../../core/schema/journey.js";
+import { JOURNEY_END, PRESENTATION_VALUE_TYPE, type Journey } from "../../core/schema/journey.js";
+import { repointLeadingIds } from "../formula/rename.js";
 import type { ComponentNode } from "../../core/schema/types.js";
 import { journeyCertainWalk } from "../../core/journey/journey-diagnostics.js";
 import { BUTTON_COMPONENT_TYPE, readButtonAction } from "../../core/schema/button.js";
@@ -402,6 +403,39 @@ function undrawnJourney(root: ComponentNode): ComponentNode {
 }
 
 /** Every id in a tree, for picking new ones. */
+/**
+ * A copy of a designer's nodes (`BuilderController.duplicate`), its ids already new, made to
+ * stand beside its original. A copied page written under a `pageId` takes one of its own, the
+ * next `<pageId>-<n>` no page, deleted page or form component has (`taken`, which it adds to):
+ * two pages under one id make the journey unwritable, and a rename of the original would read
+ * as no rename while the copy still holds the old id. A copied worked-out value reads the
+ * copied fields, as the copy's rules already do.
+ */
+function followCopy(copy: ComponentNode, renames: ReadonlyMap<string, string>, taken: Set<string>): void {
+  const stack: ComponentNode[] = [copy];
+  while (stack.length > 0) {
+    const node = stack.pop() as ComponentNode;
+    const configuration = node.configuration as Record<string, unknown> | undefined;
+    const pageId = configuration?.pageId;
+    if (configuration && node.type === JOURNEY_PAGE_TYPE && typeof pageId === "string" && pageId.trim() !== "") {
+      const match = /^(.*?)-(\d+)$/.exec(pageId);
+      const base = match?.[1] || pageId;
+      let n = match ? Number(match[2]) + 1 : 2;
+      while (taken.has(`${base}-${n}`)) {
+        n += 1;
+      }
+      configuration.pageId = `${base}-${n}`;
+      taken.add(`${base}-${n}`);
+    }
+    if (node.type === PRESENTATION_VALUE_TYPE && configuration?.value !== undefined) {
+      configuration.value = repointLeadingIds(configuration.value, renames);
+    }
+    for (const group of Object.values(node.children ?? {})) {
+      stack.push(...group);
+    }
+  }
+}
+
 function idsOf(node: ComponentNode, into: Set<string> = new Set()): Set<string> {
   into.add(node.id);
   for (const group of Object.values(node.children ?? {})) {
@@ -644,7 +678,8 @@ export function createJourneyDesigner(context: JourneyDesignerContext): JourneyD
       // The designer rewrites a journey's reads on a rename itself (journey-references.ts, one
       // step); the controller's own follow-up would record a second.
       renameFollowsRules: false,
-      reservedIds: () => [...options.pageIds.keys(), ...(options.references?.keys() ?? [])]
+      reservedIds: () => [...options.pageIds.keys(), ...(options.references?.keys() ?? [])],
+      copied: (copy, renames) => followCopy(copy, renames, new Set([...journeyPageNodes(options.tree()).map(writtenPageId), ...options.pageIds.values(), ...idsOf(context.formRoot())]))
     };
     // The page-only fields, when their chunk is in: laid over the designer's own,
     // fixed for the controller's life.

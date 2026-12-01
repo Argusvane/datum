@@ -151,7 +151,7 @@ The GOV.UK binding draws it with the design system's summary list and cards, and
 The Journeys workspace lists each journey as a document in the bar's dropdown, after the form and its PDF layouts. A new journey is one empty step, with nothing on it. In the builder a page is called a step.
 
 - **Map | Step.** The bar switches between two views.
-  - **Map** draws the journey as a flow: Start, a card per step, every route as a labelled line from its step, endings dashed, and End. Nothing is passed over, so a step with nothing on it is drawn like any other. Add step and New rule are on its bar, and a selected step has Open, Move up, Move down, Duplicate and Delete.
+  - **Map** draws the journey as a flow: Start, a card per step, every route as a labelled line from its step, endings dashed, and End. Nothing is passed over, so a step with nothing on it is drawn like any other. Add step and New rule are on its bar, and a selected step has Open, Move up, Move down, Duplicate and Delete. Duplicate gives the copy a step id of its own (`income` → `income-2`), and a worked-out value on the copy reads the copied fields.
   - **Step** shows one step as a person sees it, with Back, the count, the fields and Continue, on the form's canvas.
 - **Filling a step.**
   - The components palette adds fields of the step's own, which are never sent.

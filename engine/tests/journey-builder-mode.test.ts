@@ -1610,6 +1610,28 @@ describe("a journey with nodes of its own", () => {
     return pages(controller)[page]?.children?.[JOURNEY_CONTENT_SLOT] ?? [];
   }
 
+  it("points a duplicated step's worked-out value at the copied fields, and gives the step a page id of its own", async () => {
+    const definition = (type: string): ComponentDefinition => ({ type, version: "1.0.0", createDefault: () => ({ id: type, type, configuration: { label: type } }), capabilities: [] });
+    const types = ["text", "number"];
+    const form = new BuilderController({
+      initialRoot: presentationRoot(),
+      componentTypes: types.map((type) => ({ type, label: type })),
+      componentDefinitions: types.map(definition)
+    });
+    const errors: string[] = [];
+    const mode = createJourneyBuilderMode({ form, journey: { journeys: [applyJourney(), publicVariant()] }, formDefinitions: () => types.map(definition), onError: (message) => errors.push(message) });
+    await mode.activate?.(context());
+    const apply = mode.controller;
+    expect(apply.duplicate(pages(apply)[1]!.id)).toBeDefined();
+    const copy = content(apply, 2);
+    expect(copy.map((node) => node.id)).toEqual(["m1_2", "m2_2", "m3_2", "income_total_2"]);
+    expect((copy[3]!.configuration as { value: unknown }).value).toBe("sum(m1_2, m2_2, m3_2)");
+    expect((pages(apply)[2]!.configuration as { pageId?: unknown }).pageId).toBe("income-2");
+    expect(errors).toEqual([]);
+    // The original's value still reads the original's fields.
+    expect((content(apply, 1)[3]!.configuration as { value: unknown }).value).toBe("sum(m1, m2, m3)");
+  });
+
   it("lists it like any other before any designer loads, the one-page journey with no badge", () => {
     const mode = createJourneyBuilderMode({ form: new BuilderController({ initialRoot: presentationRoot() }), journey: presentations() });
     expect(mode.documents?.list()).toEqual([
@@ -2013,6 +2035,39 @@ describe("journey designer regressions", () => {
   /** What the kernel refuses a submission through `journey` for, by field. */
   const refused = (form: BuilderController, journey: Journey, values: Record<string, unknown>): Array<string | undefined> =>
     runKernel({ formId: "f", values, locale: "en", form: form.snapshot(), journey } as never, []).errors.map((error: { componentId?: string }) => error.componentId);
+
+  it("gives a duplicated step a page id of its own, so the journey is still written and a rename of the original is followed", async () => {
+    const { mode, errors, changes } = await activated({
+      journeys: [
+        {
+          id: "j",
+          pages: [
+            { id: "p1", title: "One", components: ["fullName"], routes: [{ when: 'fullName = "x"', to: "p3" }] },
+            { id: "p2", components: ["contactMethod"] },
+            { id: "p3", components: ["notes"] }
+          ]
+        }
+      ]
+    });
+    const c = mode.controller;
+    const [n1] = pages(c).map((page) => page.id);
+    c.duplicate(n1!);
+    const pageIds = (): unknown[] => pages(c).map((page) => (page.configuration as { pageId?: unknown }).pageId);
+    expect(pageIds()).toEqual(["p1", "p1-2", "p2", "p3"]);
+    expect(errors).toEqual([]);
+    expect(mode.journeys[0]!.pages.map((page) => page.id)).toEqual(["p1", "p1-2", "p2", "p3"]);
+    // A later edit is written.
+    c.setProperty(pages(c)[1]!.id, "title", "Second");
+    expect(mode.journeys[0]!.pages[1]!.title).toBe("Second");
+    expect(changes.length).toBeGreaterThan(0);
+    // A copy of the copy takes the next number.
+    c.duplicate(pages(c)[1]!.id);
+    expect(pageIds()).toEqual(["p1", "p1-2", "p1-3", "p2", "p3"]);
+    // The original given another id is a page rename, which the Tests follow.
+    c.setProperty(n1!, "pageId", "start");
+    expect(changes.at(-1)).toMatchObject({ reason: "page-rename", renamed: { journeyId: "j", from: "p1", to: "start" } });
+    expect(errors).toEqual([]);
+  });
 
   it("Add unassigned never puts a page after a closing exit page or past an Always → End route, where the form's Required would lapse", async () => {
     const { form, mode } = await activated({

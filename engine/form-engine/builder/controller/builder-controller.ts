@@ -131,7 +131,7 @@ import {
 } from "../tree-editor/tree-editor.js";
 import type { BuilderCommand } from "../history/command-history.js";
 import { RenameStep } from "../history/rename-step.js";
-import { mapRuleSourcePaths, renameIdInRuleSource, renameRowKeysInRuleSource, rowKeyMoveOf, unparsedFormulaNaming, type ValuePathMove } from "../formula/rename.js";
+import { mapRuleSourcePaths, renameIdInRuleSource, repointLeadingIds, renameRowKeysInRuleSource, rowKeyMoveOf, unparsedFormulaNaming, type ValuePathMove } from "../formula/rename.js";
 import { canAcceptInSlot, type ParentConstraintsResolver } from "../tree-editor/slot-constraints.js";
 import { buildNestedTreeView, type NestedTreeNodeLabeler, type NestedTreeNodeView } from "../tree-editor/nested-tree-view.js";
 import type { JourneyView } from "../../core/journey/journey-types.js";
@@ -527,6 +527,13 @@ export interface BuilderControllerOptions {
    * rename to one is refused with an {@link BuilderController.idError}. Read each time.
    */
   claimedIds?: (() => Iterable<string>) | undefined;
+  /**
+   * What a copy made by {@link BuilderController.duplicate} needs beyond its new ids, its data
+   * keys and its rules re-pointed: called with the copy, every id in it already new, and the old
+   * id → new id pairs, before it is placed, to change it in place. A journey designer gives a
+   * copied page an id of its own and points a copied worked-out value at the copied fields.
+   */
+  copied?: ((copy: ComponentNode, renames: ReadonlyMap<string, string>) => void) | undefined;
   /**
    * What a new node of `type` is numbered under (`<prefix>_<n>`), when not its type: a
    * journey's worked-out value (`journey-value`), whose type starts with the prefix
@@ -1043,21 +1050,9 @@ function collectNodes(node: ComponentNode): ComponentNode[] {
   return [node, ...Object.values(node.children ?? {}).flat().flatMap(collectNodes)];
 }
 
-/**
- * `rules` with every form-scoped path whose leading segment (up to the first `.` or `[`) is a
- * key of `renames` led by its new id instead; paths read from elsewhere (`row.`, `ancestor.`,
- * `host.`, `component`) and every other path are left as written, and so is a formula that does
- * not parse.
- */
+/** `rules` with each rule's reads of a renamed node led by its new id ({@link repointLeadingIds}). */
 function repointRulePaths(rules: ComponentRules, renames: ReadonlyMap<string, string>): ComponentRules {
-  const map = (path: string): string => {
-    const end = path.search(/[.[]/);
-    const lead = end < 0 ? path : path.slice(0, end);
-    const scoped = lead === "component" || lead === "row" || lead === "ancestor" || lead === "host";
-    const to = scoped ? undefined : renames.get(lead);
-    return to === undefined ? path : `${to}${path.slice(lead.length)}`;
-  };
-  return Object.fromEntries(Object.entries(rules).map(([key, rule]) => [key, mapRuleSourcePaths(rule, map)])) as ComponentRules;
+  return Object.fromEntries(Object.entries(rules).map(([key, rule]) => [key, repointLeadingIds(rule, renames)])) as ComponentRules;
 }
 
 /**
@@ -1727,6 +1722,8 @@ export class BuilderController {
   private ruleTargetsOption: readonly string[] = [];
   /** {@link BuilderControllerOptions.claimedIds}. */
   private claimedIdsHook: BuilderControllerOptions["claimedIds"];
+  /** {@link BuilderControllerOptions.copied}. */
+  private copiedHook: BuilderControllerOptions["copied"];
   /** {@link BuilderControllerOptions.idPrefix}. */
   private idPrefixHook: BuilderControllerOptions["idPrefix"];
   /** {@link BuilderControllerOptions.canvasRoot}. */
@@ -2047,6 +2044,9 @@ export class BuilderController {
     }
     if ("claimedIds" in options) {
       this.claimedIdsHook = options.claimedIds;
+    }
+    if ("copied" in options) {
+      this.copiedHook = options.copied;
     }
     if ("idPrefix" in options) {
       this.idPrefixHook = options.idPrefix;
@@ -6570,6 +6570,8 @@ export class BuilderController {
    *   copy that would still share a place is refused.
    * - **Rules:** a rule in the copy that reads a component inside the copied subtree reads
    *   that component's copy; one that reads a component outside it is unchanged.
+   * - **The rest:** whatever else the tree's owner changes in a copy ({@link
+   *   BuilderControllerOptions.copied}).
    */
   public duplicate(componentId: string): string | undefined {
     const place = this.parentOf(componentId);
@@ -6631,6 +6633,7 @@ export class BuilderController {
       }
     };
     visit(copy, true);
+    this.copiedHook?.(copy, renames);
     return { node: copy, renames };
   }
 
