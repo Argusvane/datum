@@ -27,7 +27,7 @@
  */
 import { addressOf, resolveText, type TextAddress, type TextSources } from "../../core/localization/translations.js";
 import { validateJourneyShape, type Journey, type JourneyConfiguration } from "../../core/schema/journey.js";
-import { kernelStructureMessage } from "../../core/expressions/definition-structure.js";
+import { kernelStructureLimits, kernelStructureMessage } from "../../core/expressions/definition-structure.js";
 import { fitsComponentIdGrammar } from "../../core/tree/component-id.js";
 import { isPrototypeName } from "../../core/tree/prototype-names.js";
 import { builderText, type BuilderTextKey, type BuilderTextOptions } from "../logic/builder-texts.js";
@@ -242,6 +242,41 @@ function requireUsable(journey: Journey): void {
   }
 }
 
+/**
+ * The pages the block's journeys declare in all, as the kernel counts them toward its cap (every
+ * declared journey, listed or not), leaving out the first journey `exceptId` names: what the
+ * others leave a designer of that journey.
+ */
+export function declaredPageCount(configuration: JourneyConfiguration | undefined, exceptId?: string): number {
+  let count = 0;
+  let skipped = false;
+  for (const entry of declaredJourneys(configuration)) {
+    if (!skipped && exceptId !== undefined && declaredId(entry) === exceptId) {
+      skipped = true;
+      continue;
+    }
+    if (isRecord(entry) && Array.isArray(entry.pages)) {
+      count += entry.pages.length;
+    }
+  }
+  return count;
+}
+
+/**
+ * Refuses a journey added to the block past the kernel's caps (`kernelStructureLimits`), which
+ * refuse the whole definition: a form holds at most 32 journeys, the journeys 1,000 pages in all.
+ * Each throws with the kernel's own words.
+ */
+function requireRoom(configuration: JourneyConfiguration | undefined, journey: Journey): void {
+  const limits = kernelStructureLimits();
+  if (declaredJourneys(configuration).length + 1 > limits.journeys) {
+    throw new Error(kernelStructureMessage("journey.tooMany", limits.journeys));
+  }
+  if (declaredPageCount(configuration) + journey.pages.length > limits.pages) {
+    throw new Error(kernelStructureMessage("journey.page.tooMany", limits.pages));
+  }
+}
+
 function requireNewId(configuration: JourneyConfiguration | undefined, id: string, exceptIndex?: number): void {
   if (!fitsComponentIdGrammar(id)) {
     throw new Error(`"${id}" cannot be a journey id: start with a letter, then letters, digits, _ or -`);
@@ -271,6 +306,7 @@ function requireNewId(configuration: JourneyConfiguration | undefined, id: strin
 export function addJourney(configuration: JourneyConfiguration | undefined, journey: Journey): JourneyConfiguration {
   requireUsable(journey);
   requireNewId(configuration, journey.id);
+  requireRoom(configuration, journey);
   const first = journeysOf(configuration).length === 0;
   return patched(configuration, {
     journeys: [...declaredJourneys(configuration), journey],
@@ -375,6 +411,7 @@ export function duplicateJourney(
     name: options.name ?? copyName(original.name, id)
   };
   requireNewId(configuration, copyId);
+  requireRoom(configuration, copy);
   return { configuration: patched(configuration, { journeys: [...declaredJourneys(configuration), copy] }), journey: copy };
 }
 

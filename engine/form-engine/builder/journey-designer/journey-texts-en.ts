@@ -105,6 +105,8 @@ export const JOURNEY_EN = {
   "journey.check.routeRisky": "The pattern \"{pattern}\" in this rule's condition repeats a repeat (or a back-reference), which can take very long on some text, so the form refuses it unless the host allows risky patterns. With formula mistakes set to Fail, the form does not open.",
   "journey.check.routeRefused": "The form refuses this rule's condition when it runs: {problem} With formula mistakes set to Fail, the form does not open.",
   "journey.check.routeNotBoolean": "This rule's condition comes to a number or text, not yes or no, so it never holds and the rule is never followed. Compare it, for example with > 0 or = \"yes\".",
+  "journey.designer.limit.routes": "A step can have at most {max} Go to rules.",
+  "journey.designer.limit.pages": "The journeys can have at most {max} steps in all.",
   "journey.check.unwritable": "This journey cannot be saved as it stands ({problems}), so the last version that could is kept. Undo the change, or fix it in the JSON tab.",
   "journey.designer.noJourney": "No journey yet",
   "journey.designer.fix.optionalNamed": "Make {field} optional on the form",

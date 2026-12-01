@@ -143,6 +143,7 @@ import {
   addJourney,
   canonicalJourneyConfiguration,
   chooseOpensAs,
+  declaredPageCount,
   duplicateJourney,
   journeyIdFromName,
   journeyLabel,
@@ -2910,7 +2911,8 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
       pageIds: entry.pageIds,
       routeLinks: entry.routeLinks,
       references: entry.references,
-      unlisted: () => this.model.unlisted
+      unlisted: () => this.model.unlisted,
+      otherPages: () => declaredPageCount(this.model.configuration, entry.id)
     });
     entry.previewSubject = {
       journeyId: entry.id,

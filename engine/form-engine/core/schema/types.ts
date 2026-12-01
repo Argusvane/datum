@@ -181,6 +181,11 @@ export interface SlotDefinition {
    * for an empty slot.
    */
   emptyHint?: string;
+  /**
+   * What the builder says when a child is refused because the slot holds `max` already, in
+   * place of its "reached max children". Builder chrome only.
+   */
+  maxMessage?: string;
 }
 
 export interface ChildrenDefinition {

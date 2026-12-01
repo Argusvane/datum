@@ -26,6 +26,7 @@ import { JOURNEY_END, PRESENTATION_VALUE_TYPE, type Journey } from "../../core/s
 import { repointLeadingIds } from "../formula/rename.js";
 import type { ComponentNode } from "../../core/schema/types.js";
 import { journeyCertainWalk } from "../../core/journey/journey-diagnostics.js";
+import { kernelStructureLimits } from "../../core/expressions/definition-structure.js";
 import { BUTTON_COMPONENT_TYPE, readButtonAction } from "../../core/schema/button.js";
 import { holdsData } from "../../core/tree/data-scope.js";
 import type { BuilderComponentType, BuilderControllerOptions, BuilderProblem, InsertComponentEntry } from "../controller/builder-controller.js";
@@ -73,6 +74,7 @@ import {
   JOURNEY_FIELD_TYPE,
   JOURNEY_PAGE_TYPE,
   JOURNEY_PAGES_SLOT,
+  JOURNEY_ROOT_TYPE,
   JOURNEY_ROUTES_SLOT
 } from "./journey-mode-model.js";
 import { emptyJourneyTree, journeyFromTree, treeFromJourney } from "./journey-tree.js";
@@ -218,6 +220,8 @@ export interface JourneyEntryDesignOptions {
   references?: ReadonlyMap<string, Record<string, unknown>> | undefined;
   /** Declared journeys the catalog keeps without listing, for the root's findings. */
   unlisted?(): readonly UnlistedJourney[];
+  /** The pages the block's other journeys declare, read live: what is left of the kernel's cap on pages in all is this journey's. */
+  otherPages?(): number;
 }
 
 export interface JourneyEntryDesign {
@@ -679,7 +683,20 @@ export function createJourneyDesigner(context: JourneyDesignerContext): JourneyD
       // step); the controller's own follow-up would record a second.
       renameFollowsRules: false,
       reservedIds: () => [...options.pageIds.keys(), ...(options.references?.keys() ?? [])],
-      copied: (copy, renames) => followCopy(copy, renames, new Set([...journeyPageNodes(options.tree()).map(writtenPageId), ...options.pageIds.values(), ...idsOf(context.formRoot())]))
+      copied: (copy, renames) => followCopy(copy, renames, new Set([...journeyPageNodes(options.tree()).map(writtenPageId), ...options.pageIds.values(), ...idsOf(context.formRoot())])),
+      // The kernel refuses a definition past its caps on routes per page and pages in all
+      // (`kernelStructureLimits`), so the designer adds none past them: a refused drop, add or
+      // copy, said as the controller says any.
+      slotLimit: (type, slotId) => {
+        const limits = kernelStructureLimits();
+        if (type === JOURNEY_PAGE_TYPE && slotId === JOURNEY_ROUTES_SLOT) {
+          return { max: limits.routesPerPage, message: builderText("journey.designer.limit.routes", { max: limits.routesPerPage }, textOptionsOf(context)) };
+        }
+        if (type === JOURNEY_ROOT_TYPE && slotId === JOURNEY_PAGES_SLOT) {
+          return { max: Math.max(0, limits.pages - (options.otherPages?.() ?? 0)), message: builderText("journey.designer.limit.pages", { max: limits.pages }, textOptionsOf(context)) };
+        }
+        return undefined;
+      }
     };
     // The page-only fields, when their chunk is in: laid over the designer's own,
     // fixed for the controller's life.
