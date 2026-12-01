@@ -29,7 +29,10 @@ release across npm, Maven Central and PyPI. 0.1.0 is published to npm only. What
 - Builder: the Print workspace, its test print and the PDF designer's field previews no longer load a form
   definition's remote images until the author agrees to load remote content for that form, and the canvas holds them
   before they are drawn, so an image in an `html` component is not requested on the first draw. One agreement shows
-  the images on the canvas and in Print. See GHSA-wx9w-c7r7-xqx4.
+  the images on the canvas and in Print. The PDF previews hold them too: Preview PDF in the PDF workspace, Try it's
+  Preview PDF and an assistant's `preview_pdf` leave a remote image out with `image.unresolved` until the author
+  agrees, and draw it in the next preview after. The PDF image fetcher (`createPdfSupport`'s) sends no referrer. See
+  GHSA-wx9w-c7r7-xqx4.
 
 ### Changed
 

@@ -296,7 +296,11 @@ function fillConformance(conformance: PdfDocumentConformance | undefined, render
   return conformance;
 }
 
-/** An image resolver over `fetch`, where the platform has one; PNG and JPEG only. */
+/**
+ * An image resolver over `fetch`, where the platform has one; PNG and JPEG only. A picture's host
+ * is not told which page asked for it (`no-referrer`): the address of a builder or a form page can
+ * carry an id or a draft's name.
+ */
 export function createFetchImageResolver(fetchImpl?: typeof fetch): PdfImageResolver {
   return {
     resolve: async (url) => {
@@ -304,7 +308,7 @@ export function createFetchImageResolver(fetchImpl?: typeof fetch): PdfImageReso
       if (!doFetch) {
         return undefined;
       }
-      const response = await doFetch(url);
+      const response = await doFetch(url, { referrerPolicy: "no-referrer" });
       if (!response.ok) {
         return undefined;
       }
