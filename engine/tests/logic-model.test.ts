@@ -182,6 +182,75 @@ describe("rule sentences", () => {
   });
 });
 
+describe("a compared value worded by its type", () => {
+  const TIER_OPTIONS = [
+    { value: "1", label: "One" },
+    { value: "2", label: "Two" }
+  ];
+  const root = form([
+    field("tier", "Tier", { type: "radio", configuration: { options: TIER_OPTIONS } }),
+    field("status", "Status"),
+    field("age", "Age", { type: "number" }),
+    field("text_two", "Text two", { rules: { visibleWhen: 'tier = "2"' } }),
+    field("num_two", "Num", { rules: { visibleWhen: "tier = 2" } }),
+    field("not_two", "Not two", { rules: { visibleWhen: "tier != 2" } }),
+    field("any_num", "Any num", { rules: { visibleWhen: "tier in (1, 2)" } }),
+    field("above", "Above", { rules: { visibleWhen: "tier > 1" } }),
+    field("flagged", "Flagged", { rules: { requiredWhen: "tier = true" } }),
+    field("null_text", "Null text", { rules: { visibleWhen: 'status = "null"' } }),
+    field("null_real", "Null real", { rules: { visibleWhen: "status = null" } }),
+    field("adult", "Adult", { rules: { visibleWhen: "age >= 18" } })
+  ]);
+  const model = buildLogicModel(root);
+  const sentence = (id: string): string => text(ruleById(model.rules, `form:${id}:visibleWhen`).sentence);
+
+  it("names an option only for a text literal; a number compared with a choice does not pass for the option", () => {
+    expect(sentence("text_two")).toBe("Show Text two when Tier is Two");
+    expect(sentence("num_two")).toBe("Show Num when Tier is the number 2");
+    expect(sentence("not_two")).toBe("Show Not two when Tier is not the number 2");
+    expect(sentence("any_num")).toBe("Show Any num when Tier is the number 1 or the number 2");
+    // An ordering reads the option's text as a number, so a number there is what was meant.
+    expect(sentence("above")).toBe("Show Above when Tier is more than 1");
+    expect(sentence("adult")).toBe("Show Adult when Age is at least 18");
+  });
+
+  it("reads only a real null as empty; the text \"null\" is that text", () => {
+    expect(sentence("null_real")).toBe("Show Null real when Status is empty");
+    expect(sentence("null_text")).toBe("Show Null text when Status is null");
+  });
+
+  it("warns where a number or a true/false is compared with a choice field's text options", () => {
+    const found = model.diagnostics.filter((entry) => entry.code === "choice-compared-with-non-text");
+    expect(found.map((entry) => entry.ruleIds)).toEqual([
+      ["form:num_two:visibleWhen"],
+      ["form:not_two:visibleWhen"],
+      ["form:any_num:visibleWhen"],
+      ["form:any_num:visibleWhen"],
+      ["form:flagged:requiredWhen"]
+    ]);
+    expect(found.every((entry) => entry.severity === "warning")).toBe(true);
+    expect(found[0]!.message).toBe('Num\'s visibility rule compares Tier with 2, which is not text, but Tier stores its options as text, so the two are never equal. Write "2" to compare with an option.');
+    // Each value a rule compares is named once.
+    expect(found[2]!.message).toContain(" with 1, ");
+    expect(found[3]!.message).toContain(" with 2, ");
+    expect(found[4]!.message).toContain(" with true, ");
+  });
+
+  it("finds the comparison inside a call or an if's case, on the literal's either side", () => {
+    const nested = buildLogicModel(
+      form([
+        field("tier", "Tier", { type: "radio", configuration: { options: TIER_OPTIONS } }),
+        field("fee", "Fee", { type: "number", rules: { value: "if 2 = tier then 10 else 0" } }),
+        field("note", "Note", { rules: { visibleWhen: "not(tier = 1)" } })
+      ])
+    );
+    expect(nested.diagnostics.filter((entry) => entry.code === "choice-compared-with-non-text").map((entry) => entry.ruleIds[0])).toEqual([
+      "form:fee:value",
+      "form:note:visibleWhen"
+    ]);
+  });
+});
+
 describe("a data grid's row-bound formulas", () => {
   const root = form([
     field("kids", "Children", { type: "number" }),
@@ -790,74 +859,5 @@ describe("a Validate rule", () => {
   it("lists it after a requiredWhen on the same field, in the inspector's order", () => {
     const both = form([field("x", "X", { rules: { validWhen: "x != \"a\"", requiredWhen: "true" } })]);
     expect(buildLogicModel(both).rules.map((rule) => rule.ruleKey)).toEqual(["requiredWhen", "validWhen"]);
-  });
-});
-
-describe("a compared value worded by its type", () => {
-  const TIER_OPTIONS = [
-    { value: "1", label: "One" },
-    { value: "2", label: "Two" }
-  ];
-  const root = form([
-    field("tier", "Tier", { type: "radio", configuration: { options: TIER_OPTIONS } }),
-    field("status", "Status"),
-    field("age", "Age", { type: "number" }),
-    field("text_two", "Text two", { rules: { visibleWhen: 'tier = "2"' } }),
-    field("num_two", "Num", { rules: { visibleWhen: "tier = 2" } }),
-    field("not_two", "Not two", { rules: { visibleWhen: "tier != 2" } }),
-    field("any_num", "Any num", { rules: { visibleWhen: "tier in (1, 2)" } }),
-    field("above", "Above", { rules: { visibleWhen: "tier > 1" } }),
-    field("flagged", "Flagged", { rules: { requiredWhen: "tier = true" } }),
-    field("null_text", "Null text", { rules: { visibleWhen: 'status = "null"' } }),
-    field("null_real", "Null real", { rules: { visibleWhen: "status = null" } }),
-    field("adult", "Adult", { rules: { visibleWhen: "age >= 18" } })
-  ]);
-  const model = buildLogicModel(root);
-  const sentence = (id: string): string => text(ruleById(model.rules, `form:${id}:visibleWhen`).sentence);
-
-  it("names an option only for a text literal; a number compared with a choice does not pass for the option", () => {
-    expect(sentence("text_two")).toBe("Show Text two when Tier is Two");
-    expect(sentence("num_two")).toBe("Show Num when Tier is the number 2");
-    expect(sentence("not_two")).toBe("Show Not two when Tier is not the number 2");
-    expect(sentence("any_num")).toBe("Show Any num when Tier is the number 1 or the number 2");
-    // An ordering reads the option's text as a number, so a number there is what was meant.
-    expect(sentence("above")).toBe("Show Above when Tier is more than 1");
-    expect(sentence("adult")).toBe("Show Adult when Age is at least 18");
-  });
-
-  it("reads only a real null as empty; the text \"null\" is that text", () => {
-    expect(sentence("null_real")).toBe("Show Null real when Status is empty");
-    expect(sentence("null_text")).toBe("Show Null text when Status is null");
-  });
-
-  it("warns where a number or a true/false is compared with a choice field's text options", () => {
-    const found = model.diagnostics.filter((entry) => entry.code === "choice-compared-with-non-text");
-    expect(found.map((entry) => entry.ruleIds)).toEqual([
-      ["form:num_two:visibleWhen"],
-      ["form:not_two:visibleWhen"],
-      ["form:any_num:visibleWhen"],
-      ["form:any_num:visibleWhen"],
-      ["form:flagged:requiredWhen"]
-    ]);
-    expect(found.every((entry) => entry.severity === "warning")).toBe(true);
-    expect(found[0]!.message).toBe('Num\'s visibility rule compares Tier with 2, which is not text, but Tier stores its options as text, so the two are never equal. Write "2" to compare with an option.');
-    // Each value a rule compares is named once.
-    expect(found[2]!.message).toContain(" with 1, ");
-    expect(found[3]!.message).toContain(" with 2, ");
-    expect(found[4]!.message).toContain(" with true, ");
-  });
-
-  it("finds the comparison inside a call or an if's case, on the literal's either side", () => {
-    const nested = buildLogicModel(
-      form([
-        field("tier", "Tier", { type: "radio", configuration: { options: TIER_OPTIONS } }),
-        field("fee", "Fee", { type: "number", rules: { value: "if 2 = tier then 10 else 0" } }),
-        field("note", "Note", { rules: { visibleWhen: "not(tier = 1)" } })
-      ])
-    );
-    expect(nested.diagnostics.filter((entry) => entry.code === "choice-compared-with-non-text").map((entry) => entry.ruleIds[0])).toEqual([
-      "form:fee:value",
-      "form:note:visibleWhen"
-    ]);
   });
 });
