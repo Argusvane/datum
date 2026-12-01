@@ -72,8 +72,39 @@ describe("reading a JSON sample", () => {
 
   it("makes keys usable and unique, keeping what the sample called them", () => {
     const model = dataModelFromSample(sample);
-    expect(at(model, "first_name")).toMatchObject({ sourceKey: "first name" });
-    expect(at(model, "first_name_2")).toMatchObject({ sourceKey: "first_name" });
+    // `first_name` is usable as it is, so it keeps its key though `first name` comes first.
+    expect(at(model, "first_name")!.sourceKey).toBeUndefined();
+    expect(at(model, "first_name")!.notes).toBeUndefined();
+    expect(at(model, "first_name_2")).toMatchObject({ sourceKey: "first name" });
+  });
+
+  it("numbers only the made keys, whichever order the names come in", () => {
+    const keys = (value: Record<string, unknown>) =>
+      dataModelFromSample(value).root.children!.map((child) => [child.key, child.sourceKey ?? child.key]);
+    expect(keys({ "first name": "x", first_name: "y" })).toEqual([
+      ["first_name_2", "first name"],
+      ["first_name", "first_name"]
+    ]);
+    expect(keys({ first_name: "y", "first name": "x" })).toEqual([
+      ["first_name", "first_name"],
+      ["first_name_2", "first name"]
+    ]);
+    // A number taken by a usable name is passed over too.
+    expect(keys({ "a b": 1, "a-b": 2, a_b: 3, a_b_2: 4 })).toEqual([
+      ["a_b_3", "a b"],
+      ["a-b", "a-b"],
+      ["a_b", "a_b"],
+      ["a_b_2", "a_b_2"]
+    ]);
+    const renamed = dataModelFromSample({ "first name": "x", first_name: "y" }).root.children![0]!;
+    expect(renamed.notes?.[0]?.message).toContain('The source calls it "first name"');
+  });
+
+  it("does the same for a schema's properties", () => {
+    const model = dataModelFromJsonSchema({ type: "object", properties: { "first name": { type: "string" }, first_name: { type: "number" } } });
+    expect(at(model, "first_name")).toMatchObject({ kind: "number" });
+    expect(at(model, "first_name")!.sourceKey).toBeUndefined();
+    expect(at(model, "first_name_2")).toMatchObject({ kind: "string", sourceKey: "first name" });
   });
 
   it("wants only agreeing formats, and ignores empty values when they agree", () => {

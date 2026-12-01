@@ -260,7 +260,9 @@ A sample shows what values look like, never what is required:
   characters reads as long text.
 - An object shaped like a file attachment (`storage`, `name`, `type`, `size`) is a file.
 - A key a component cannot store under is made usable (`first name` becomes `first_name`) and
-  noted; the original is kept as its source key.
+  noted; the original is kept as its source key. A key that is usable as it is always keeps it,
+  so when the object also has `first_name`, the made key is the one numbered (`first_name_2`).
+  A schema's property names are made usable the same way.
 
 ### A JSON Schema
 

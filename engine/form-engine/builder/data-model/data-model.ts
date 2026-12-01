@@ -238,13 +238,18 @@ export function dataKeyFromName(name: string): string {
 
 /**
  * Keys for an object's members as the source names them: each usable one kept, the rest made
- * usable, a second use of one key numbered (`name_2`). Returns the key per source name, in order,
- * with a note for every one that changed.
+ * usable, a made key that another member already uses numbered (`name_2`). Returns the key per
+ * source name, in order, with a note for every one that changed.
  */
 export function assignKeys(names: readonly string[]): Array<{ name: string; key: string; note?: DataModelNote }> {
-  const used = new Set<string>();
+  // Every usable name keeps its key, so each is taken before any made one is: `first name`
+  // listed before `first_name` becomes `first_name_2`, never the other way round.
+  const used = new Set(names.filter((name) => dataKeyFromName(name) === name));
   return names.map((name) => {
     const base = dataKeyFromName(name);
+    if (base === name) {
+      return { name, key: name };
+    }
     let key = base;
     let counter = 2;
     while (used.has(key)) {
@@ -252,9 +257,6 @@ export function assignKeys(names: readonly string[]): Array<{ name: string; key:
       counter += 1;
     }
     used.add(key);
-    if (key === name) {
-      return { name, key };
-    }
     return {
       name,
       key,
