@@ -83,7 +83,7 @@ Each place in the incoming model is marked new, already on the form, held as a d
 What the import reads:
 
 - A sample must be an object. Every entry of a list is read and merged, and a format such as a date or an email address is kept only when every value agrees.
-- A schema is read for `type`, `properties`, `required`, `items`, `enum`, `const`, `oneOf`, `anyOf`, `allOf`, `$ref`, `format`, titles and descriptions, `pattern` and the length and number bounds. A keyword a form cannot hold is named in one note; bookkeeping keywords such as `$schema` and `$defs` are passed over.
+- A schema is read for `type`, `properties`, `required`, `items`, `enum`, `const`, `oneOf`, `anyOf`, `allOf`, `$ref`, `format`, titles and descriptions, `pattern`, the length and number bounds, and `minItems` and `maxItems` (a data grid's row bounds). A keyword a form cannot hold is named in one note; bookkeeping keywords such as `$schema` and `$defs` are passed over.
 - A choice of up to five becomes a radio group and six or more a select. An object becomes a container, a list of objects a data grid, and a file a file upload.
 - A key that cannot be stored (`first name`) is made usable (`first_name`) and kept as the data key.
 

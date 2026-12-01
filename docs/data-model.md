@@ -279,6 +279,7 @@ The subset a form can hold, from draft-07 and 2020-12:
 | `pattern`, `minLength`, `maxLength` | Kept; the pattern is converted to the whole-answer match a form uses. A pattern that repeats a repeat (`(x+)+`) is not run unless the host allows risky patterns (see the formulas guide) |
 | `minimum`, `maximum` | Kept as the number field's bounds, enforced on submit (`number.min`, `number.max`; a date's are `date.min` and `date.max`), as is the answer being a number and a date's being a real date (ADR 0122, ADR 0142). A field inside a repeating section is held at each entry (`items[0].sku`); a required one errors only for entries that lack it |
 | `minItems` of 1 or more on a list of choices | The checkboxes are required |
+| `minItems`, `maxItems` on a list of objects | The data grid's `minRows` and `maxRows` (at most 500, the grid's cap) |
 | `contentEncoding: base64` | A file, approximately |
 
 Every other keyword is named in one note ("Not read, as a form has nothing to hold them: …").
@@ -320,8 +321,8 @@ in, and the row says so. Each component's id is its key when that id is free, ot
 parents' keys joined in front (`billing_street`), otherwise the key numbered (`street_2`). The
 key is kept as the data key whenever the id differs, so the answer lands exactly where the
 sample or schema put it. Labels come from the schema's titles, otherwise from the keys in words
-(`firstName` becomes "First name"). `required` is never set inside a repeating section's entry
-or on a container.
+(`firstName` becomes "First name"). `required` is never set on a container, and a field inside a
+repeating section's entry is required at each entry.
 
 ### Doing it from code
 

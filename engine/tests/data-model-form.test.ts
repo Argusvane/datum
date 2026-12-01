@@ -164,7 +164,8 @@ describe("the data model a form describes", () => {
     // The browser draws and collects a section's rows now, so no note says it cannot.
     expect(items.notes?.map((note) => note.code) ?? []).not.toContain("browser-section");
     expect(node("order.items[].name")).toMatchObject({ kind: "string", componentId: "item_name", required: true });
-    expect(node("order.items[].name").notes?.map((note) => note.code)).toEqual(["required-in-entry"]);
+    // The browser and the kernel check a field at each entry, so its requirement needs no note.
+    expect(node("order.items[].name").notes).toBeUndefined();
     expect(node("order.items[].qty")).toMatchObject({ kind: "number" });
 
     expect(node("shipment")).toMatchObject({ kind: "object", implicit: true });
