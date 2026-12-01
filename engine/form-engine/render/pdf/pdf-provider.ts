@@ -397,7 +397,7 @@ export function buildPdfFillRequest(plan: PdfFillPlan, templateBytes: Uint8Array
     env,
     options: plan.options,
     ...(plan.conformance ? { conformance: plan.conformance } : {}),
-    ...(plan.attachments && plan.attachments.length > 0 ? { attachments: plan.attachments } : {}),
+    ...(plan.attachments && plan.attachments.length > 0 ? { attachments: plan.attachments, ...(plan.attachmentPolicy ? { attachmentPolicy: plan.attachmentPolicy } : {}) } : {}),
     typography: plan.typography,
     colors: plan.colors,
     ...(signature ? { signature } : {})

@@ -16,6 +16,7 @@ import type { EffectiveNodeState } from "../../core/state/effective-state.js";
 import type {
   PdfAClaim,
   PdfAConformance,
+  PdfAttachmentPolicy,
   PdfAttachmentPolicyOptions,
   PdfConfiguration,
   PdfLayoutChoice,
@@ -520,6 +521,8 @@ export type PdfKernelRequest =
       conformance?: PdfDocumentConformance;
       /** Uploaded files to embed; absent or empty, none. */
       attachments?: PdfDocumentAttachment[];
+      /** The attachment budget, charged over the files' decoded bytes; absent, none is applied. */
+      attachmentPolicy?: PdfAttachmentPolicy;
       /** Prepare a signature over the filled PDF. */
       signature?: PdfSignatureSpec;
       /**
