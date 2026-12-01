@@ -3812,7 +3812,9 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
     const result = write();
     const after = this.model.configuration;
     if (after !== before && !sameData(after, before)) {
-      const written = [...marks].find(([entry, mark]) => entry.built && entry.controller.undoMark() !== mark)?.[0];
+      // An entry the write made (a journey not opened before, built for it) had no mark: its
+      // history began empty, so any step on it now is the write's.
+      const written = [...this.entries.values()].find((entry) => entry.built && entry.controller.undoMark() !== marks.get(entry));
       const block = this.blockCommand(before, after);
       (this.options.form as { recordStep?(command: BuilderCommand): void }).recordStep?.(written ? this.logicStep(written, block) : block);
     }
