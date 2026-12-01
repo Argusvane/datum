@@ -640,7 +640,12 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
     const root = controller.snapshot();
     const definition = this.wholeDefinition(root);
     const text = this.textOptions();
-    const rule = buildLogicModel(root, { definition, ...(text.locale !== undefined ? { locale: text.locale } : {}), ...(text.catalog !== undefined ? { catalog: text.catalog } : {}) }).rules.find(
+    const rule = buildLogicModel(root, {
+      definition,
+      signatures: this.signatures(),
+      ...(text.locale !== undefined ? { locale: text.locale } : {}),
+      ...(text.catalog !== undefined ? { catalog: text.catalog } : {})
+    }).rules.find(
       (candidate) => candidate.id === ruleId
     );
     if (!rule) {
@@ -2359,7 +2364,7 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
       return false;
     }
     try {
-      return buildLogicModel(root, { definition: this.wholeDefinition(root) }).rules.some((rule) => rule.expression !== undefined && kernelExprReadsClock(rule.expression));
+      return buildLogicModel(root, { definition: this.wholeDefinition(root), signatures: this.signatures() }).rules.some((rule) => rule.expression !== undefined && kernelExprReadsClock(rule.expression));
     } catch {
       return false;
     }

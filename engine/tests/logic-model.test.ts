@@ -792,3 +792,31 @@ describe("a Validate rule", () => {
     expect(buildLogicModel(both).rules.map((rule) => rule.ruleKey)).toEqual(["requiredWhen", "validWhen"]);
   });
 });
+
+describe("a rule calling a host's plugin function", () => {
+  const root = form([
+    field("employees", "Employees", { type: "number" }),
+    field("notes", "Notes", { rules: { visibleWhen: "isPrime(employees)" } }),
+    field("memo", "Memo", { rules: { visibleWhen: "not(isPrime(employees))" } }),
+    field("loop", "Loop", { rules: { visibleWhen: "isPrime(loop)" } }),
+    field("ghost", "Ghost", { rules: { requiredWhen: "isPrime(missing)" } })
+  ]);
+  const signatures = [{ name: "isPrime", min: 1, max: 1 }];
+
+  it("parses with the signatures it is given, so the rule reads and is checked like any other", () => {
+    const model = buildLogicModel(root, { signatures });
+    const notes = ruleById(model.rules, "form:notes:visibleWhen");
+    expect(notes.expression).toEqual({ kind: "call", name: "isPrime", args: [path("employees")] });
+    expect(notes.reads).toEqual(["employees"]);
+    expect(text(notes.sentence)).toBe("Show Notes when isPrime(Employees)");
+    expect(ruleById(model.rules, "form:memo:visibleWhen").kind).toBe("hide");
+    expect(model.diagnostics.filter((entry) => entry.code === "formula-invalid")).toEqual([]);
+    expect(model.diagnostics.map((entry) => entry.code)).toEqual(expect.arrayContaining(["visibility-cycle", "reads-missing-field"]));
+  });
+
+  it("still calls an unknown name invalid without them", () => {
+    const model = buildLogicModel(root);
+    expect(ruleById(model.rules, "form:notes:visibleWhen").expression).toBeUndefined();
+    expect(model.diagnostics.some((entry) => entry.code === "formula-invalid" && entry.ruleIds.includes("form:notes:visibleWhen"))).toBe(true);
+  });
+});

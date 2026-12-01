@@ -10,6 +10,7 @@
  * a start value, an option filter or a step's gating, so listing them would make every form
  * look partly untested for something no scenario can say. They join when the language does.
  */
+import type { FormulaFunctionSignature } from "../../core/expressions/formula-types.js";
 import type { FormTestExpectation, FormTestScenario } from "../../core/form-tests/form-test-types.js";
 import { findJourney, readJourneys } from "../../core/schema/journey.js";
 import type { ComponentNode, FormDefinition } from "../../core/schema/types.js";
@@ -67,6 +68,11 @@ export interface CoverageOptions {
    * language. Absent: English with no catalog, the command line's report.
    */
   text?: Pick<BuilderTextOptions, "locale" | "catalog">;
+  /**
+   * The functions the rules' formulas may call: the built-ins and the host's plugin functions.
+   * Absent: the built-ins alone, and a rule calling a plugin function reads nothing.
+   */
+  signatures?: readonly FormulaFunctionSignature[];
 }
 
 /** The rule kinds a scenario can exercise today; the rest are not listed (see the header). */
@@ -270,7 +276,8 @@ export function coverageOf(definition: FormDefinition, scenarios: readonly Cover
   const model = buildLogicModel(definition.root, {
     definition,
     ...(text?.locale !== undefined ? { locale: text.locale } : {}),
-    ...(text?.catalog !== undefined ? { catalog: text.catalog } : {})
+    ...(text?.catalog !== undefined ? { catalog: text.catalog } : {}),
+    ...(options.signatures !== undefined ? { signatures: options.signatures } : {})
   });
   const read = pathReaderOf(definition.root);
   const counted = options.reach === "written" ? scenarios : scenarios.filter((entry) => RAN.has(entry.status));

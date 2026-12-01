@@ -269,3 +269,18 @@ describe("a new rule on a field that already has one", () => {
     expect(node(ctrl, "x").rules?.visibleWhen).toBe('not(a = "9")');
   });
 });
+
+describe("a rule calling one of the host's plugin functions", () => {
+  it("is read with the functions the host wired, not listed as a formula that does not parse", async () => {
+    const { element, surface, ctrl } = await mountInLogic();
+    ctrl.setRules("y", { visibleWhen: "isPrime(age)" });
+    const invalid = (): Element | null => inside(surface).querySelector('[data-logic-diagnostic="formula-invalid"]');
+    await until(() => invalid());
+    element.formulaFunctions = {
+      table: () => [{ name: "isPrime", params: ["n"], returns: "boolean", summary: "Whether n is prime.", example: "isPrime(7)", plugin: "maths" }],
+      signatures: () => [{ name: "isPrime", min: 1, max: 1 }]
+    } as never;
+    await until(() => !invalid());
+    expect(inside(surface).querySelector('[data-logic-rule="form:y:visibleWhen"]')?.textContent).toMatch(/isPrime\(\s*Age\s*\)/);
+  });
+});

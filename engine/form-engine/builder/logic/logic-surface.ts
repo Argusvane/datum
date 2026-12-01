@@ -268,7 +268,7 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
   /** The kind each rule was applied as this session; the model prefers it while the stored text is the one written. */
   private authoredStamp = 0;
   private readonly authoredKinds = new Map<string, { kind: LogicRuleKind; stored: string }>();
-  private modelMemo: { hostStamp: string; stamp: number; ctrl: BuilderController; definition: unknown; notes: unknown; locale: unknown; catalog: unknown; authored: number; model: LogicModel; words: LogicWords } | undefined;
+  private modelMemo: { hostStamp: string; stamp: number; ctrl: BuilderController; definition: unknown; notes: unknown; locale: unknown; catalog: unknown; functions: unknown; authored: number; model: LogicModel; words: LogicWords } | undefined;
   private fieldsMemo: { stamp: number; ctrl: BuilderController; locale: string; fields: FormulaField[] } | undefined;
   private model: LogicModel | undefined;
   private words: LogicWords | undefined;
@@ -602,7 +602,7 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
     };
   }
 
-  /** The model and its words, rebuilt only when the tree (a controller change), the definition, the rename notes, the locale or the catalog moved. */
+  /** The model and its words, rebuilt only when the tree (a controller change), the definition, the rename notes, the locale, the catalog or the plugin functions moved. */
   private buildModel(): { model: LogicModel; words: LogicWords } | undefined {
     const controller = this.ctrl;
     if (!controller) {
@@ -624,6 +624,7 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
       memo.notes === notes &&
       memo.locale === this.localeValue &&
       memo.catalog === this.catalogValue &&
+      memo.functions === this.functionSource &&
       memo.authored === this.authoredStamp
     ) {
       return memo;
@@ -637,9 +638,22 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
       // The form's translations name fields and options in the surface's language.
       translations: controller.translations(),
       translationCatalog: controller.translationCatalog(),
+      // A rule calling one of the host's plugin functions parses as the formula editor parses it.
+      signatures: this.signatures(),
       ...(this.authoredKinds.size > 0 ? { authoredKinds: this.authoredKinds } : {})
     });
-    this.modelMemo = { hostStamp, stamp: this.changeStamp, ctrl: controller, definition, notes, locale: this.localeValue, catalog: this.catalogValue, authored: this.authoredStamp, ...built };
+    this.modelMemo = {
+      hostStamp,
+      stamp: this.changeStamp,
+      ctrl: controller,
+      definition,
+      notes,
+      locale: this.localeValue,
+      catalog: this.catalogValue,
+      functions: this.functionSource,
+      authored: this.authoredStamp,
+      ...built
+    };
     return this.modelMemo;
   }
 
