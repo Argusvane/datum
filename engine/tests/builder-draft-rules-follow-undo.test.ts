@@ -37,14 +37,14 @@ describe("an open draft's rules through the Undo and Redo of the step that rewro
     expect(ctrl.draftRules("email")).toEqual({ requiredWhen: "true" });
   });
 
-  it("stay as the author left them when they edited the draft's rules after the step", () => {
+  it("keep what the author typed after the step, the renamed reads followed back", () => {
     const ctrl = contactRequestController();
     ctrl.select("email");
     ctrl.setDraftRules("email", { visibleWhen: "not(empty(full_name))" });
     ctrl.renameId("full_name", "name");
     ctrl.setDraftRules("email", { visibleWhen: "not(empty(name))", requiredWhen: "true" });
     ctrl.undo();
-    expect(ctrl.draftRules("email")).toEqual({ visibleWhen: "not(empty(name))", requiredWhen: "true" });
+    expect(ctrl.draftRules("email")).toEqual({ visibleWhen: "not(empty(full_name))", requiredWhen: "true" });
   });
 
   it("follow a row key a data key moved, back and forth", () => {
@@ -109,4 +109,19 @@ describe("an open draft's rules through the Undo and Redo of the step that rewro
     ctrl.undo();
     expect(ctrl.draftRules("email")).toEqual({ visibleWhen: "not(empty(full_name)) and true", requiredWhen: "true" });
   });
+
+  it("follow a rename back into a draft opened after it, keeping the rest of what was typed", () => {
+    const ctrl = contactRequestController();
+    ctrl.renameId("full_name", "name");
+    ctrl.select("email");
+    ctrl.setDraftRules("email", { visibleWhen: "not(empty(name))" });
+    ctrl.undo();
+    expect(ctrl.draftRules("email")).toEqual({ visibleWhen: "not(empty(full_name))" });
+    ctrl.redo();
+    expect(ctrl.draftRules("email")).toEqual({ visibleWhen: "not(empty(name))" });
+    ctrl.undo();
+    expect(ctrl.commitDraft("email")).toBe(true);
+    expect(ctrl.snapshot().children!.content!.find((node) => node.id === "email")!.rules).toEqual({ visibleWhen: "not(empty(full_name))" });
+  });
 });
+

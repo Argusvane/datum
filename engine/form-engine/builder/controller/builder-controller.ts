@@ -871,11 +871,11 @@ interface ComponentDraft {
 }
 
 /**
- * Open drafts' rules as a step rewrote them (a rename's rules followed into them, a removal's
- * references cleared from them), as a part of that step: Undo puts each draft's rules back as
+ * Open drafts' rules as a step rewrote them (a removal's references cleared from them, a moved
+ * row key followed into them), as a part of that step: Undo puts each draft's rules back as
  * they were and Redo rewrites them again, so a draft never keeps reading an id the form no
  * longer has. A draft whose rules the author has changed since, or one gone (saved,
- * discarded), is left as it is.
+ * discarded), is left as it is. A rename follows its id instead ({@link DraftRenameCommand}).
  */
 class DraftRulesCommand implements BuilderCommand {
   public readonly id = "DRAFT_RULES";
@@ -898,6 +898,39 @@ class DraftRulesCommand implements BuilderCommand {
       const draft = this.drafts.get(change.id);
       if (draft && canonicalJson(draft.rules ?? null) === canonicalJson(change[from] ?? null)) {
         draft.rules = structuredClone(change[to]);
+      }
+    }
+  }
+}
+
+/**
+ * A rename's id followed into the open drafts' rules, as a part of the rename's step: every read
+ * of `from` reads `to`, and Undo follows `to` back to `from`, Redo forward again. Each time it is
+ * the drafts open then that follow, a draft opened since the rename too, so none is left reading
+ * an id the form no longer has; only the reads of the id change, and the rest of what the author
+ * typed stays as it is.
+ */
+class DraftRenameCommand implements BuilderCommand {
+  public readonly id = "DRAFT_RULES";
+
+  constructor(
+    private readonly drafts: ReadonlyMap<string, ComponentDraft>,
+    private readonly from: string,
+    private readonly to: string
+  ) {}
+
+  public execute(): void {
+    this.follow(this.from, this.to);
+  }
+
+  public undo(): void {
+    this.follow(this.to, this.from);
+  }
+
+  private follow(from: string, to: string): void {
+    for (const draft of this.drafts.values()) {
+      if (isPlainObject(draft.rules)) {
+        draft.rules = renameRules(draft.rules, from, to).rules;
       }
     }
   }
@@ -7483,14 +7516,12 @@ export class BuilderController {
       this.editor.execute(commands.length === 1 ? first : new CompositeCommand("RENAME_RULES", commands));
     }
     // The drafts' rules follow as a part of the rename's entry, so its Undo takes them back.
-    const drafted = this.draftRulesCommand((draftId, draftRules) => {
-      const followed = renameRules(draftRules, from, to);
-      report(draftId, followed.unparsed);
-      return followed.rules;
-    });
-    if (drafted) {
-      this.editor.execute(drafted);
+    for (const [draftId, draft] of this.drafts) {
+      if (isPlainObject(draft.rules)) {
+        report(draftId, renameRules(draft.rules, from, to).unparsed);
+      }
     }
+    this.editor.execute(new DraftRenameCommand(this.drafts, from, to));
     return { rules, unparsed };
   }
 
