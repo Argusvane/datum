@@ -2164,6 +2164,57 @@ describe("journey designer regressions", () => {
     expect(() => mode.duplicateJourney("j")).toThrow("The journeys may have at most 1000 pages in all.");
   });
 
+  it("keeps the 1,000 steps in all when an Undo brings steps back that another journey took the room of", async () => {
+    const many = { id: "many", pages: Array.from({ length: 997 }, (_, n) => ({ id: `m${n}` })) };
+    const { mode, errors } = await activated({
+      journeys: [{ id: "j", pages: [{ id: "p1", components: ["fullName"] }, { id: "p2", components: ["notes"] }, { id: "p3", components: ["consent"] }] }, many]
+    });
+    const total = (): number => mode.journeys.reduce((sum, journey) => sum + journey.pages.length, 0);
+    const step: ComponentNode = { id: "s_1", type: JOURNEY_PAGE_TYPE, configuration: { pageId: "s1" }, children: { [JOURNEY_CONTENT_SLOT]: [], [JOURNEY_ROUTES_SLOT]: [] } };
+    const j = mode.controller;
+    j.remove(pages(j)[2]!.id);
+    await mode.selectJourney("many");
+    const m = mode.controller;
+    expect(m.insertComponents([{ node: step, parentId: m.rootId(), slotId: JOURNEY_PAGES_SLOT }]).ok).toBe(true);
+    expect(total()).toBe(1000);
+    await mode.selectJourney("j");
+    j.undo();
+    // The tree has its step back, but the block is not written past the cap: it is said, as an unwritable tree is.
+    expect(pages(j)).toHaveLength(3);
+    expect(total()).toBe(1000);
+    expect(errors).toEqual(['The journey "j" cannot be saved as it stands: The journeys may have at most 1000 pages in all.']);
+    // With room made, the next edit writes the tree.
+    await mode.selectJourney("many");
+    m.remove(pages(m).at(-1)!.id);
+    await mode.selectJourney("j");
+    j.setProperty(pages(j)[0]!.id, "title", "First");
+    expect(mode.journeys[0]!.pages).toHaveLength(3);
+    expect(total()).toBe(1000);
+  });
+
+  it("counts the steps an open journey holds but cannot write yet, so no other journey takes their room", async () => {
+    const many = { id: "many", pages: Array.from({ length: 997 }, (_, n) => ({ id: `m${n}` })) };
+    const { mode, errors } = await activated({ journeys: [{ id: "j", pages: [{ id: "p1", components: ["fullName"] }, { id: "p2", components: ["notes"] }] }, many] });
+    const total = (): number => mode.journeys.reduce((sum, journey) => sum + journey.pages.length, 0);
+    const step = (n: number): ComponentNode => ({ id: `s_${n}`, type: JOURNEY_PAGE_TYPE, configuration: { pageId: `s${n}` }, children: { [JOURNEY_CONTENT_SLOT]: [], [JOURNEY_ROUTES_SLOT]: [] } });
+    const j = mode.controller;
+    // A page id repeated: the tree cannot be written, and the block keeps the journey's two steps.
+    j.setProperty(pages(j)[1]!.id, "pageId", "p1");
+    expect(j.insertComponents([{ node: step(1), parentId: j.rootId(), slotId: JOURNEY_PAGES_SLOT }]).ok).toBe(true);
+    expect(mode.journeys[0]!.pages).toHaveLength(2);
+    // Another journey, a new one or a copy finds no room: the third step is the open tree's.
+    await mode.selectJourney("many");
+    const m = mode.controller;
+    expect(m.insertComponents([{ node: step(2), parentId: m.rootId(), slotId: JOURNEY_PAGES_SLOT }])).toMatchObject({ ok: false, error: "The journeys can have at most 1000 steps in all." });
+    expect(() => mode.addJourney({ id: "extra", pages: [{ id: "e1" }] })).toThrow("The journeys may have at most 1000 pages in all.");
+    // Put right, the tree is written within the cap.
+    await mode.selectJourney("j");
+    j.setProperty(pages(j)[1]!.id, "pageId", "p2");
+    expect(mode.journeys[0]!.pages).toHaveLength(3);
+    expect(total()).toBe(1000);
+    expect(errors.filter((message) => message.includes("1000"))).toEqual([]);
+  });
+
   it("Add unassigned never puts a page after a closing exit page or past an Always → End route, where the form's Required would lapse", async () => {
     const { form, mode } = await activated({
       journeys: [

@@ -29,7 +29,7 @@ These are the caps `check` holds a definition to. A host can read the caps in fo
 | Problems listed by `check` | 200 per list | The 201st entry is `definition.problemsTruncated` |
 | Locale code in a run | 35 characters | A longer one is read as no locale |
 
-The builder's Journeys designer holds the three journey caps as it edits: New journey and a copy of a journey are refused past 32 journeys or 1,000 pages in all, and a step refuses a Go to rule past 64 and a new step past 1,000 in all, with the cap in the message.
+The builder's Journeys designer holds the three journey caps as it edits: New journey and a copy of a journey are refused past 32 journeys or 1,000 pages in all, and a step refuses a Go to rule past 64 and a new step past 1,000 in all, with the cap in the message. The steps an open journey holds count toward the 1,000 even while it cannot be saved as it stands. An Undo or Redo that would bring the journeys past 1,000 pages is not saved into the form: the designer says so, as it does for any journey it cannot save, and the next edit after room is made saves it.
 
 ### Ids and names
 

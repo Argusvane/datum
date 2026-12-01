@@ -265,14 +265,16 @@ export function declaredPageCount(configuration: JourneyConfiguration | undefine
 /**
  * Refuses a journey added to the block past the kernel's caps (`kernelStructureLimits`), which
  * refuse the whole definition: a form holds at most 32 journeys, the journeys 1,000 pages in all.
- * Each throws with the kernel's own words.
+ * Each throws with the kernel's own words. `pagesHeld` is what the journeys hold in all when an
+ * open designer holds pages its journey does not declare yet (a tree that cannot be written as
+ * it stands); the block's own count otherwise.
  */
-function requireRoom(configuration: JourneyConfiguration | undefined, journey: Journey): void {
+function requireRoom(configuration: JourneyConfiguration | undefined, journey: Journey, pagesHeld = declaredPageCount(configuration)): void {
   const limits = kernelStructureLimits();
   if (declaredJourneys(configuration).length + 1 > limits.journeys) {
     throw new Error(kernelStructureMessage("journey.tooMany", limits.journeys));
   }
-  if (declaredPageCount(configuration) + journey.pages.length > limits.pages) {
+  if (Math.max(pagesHeld, declaredPageCount(configuration)) + journey.pages.length > limits.pages) {
     throw new Error(kernelStructureMessage("journey.page.tooMany", limits.pages));
   }
 }
@@ -295,7 +297,8 @@ function requireNewId(configuration: JourneyConfiguration | undefined, id: strin
 
 /**
  * `journey` appended. Its id must follow the component-id grammar and not be in use (use
- * {@link uniqueJourneyId} first), and it must be usable.
+ * {@link uniqueJourneyId} first), and it must be usable. It must fit the kernel's caps beside
+ * the pages the journeys hold (`pagesHeld`, as `requireRoom` reads it).
  *
  * The first journey sets what the form opens as:
  * added to a block with no listed journeys, it also writes `opensAs: "journey"`, whether the key
@@ -303,10 +306,10 @@ function requireNewId(configuration: JourneyConfiguration | undefined, id: strin
  * journey leaves `opensAs` alone. Every journey saved into a form is one a client may submit
  * through, whatever `opensAs` says.
  */
-export function addJourney(configuration: JourneyConfiguration | undefined, journey: Journey): JourneyConfiguration {
+export function addJourney(configuration: JourneyConfiguration | undefined, journey: Journey, pagesHeld?: number): JourneyConfiguration {
   requireUsable(journey);
   requireNewId(configuration, journey.id);
-  requireRoom(configuration, journey);
+  requireRoom(configuration, journey, pagesHeld);
   const first = journeysOf(configuration).length === 0;
   return patched(configuration, {
     journeys: [...declaredJourneys(configuration), journey],
@@ -395,12 +398,14 @@ function copyName(name: string | undefined, id: string): string {
 
 /**
  * A deep copy of the listed journey `id`, appended under a new id and name. Journeys are JSON
- * data, so the copy shares nothing with the original.
+ * data, so the copy shares nothing with the original. It must fit the kernel's caps as
+ * {@link addJourney}'s journey must.
  */
 export function duplicateJourney(
   configuration: JourneyConfiguration | undefined,
   id: string,
-  options: DuplicateJourneyOptions = {}
+  options: DuplicateJourneyOptions = {},
+  pagesHeld?: number
 ): { configuration: JourneyConfiguration; journey: Journey } {
   const original = declaredJourneys(configuration)[requireListedIndex(configuration, id)] as Journey;
   const candidate = fitsComponentIdGrammar(`${id}-copy`) ? `${id}-copy` : journeyIdFromName(`${id}-copy`);
@@ -411,7 +416,7 @@ export function duplicateJourney(
     name: options.name ?? copyName(original.name, id)
   };
   requireNewId(configuration, copyId);
-  requireRoom(configuration, copy);
+  requireRoom(configuration, copy, pagesHeld);
   return { configuration: patched(configuration, { journeys: [...declaredJourneys(configuration), copy] }), journey: copy };
 }
 

@@ -107,6 +107,7 @@ import type { BuilderCommand } from "../history/command-history.js";
 import type { RenamedTextId } from "../controller/translation-rules.js";
 import { collectionPathOf, holdsData } from "../../core/tree/data-scope.js";
 import { kernelJsonAnswers } from "../../core/state/submittable-fold.js";
+import { kernelStructureLimits, kernelStructureMessage } from "../../core/expressions/definition-structure.js";
 import { journeyOwnership } from "../../core/journey/journey-path.js";
 import { BuilderController, type BuilderChangeEvent, type BuilderChangeReason, type TranslatableText } from "../controller/builder-controller.js";
 import { formulaFieldsOf, type FormulaField } from "../formula/formula-fields.js";
@@ -1546,7 +1547,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
   public addJourney(journey: Journey, options: { select?: boolean | undefined } = {}, also?: (map: FormTranslations) => FormTranslations): void {
     this.formSteps.stepped(() => {
       const blockBefore = this.model.configuration;
-      this.applyConfiguration(addJourney(this.model.configuration, journey), journey, "journeys", options.select ? journey.id : undefined);
+      this.applyConfiguration(addJourney(this.model.configuration, journey, this.heldPageCount()), journey, "journeys", options.select ? journey.id : undefined);
       // A journey that comes back (an agent taking its removal back) has its translations back.
       this.followTranslations(undefined, journey, {}, { before: blockBefore, also });
     });
@@ -1606,7 +1607,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
 
   public duplicateJourney(id: string, options: DuplicateJourneyOptions & { select?: boolean | undefined } = {}): Journey {
     const { select, ...rest } = options;
-    const copied = duplicateJourney(this.model.configuration, id, rest);
+    const copied = duplicateJourney(this.model.configuration, id, rest, this.heldPageCount());
     this.forgetPruned(copied.journey.id);
     // The copy carries the original's translations under its own id; its name is
     // worded otherwise, so that entry reads as source-changed until the author confirms it. The
@@ -2221,6 +2222,27 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
   }
 
   /**
+   * The pages the journeys hold toward the kernel's cap on pages in all (`kernelStructureLimits`),
+   * leaving out journey `exceptId`: what the block declares, and for a built designer whatever
+   * more its tree holds — a tree that cannot be written as it stands (a page id repeated, or an
+   * Undo that brought pages back past the cap) is kept off the block until it can. So no journey
+   * takes room another's open tree is still holding.
+   */
+  private heldPageCount(exceptId?: string): number {
+    const configuration = this.model.configuration;
+    const all = declaredPageCount(configuration);
+    let count = declaredPageCount(configuration, exceptId);
+    for (const entry of this.entries.values()) {
+      if (entry.id === exceptId || !entry.built || !this.model.journeys.some((listed) => listed.id === entry.id)) {
+        continue;
+      }
+      const pages = (entry.controller.snapshot().children?.[JOURNEY_PAGES_SLOT] ?? []).filter((node) => node.type === JOURNEY_PAGE_TYPE).length;
+      count += Math.max(0, pages - (all - declaredPageCount(configuration, entry.id)));
+    }
+    return count;
+  }
+
+  /**
    * The ids the presentations' own nodes carry, claimed for the form's controller:
    * every journey's as the catalog holds them, and every built designer's as its
    * tree stands — so an own node just added, renamed or removed is claimed or let go at once,
@@ -2799,8 +2821,15 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
     }
     // A tree can hold a state the block cannot (a page id repeated for a moment): the catalog's
     // own shape check refuses it here, said once per reason like any unwritable tree, and the
-    // last journey that could be written stays.
-    const unusable = journeyUnusableProblems(next);
+    // last journey that could be written stays. So does a tree that would put the journeys past
+    // the kernel's cap on pages in all, which refuses the whole definition: an Undo or a Redo
+    // is not held to the cap as an add is, nor is a tree that was put right after another
+    // journey took the room. What the others declare is what the block would hold beside it.
+    const limits = kernelStructureLimits();
+    const unusable = [...journeyUnusableProblems(next)];
+    if (declaredPageCount(this.model.configuration, entry.id) + next.pages.length > limits.pages) {
+      unusable.push(kernelStructureMessage("journey.page.tooMany", limits.pages));
+    }
     if (unusable.length > 0) {
       const problem = unusable.join("; ");
       if (problem !== entry.lastProblem) {
@@ -2912,7 +2941,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
       routeLinks: entry.routeLinks,
       references: entry.references,
       unlisted: () => this.model.unlisted,
-      otherPages: () => declaredPageCount(this.model.configuration, entry.id)
+      otherPages: () => this.heldPageCount(entry.id)
     });
     entry.previewSubject = {
       journeyId: entry.id,
