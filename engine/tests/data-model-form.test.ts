@@ -241,9 +241,12 @@ describe("keys and words", () => {
 
   it("keeps an object's keys unique, noting each one that changed", () => {
     const keys = assignKeys(["first name", "first_name", "ok"]);
-    expect(keys.map((entry) => entry.key)).toEqual(["first_name", "first_name_2", "ok"]);
+    // The usable `first_name` keeps its key; the name made usable is the one numbered.
+    expect(keys.map((entry) => entry.key)).toEqual(["first_name_2", "first_name", "ok"]);
     expect(keys[0]!.note?.code).toBe("renamed");
-    expect(keys[1]!.note?.message).toContain('"first_name_2"');
+    expect(keys[0]!.note?.message).toContain('"first_name_2"');
+    expect(keys[0]!.note?.message).toContain('The source calls it "first name"');
+    expect(keys[1]!.note).toBeUndefined();
     expect(keys[2]!.note).toBeUndefined();
   });
 
