@@ -9,7 +9,7 @@
  */
 import { sha256 } from "@argusvane/datum-engine";
 
-import { OID, TAG, boolean, concat, explicit, integer, octetString, oid, sequence, setOf, tlv, time, utf8String } from "./der.js";
+import { OID, TAG, boolean, children, concat, explicit, integer, octetString, oid, read, sequence, setOf, tlv, time, utf8String } from "./der.js";
 
 export interface SelfSignedCertificateSubject {
   commonName: string;
@@ -57,9 +57,17 @@ function bitString(bytes: Uint8Array, unusedBits = 0): Uint8Array {
   return tlv(TAG.bitString, concat([new Uint8Array([unusedBits]), bytes]));
 }
 
-/** `r‖s` (P1363) → DER `SEQUENCE { INTEGER r, INTEGER s }`; DER passes through. */
+/** The lengths of a fixed-width ECDSA `r‖s`: P-256, P-384 and P-521. */
+const RAW_ECDSA_LENGTHS = new Set([64, 96, 132]);
+
+/**
+ * `r‖s` (P1363) → DER `SEQUENCE { INTEGER r, INTEGER s }`; DER passes through. A first byte
+ * of 0x30 does not make a value DER: one `r‖s` in 256 starts with it (WebCrypto's included), so a
+ * value of a fixed `r‖s` width is read as `r‖s`, and any other only when it is that SEQUENCE
+ * exactly, as the CMS signature value is read.
+ */
 export function ecdsaSignatureToDer(value: Uint8Array): Uint8Array {
-  if (value[0] === TAG.sequence) {
+  if (!RAW_ECDSA_LENGTHS.has(value.length) && isDerEcdsaSignature(value)) {
     return value;
   }
   if (value.length % 2 !== 0) {
@@ -67,6 +75,20 @@ export function ecdsaSignatureToDer(value: Uint8Array): Uint8Array {
   }
   const half = value.length / 2;
   return sequence(integer(value.subarray(0, half)), integer(value.subarray(half)));
+}
+
+/** Whether `value` is exactly a DER `SEQUENCE { INTEGER, INTEGER }`, with nothing after it. */
+function isDerEcdsaSignature(value: Uint8Array): boolean {
+  if (value[0] !== TAG.sequence) {
+    return false;
+  }
+  try {
+    const outer = read(value, 0);
+    const parts = children(value, outer, 0);
+    return outer.end === value.length && parts.length === 2 && parts.every((part) => part.tag === TAG.integer);
+  } catch {
+    return false;
+  }
 }
 
 /** The public key's bytes out of an SPKI: the BIT STRING's content without its unused-bits byte. */
