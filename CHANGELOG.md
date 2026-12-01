@@ -115,6 +115,10 @@ release across npm, Maven Central and PyPI. 0.1.0 is published to npm only. What
 - The builder counts how deep components nest as the kernel does, so an empty container at level 32 can be added. An
   edit that puts a component past level 32, or deeper than the form already nested, is refused even when the form
   already had a branch too deep, and `setProperties` with `target: "children"` is held to the same depth.
+- PDF builder: renaming a form field rewrites its `{{id}}` placeholders in a text block, a signature caption and a
+  template layout's `template` fill, saved or open. A placeholder naming no field is listed among the layout's
+  problems, removing a field a `template` fill reads warns that it is used, and *Also remove references* takes the
+  placeholder out of the text.
 
 ## [0.1.0] - 2026-11-26
 

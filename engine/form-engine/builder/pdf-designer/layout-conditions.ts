@@ -26,7 +26,9 @@ import {
   PDF_DOCUMENT_COMPONENT_TYPE,
   PDF_FIELD_COMPONENT_TYPE,
   PDF_REPEAT_COMPONENT_TYPE,
+  PDF_SIGNATURE_COMPONENT_TYPE,
   PDF_TABLE_COMPONENT_TYPE,
+  PDF_TEXT_COMPONENT_TYPE,
   pdfLayoutCandidates,
   readDefaultPdfLayoutId,
   readPdfLayoutCondition,
@@ -39,7 +41,7 @@ import { collectionPathOf, holdsData, isDataScopeContainer } from "../../core/tr
 import { extractDependencies } from "../../rules/dependencies/dependency-extractor.js";
 import type { BuilderController } from "../controller/builder-controller.js";
 import { formulaFieldsOf, type FormulaField } from "../formula/formula-fields.js";
-import { renameAnswerPath, renameFormulaPath, renameInRuleSource, unparsedFormulaNaming, type ValuePathMoves } from "../formula/rename.js";
+import { renameAnswerPath, renameFormulaPath, renameInRuleSource, renamePlaceholderPaths, unparsedFormulaNaming, type ValuePathMoves } from "../formula/rename.js";
 import { conditionInWords } from "../property-editor/condition-words.js";
 import { ruleExpression } from "../property-editor/rule-source.js";
 import type { InspectorChoice } from "../property-editor/inspector-model.js";
@@ -475,7 +477,9 @@ export function withPdfLayoutCondition(configuration: PdfConfiguration, layoutId
  * sources the same way, and the ids of the layouts that changed. The configuration itself when
  * none did. PDF bindings follow too: a generated layout's `pdf-field` `componentId` and the
  * `collectionPath` of a `pdf-repeat` or `pdf-table`, a template layout's `component` and `path`
- * sources; nor is a `when` or an expression that names no such path rewritten. A formula the
+ * sources; and so do the `{{path}}` placeholders of a `pdf-text`'s text, a `pdf-signature`'s
+ * caption and a template layout's `template` fills (`renamePlaceholderPaths`). Nor is a `when`
+ * or an expression that names no such path rewritten. A formula the
  * parser rejects is left as written; `unparsed` lists those that spell the old id, for the
  * rename to report.
  */
@@ -527,6 +531,31 @@ const GENERATED_BINDING_KEYS: Readonly<Record<string, string>> = {
   [PDF_TABLE_COMPONENT_TYPE]: "collectionPath"
 };
 
+/** The configuration key whose text takes `{{path}}` placeholders, per generated-layout node type. */
+const GENERATED_PLACEHOLDER_KEYS: Readonly<Record<string, string>> = {
+  [PDF_TEXT_COMPONENT_TYPE]: "text",
+  [PDF_SIGNATURE_COMPONENT_TYPE]: "label"
+};
+
+/** A text, or each text of a localized value, with its placeholders renamed; the value itself when none changes. */
+function renamePlaceholdersIn(value: unknown, from: string, to: string, dataPath?: ValuePathMoves): unknown {
+  if (typeof value === "string") {
+    return renamePlaceholderPaths(value, from, to, dataPath);
+  }
+  if (!isRecord(value)) {
+    return value;
+  }
+  let changed = false;
+  const next = Object.fromEntries(
+    Object.entries(value).map(([locale, text]) => {
+      const renamed = typeof text === "string" ? renamePlaceholderPaths(text, from, to, dataPath) : text;
+      changed ||= renamed !== text;
+      return [locale, renamed];
+    })
+  );
+  return changed ? next : value;
+}
+
 /**
  * A binding value with `from` renamed to `to`: a component id exactly, a collection path or a
  * path source by the move of the data when the rename carries one (`dataPath`), else by its
@@ -536,7 +565,11 @@ function renameBinding(value: string, from: string, to: string, dataPath?: Value
   return key === "componentId" || key === "source.componentId" ? renameFormulaPath(value, from, to) : renameAnswerPath(value, from, to, dataPath);
 }
 
-/** `root` with the form-bound keys of its nodes (see {@link GENERATED_BINDING_KEYS}) renamed; the same node when none changes. */
+/**
+ * `root` with the form-bound keys of its nodes (see {@link GENERATED_BINDING_KEYS}) and the
+ * placeholders of their text (see {@link GENERATED_PLACEHOLDER_KEYS}) renamed; the same node when
+ * none changes.
+ */
 function renameBindingsInTree(root: ComponentNode, from: string, to: string, dataPath?: ValuePathMoves): ComponentNode {
   let changed = false;
   let configuration = root.configuration;
@@ -545,6 +578,14 @@ function renameBindingsInTree(root: ComponentNode, from: string, to: string, dat
     const renamed = renameBinding(configuration[key] as string, from, to, dataPath, key);
     if (renamed !== configuration[key]) {
       configuration = { ...configuration, [key]: renamed };
+      changed = true;
+    }
+  }
+  const textKey = GENERATED_PLACEHOLDER_KEYS[root.type];
+  if (textKey !== undefined && isRecord(configuration)) {
+    const renamed = renamePlaceholdersIn(configuration[textKey], from, to, dataPath);
+    if (renamed !== configuration[textKey]) {
+      configuration = { ...configuration, [textKey]: renamed };
       changed = true;
     }
   }
@@ -571,11 +612,23 @@ export interface PdfRenameUnparsed {
   formula: string;
 }
 
-/** `bindings` with every `expression` source renamed through `renameInRuleSource`; the same array when none changes. */
+/**
+ * `bindings` with every `expression` source renamed through `renameInRuleSource`, a `component`
+ * or `path` source by its id or its data's move, and the placeholders of a `template` fill as
+ * value paths; the same array when none changes.
+ */
 function renameExpressionSources<T extends PdfMappingBinding>(bindings: T[], from: string, to: string, dataPath: ValuePathMoves | undefined, report: (index: number, text: string) => void): T[] {
   let changed = false;
   const next = bindings.map((binding, index) => {
     const source = binding.source;
+    if (isRecord(source) && source.kind === "template") {
+      const text = renamePlaceholdersIn(source.text, from, to, dataPath);
+      if (text === source.text) {
+        return binding;
+      }
+      changed = true;
+      return { ...binding, source: { ...source, text } };
+    }
     if (isRecord(source) && source.kind === "component" && from !== to && source.componentId === from) {
       changed = true;
       return { ...binding, source: { ...source, componentId: to } };
@@ -641,8 +694,8 @@ export function writeTreeRename(controller: BuilderController, writes: TreeRenam
 
 /**
  * A form rename followed into one layout's open tree, where its condition rides on the root's
- * `when` and its fields name what they print: the committed condition and bindings
- * are rewritten in place, together (one step of the layout's history, or none with
+ * `when` and its fields name what they print: the committed condition, bindings and the
+ * placeholders of its text blocks and signature captions are rewritten in place, together (one step of the layout's history, or none with
  * `unrecorded`, {@link TreeRenameOptions}), and an unsaved condition the Rules tab holds is
  * renamed too rather than overwritten. The layout's other drafted edits stay as they were.
  * Whether anything was rewritten.
@@ -653,6 +706,10 @@ export function followRenameInLayoutTree(controller: BuilderController, from: st
     const key = GENERATED_BINDING_KEYS[node.type];
     if (key !== undefined) {
       followBindingProperty(controller, node, key, key, from, to, dataPath, writes);
+    }
+    const textKey = GENERATED_PLACEHOLDER_KEYS[node.type];
+    if (textKey !== undefined) {
+      followStringProperty(controller, node, textKey, (text) => renamePlaceholderPaths(text, from, to, dataPath), writes);
     }
     for (const list of Object.values(node.children ?? {})) {
       list.forEach(visit);
@@ -693,6 +750,24 @@ export function followBindingProperty(
   dataPath?: ValuePathMoves,
   writes?: TreeRenameWrites
 ): boolean {
+  return followStringProperty(controller, node, property, (value) => renameBinding(value, from, to, dataPath, key), writes, key);
+}
+
+/**
+ * One text property of `node` (`text`, `source.text`) followed through a form rename by `rename`,
+ * as {@link followBindingProperty} follows a binding: the committed value in place and an unsaved
+ * one in the node's draft, both added to `writes`, or written at once without it. `key` is the
+ * configuration key the value is stored under when it differs from `property`. Whether anything
+ * changed.
+ */
+export function followStringProperty(
+  controller: BuilderController,
+  node: ComponentNode,
+  property: string,
+  rename: (value: string) => string,
+  writes?: TreeRenameWrites,
+  key: string = property
+): boolean {
   const config = isRecord(node.configuration) ? node.configuration : {};
   const stored = property.includes(".") ? property.split(".").reduce<unknown>((value, part) => (isRecord(value) ? value[part] : undefined), config) : config[key];
   const committed = typeof stored === "string" ? stored : undefined;
@@ -700,12 +775,12 @@ export function followBindingProperty(
   const drafted = typeof draftValue === "string" ? draftValue : undefined;
   const own = writes ?? { committed: [], drafted: [] };
   let changed = false;
-  if (committed !== undefined && renameBinding(committed, from, to, dataPath, key) !== committed) {
-    own.committed.push({ componentId: node.id, propertyPath: property, value: renameBinding(committed, from, to, dataPath, key) });
+  if (committed !== undefined && rename(committed) !== committed) {
+    own.committed.push({ componentId: node.id, propertyPath: property, value: rename(committed) });
     changed = true;
   }
-  if (drafted !== undefined && drafted !== committed && renameBinding(drafted, from, to, dataPath, key) !== drafted) {
-    own.drafted.push({ componentId: node.id, propertyPath: property, value: renameBinding(drafted, from, to, dataPath, key) });
+  if (drafted !== undefined && drafted !== committed && rename(drafted) !== drafted) {
+    own.drafted.push({ componentId: node.id, propertyPath: property, value: rename(drafted) });
     changed = true;
   }
   if (!writes) {

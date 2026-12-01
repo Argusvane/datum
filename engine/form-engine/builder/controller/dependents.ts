@@ -21,6 +21,7 @@
 import type { ComponentNode, ComponentRules } from "../../core/schema/types.js";
 import type { JourneyConfiguration } from "../../core/schema/journey.js";
 import type { PdfConfiguration } from "../../core/schema/pdf-layout.js";
+import { rewritePlaceholders, scanPlaceholders } from "../../core/text/placeholders.js";
 import { buildDataPaths, buildRowCollections, buildRowKeys } from "../../core/tree/data-scope.js";
 import { formulaMentionsField, pathNamesField, renameFormulaPath, renameIdInRuleSource, renameRowKeysInRuleSource, unparsedFormulaNaming } from "../formula/rename.js";
 import { builderPlural, builderText, type BuilderTextOptions } from "../logic/builder-texts.js";
@@ -65,7 +66,7 @@ export interface PdfDependent {
   kind: "pdf";
   layoutId: string;
   layoutName: string;
-  /** `when`: the layout's condition. `node`: a field, repeat or table of a generated layout. `field`: a template's field mapping. `area`: a template's drawn area. `text`: a text block or signature caption writes `{{id}}`. */
+  /** `when`: the layout's condition. `node`: a field, repeat or table of a generated layout. `field`: a template's field mapping (a `template` fill's `{{id}}` included). `area`: a template's drawn area (likewise). `text`: a text block or signature caption writes `{{id}}`. */
   where: "when" | "node" | "field" | "area" | "text";
   /** The node id, AcroForm field name or area label, for the three that have one. */
   detail?: string;
@@ -358,28 +359,50 @@ function textsOf(value: unknown): string[] {
   return isRecord(value) ? Object.values(value).filter((entry): entry is string => typeof entry === "string") : [];
 }
 
+/** Whether a placeholder's path (`id`, `id.sub`, a data path, an entry's `items[0].sku`) reads the subtree. */
+function placeholderReads(path: string, ids: ReadonlySet<string>): boolean {
+  // `{{row.key}}` names a field of the repeat's entry, not of the form.
+  if (path.startsWith("row.")) {
+    return false;
+  }
+  const bare = path.replace(/\[\d*\]/g, "");
+  for (const id of [...ids, ...(DATA_PATHS.get(ids) ?? [])]) {
+    if (pathNamesField(path, id) || pathNamesField(bare, id)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/** Whether a template text (plain or localized) has a placeholder that reads the subtree. */
+function textReads(value: unknown, ids: ReadonlySet<string>): boolean {
+  return textsOf(value).some((text) => scanPlaceholders(text).some((piece) => "path" in piece && placeholderReads(piece.path, ids)));
+}
+
+/** A template text (plain or localized) with the placeholders that read the subtree taken out; the value itself when none does. */
+function textWithout(value: unknown, ids: ReadonlySet<string>): unknown {
+  const strip = (text: string): string => rewritePlaceholders(text, (path) => (placeholderReads(path, ids) ? null : path));
+  if (typeof value === "string") {
+    return strip(value);
+  }
+  if (!isRecord(value)) {
+    return value;
+  }
+  let changed = false;
+  const next = Object.fromEntries(
+    Object.entries(value).map(([locale, text]) => {
+      const kept = typeof text === "string" ? strip(text) : text;
+      changed ||= kept !== text;
+      return [locale, kept];
+    })
+  );
+  return changed ? next : value;
+}
+
 /** Whether a text block or signature caption writes `{{id}}` (or `{{id.sub}}`) for the subtree: it would print blank once the field is gone. */
 function writesPlaceholder(node: ComponentNode, ids: ReadonlySet<string>): boolean {
   const key = PDF_TEMPLATE_TEXT_KEYS[node.type];
-  if (key === undefined || !isRecord(node.configuration)) {
-    return false;
-  }
-  return textsOf(node.configuration[key]).some((text) => {
-    for (const match of text.matchAll(/\{\{\s*([^{}]+?)\s*\}\}/g)) {
-      const path = match[1]!;
-      // `{{row.key}}` names a field of the repeat's entry, not of the form.
-      if (path.startsWith("row.")) {
-        continue;
-      }
-      const bare = path.replace(/\[\d*\]/g, "");
-      for (const id of [...ids, ...(DATA_PATHS.get(ids) ?? [])]) {
-        if (pathNamesField(path, id) || pathNamesField(bare, id)) {
-          return true;
-        }
-      }
-    }
-    return false;
-  });
+  return key !== undefined && isRecord(node.configuration) && textReads(node.configuration[key], ids);
 }
 
 /** The nodes of a generated layout's tree that bind to the subtree. */
@@ -404,6 +427,8 @@ function sourceReads(source: unknown, ids: ReadonlySet<string>): boolean {
       return pathReads(source.path, ids);
     case "expression":
       return ruleReads(source.expression, ids);
+    case "template":
+      return textReads(source.text, ids);
     default:
       return false;
   }
@@ -466,8 +491,11 @@ export function rulesWithout(rules: ComponentRules, ids: ReadonlySet<string>, ro
  * any field it owns that is filled from the component, loses a condition that reads it, and
  * loses a route whose condition does (a route with no condition is always taken, which is the
  * opposite of what it said); a generated layout drops the nodes bound to it; a template layout
- * unmaps the fields and removes the areas drawn from it, and loses a `when` that reads it.
- * Nothing else is touched: blocks and owners that read nothing come back as the same objects.
+ * unmaps the fields and removes the areas drawn from it, and loses a `when` that reads it. A
+ * `{{path}}` placeholder that reads it — in a text block, a signature caption or a template
+ * fill — is taken out of the text, which keeps the rest of its words: the placeholder would
+ * print blank, and the text around it is the author's (a template fill left with no words is
+ * unmapped). Nothing else is touched: blocks and owners that read nothing come back as the same objects.
  */
 export function withoutDependents(source: DependentsSource, componentId: string): WithoutDependents {
   const removal = removalOf(source.root, componentId);
@@ -571,10 +599,21 @@ function clearJourneys(configuration: JourneyConfiguration | undefined, ids: Rea
   return changed ? ({ ...configuration, journeys } as JourneyConfiguration) : configuration;
 }
 
-/** `node` with the subtree-bound nodes below it removed; the node itself when none is. */
+/**
+ * `node` with the subtree-bound nodes below it removed, and the placeholders that read the
+ * subtree taken out of its text and theirs; the node itself when nothing is.
+ */
 function clearGeneratedTree(node: ComponentNode, ids: ReadonlySet<string>): ComponentNode {
+  let next = node;
+  const key = PDF_TEMPLATE_TEXT_KEYS[node.type];
+  if (key !== undefined && isRecord(node.configuration)) {
+    const text = textWithout(node.configuration[key], ids);
+    if (text !== node.configuration[key]) {
+      next = { ...next, configuration: { ...node.configuration, [key]: text } as ComponentNode["configuration"] };
+    }
+  }
   if (!node.children) {
-    return node;
+    return next;
   }
   let changed = false;
   const children = Object.fromEntries(
@@ -584,7 +623,30 @@ function clearGeneratedTree(node: ComponentNode, ids: ReadonlySet<string>): Comp
       return [slot, kept];
     })
   );
-  return changed ? { ...node, children } : node;
+  return changed ? { ...next, children } : next;
+}
+
+/**
+ * A template layout's field mappings or areas with what reads the subtree cleared: a `template`
+ * fill loses the placeholders that read it and keeps its other text (unless none is left), any
+ * other source that reads it is unmapped (the entry goes). The array itself when nothing changes.
+ */
+function clearBindings(bindings: unknown[], ids: ReadonlySet<string>): unknown[] {
+  let changed = false;
+  const kept = bindings.flatMap((binding) => {
+    if (!isRecord(binding) || !sourceReads(binding.source, ids)) {
+      return [binding];
+    }
+    changed = true;
+    const source = binding.source as Record<string, unknown>;
+    if (source.kind !== "template") {
+      return [];
+    }
+    const text = textWithout(source.text, ids);
+    // A fill left with no words fills nothing (the designer reads blank text as no source): unmapped too.
+    return textsOf(text).some((entry) => entry.trim() !== "") ? [{ ...binding, source: { ...source, text } }] : [];
+  });
+  return changed ? kept : bindings;
 }
 
 function clearLayouts(configuration: PdfConfiguration | undefined, ids: ReadonlySet<string>): PdfConfiguration | undefined {
@@ -609,11 +671,17 @@ function clearLayouts(configuration: PdfConfiguration | undefined, ids: Readonly
       }
     }
     if (layout.kind === "template") {
-      if (Array.isArray(layout.fields) && layout.fields.some((field) => isRecord(field) && sourceReads(field.source, ids))) {
-        next = { ...next, fields: layout.fields.filter((field) => !(isRecord(field) && sourceReads(field.source, ids))) };
+      if (Array.isArray(layout.fields)) {
+        const fields = clearBindings(layout.fields, ids);
+        if (fields !== layout.fields) {
+          next = { ...next, fields };
+        }
       }
-      if (Array.isArray(layout.areas) && layout.areas.some((area) => isRecord(area) && sourceReads(area.source, ids))) {
-        next = { ...next, areas: layout.areas.filter((area) => !(isRecord(area) && sourceReads(area.source, ids))) };
+      if (Array.isArray(layout.areas)) {
+        const areas = clearBindings(layout.areas, ids);
+        if (areas !== layout.areas) {
+          next = { ...next, areas };
+        }
       }
     }
     if (next !== layout) {

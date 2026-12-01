@@ -14,6 +14,7 @@ import type { RuleSource } from "../../core/expressions/expression.js";
 import { kernelParseFormula } from "../../core/expressions/formula.js";
 import type { FormulaFunctionSignature, FormulaParseResult } from "../../core/expressions/formula-types.js";
 import { formulaFunctionSignatures } from "../../core/expressions/function-table.js";
+import { rewritePlaceholders } from "../../core/text/placeholders.js";
 import { feelName } from "./feel-functions.js";
 
 /** Whether `path` names the field `from`: the path a rename from `from` would rewrite. */
@@ -80,6 +81,17 @@ export type ValuePathMoves = ValuePathMove | readonly ValuePathMove[];
  */
 export function renameAnswerPath(path: string, from: string, to: string, dataPath?: ValuePathMoves): string {
   return dataPath === undefined ? renameFormulaPath(path, from, to) : moveValuePath(path, dataPath);
+}
+
+/**
+ * Template text (`"Dear {{firstName}},"`: a PDF text block, a signature caption, a template
+ * fill) after a rename: each placeholder reads the form by value path, so it follows as
+ * {@link renameAnswerPath} has a path source follow, inside its own braces and spacing. A
+ * scoped placeholder (`row.`, `ancestor.`, `host.`) reads an entry or the host by a key of its
+ * own and is left as written. `text` itself when no placeholder changes.
+ */
+export function renamePlaceholderPaths(text: string, from: string, to: string, dataPath?: ValuePathMoves): string {
+  return rewritePlaceholders(text, (path) => (isScopedExpressionPath(path) ? path : renameAnswerPath(path, from, to, dataPath)));
 }
 
 /**

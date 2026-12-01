@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { hasPlaceholders, scanPlaceholders } from "../form-engine/core/text/placeholders.js";
+import { hasPlaceholders, rewritePlaceholders, scanPlaceholders } from "../form-engine/core/text/placeholders.js";
 
 describe("scanPlaceholders", () => {
   it("splits text into literal runs and trimmed paths, in order", () => {
@@ -28,5 +28,23 @@ describe("scanPlaceholders", () => {
     expect(hasPlaceholders("{{a}}")).toBe(true);
     expect(hasPlaceholders("none")).toBe(false);
     expect(scanPlaceholders("{{a}} b")).toEqual(scanPlaceholders("{{a}} b"));
+  });
+});
+
+describe("rewritePlaceholders", () => {
+  it("rewrites each path inside its own braces and spacing, and keeps the rest byte for byte", () => {
+    const rename = (path: string): string => (path === "firstName" ? "givenName" : path);
+    expect(rewritePlaceholders("Dear {{ firstName }}, {{lastName}} {{firstName.x}}", rename)).toBe("Dear {{ givenName }}, {{lastName}} {{firstName.x}}");
+    expect(rewritePlaceholders("{{{firstName}}}", rename)).toBe("{{{givenName}}}");
+  });
+
+  it("takes a placeholder out when the rewrite says null", () => {
+    expect(rewritePlaceholders("Dear {{ firstName }}, see {{page}}", (path) => (path === "firstName" ? null : path))).toBe("Dear , see {{page}}");
+  });
+
+  it("is the text itself when nothing changes, and leaves a brace that opens no placeholder alone", () => {
+    const text = "{ x } {{a{b}} }} {{keep}}";
+    expect(rewritePlaceholders(text, (path) => path)).toBe(text);
+    expect(rewritePlaceholders("{{x", () => "y")).toBe("{{x");
   });
 });
