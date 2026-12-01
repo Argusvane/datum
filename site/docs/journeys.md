@@ -509,6 +509,7 @@ A journey with errors still runs: the path passes over what it cannot follow. Th
 | `route.shadowed` | warning | A route that an earlier one that always matches makes unreachable |
 | `condition.unknown-field` | warning | A condition reads a field the form does not have |
 | `condition.reads-later-page` | warning | A condition reads a question asked only on a later page |
+| `condition.not-boolean` | warning | A condition is a field on its own whose answer is never true or false (a text, a number, a choice of texts), so the route is never taken; compare the answer with a value |
 | `condition.reads-clock`, `rule.reads-clock` | warning | A condition or rule reads `today()` or `age()`, which a server judges by its own clock |
 | `calc.reads-branch`, `calc.input-left-out` | warning | A calculation reads an answer some paths never ask |
 | `rule.reads-host`, `rule.server-cannot-run`, `rule.browser-only-required` | warning or error | A rule a server cannot run or does not enforce as the browser does |

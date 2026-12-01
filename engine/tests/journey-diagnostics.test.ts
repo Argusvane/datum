@@ -889,6 +889,29 @@ describe("diagnoseJourney", () => {
       expect(diagnostics[0]).toMatchObject({ severity: "warning", pageId: "start", routeIndex: 0 });
     });
 
+    it("condition.not-boolean: a field read alone whose answer is never true or false", () => {
+      const flagged = group("form", "form", [field("eligible", "radio"), field("name"), field("agree", "checkbox"), field("income", "number"), field("pick", "radio", { configuration: { label: "pick", options: [{ value: true, label: "Yes" }, { value: false, label: "No" }] } })]);
+      const of = (when: string): JourneyDiagnostic[] =>
+        diagnoseJourney(flagged, journeyOf({ ...start, components: ["eligible", "name", "agree", "income", "pick"], routes: [{ when, to: "money" }] }, { ...money, components: [] })).filter(
+          (diagnostic) => diagnostic.code === "condition.not-boolean"
+        );
+      expect(of("name")).toEqual([
+        expect.objectContaining({
+          severity: "warning",
+          pageId: "start",
+          routeIndex: 0,
+          componentId: "name",
+          message: 'Route 1 of page "start" is name on its own, but name is a text field, whose answer is never true or false, so the condition never holds. Compare its answer with a value instead.'
+        })
+      ]);
+      expect(of("income").map((diagnostic) => diagnostic.componentId)).toEqual(["income"]);
+      expect(of("eligible").map((diagnostic) => diagnostic.componentId)).toEqual(["eligible"]);
+      // A checkbox is a yes or no; so is a choice that offers true and false; a comparison is a condition.
+      expect(of("agree")).toEqual([]);
+      expect(of("pick")).toEqual([]);
+      expect(of('name = "x"')).toEqual([]);
+    });
+
     it("condition.unknown-field: not for an entry key under a component", () => {
       const withItems = group("form", "form", [
         field("eligible", "radio"),
