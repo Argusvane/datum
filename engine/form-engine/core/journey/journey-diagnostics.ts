@@ -4,6 +4,7 @@ import type { Expression, RunScope } from "../expressions/expression.js";
 import { kernelParseFormula } from "../expressions/formula.js";
 import { FORMULA_FUNCTION_TABLE, formulaFunctionSignatures } from "../expressions/function-table.js";
 import type { ComponentNode } from "../schema/types.js";
+import { kernelEngineKind } from "../schema/component-kinds.js";
 import {
   PRESENTATION_REFERENCE_TYPE,
   PRESENTATION_VALUE_TYPE,
@@ -155,6 +156,8 @@ export type JourneyDiagnosticCode =
   | "route.shadowed"
   | "condition.unknown-field"
   | "condition.reads-later-page"
+  // A route's condition that is a form field alone whose answer is never true or false
+  | "condition.not-boolean"
   | "calc.reads-branch"
   | "rule.reads-host"
   // A rule, or a condition, reading today() or age(): the server judges it by its own clock
@@ -1084,6 +1087,33 @@ export function diagnoseJourney(root: ComponentNode, journey: Journey, options: 
         `${where} reads today(): the server judges it by its own clock, so a submission checked on another day may be judged differently.`,
         place
       );
+    }
+    // A field read alone is a condition only when its answer is a yes or no: the walk takes a
+    // route for `true` alone, so a text, a number or a choice of texts read bare never holds.
+    // Judged by the engine's own types; a plugin's type, or a choice offering a yes or no of
+    // its own, is left alone.
+    if (condition.kind === "path" && !isScopedPath(condition.path) && componentOfPath(condition.path) === condition.path) {
+      const node = index.nodeById.get(condition.path) as ComponentNode;
+      const kind = kernelEngineKind(node.type);
+      const options = isRecord(node.configuration) && Array.isArray(node.configuration.options) ? (node.configuration.options as unknown[]) : [];
+      const offersYesNo = options.some((option) => isRecord(option) && typeof option.value === "boolean");
+      const neverTrue =
+        kind === "text" ||
+        kind === "number" ||
+        kind === "date" ||
+        kind === "multichoice" ||
+        kind === "file" ||
+        kind === "signature" ||
+        kind === "collection" ||
+        (kind === "choice" && options.length > 0 && !offersYesNo);
+      if (neverTrue) {
+        report(
+          "warning",
+          "condition.not-boolean",
+          `${where} is ${condition.path} on its own, but ${condition.path} is a ${node.type} field, whose answer is never true or false, so the condition never holds. Compare its answer with a value instead.`,
+          { ...place, componentId: condition.path }
+        );
+      }
     }
     const limit = at + 1;
     const reported = new Set<string>();
