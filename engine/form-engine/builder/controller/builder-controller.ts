@@ -6793,11 +6793,6 @@ export class BuilderController {
    * value it has). The properties panel goes through {@link setDraftProperty} instead; this
    * stays the direct path for a host driving the builder programmatically. An open draft is
    * kept in step so the canvas preview does not fall behind the tree.
-  /**
-   * Writes a configuration value straight to the tree (one undo entry per call). The
-   * properties panel goes through {@link setDraftProperty} instead; this stays the direct path
-   * for a host driving the builder programmatically. An open draft is kept in step so the
-   * canvas preview does not fall behind the tree.
    */
   public setProperty(componentId: string, propertyPath: string, value: unknown): void {
     assertSafePropertyPath(propertyPath);
