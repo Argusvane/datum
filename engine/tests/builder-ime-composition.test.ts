@@ -8,6 +8,11 @@ import { defineDatumBuilderElement, type DatumBuilderElement } from "../form-eng
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
 import { AGENT_BUILDER_DEFINITIONS } from "./fixtures/agent-builder-definitions.js";
 import { languagesController } from "./fixtures/builder-languages.js";
+import { DATUM_BUILDER_PALETTE_TAG, defineBuilderPalette, type DatumBuilderPaletteElement } from "../form-engine/builder/palette/command-palette.js";
+import { createJourneyAddPopover } from "../form-engine/builder/journey-designer/journey-designer-panels.js";
+import { createAddPopover } from "../form-engine/builder/pdf-designer/pdf-designer-panels.js";
+import { mountFormulaTextarea } from "../form-engine/builder/formula/formula-textarea.js";
+import { DATUM_BUILDER_LANGUAGES_TAG, defineLanguagesSurface, type DatumBuilderLanguagesElement } from "../form-engine/builder/languages/languages-surface.js";
 
 /*
  * Enter and Escape typed through an input method (Japanese, Chinese, Korean) pick a candidate
@@ -18,6 +23,8 @@ import { languagesController } from "./fixtures/builder-languages.js";
 defineBuilderPanels();
 defineBuilderChromePanel();
 defineDatumBuilderElement();
+defineBuilderPalette();
+defineLanguagesSurface();
 
 afterEach(() => {
   document.body.innerHTML = "";
@@ -166,6 +173,121 @@ describe("the document rename box while text is composed", () => {
       expect(box()?.value).toBe("領収書");
       box()!.dispatchEvent(press("Enter"));
       expect(renamed).toEqual(["領収書"]);
+    });
+  }
+});
+
+describe("the command palette while text is composed", () => {
+  for (const [how, compose] of composing) {
+    it(`runs no command on Enter (${how}), and runs the top one on the Enter after`, () => {
+      const palette = document.createElement(DATUM_BUILDER_PALETTE_TAG) as DatumBuilderPaletteElement;
+      document.body.append(palette);
+      const ran: string[] = [];
+      palette.open({ commands: [{ id: "view:outline", label: "Show outline", group: "view", run: () => void ran.push("view:outline") }], recent: [] });
+      const box = palette.shadowRoot!.querySelector<HTMLInputElement>("[data-palette-input]")!;
+      box.dispatchEvent(compose("Enter"));
+      expect(ran).toEqual([]);
+      expect(palette.isOpen).toBe(true);
+      box.dispatchEvent(press("Enter"));
+      expect(ran).toEqual(["view:outline"]);
+    });
+  }
+});
+
+describe("the new journey's name box while text is composed", () => {
+  for (const [how, compose] of composing) {
+    it(`neither starts a journey on Enter nor closes on Escape (${how})`, async () => {
+      const host = document.createElement("div");
+      document.body.append(host);
+      const chosen: string[] = [];
+      const pop = createJourneyAddPopover(host, {
+        defaultName: () => "Journey",
+        canCopy: () => false,
+        questionCount: () => 0,
+        onChoose: (choice, name) => void chosen.push(`${choice}:${name}`)
+      });
+      pop.open(undefined);
+      const box = host.querySelector<HTMLInputElement>("[data-journey-add-name]")!;
+      box.value = "旅程";
+      box.dispatchEvent(compose("Enter"));
+      box.dispatchEvent(compose("Escape"));
+      await Promise.resolve();
+      expect(chosen).toEqual([]);
+      expect(pop.isOpen).toBe(true);
+      box.dispatchEvent(press("Enter"));
+      await Promise.resolve();
+      expect(chosen).toEqual(["blank:旅程"]);
+    });
+  }
+});
+
+describe("the new PDF layout's name box while text is composed", () => {
+  for (const [how, compose] of composing) {
+    it(`neither makes a layout on Enter nor closes on Escape (${how})`, () => {
+      const host = document.createElement("div");
+      document.body.append(host);
+      const made: string[] = [];
+      const pop = createAddPopover(host, {
+        locale: () => "en",
+        templates: async () => [],
+        canPopulate: () => true,
+        onCustom: (from, name) => void made.push(`${from}:${name}`),
+        onTemplate: () => undefined
+      });
+      pop.open(undefined);
+      host.querySelector<HTMLButtonElement>('[data-add-custom="blank"]')!.click();
+      const box = host.querySelector<HTMLInputElement>("[data-add-name]")!;
+      box.value = "書類";
+      box.dispatchEvent(compose("Enter"));
+      box.dispatchEvent(compose("Escape"));
+      expect(made).toEqual([]);
+      expect(pop.isOpen).toBe(true);
+      host.querySelector<HTMLInputElement>("[data-add-name]")!.dispatchEvent(press("Enter"));
+      expect(made).toEqual(["blank:書類"]);
+    });
+  }
+});
+
+describe("a single-line formula box while text is composed", () => {
+  for (const [how, compose] of composing) {
+    it(`does not commit on Enter (${how})`, () => {
+      const parent = document.createElement("div");
+      document.body.append(parent);
+      const commits: string[] = [];
+      const editor = mountFormulaTextarea(parent, {
+        text: "",
+        label: "Formula",
+        fields: [],
+        functions: [],
+        signatures: [],
+        onChange: () => undefined,
+        onCommit: (text) => void commits.push(text)
+      });
+      const box = parent.querySelector<HTMLTextAreaElement>("textarea")!;
+      box.value = '"東京"';
+      box.dispatchEvent(compose("Enter"));
+      expect(commits).toEqual([]);
+      box.dispatchEvent(press("Enter"));
+      expect(commits).toEqual(['"東京"']);
+      editor.destroy();
+    });
+  }
+});
+
+describe("a language's rename box while text is composed", () => {
+  for (const [how, compose] of composing) {
+    it(`stays open on Escape (${how}), and closes on the Escape after`, () => {
+      const surface = document.createElement(DATUM_BUILDER_LANGUAGES_TAG) as DatumBuilderLanguagesElement;
+      surface.controller = languagesController();
+      document.body.append(surface);
+      const root = surface.shadowRoot!;
+      root.querySelector<HTMLElement>('[data-languages-rename="fr"]')!.click();
+      const box = (): HTMLInputElement | null => root.querySelector<HTMLInputElement>("[data-languages-rename-code]");
+      type(box()!, "fr-CA");
+      box()!.dispatchEvent(compose("Escape"));
+      expect(box()?.value).toBe("fr-CA");
+      box()!.dispatchEvent(press("Escape"));
+      expect(box()).toBeNull();
     });
   }
 });
