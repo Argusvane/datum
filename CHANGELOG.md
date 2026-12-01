@@ -21,6 +21,11 @@ release across npm, Maven Central and PyPI. 0.1.0 is published to npm only. What
 - PDF attachments are refused by an executable, script or HTML file name, by markup in the XHTML namespace and by
   XML with an internal entity subset; a stored file whose bytes exceed its declared size is left out, and the
   attachment budget is charged again over the real bytes.
+- The builder's JSON Schema import no longer hangs on a small schema whose definitions each fold in the next one
+  twice through `allOf` (a 1.4 KB schema of 20 such levels took 6 s, and each level doubles it): the `$ref`s
+  followed and `allOf` parts merged are charged to a budget, and past it the import ends with the "more than
+  10,000 places" message. An `allOf` nested more than 32 deep is left out with a note instead of overflowing the
+  stack.
 
 ### Changed
 

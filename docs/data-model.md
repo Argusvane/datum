@@ -284,6 +284,12 @@ The subset a form can hold, from draft-07 and 2020-12:
 Every other keyword is named in one note ("Not read, as a form has nothing to hold them: …").
 References outside the schema are not followed.
 
+A schema is read to at most 10,000 places, each shared `$ref` expanded once per use. A schema whose
+`$ref`s and `allOf`s would take more than about ten times that much work to fold together (a
+definition that refers twice to one that refers twice to the next, and so on) is refused with the
+same message. An `allOf` nested more than 32 deep is left out, with a
+note.
+
 ---
 
 ## 5. What each place becomes
