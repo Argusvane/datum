@@ -693,7 +693,16 @@ export function kernelCompileJourney(
             continue;
           }
           const routeCopy: Record<string, unknown> = { ...route };
+          const reported = problems.length;
           kernelCompileWhen(routeCopy, "when", pageWhere + ":route:" + r, parse, signatures, problems, recompile);
+          // A route with no `when` is always taken, so a condition that cannot be read must not
+          // be dropped: one the compile reported (a formula that does not parse, a refused tree)
+          // never holds, as a `validWhen` that cannot be read never passes. Under `fail` the
+          // problem refuses the definition first; under `warn` the route is never taken. A blank
+          // formula is no condition, as for every rule.
+          if (routeCopy.when === undefined && problems.length > reported) {
+            routeCopy.when = { kind: "literal", value: false };
+          }
           routes.push(routeCopy);
         }
         pageCopy.routes = routes;

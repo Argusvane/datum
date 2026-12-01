@@ -1728,8 +1728,35 @@ describe("form runtime: formulas, the policy, the day and the run scopes", () =>
     expect(JSON.stringify(form)).toBe(before);
   });
 
+  it("never takes a route whose condition does not compile, under warn: a half-typed condition is not an Always", () => {
+    const paths = ['a = "x"', "a = ", 'a = "x" and'].map((when) => {
+      const form = definition({ a: undefined, b: undefined, c: undefined });
+      form.journey = {
+        journeys: [
+          {
+            id: "j",
+            pages: [
+              { id: "p", components: ["a"], routes: [{ when, to: "r" }] },
+              { id: "q", components: ["b"] },
+              { id: "r", components: ["c"] }
+            ]
+          }
+        ]
+      };
+      const runtime = build(form, { formulaErrors: "warn" });
+      runtime.startJourney("j");
+      runtime.setValue("a", "hello");
+      return runtime.journeyView()?.path;
+    });
+    expect(paths).toEqual([
+      ["p", "q", "r"],
+      ["p", "q", "r"],
+      ["p", "q", "r"]
+    ]);
+  });
+
   it("reads a journey as the kernel reads it: a malformed when is a formula problem on both sides, reported at the same place, and both sides keep or refuse the journey alike", () => {
-    // A formula that does not parse is reported and dropped, and the journey kept; a value of no
+    // A formula that does not parse is reported, the route kept as never taken (`false`), and the journey kept; a value of no
     // shape is reported as invalidRule and kept as written, so the shape check refuses the journey
     // on both sides (dropped here, journey.invalid in the kernel). Never one side without the other.
     const cases: Array<[unknown, "kept" | "refused"]> = [
@@ -1758,7 +1785,10 @@ describe("form runtime: formulas, the policy, the day and the run scopes", () =>
       expect(where, label).toEqual(["journey:j:page:first:route:0", "journey:j:page:second:route:0"]);
       expect(runtime.journeys().map((journey) => journey.id), label).toEqual(fate === "kept" ? ["j"] : []);
       if (fate === "kept") {
-        expect(runtime.journeys()[0]?.pages.map((page) => page.routes?.[0]?.when), label).toEqual([undefined, undefined]);
+        expect(runtime.journeys()[0]?.pages.map((page) => page.routes?.[0]?.when), label).toEqual([
+          { kind: "literal", value: false },
+          { kind: "literal", value: false }
+        ]);
       }
       expect(JSON.stringify(form), label).toBe(before);
       expect(() => build(form, { formulaErrors: "fail" }), label).toThrow(FormulaError);

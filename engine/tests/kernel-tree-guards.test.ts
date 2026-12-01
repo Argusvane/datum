@@ -146,7 +146,7 @@ describe("the compile: a rule written as a tree is invalidRule", () => {
     expect(JSON.stringify(rules)).toBe(before);
   });
 
-  it("journey and PDF sites refuse it the same way and drop the site", () => {
+  it("journey and PDF sites refuse it the same way: the route never taken, the layout's condition dropped", () => {
     const journey = { journeys: [{ id: "j", pages: [{ id: "p", components: ["a"], routes: [{ to: "$end", when: { kind: "path", path: "a" } }] }] }] };
     const pdf = { layouts: [{ id: "l", when: serverCall }] };
     const compiled = kernelCompileDefinition(form(undefined), journey, pdf, kernelParseFormula, signatures);
@@ -155,7 +155,8 @@ describe("the compile: a rule written as a tree is invalidRule", () => {
       ["invalidRule", "pdf:l"]
     ]);
     const page = (compiled.definition.journey as { journeys: Array<{ pages: Array<Record<string, unknown>> }> }).journeys[0]!.pages[0]!;
-    expect((page.routes as Array<Record<string, unknown>>)[0]).toEqual({ to: "$end" });
+    // A route with no condition would always be taken: one that cannot be read never is.
+    expect((page.routes as Array<Record<string, unknown>>)[0]).toEqual({ to: "$end", when: { kind: "literal", value: false } });
     expect((compiled.definition.pdf as { layouts: Array<Record<string, unknown>> }).layouts[0]).toEqual({ id: "l" });
   });
 

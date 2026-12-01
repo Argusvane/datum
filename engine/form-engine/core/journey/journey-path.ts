@@ -53,9 +53,9 @@ import {
  * The tree a route's `when` holds once the definition is compiled: a tree as it is, or the
  * object form's `expression`. A formula string is no tree here: every runtime compiles the
  * definition before the path is worked out (`kernelCompileDefinition`,
- * `core/expressions/compile.ts`), which replaces each formula by its tree and drops one that
- * does not parse, so a string that still reaches the walk reads as a condition that does not
- * hold (the route is not taken), as a formula that failed to parse does. A
+ * `core/expressions/compile.ts`), which replaces each formula by its tree and one that does
+ * not parse by the literal `false`, so a string that still reaches the walk reads as a condition
+ * that does not hold (the route is not taken), as a formula that failed to parse does. A
  * copy of the fold's `kernelCompiledRule` reading, since this module calls only its own.
  */
 export function journeyRuleTree(source: unknown): Expression | undefined {

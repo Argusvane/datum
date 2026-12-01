@@ -114,7 +114,11 @@ and Python hosts).
    listing the problems; the kernel answers a `formula.invalid` error per problem and judges
    nothing else; the PDF program and the engine's PDF service refuse with `PdfKernelError("formula_invalid")`; the submissions
    service refuses the registration (`invalid_definition`). `warn` is the explicit opt-in for
-   authoring, preview and staging: the rule is absent and the problem is logged. A rule the server
+   authoring, preview and staging: the rule is absent and the problem is logged. Two sites where
+   absence would read as "always" keep a condition that never holds (`false`) instead: a
+   `validWhen` (ADR 0120 decision 12) and a journey route's `when`, since a route with no `when`
+   is always taken. A half-typed route condition in the builder's Try it is then never taken,
+   rather than taken for every answer. A rule the server
    runs that calls a function the server lacks still refuses under every policy word (ADR 0142
    decision 8).
 

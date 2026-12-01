@@ -473,7 +473,8 @@ describe("kernelCompileDefinition", () => {
     expect(nested.configuration).toEqual({ to: "name" });
     expect(entries[3]!.configuration).toEqual({ to: "name", value: emailPath });
     const routes = page.routes as Array<Record<string, unknown>>;
-    expect(routes[0]).toEqual({ to: "end" });
+    // A route condition that does not parse never holds; a route with none is always taken.
+    expect(routes[0]).toEqual({ to: "end", when: { kind: "literal", value: false } });
     expect(routes[1]).toEqual({ to: "end" });
     expect(routes[2]).toEqual({
       to: "start",

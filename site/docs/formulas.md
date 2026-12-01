@@ -260,7 +260,7 @@ A formula with a misspelt function, a missing bracket or a call to a function th
 | Value | Effect |
 |---|---|
 | `fail` (default) | The form does not open, a submission is refused and the problem is named. |
-| `warn` | A warning is logged and the form opens. Every rule that cannot be read is dropped, with one exception: a `validWhen` that cannot be read is kept as a check that never passes, so it refuses every non-empty answer to its field. |
+| `warn` | A warning is logged and the form opens. Every rule that cannot be read is dropped, with two exceptions: a `validWhen` that cannot be read is kept as a check that never passes, so it refuses every non-empty answer to its field, and a journey route's `when` that cannot be read is kept as a condition that never holds, so the route is never taken (a route with no `when` would always be). |
 
 - The form's own Form settings panel carries the same choice, stored as `formulaErrors` on the root's `configuration`, and the host's attribute wins over it.
 - A server run takes it from the run's `formulaErrors` key, else the form's.
