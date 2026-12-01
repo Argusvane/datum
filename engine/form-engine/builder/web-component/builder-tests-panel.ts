@@ -68,7 +68,7 @@ import { addStepChoices, addStepFields } from "../form-tests/tests-add-step.js";
 import { TESTS_PANEL_STYLES } from "../form-tests/tests-panel-styles.js";
 import { builderPlural, builderText } from "../form-tests/tests-panel-texts-en.js";
 import { BuilderPanelElement, type FormulaFunctionsSource } from "./builder-panels.js";
-import { builderTokens, esc, unsavedChangesPromptHtml } from "./builder-shared.js";
+import { builderTokens, composingKey, esc, unsavedChangesPromptHtml } from "./builder-shared.js";
 import { showBuilderModal } from "./modal-place.js";
 
 // The rename seam: the shell loads this chunk and calls it when a component is renamed,
@@ -3084,6 +3084,10 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
 
   /** The menu's keys, as the chrome panel's ⋯ menu has them: Escape closes, the arrows, Home and End walk the items. */
   private onKeydown(event: KeyboardEvent): void {
+    // An input method's own Escape (in the Assert popover's search box) closes nothing.
+    if (composingKey(event)) {
+      return;
+    }
     const target = event.target as Element | null;
     if (this.assertState && event.key === "Escape" && target?.closest?.('[data-tests-region="assert"], [data-tests-assert-open]')) {
       // The popover is not modal, but Escape puts it away and the focus goes back to Assert this.

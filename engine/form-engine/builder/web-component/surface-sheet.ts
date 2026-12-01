@@ -8,6 +8,7 @@
  * The surfaces repaint their whole shadow root, so `sync` runs after every paint and puts the
  * dialog attributes, the scrim and the grabber back on the new markup.
  */
+import { composingKey } from "./builder-shared.js";
 import { attachSheetGestures } from "./sheet-gestures.js";
 
 export interface SurfaceSheetOptions {
@@ -86,7 +87,8 @@ export class SurfaceSheet {
 
   /** Escape: closes the sheet unless something inside has already used the key. */
   public onEscape(event: KeyboardEvent): boolean {
-    if (!this.active || event.key !== "Escape" || event.defaultPrevented) {
+    // An input method's own Escape cancels its composition, not the sheet.
+    if (!this.active || event.key !== "Escape" || event.defaultPrevented || composingKey(event)) {
       return false;
     }
     const target = event.target as HTMLElement | null;
