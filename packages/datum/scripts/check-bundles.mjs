@@ -183,7 +183,13 @@ for (const [name, budget] of Object.entries(BUDGETS_KB)) {
 // having traded modules. Both were raised by 768 B more for the renderer follow-ups: the attachment
 // budget over the real bytes, the date entry checks, row-scoped steps and the page's own print
 // (measured against main on one machine: datum-form.js +690 B, datum-builder.js +719 B).
-const GZIP_BASE = { "datum-form.js": 208_677, "datum-builder.js": 523_071 };
+// The builder's was raised by 2 KB more for the fixes of a second audit of the builder: held
+// switches that re-check their mode and workspace, the canvas's delete prompt kept to its form,
+// input-method keys, draft rules that follow Undo, the data-path checks on Save and on host
+// writes, list-restoring Undo, drags kept to their builder, the Logic sentences' typed values and
+// plugin functions, and the journey designer's ids, caps and route findings (measured against
+// main on one machine with all of them merged: datum-builder.js +1,798 B, datum-form.js +29 B).
+const GZIP_BASE = { "datum-form.js": 208_677, "datum-builder.js": 525_119 };
 const GZIP_ALLOWANCE = 4 * 1024;
 const pairGzip = (name) => [name, ...coreOf(name.replace(/\.js$/, ""))].reduce((total, part) => total + gzipSync(readFileSync(join(dist, part)), { level: 9 }).length, 0);
 for (const [name, base] of Object.entries(GZIP_BASE)) {
