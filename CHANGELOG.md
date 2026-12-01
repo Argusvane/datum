@@ -126,6 +126,68 @@ release across npm, Maven Central and PyPI. 0.1.0 is published to npm only. What
 - Builder: setting `options` on `<datum-builder>` again (a `locale`, new `componentTypes`) keeps the author's edits
   and their undo history. Only the keys the assignment names reach the controller, so the form loaded first is no
   longer put back with an `init` change; an assignment with a new `initialRoot` still loads that form.
+- Builder: a mode switch, document choice or new document held behind the unsaved-edits prompt lands nothing when the
+  host removes that mode before the author answers, instead of activating the disposed mode and leaving `mode` naming a
+  mode `modes` no longer lists.
+- Builder: importing a JSON Schema keeps a $ref target's properties and requirements when the referring schema adds its
+  own, and folds allOf parts and $ref siblings to the tightest bounds and the choices every part allows, noting two
+  patterns or formats that disagree instead of keeping the last.
+- Builder: importing a sample or schema that has both "first name" and "first_name" keeps "first_name" as it is and
+  numbers the converted key ("first_name_2"), instead of moving the usable key aside.
+- Builder: Logic, coverage and the Tests panel read a rule that calls one of the host's plugin functions, instead of
+  listing it as a formula that does not parse and leaving it out of the checks.
+- Builder: a workspace switch held behind the unsaved-edits prompt no longer enters a workspace the host took away while
+  the prompt was up (`features`, `hidden-workspaces`), so an excluded workspace is never entered and its chunk never
+  fetched.
+- Builder: the form no longer renames or adds a component onto a journey's page id, which left the journey reporting
+  `page.id-is-component-id`.
+- Builder: a host's `setProperty`, `setProperties` or `setRules` that leaves a component as it was no longer makes an
+  undo entry or fires a mutation.
+- Builder: Logic words a compared value by its type: `tier = 2` against text options no longer reads as the option,
+  `"null"` no longer reads "empty", and a number or true/false compared with a choice field is a warning.
+- Builder: a data grid built from an imported list keeps the list's minItems and maxItems as its minRows and maxRows,
+  and its row fields keep their required flag.
+- Builder: undoing a write at or past the end of a list (such as a new option) puts the list back at its old length
+  instead of leaving an empty entry at the end.
+- Builder: duplicating a journey step gives the copy a step id of its own (`income` → `income-2`), so the journey is
+  still saved and a rename of the original is followed, and a worked-out value on the copy reads the copied fields.
+- Builder: Enter and Escape typed through an input method (Japanese, Chinese, Korean) pick or cancel the composition
+  instead of applying or discarding the inspector's or Header & footer's draft, adding an option row, or committing or
+  cancelling a document rename.
+- Builder: a test's `expect <formula>` keeps reading a component by its id when its data key changes, and follows the
+  rename of a component that has a data key.
+- Builder: a rename, Write a test and Add step write an id the Tests language would read as something else (`True`,
+  `and`, `page`, `layout`, `path`) in backticks, so the test reads that field.
+- Builder: dropping a component dragged from another builder on the same page no longer moves this form's component of
+  the same id; palette items still drop across builders.
+- Builder: the canvas's Delete prompt closes when the form under it changes (the host loads another form, another mode
+  takes the canvas, the component is renamed or removed), so its Delete never removes another form's component with the
+  same id; Ctrl+Z inside the prompt no longer steps the form back.
+- Builder: a host's `setProperty` or `setProperties` that changes a data key or a container's `scopeData` so that two
+  components would store their answers in one place is now refused, as a rename or an inspector Save already is.
+- A journey route whose condition cannot be read is never taken under `formulaErrors: "warn"` (the builder's Try it
+  included), where it used to be taken for every answer.
+- Builder: the inspector's JSON view refuses a rule key the form never runs (`visiblewhen`, `requredWhen`) and names the
+  key it may mean; keys a definition already carries still open.
+- Builder: a translation exported as stale (its default changed since) comes back flagged "Source changed" when the file
+  is imported, including into a form that has no translation there, instead of being stored as current.
+- Builder: an inspector Save that changes both the id and the data key checks where the answer will be stored using
+  both, so it can no longer put two components' answers in one place.
+- Builder: the Journeys designer flags a route condition the runtime refuses (a risky `matches` pattern, a run scope a
+  route cannot take) as an error, and one that never comes to yes or no as a warning, on the route.
+- Builder: undoing or redoing an inspector Save no longer takes back a PDF layout's or journey's name that its catalog
+  changed after the Save.
+- Builder: a journey route whose condition is a field on its own whose answer is never true or false (a text, a number,
+  a choice of texts) is warned about as `condition.not-boolean`, since the route is never taken.
+- Builder: undoing a rename, or a removal that also removed references, now also undoes what it changed in an open
+  draft's rules, and Redo applies it again; before, the draft kept reading the new id or lost the rule for good.
+- Builder: the Journeys designer holds journeys to the caps a definition is checked against: New and Duplicate journey
+  stop at 32 journeys or 1,000 steps in all, and a step takes at most 64 Go to rules.
+- Builder: the form's Undo of a Go to rule written in the Logic workspace no longer builds the journey's designer again,
+  so the journey keeps its own undo history.
+- PDF kernel: a self-signed certificate whose signer hands back an r‖s starting with 0x30 (one in 256, WebCrypto
+  included) is minted with that signature in DER, instead of carrying it as it was and never verifying; the submissions
+  server mints its signing identity this way.
 
 ## [0.1.0] - 2026-11-26
 
