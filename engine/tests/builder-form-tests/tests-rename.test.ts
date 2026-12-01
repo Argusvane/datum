@@ -438,6 +438,13 @@ describe("a new id the Tests language would read as something else", () => {
     expect(renamed(into, "page", "layout")).toBe(block('test "t"', '  set layout = ("a", "b")', '  expect `layout` = ("b", "a")', '  expect `layout` != ("a")'));
   });
 
+  it("backticks a value check's path that a move of the data makes one of those words, and drops them when it moves off", () => {
+    const source = block('test "t"', '  set tags = ("a")', '  expect tags = ("a")');
+    const into = moveValuePathsInTests(tests(source), [{ from: "tags", to: "page" }], [])?.scenarios[0]!.source;
+    expect(into).toBe(block('test "t"', '  set page = ("a")', '  expect `page` = ("a")'));
+    expect(moveValuePathsInTests(tests(into!), [{ from: "page", to: "tags" }], [])?.scenarios[0]!.source).toBe(source);
+  });
+
   it("keeps a backticked read's own ticks, adding none", () => {
     expect(renamed(block('test "f"', "  expect `total` > 3"), "total", "True")).toBe(block('test "f"', "  expect `True` > 3"));
   });

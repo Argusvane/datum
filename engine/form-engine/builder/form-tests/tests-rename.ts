@@ -140,6 +140,21 @@ function valueCheckLines(scenario: FormTestScenario): ReadonlySet<number> {
 }
 
 /**
+ * The edit writing `next` as the path of a value check at `start..end` of `source`: in backticks
+ * exactly when it is a word the line would read as another check (`expect page = 5` is the page
+ * check), so a path that becomes one gains them and one that stops being one drops them; the
+ * span covers the backticks the path already has.
+ */
+function valueCheckPathEdit(source: string, start: number, end: number, next: string): { start: number; end: number; text: string } {
+  const ticked = source.charAt(start - 1) === "`" && source.charAt(end) === "`";
+  return {
+    start: ticked ? start - 1 : start,
+    end: ticked ? end + 1 : end,
+    text: testsValuePathIsWord(next) ? "`" + next + "`" : next
+  };
+}
+
+/**
  * The new id for a formula read at `start..end` of `source`: as written inside the backticks a
  * read already has, else spelt so the line reads it back as that component, the first thing after
  * `expect` included.
@@ -220,18 +235,8 @@ function renameInSource(
           continue;
         } else {
           next = renameSegments(current, from, to);
-          // A value check's path is in backticks exactly when it is a word the line would read
-          // as another check (`expect page = 5` is the page check): the rename adds them or
-          // drops them, the span then covering the backticks the path already has.
           if (next !== undefined && ref.kind === "path" && valueChecks.has(ref.span.line)) {
-            const ticked = source.charAt(start - 1) === "`" && source.charAt(end) === "`";
-            if (ticked) {
-              start -= 1;
-              end += 1;
-            }
-            if (testsValuePathIsWord(next)) {
-              next = "`" + next + "`";
-            }
+            ({ start, end, text: next } = valueCheckPathEdit(source, start, end, next));
           }
         }
       } else {
@@ -340,6 +345,7 @@ function moveInSource(source: string, moves: readonly ValuePathMove[], signature
       }
     }
     const formulas = formulaLines(scenario);
+    const valueChecks = valueCheckLines(scenario);
     for (const ref of scenario.refs) {
       const current = source.slice(ref.span.start, ref.span.end);
       let next = current;
@@ -357,7 +363,8 @@ function moveInSource(source: string, moves: readonly ValuePathMove[], signature
         next = move?.to ?? current;
       }
       if (next !== current) {
-        edits.set(ref.span.start, { start: ref.span.start, end: ref.span.end, text: next });
+        const edit = ref.kind === "path" && valueChecks.has(ref.span.line) ? valueCheckPathEdit(source, ref.span.start, ref.span.end, next) : { start: ref.span.start, end: ref.span.end, text: next };
+        edits.set(edit.start, edit);
       }
     }
   }
