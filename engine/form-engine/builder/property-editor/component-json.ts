@@ -164,8 +164,16 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+/** Whether two values are the same JSON, whatever order their objects' keys were written in. */
 function same(a: unknown, b: unknown): boolean {
-  return JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+  return canonicalJson(a) === canonicalJson(b);
+}
+
+/** `value` as JSON with every object's keys sorted and `undefined` members left out. */
+function canonicalJson(value: unknown): string {
+  return JSON.stringify(value ?? null, (_key, entry: unknown) =>
+    isPlainObject(entry) ? Object.fromEntries(Object.keys(entry).sort().filter((key) => entry[key] !== undefined).map((key) => [key, entry[key]])) : entry
+  );
 }
 
 /** The text the JSON view shows for `node` (its draft applied): id, type, configuration, then rules when it has any. */

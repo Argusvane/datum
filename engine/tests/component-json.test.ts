@@ -152,6 +152,12 @@ describe("readComponentJson", () => {
     expect(!result.ok && result.problem.line).toBe(text.slice(0, text.lastIndexOf('"required"')).split("\n").length);
   });
 
+  it("keeps an unknown rule the component already carries whatever order its keys are written in", () => {
+    const legacy: ComponentNode = { ...field, rules: { requiredWhen: "true", hostOnly: { run: "server", formula: "x = 1" } } as never };
+    const reordered = read(JSON.stringify({ id: "fullName", configuration: field.configuration, rules: { requiredWhen: "true", hostOnly: { formula: "x = 1", run: "server" } } }), legacy);
+    expect(reordered.ok).toBe(true);
+  });
+
   it("keeps an unknown rule key the component already carries, and lets one be taken off", () => {
     const legacy: ComponentNode = { ...field, rules: { requiredWhen: "true", hostOnly: "x = 1" } as never };
     expect(read(componentJsonText(legacy), legacy).ok).toBe(true);
