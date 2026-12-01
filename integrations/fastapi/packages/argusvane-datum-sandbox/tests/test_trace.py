@@ -131,6 +131,18 @@ def test_a_busy_refusal_and_a_refusal_before_the_run_make_no_line() -> None:
         with pytest.raises(DefinitionTooDeepError):
             service.validate({"form": form, "values": {}}, real=False)  # type: ignore[dict-item]
         runs = len(fake.runs)
+        # An application's own context with answers past the document depth: refused before any guest, as the deep form.
+        deep: dict[str, object] = {"name": "Ada"}
+        answers = deep
+        for _ in range(64):
+            nested: dict[str, object] = {}
+            answers["x"] = nested
+            answers = nested
+        with pytest.raises(DefinitionTooDeepError, match="values member nests more than 64"):
+            service.validate({**context("Ada"), "values": deep}, real=False)  # type: ignore[dict-item]
+        with pytest.raises(DefinitionTooDeepError, match="document member nests more than 64"):
+            service.validate({**context("Ada"), "document": deep}, real=False)  # type: ignore[dict-item]
+        assert len(fake.runs) == runs, "no guest was asked for either"
         fake.fail_with = EngineBusyError("slots")
         with pytest.raises(SandboxError) as busy:
             service.validate(context("Ada"), real=False)

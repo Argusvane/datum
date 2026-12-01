@@ -1,8 +1,8 @@
 package com.argusvane.datum.core;
 
 /**
- * A definition nests past the depth guard (components 32, raw JSON 256) and was refused before any guest
- * started. Same word as the kernel's {@code definition.tooDeep} inspect error.
+ * A definition nests past the depth guard (components 32, raw JSON 256), or a validation context's values or document
+ * past 64, and was refused before any guest started. Same word as the kernel's {@code definition.tooDeep} inspect error.
  *
  * <p>Whose definition it is decides the status. One a caller hands in to be checked or inspected (a builder's save, an
  * operator's {@code POST /inspect}) is that caller's to fix: 422. The registered form a submission is judged by is the

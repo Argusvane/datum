@@ -6,6 +6,7 @@ from datum_sandbox.json import JsonValue
 from datum_sandbox.protocol import (
     MAX_COMPONENT_DEPTH,
     MAX_DEFINITION_DEPTH,
+    MAX_DOCUMENT_DEPTH,
     DefinitionTooDeepError,
     assert_context_shallow,
     assert_shallow,
@@ -121,13 +122,28 @@ def test_non_objects_are_skipped() -> None:
 
 
 def test_validation_context_guard() -> None:
-    assert_context_shallow({"form": chain(32), "values": {"deep": nest(1000)}})
+    assert_context_shallow({"form": chain(32), "values": {"deep": nest(MAX_DOCUMENT_DEPTH - 1)}})
     with pytest.raises(DefinitionTooDeepError, match="form has components nested"):
         assert_context_shallow({"form": chain(33)})
     with pytest.raises(DefinitionTooDeepError, match="journey is nested more than 256"):
         assert_context_shallow({"form": chain(2), "journey": {"pages": nest(300)}})
     with pytest.raises(DefinitionTooDeepError, match="form is nested more than 256"):
         assert_context_shallow({"form": {"id": "root", "x": nest(300)}})
+
+
+def test_validation_context_guard_holds_the_values_and_the_document_to_the_document_depth() -> None:
+    assert MAX_DOCUMENT_DEPTH == 64
+    deepest: JsonValue = {"deep": nest(MAX_DOCUMENT_DEPTH - 1)}
+    assert json_depth(deepest) == MAX_DOCUMENT_DEPTH
+    assert_context_shallow({"form": chain(2), "values": deepest, "document": deepest})
+    for member in ("values", "document"):
+        past: JsonValue = {"deep": nest(MAX_DOCUMENT_DEPTH)}
+        with pytest.raises(DefinitionTooDeepError, match=f"context's {member} member nests more than 64") as raised:
+            assert_context_shallow({"form": chain(2), member: past})
+        assert (raised.value.limit, raised.value.code) == (MAX_DOCUMENT_DEPTH, "definition.tooDeep")
+    # Measured before the form: the answers are refused whatever the form is.
+    with pytest.raises(DefinitionTooDeepError, match="values member"):
+        assert_context_shallow({"form": chain(2), "values": nest(1000)})
 
 
 def test_validation_context_guard_reads_every_journey_shape() -> None:

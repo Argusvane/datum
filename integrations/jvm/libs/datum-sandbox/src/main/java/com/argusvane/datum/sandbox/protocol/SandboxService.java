@@ -555,9 +555,13 @@ public final class SandboxService implements Sandbox {
 
     /**
      * The depth guard over a validation context: the context's form as the definition's root, and its journey as
-     * the one journey, measured before the guest starts.
+     * the one journey, then its values and its document held to {@link DefinitionDepth#MAX_DOCUMENT_DEPTH}, measured
+     * before the guest starts. The submission routes hold the document to that depth before a context is built; an
+     * application that builds its own context is held to it here.
      */
     static void assertShallow(ObjectNode context) {
+        DefinitionDepth.assertDocumentDepth(context.get("values"), "values");
+        DefinitionDepth.assertDocumentDepth(context.get("document"), "document");
         ObjectNode definition = JsonNodeFactory.instance.objectNode();
         JsonNode form = context.get("form");
         if (form != null && form.isObject()) {

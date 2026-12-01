@@ -15,12 +15,9 @@ from datum_core.forms.keys import parse_form_key
 from datum_core.submissions._model import FormRef, JourneyCheck, SubmissionMode
 from datum_core.submissions._outcomes import Malformed, NotFound, TooLarge, Unavailable
 from datum_sandbox.json import BadDocumentError, JsonValue, json_size
-from datum_sandbox.protocol import json_depth
+from datum_sandbox.protocol import MAX_DOCUMENT_DEPTH, json_depth
 
 __all__ = ["MAX_DOCUMENT_DEPTH", "Delivery", "read_delivery"]
-
-MAX_DOCUMENT_DEPTH: Final = 64
-"""The deepest a submitted document may nest, counted by `json_depth` (suite REC-04)."""
 
 _LOCALE: Final = re.compile(r"[A-Za-z0-9-]{1,32}")
 _CHECK_MEMBERS: Final = frozenset({"scope", "pageId"})

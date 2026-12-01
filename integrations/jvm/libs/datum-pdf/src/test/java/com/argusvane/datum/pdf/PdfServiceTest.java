@@ -4,10 +4,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.argusvane.datum.core.DatumEventPublisher;
+import com.argusvane.datum.core.DefinitionTooDeepException;
 import com.argusvane.datum.core.ProgramUnavailableException;
 import com.argusvane.datum.core.RequestTooLargeException;
 import com.argusvane.datum.core.contracts.PdfCapabilitiesResponse;
 import com.argusvane.datum.sandbox.wasi.EngineInfo;
+import com.argusvane.datum.sandbox.protocol.DefinitionDepth;
 import com.argusvane.datum.sandbox.protocol.HostOptions;
 import com.argusvane.datum.sandbox.protocol.PdfAbi;
 import com.argusvane.datum.sandbox.protocol.PdfProgram;
@@ -84,6 +86,38 @@ class PdfServiceTest {
         assertThat(sent.get(2).has("theme")).as("no form, no route").isFalse();
         assertThat(pdf.pdfThemeId("benefits")).isEqualTo("ledger");
         assertThat(pdf.pdfThemeId("contact")).isEqualTo("datum-pdf");
+    }
+
+    /**
+     * An application's own answers are held to the depth the submission routes hold a submitted document to: values
+     * nested past 64 levels are refused as a deep definition is, before the program is asked; 64 levels print.
+     */
+    @Test
+    void answersPastTheDocumentDepthAreRefusedBeforeTheProgramIsAsked() {
+        ScriptedPdfRuntime runtime = new ScriptedPdfRuntime();
+        PdfService pdf = service(runtime);
+        ObjectNode deep = values();
+        ObjectNode node = deep;
+        for (int level = 0; level < 64; level++) {
+            ObjectNode child = node.putObject("x");
+            node = child;
+        }
+        assertThat(DefinitionDepth.jsonDepth(deep)).isEqualTo(66);
+        long asked = runtime.requests().size();
+        assertThatThrownBy(() -> pdf.renderSubmission(definition(FORM), deep, "en", null, PdfOptions.defaults()))
+            .isInstanceOfSatisfying(DefinitionTooDeepException.class, e -> {
+                assertThat(e.code()).isEqualTo("definition.tooDeep");
+                assertThat(e.limit()).isEqualTo(DefinitionDepth.MAX_DOCUMENT_DEPTH);
+            });
+        assertThat(runtime.requests()).hasSize((int) asked);
+        ObjectNode deepest = values();
+        node = deepest;
+        for (int level = 0; level < 62; level++) {
+            node = node.putObject("x");
+        }
+        assertThat(DefinitionDepth.jsonDepth(deepest)).isEqualTo(64);
+        pdf.renderSubmission(definition(FORM), deepest, "en", null, PdfOptions.defaults());
+        assertThat(runtime.requests("document")).hasSize(1);
     }
 
     @Test
