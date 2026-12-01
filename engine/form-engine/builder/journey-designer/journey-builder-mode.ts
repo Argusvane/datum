@@ -780,6 +780,12 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
   private seedOpensAsJourney = false;
   /** Set while the mode pushes an edit into an open tree itself (a rename), so the tree's own change is not reported twice. */
   private syncing = false;
+  /**
+   * Set while a step of the form's history that a Logic write recorded ({@link withFormStep})
+   * steps the journey's own controller: the form's step is that change's follow-up, so the
+   * journey's change writes none of its own.
+   */
+  private steppingLogic = false;
   /** The form's committed tree, read once per form change. */
   private formRootMemo: ComponentNode | undefined;
   /** Which form components a condition may read, per form change. */
@@ -2781,7 +2787,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
     // an edit whose follow-up is the form's next entry that way steps that entry, which puts the
     // entries and the block back as they were (the block already reads as the tree, so its part
     // writes nothing), and writes no entry over a catalog step held under it.
-    if (!entry.step?.stepping(this.options.form)) {
+    if (!entry.step?.stepping(this.options.form) && !this.steppingLogic) {
       this.formSteps.followUp(entry.controller, event.historyStep, () =>
         this.followTranslations(listed, next, { pages: renamedPages, ...(event.renamed ? { own: [{ from: event.renamed.from, to: event.renamed.to }] } : {}) }, { before: blockBefore })
       );
@@ -3761,12 +3767,56 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
    */
   private withFormStep<T>(write: () => T): T {
     const before = this.model.configuration;
+    const marks = new Map([...this.entries.values()].map((entry) => [entry, entry.controller.undoMark()] as const));
     const result = write();
     const after = this.model.configuration;
     if (after !== before && !sameData(after, before)) {
-      (this.options.form as { recordStep?(command: BuilderCommand): void }).recordStep?.(this.blockCommand(before, after));
+      const written = [...marks].find(([entry, mark]) => entry.built && entry.controller.undoMark() !== mark)?.[0];
+      const block = this.blockCommand(before, after);
+      (this.options.form as { recordStep?(command: BuilderCommand): void }).recordStep?.(written ? this.logicStep(written, block) : block);
     }
     return result;
+  }
+
+  /**
+   * The form's step for a Logic write on `entry`'s controller: Undo and Redo step that
+   * controller's own entry for the write first, while it is still the entry on top of that
+   * history, as the Step view's history does (`step-history.ts`), then put the block back. The
+   * block then already reads as the journey's tree, so it writes nothing and the designer is not
+   * built again: the journey's undo history (an edit made before the write, the write itself to
+   * redo) survives the form's Undo. A journey edited since, or built again, is past reach: the
+   * block alone is put back, as before.
+   */
+  private logicStep(entry: JourneyEntry, block: BuilderCommand): BuilderCommand {
+    const controller = entry.controller;
+    const mark = controller.undoMark();
+    const reachable = (): boolean => entry.built && this.entries.get(entry.id) === entry && entry.controller === controller;
+    const step = (run: () => void): void => {
+      this.steppingLogic = true;
+      try {
+        run();
+      } finally {
+        this.steppingLogic = false;
+      }
+    };
+    let first = true;
+    return {
+      id: block.id,
+      execute: () => {
+        if (first) {
+          first = false;
+        } else if (reachable() && controller.redoMark() === mark) {
+          step(() => controller.redo());
+        }
+        block.execute();
+      },
+      undo: () => {
+        if (reachable() && controller.undoMark() === mark) {
+          step(() => controller.undo());
+        }
+        block.undo();
+      }
+    };
   }
 
   /**

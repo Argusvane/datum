@@ -308,6 +308,33 @@ describe("the form's history (the bar's Undo while Logic is on the page)", () =>
     expect(ref.journeyId).toBe("intake");
   });
 
+  it("keeps the journey's own history through the form's Undo and Redo of a write: its designer is not built again", async () => {
+    const { form, mode, host } = await setup();
+    const journey = mode.controller;
+    const pageNodes = (): ComponentNode[] => journey.snapshot().children![JOURNEY_PAGES_SLOT]!;
+    journey.setProperty(pageNodes()[1]!.id, "title", "Second");
+    expect(journey.canUndo()).toBe(true);
+    const titled = JSON.stringify(mode.journeys);
+    expect(host.update({ journeyId: "intake", pageId: "about", routeIndex: 0 }, { when: 'contactMethod = "email"' })).toBe(true);
+    const written = JSON.stringify(mode.journeys);
+
+    form.undo();
+    expect(JSON.stringify(mode.journeys)).toBe(titled);
+    // The title edit is still the journey's to take back, and the rule its to make again.
+    expect(journey.canUndo()).toBe(true);
+    expect(journey.canRedo()).toBe(true);
+    expect(mode.controller).toBe(journey);
+
+    form.redo();
+    expect(JSON.stringify(mode.journeys)).toBe(written);
+    expect(journey.canRedo()).toBe(false);
+    // Both edits are still the journey's own, newest first.
+    journey.undo();
+    expect(JSON.stringify(mode.journeys)).toBe(titled);
+    journey.undo();
+    expect(mode.journeys[0]!.pages[1]!.title).toBeUndefined();
+  });
+
   it("records no step for a write that changed nothing", async () => {
     const { form, host } = await setup();
     form.setProperties([{ componentId: "fullName", propertyPath: "label", value: "Name X" }]);
