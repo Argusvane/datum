@@ -4490,9 +4490,16 @@ export class DatumBuilderElement extends HTMLElementBase {
     return this.narrow;
   }
 
+  /**
+   * Merged into what was set before (the getter reads the whole set back), but only this
+   * assignment's keys reach the controller, which keeps every option left out. A form is put in
+   * place only when the assignment names one: handing on the merged set would re-apply the first
+   * `initialRoot` (and the form's languages, translations and identity as loaded) on every later
+   * assignment, taking the author's edits and their history with it.
+   */
   public set options(value: DatumBuilderOptions) {
     this.optionsState = { ...this.optionsState, ...value };
-    this.ctrl.setOptions(this.optionsState);
+    this.ctrl.setOptions(value);
     if (this.wrapEl) {
       this.applyPanelControllers();
       this.paintIcons();
@@ -4596,9 +4603,8 @@ export class DatumBuilderElement extends HTMLElementBase {
 
   /**
    * One of what the canvas previews with (the binding, its assets, the data sources), kept with
-   * the rest of {@link options} and handed to the controller on its own. Not through `options`:
-   * that re-applies every option given so far, `initialRoot` and `localization` among them, which
-   * would put the form back as it was loaded and take the author's edits and their history with it.
+   * the rest of {@link options} and handed to the controller on its own, without repainting the
+   * shell's icons as an `options` assignment does.
    */
   private setPreviewOption<K extends "binding" | "assets" | "dataSourceResolver" | "dataSources">(key: K, value: DatumBuilderOptions[K]): void {
     this.optionsState = { ...this.optionsState, [key]: value };

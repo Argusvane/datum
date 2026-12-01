@@ -119,6 +119,9 @@ release across npm, Maven Central and PyPI. 0.1.0 is published to npm only. What
   template layout's `template` fill, saved or open. A placeholder naming no field is listed among the layout's
   problems, removing a field a `template` fill reads warns that it is used, and *Also remove references* takes the
   placeholder out of the text.
+- Builder: setting `options` on `<datum-builder>` again (a `locale`, new `componentTypes`) keeps the author's edits
+  and their undo history. Only the keys the assignment names reach the controller, so the form loaded first is no
+  longer put back with an `init` change; an assignment with a new `initialRoot` still loads that form.
 
 ## [0.1.0] - 2026-11-26
 
