@@ -1442,6 +1442,9 @@ function defaultRoot(): ComponentNode {
  */
 const RECENT_STEPS_KEPT = 32;
 
+/** A container's switch between holding its children's answers in a record of its own and leaving them where it sits. */
+const SCOPE_DATA_PROPERTY = "scopeData";
+
 const FORM_TOO_DEEP = `The form would nest more than ${NESTING_MAX} levels deep (rules, settings and components together).`;
 
 /** Throws, in words, for a form nested past {@link NESTING_MAX}: one the builder cannot open. */
@@ -1847,6 +1850,8 @@ export class BuilderController {
    * Why the selection's data key cannot be saved: a key that is not usable, or one
    * that puts its answer where another component's already is. Checked only for a key the
    * draft changes, so an edit to anything else is never held up by the form as it was.
+   * A container's Scope data switch moves answers as a key does, so a draft that changes it is
+   * checked the same way and its problem is told here too ({@link problemsOf} puts it under the switch).
    * Follows the selection the way {@link idError} does, and blocks {@link commitDraft} the same way.
    */
   public dataKeyError: string | undefined;
@@ -4407,9 +4412,9 @@ export class BuilderController {
       this.cssClassError = check.error;
       this.cssClassWarning = check.warning;
     }
-    if (propertyPath === DATA_KEY_PROPERTY) {
+    if (propertyPath === DATA_KEY_PROPERTY || propertyPath === SCOPE_DATA_PROPERTY) {
       // Checked while typing too: the author learns the key clashes before Save refuses it.
-      this.dataKeyError = this.checkDataKeyFor(componentId);
+      this.dataKeyError = this.dataPlaceErrorFor(componentId);
     }
     this.emitChange("edit", meta);
   }
@@ -4559,6 +4564,11 @@ export class BuilderController {
     const keyProblem = this.checkDataKeyFor(componentId);
     if (keyProblem) {
       problems.push({ target: DATA_KEY_PROPERTY, message: keyProblem });
+    } else {
+      const scopeProblem = this.checkScopeDataFor(componentId);
+      if (scopeProblem) {
+        problems.push({ target: SCOPE_DATA_PROPERTY, message: scopeProblem });
+      }
     }
     problems.push(...this.identityProblemsFor(componentId));
     problems.push(...this.rowBoundProblemsFor(componentId));
@@ -4935,11 +4945,40 @@ export class BuilderController {
     }
     const node = this.editor.componentTree().find(componentId);
     const configuration = isPlainObject(node?.configuration) ? (node.configuration as Record<string, unknown>) : {};
-    // Saved with a new id the Save will take, a cleared key stores the answer under that id: the
-    // two are checked together, as the id box checks them.
+    return this.renameDataProblem(componentId, this.seatAfterSave(componentId), { ...configuration, [DATA_KEY_PROPERTY]: blank(edited) ? undefined : edited });
+  }
+
+  /**
+   * Why `componentId`'s edited Scope data switch cannot be saved: the answers under the container
+   * would move where another component's already is. `undefined` while the draft leaves the
+   * switch as committed. Checked with the rest of the draft and the id the Save will take, as the
+   * Save writes them together.
+   */
+  private checkScopeDataFor(componentId: string): string | undefined {
+    const draft = this.drafts.get(componentId);
+    if (!draft) {
+      return undefined;
+    }
+    const read = (configuration: unknown): unknown => (isPlainObject(configuration) ? configuration[SCOPE_DATA_PROPERTY] : undefined) ?? null;
+    if (sameData(read(draft.configuration), read(this.editor.componentTree().find(componentId)?.configuration))) {
+      return undefined;
+    }
+    return this.renameDataProblem(componentId, this.seatAfterSave(componentId), draft.configuration);
+  }
+
+  /** Why the draft's data key or Scope data switch cannot be saved (see {@link dataKeyError}). */
+  private dataPlaceErrorFor(componentId: string): string | undefined {
+    return this.checkDataKeyFor(componentId) ?? this.checkScopeDataFor(componentId);
+  }
+
+  /**
+   * The id `componentId` will have once its draft is saved: the draft's, when the Save can take
+   * it. A component with no data key stores its answer under its id, so a draft's data checks
+   * use the id it will have, as the id box checks the id with the draft's data key.
+   */
+  private seatAfterSave(componentId: string): string {
     const nextId = (this.drafts.get(componentId)?.id ?? componentId).trim();
-    const seatedAs = nextId !== componentId && isValidComponentId(nextId) && !this.editor.componentTree().find(nextId) ? nextId : componentId;
-    return this.renameDataProblem(componentId, seatedAs, { ...configuration, [DATA_KEY_PROPERTY]: blank(edited) ? undefined : edited });
+    return nextId !== componentId && isValidComponentId(nextId) && !this.editor.componentTree().find(nextId) ? nextId : componentId;
   }
 
   /**
@@ -5048,7 +5087,7 @@ export class BuilderController {
       this.emitChange("edit");
       return false;
     }
-    const dataKeyError = this.checkDataKeyFor(componentId);
+    const dataKeyError = this.dataPlaceErrorFor(componentId);
     this.dataKeyError = dataKeyError;
     if (dataKeyError) {
       this.emitChange("edit");
@@ -5698,7 +5737,7 @@ export class BuilderController {
     // binding does not declare is worth flagging the moment the component is selected.
     this.refreshCssClassChecks();
     // The data key only while a draft changes it (see dataKeyError).
-    this.dataKeyError = draft && componentId ? this.checkDataKeyFor(componentId) : undefined;
+    this.dataKeyError = draft && componentId ? this.dataPlaceErrorFor(componentId) : undefined;
     this.emit("selection", { selectedComponentId: componentId });
     this.emitChange("select");
   }

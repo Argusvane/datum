@@ -70,3 +70,40 @@ describe("a direct write that moves an answer onto another's", () => {
     expect(clashes(builder.controller.snapshot())).toEqual([]);
   });
 });
+
+describe("an inspector Save of a container's scopeData that moves an answer onto another's", () => {
+  it("is refused, the problem under the switch, and nothing is written", () => {
+    const ctrl = contactRequestController({ root: homeRoot() });
+    const before = structuredClone(ctrl.snapshot());
+    ctrl.select("home");
+    ctrl.setDraftProperty("home", "scopeData", false);
+    expect(ctrl.dataKeyError).toMatch(/one place/);
+    expect(ctrl.problemsOf("home")).toEqual([{ target: "scopeData", message: expect.stringMatching(/one place/) }]);
+    expect(ctrl.commitDraft("home")).toBe(false);
+    expect(ctrl.snapshot()).toEqual(before);
+    expect(ctrl.canUndo()).toBe(false);
+    expect(ctrl.draftProperty("home", "scopeData")).toBe(false);
+  });
+
+  it("is refused the same way with a new id in the same Save", () => {
+    const ctrl = contactRequestController({ root: homeRoot() });
+    const before = structuredClone(ctrl.snapshot());
+    ctrl.select("home");
+    ctrl.setDraftProperty("home", "scopeData", false);
+    ctrl.setDraftId("home", "house");
+    expect(ctrl.commitDraft("home")).toBe(false);
+    expect(ctrl.snapshot()).toEqual(before);
+  });
+
+  it("is saved once nothing else stores at the place it moves to", () => {
+    const root = homeRoot();
+    root.children!.content!.splice(1, 1);
+    const ctrl = contactRequestController({ root });
+    ctrl.select("home");
+    ctrl.setDraftProperty("home", "scopeData", false);
+    expect(ctrl.dataKeyError).toBeUndefined();
+    expect(ctrl.problemsOf("home")).toEqual([]);
+    expect(ctrl.commitDraft("home")).toBe(true);
+    expect(ctrl.getProperty("home", "scopeData")).toBe(false);
+  });
+});
