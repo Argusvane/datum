@@ -1,7 +1,7 @@
 import { normalizeLocaleTag, primaryLocaleSubtag } from "../../core/localization/localized-text.js";
 import { languageCodeProblem } from "../controller/language-edits.js";
 import { guardSpreadsheetCell, unguardSpreadsheetCell } from "../../core/text/spreadsheet-cell.js";
-import { isSafeSegment, isSourceHash, sourceHash, TRANSLATION_KINDS } from "../../core/localization/translations.js";
+import { isSafeSegment, isSourceHash, sourceHash, STALE_SOURCE, TRANSLATION_KINDS } from "../../core/localization/translations.js";
 import type { TextAddress, TranslationKind } from "../../core/localization/translations.js";
 import { enginePluralAddresses, enginePluralTexts, engineTexts } from "./engine-texts.js";
 
@@ -112,13 +112,20 @@ export interface ImportRow {
   locale: string;
   text: string;
   status: ImportStatus;
-  /** The file's source fingerprint no longer matches the current default (only when the file states one). */
+  /**
+   * The translation answered other wording than the current default: the file's source
+   * fingerprint no longer matches it, or the file marks the translation stale.
+   */
   stale: boolean;
   /** The language is not declared by the form: it is applied only when the caller adds it. */
   newLocale: boolean;
   /** What the form holds there now, for the row-by-row diff. */
   current?: string;
-  /** The file's source fingerprint, when it stated one. */
+  /**
+   * What the translation answered, when the file says: its source fingerprint, or
+   * {@link STALE_SOURCE} for a translation the file marks stale (the file does not carry the
+   * older wording it answered).
+   */
   source?: string;
   /** The 1-based record in the file. */
   row: number;
@@ -342,6 +349,12 @@ function csvRow(fields: readonly string[]): string {
 /** The prefix that makes a CSV column a language: `lang:fr-CA`. A column without it is never one. */
 const LANGUAGE_PREFIX = /^lang:/i;
 
+/** The prefix of the CSV column beside a language that states its status: `status:fr-CA`. */
+const STATUS_PREFIX = /^status:/i;
+
+/** XLIFF's segment `subState` for a translation of a default that has since changed. */
+const XLIFF_STALE_SUBSTATE = "datum:stale";
+
 /**
  * JSON: a header and one object per text, `{ kind, key, path, where, default, source, status,
  * <locale>… }`. `source` is the fingerprint of the default exported, which an import compares
@@ -459,7 +472,7 @@ export function exportXliff(texts: readonly ExchangeText[], locale: string, scop
     // made for a default that has since changed says so in a `datum:` subState.
     const status = statusOf(text, locale);
     const state = status === "missing" ? "initial" : "translated";
-    lines.push(`      <segment state="${state}"${status === "stale" ? ' subState="datum:stale"' : ""}>`);
+    lines.push(`      <segment state="${state}"${status === "stale" ? ` subState="${XLIFF_STALE_SUBSTATE}"` : ""}>`);
     lines.push(`        <source>${xliffText(text.default)}</source>`);
     lines.push(`        <target>${xliffText(translated)}</target>`);
     lines.push("      </segment>");
@@ -522,6 +535,8 @@ interface RawRow {
   source?: string;
   /** Locale column (as the file spelled it) and its text. */
   cells: Array<[string, string]>;
+  /** The languages (normalized, see {@link normalizeLocaleTag}) whose status the file states as `stale`. */
+  stale?: ReadonlySet<string>;
   /** An XLIFF unit with a source and no target element. */
   noTarget?: true;
 }
@@ -555,6 +570,16 @@ const OWN = Object.prototype.hasOwnProperty;
 function ownString(record: Record<string, unknown>, key: string): string | undefined {
   const value = OWN.call(record, key) ? record[key] : undefined;
   return typeof value === "string" ? value : undefined;
+}
+
+/**
+ * The languages a row's statuses (language and status, as the file spelled them) call `stale`,
+ * normalized; undefined when none does. The export writes the status so a stale translation
+ * stays flagged through the round trip, including into a form that has no translation there.
+ */
+function staleLocales(statuses: ReadonlyArray<[string, unknown]>): ReadonlySet<string> | undefined {
+  const stale = statuses.filter(([, status]) => typeof status === "string" && status.trim().toLowerCase() === "stale").map(([locale]) => normalizeLocaleTag(locale.trim()));
+  return stale.length > 0 ? new Set(stale) : undefined;
 }
 
 // JSON
@@ -623,7 +648,9 @@ function parseJson(text: string): Parsed {
     }
     const stated = ownString(item, "source");
     const source = isSourceHash(stated) ? stated : undefined;
-    rows.push({ row, address, ...(source ? { source } : {}), cells });
+    const status = OWN.call(item, "status") ? item.status : undefined;
+    const stale = isRecord(status) ? staleLocales(Object.keys(status).map((locale): [string, unknown] => [locale, status[locale]])) : undefined;
+    rows.push({ row, address, ...(source ? { source } : {}), cells, ...(stale ? { stale } : {}) });
   });
   return { rows, problems };
 }
@@ -761,6 +788,13 @@ function parseCsv(text: string): Parsed {
       localeColumns.push([index, code === "" ? name : code]);
     }
   });
+  // The status beside a language (`status:fr-CA`) says whether its translation is stale.
+  const statusColumns: Array<[number, string]> = [];
+  header.forEach((name, index) => {
+    if (STATUS_PREFIX.test(name)) {
+      statusColumns.push([index, name.replace(STATUS_PREFIX, "").trim()]);
+    }
+  });
   const rows: RawRow[] = [];
   const problems: ImportProblem[] = [];
   if (localeColumns.length === 0 && records.length > 1) {
@@ -782,11 +816,13 @@ function parseCsv(text: string): Parsed {
       problems.push({ code: "badRow", row: (positions[r] as number) - base });
       continue;
     }
+    const stale = staleLocales(statusColumns.map(([index, name]): [string, unknown] => [name, record[index]]));
     rows.push({
       row: (positions[r] as number) - base,
       address: addressFromStrings(cell("kind"), column("key") < 0 ? "" : cell("key"), cell("path")),
       ...(source ? { source } : {}),
-      cells: localeColumns.map(([index, name]): [string, string] => [name, record[index] ?? ""])
+      cells: localeColumns.map(([index, name]): [string, string] => [name, record[index] ?? ""]),
+      ...(stale ? { stale } : {})
     });
   }
   return { rows, problems };
@@ -1060,8 +1096,10 @@ function parseXliff(text: string): Parsed {
     }
     let sourceText: string | undefined;
     let targetText: string | undefined;
+    let stale = false;
     const state = { lost: false };
     for (const segment of elementsNamed(unit, "segment")) {
+      stale ||= segment.attrs.get("subState") === XLIFF_STALE_SUBSTATE;
       for (const part of segment.content) {
         if (typeof part === "string") {
           continue;
@@ -1085,7 +1123,8 @@ function parseXliff(text: string): Parsed {
       address: addressFromUnitId(id),
       ...(sourceText === undefined ? {} : { source: sourceHash(sourceText) }),
       cells: targetText === undefined ? [] : [[locale, targetText]],
-      ...(targetText === undefined ? { noTarget: true as const } : {})
+      ...(targetText === undefined ? { noTarget: true as const } : {}),
+      ...(stale ? { stale: new Set([normalizeLocaleTag(locale.trim())]) } : {})
     });
   });
   return { rows, problems };
@@ -1262,15 +1301,19 @@ export function previewImport(
       if (!target) {
         unknownAddresses.add(key);
       }
+      // A translation the file marks stale answered wording the file does not carry, so no
+      // fingerprint names it: it is kept flagged by the marker, whatever the file's `source` says.
+      const markedStale = entry.stale?.has(normalizeLocaleTag(name.trim())) === true;
+      const source = markedStale ? STALE_SOURCE : entry.source;
       cells.set(cellKey, {
         address,
         locale: column.locale,
         text,
         status,
-        stale: target !== undefined && entry.source !== undefined && !answersDefault(entry.source, target.default),
+        stale: target !== undefined && (markedStale || (entry.source !== undefined && !answersDefault(entry.source, target.default))),
         newLocale: column.isNew,
         ...(current ? { current } : {}),
-        ...(entry.source === undefined ? {} : { source: entry.source }),
+        ...(source === undefined ? {} : { source }),
         row: entry.row
       });
     }
@@ -1394,10 +1437,10 @@ export function willApply(row: ImportRow, mode: ImportMode): boolean {
 
 /**
  * The edits an import makes, for the controller's `setTranslations` (one undo step). A row of a
- * language the form lacks is applied only when the author chose to add it. A row whose source no
- * longer matches is still imported; its edit carries the file's `source` so the
- * caller may keep the entry flagged "Source changed" — written plainly, `writeTranslation` stamps
- * the current default's fingerprint instead.
+ * language the form lacks is applied only when the author chose to add it. A stale row (its
+ * source no longer matches, or the file marks it stale) is still imported; its edit carries the
+ * row's `source` so the caller may keep the entry flagged "Source changed" — written plainly,
+ * `writeTranslation` stamps the current default's fingerprint instead.
  */
 export function applyImport(preview: ImportPreview, choices: ImportChoices): { edits: ImportEdit[] } {
   const added = new Set(choices.addLocales.map(normalizeLocaleTag));

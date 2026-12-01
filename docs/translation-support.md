@@ -614,10 +614,14 @@ components,contact,options/email/label,Preferred contact method · Option “ema
 
 The **status** of a text in a language is `fresh` (translated, and the default has not changed
 since), `stale` (translated, but the default has changed since) or `missing` (no translation).
-It is there for the person reading the file: CSV carries it in the `status:<code>` column after
-each language, JSON in a `status` object keyed by language (`{ "fr-CA": "stale" }`), and XLIFF
-in the segment's `state`. An import ignores it; what it compares is the text and the `source`
-fingerprint.
+CSV carries it in the `status:<code>` column after each language, JSON in a `status` object keyed
+by language (`{ "fr-CA": "stale" }`), and XLIFF in the segment's `state`. An import compares the
+text and the `source` fingerprint, and it also reads `stale`. The file's `source` is the
+fingerprint of the default as it is now, so `stale` is the only thing that says a translation
+answered older wording. A translation marked `stale` is imported flagged **Source changed**, even
+into a form that has no translation there. When you refresh a stale translation in the file, set
+its status to `fresh`, or clear it. Otherwise the import keeps the flag until you confirm the
+translation in the grid. `fresh` and `missing` change nothing on import.
 
 A spreadsheet runs a cell that begins with `=`, `+`, `-`, `@`, a tab or a line break as a
 formula. The CSV export therefore writes one extra apostrophe in front of such a cell, counting
@@ -628,7 +632,7 @@ matches, so every text comes back as it went out. JSON and XLIFF are not guarded
 XLIFF (`fr-CA`; a file per language). The segment's `state` is `translated` for a fresh
 translation and `initial` for a text with no translation yet, written with an empty target. A
 stale translation is `translated` with `subState="datum:stale"`; these are the states XLIFF 2.0
-allows, and the import reads them only to ignore them:
+allows. The import reads `subState="datum:stale"` as the CSV's `stale`, and ignores `state`:
 
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
@@ -692,7 +696,8 @@ apply.** The dialog first shows a preview:
 
 - The counts of what the file holds: **New**, **Changed**, **Unchanged**, **Unknown** (an
   address the form does not have, skipped) and **Source changed** (the file's `source` no
-  longer matches the form's current default — the translation is imported and flagged).
+  longer matches the form's current default, or the file marks the translation `stale`. The
+  translation is imported and flagged).
 - The **languages the form does not have**, each with an **Add** checkbox; a language left
   unchecked is skipped with its rows.
 - **Replace existing translations**, or **Fill blanks only**.
