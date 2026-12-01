@@ -107,6 +107,9 @@ release across npm, Maven Central and PyPI. 0.1.0 is published to npm only. What
   `values` or `document` nest deeper with `definition.tooDeep`, before any guest starts, as they refuse a form nested
   too deep. The answers of a PDF printed from a submission (`renderSubmission`, `fillSubmission` and
   `signSubmission` on Spring Boot, `render_submission` on FastAPI) are held to the same depth.
+- The builder counts how deep components nest as the kernel does, so an empty container at level 32 can be added. An
+  edit that puts a component past level 32, or deeper than the form already nested, is refused even when the form
+  already had a branch too deep, and `setProperties` with `target: "children"` is held to the same depth.
 
 ## [0.1.0] - 2026-11-26
 

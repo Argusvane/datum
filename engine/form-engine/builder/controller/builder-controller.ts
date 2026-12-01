@@ -27,7 +27,8 @@ import type { DataSourceResult, DataSourceSet } from "../../core/schema/contract
 import type { FormChromeConfiguration } from "../../core/schema/form-chrome.js";
 import { assertValidComponentId, componentIdProblem, isValidComponentId } from "../../core/tree/component-id.js";
 import { ComponentTree } from "../../core/tree/component-tree.js";
-import { kernelStructureLimits, kernelStructureLimitsInverted, kernelStructureMessage, kernelStructureNameMax, kernelStructureVersionMax } from "../../core/expressions/definition-structure.js";
+import { kernelComponentTooDeep, kernelMaxComponentDepth } from "../../core/expressions/compile.js";
+import { kernelStructureLimitsInverted, kernelStructureMessage, kernelStructureNameMax, kernelStructureVersionMax } from "../../core/expressions/definition-structure.js";
 import { NESTING_MAX, nestsPast } from "../../core/tree/nesting.js";
 import { assertSafePropertyPath, isPrototypeName } from "../../core/tree/prototype-names.js";
 import { DATA_GRID_COMPONENT_TYPE, DATA_GRID_ROWS_CAP, normalizeDataGrids } from "../../core/schema/data-grid.js";
@@ -989,28 +990,51 @@ function identityLimitProblems(identity: FormIdentity | undefined): { id?: strin
 }
 
 /**
- * Whether `root` nests past what the server reads: a component with children at the limit's
- * level or deeper, counted from 1 at the root as the validator counts. An explicit stack, so a
- * tree nested however deep is measured without exhausting the call stack.
+ * How deep `root` nests its components, counted as the kernel counts them
+ * ({@link kernelComponentTooDeep}): the root at level 1 and every component in a slot one level
+ * under its parent, whether or not it has children of its own, so an empty container at the
+ * limit's level is within it. `deepest` is the deepest level reached and `past` how many
+ * components sit deeper than {@link kernelMaxComponentDepth}. An explicit stack, so a tree
+ * nested however deep is measured without exhausting the call stack.
  */
-function nestsTooDeep(root: ComponentNode): boolean {
-  const limit = kernelStructureLimits().depth;
-  const stack: Array<{ node: ComponentNode; depth: number }> = [{ node: root, depth: 1 }];
+function componentDepth(root: ComponentNode): { deepest: number; past: number } {
+  const limit = kernelMaxComponentDepth();
+  let deepest = 0;
+  let past = 0;
+  const stack: Array<{ node: ComponentNode; level: number }> = [{ node: root, level: 1 }];
   while (stack.length > 0) {
-    const { node, depth } = stack.pop() as { node: ComponentNode; depth: number };
-    if (!node.children) {
-      continue;
+    const { node, level } = stack.pop() as { node: ComponentNode; level: number };
+    deepest = Math.max(deepest, level);
+    if (level > limit) {
+      past += 1;
     }
-    if (depth >= limit) {
-      return true;
-    }
-    for (const group of Object.values(node.children)) {
+    for (const group of Object.values(node.children ?? {})) {
       for (const child of group) {
-        stack.push({ node: child, depth: depth + 1 });
+        stack.push({ node: child, level: level + 1 });
       }
     }
   }
-  return false;
+  return { deepest, past };
+}
+
+/**
+ * Why an edit that turns `before` into `after` nests components past the depth the server reads,
+ * in words, or `undefined`. A tree the kernel accepts is never refused. A form that was already
+ * too deep is not exempt: the edit is refused when it puts another component past the limit or
+ * nests deeper than the form did, anywhere in the tree, while an edit that leaves the depth as it
+ * was (a rename, a setting, a field added within the limit) goes through.
+ */
+function componentDepthProblem(before: ComponentNode, after: ComponentNode): string | undefined {
+  if (kernelComponentTooDeep(after, undefined) === undefined) {
+    return undefined;
+  }
+  const was = componentDepth(before);
+  const now = componentDepth(after);
+  if (now.past <= was.past && now.deepest <= was.deepest) {
+    return undefined;
+  }
+  const limit = kernelMaxComponentDepth();
+  return `Components nest more than ${limit} levels deep: the validator reads at most ${limit}.`;
 }
 
 /** Every node in a subtree, in document order. */
@@ -4821,12 +4845,11 @@ export class BuilderController {
    * Whether an edit to the committed tree would give two components one place in the data, or
    * file a place under one that cannot hold it: `mutate` makes the edit on a scratch
    * copy, and the first problem it adds is returned in words. Problems the form already had are
-   * not the edit's, so they never hold it up; the Data workspace lists those. A tree the edit
-   * would nest past the server's depth is a problem too, unless it already was.
+   * not the edit's, so they never hold it up; the Data workspace lists those. An edit that nests
+   * components past the server's depth is a problem too ({@link componentDepthProblem}).
    */
   private dataPathProblemAfter(mutate: (tree: ComponentTree) => void): string | undefined {
     const committed = this.editor.snapshot();
-    const deepBefore = nestsTooDeep(committed);
     const keyOf = (problem: DataKeyProblem): string => `${problem.code}:${problem.path}`;
     const before = new Set(findDataKeyProblems(committed).map(keyOf));
     const scratch = new ComponentTree(committed);
@@ -4838,9 +4861,9 @@ export class BuilderController {
     }
     const after = scratch.getRoot();
     // Past the depth the server reads: such a form would save and download, then be refused on Open.
-    if (!deepBefore && nestsTooDeep(after)) {
-      const limit = kernelStructureLimits().depth;
-      return `Components nest more than ${limit} levels deep: the validator reads at most ${limit}.`;
+    const deep = componentDepthProblem(committed, after);
+    if (deep) {
+      return deep;
     }
     // The same for what the components hold (a rule tree, settings): hosts read at most NESTING_MAX levels.
     if (nestsPast(after) && !nestsPast(committed)) {
@@ -6738,8 +6761,8 @@ export class BuilderController {
    * An edit with `target: "rules"` sets the node's rule `propertyPath` (a key of its `rules`;
    * `undefined` removes it) in the same entry instead — a journey following a rename into the
    * rules of a presentation's own nodes; one with `target: "children"` puts `value`
-   * as the node's whole children map, unchecked — a journey following a rename into nodes that
-   * share an id, which no edit by id reaches. Every id is checked first, so an unknown one
+   * as the node's whole children map, checked only for how deep it nests — a journey following a
+   * rename into nodes that share an id, which no edit by id reaches. Every id is checked first, so an unknown one
    * throws before anything is written. The translations of an option, message, tab or header
    * or footer part an edit deletes go in the same entry. Translations are written
    * with {@link setTranslations}, never here. `unrecorded` writes them with no entry at all, as
@@ -6769,6 +6792,20 @@ export class BuilderController {
         }
       } else if (edit.target !== "children") {
         assertSafePropertyPath(edit.propertyPath);
+      }
+    }
+    // A children map is measured where it lands too, against the component depth the server reads.
+    if (edits.some((edit) => edit.target === "children")) {
+      const committed = this.editor.snapshot();
+      const scratch = new ComponentTree(committed);
+      for (const edit of edits) {
+        if (edit.target === "children") {
+          scratch.replaceChildren(edit.componentId, edit.value as Record<string, ComponentNode[]>);
+        }
+      }
+      const deep = componentDepthProblem(committed, scratch.getRoot());
+      if (deep) {
+        throw new Error(deep);
       }
     }
     const tree = this.editor.componentTree();
