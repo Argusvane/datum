@@ -342,23 +342,44 @@ function shownValue(value: unknown, context: ReadContext): string {
 /**
  * Schemas that all describe one value — an `allOf`'s parts, or a `$ref`'s target and the
  * siblings beside it — folded into one that asks for all of them. Properties are merged and
- * `required` joined; of the bounds the tightest is kept, and of the choices those every part
- * allows. What a form cannot hold together (two patterns, two formats, choices with none in
- * common) keeps the first part's, with a note. Anything else is laid over in order, so a later
- * title or description stands, as a `$ref`'s sibling title does over its target's.
+ * `required` joined; a property or the `items` that more than one part describes becomes an
+ * `allOf` of each part's schema, folded in turn when it is read; the `allOf` lists are joined.
+ * Of the bounds the tightest is kept, and of the choices those every part allows. What a form
+ * cannot hold together (two patterns, two formats, choices with none in common) keeps the first
+ * part's, with a note. Anything else is laid over in order, so a later title or description
+ * stands, as a `$ref`'s sibling title does over its target's.
  */
 function foldSchemas(parts: ReadonlyArray<Record<string, unknown>>, context: ReadContext, notes: DataModelNote[]): Record<string, unknown> {
   const merged: Record<string, unknown> = {};
-  const properties: Record<string, unknown> = {};
+  // Each property's schemas in the order the parts give them; a Map, as a property may be
+  // called `__proto__`.
+  const properties = new Map<string, Set<unknown>>();
+  const items = new Set<unknown>();
+  const allOf: unknown[] = [];
   const required: string[] = [];
   for (const part of parts) {
-    chargeExpansion(context, sizeOf(part) + sizeOf(part.properties) + sizeOf(part.required) + sizeOf(part.enum));
+    chargeExpansion(context, sizeOf(part) + sizeOf(part.properties) + sizeOf(part.required) + sizeOf(part.enum) + sizeOf(part.allOf));
     for (const keyword of Object.keys(part)) {
       const value = part[keyword];
       const held = Object.hasOwn(merged, keyword) ? merged[keyword] : undefined;
       if (keyword === "properties") {
         if (isRecord(value)) {
-          mergeProperties(properties, value);
+          for (const name of Object.keys(value)) {
+            const schemas = properties.get(name) ?? new Set<unknown>();
+            addPart(schemas, value[name]);
+            properties.set(name, schemas);
+          }
+        }
+      } else if (keyword === "items") {
+        // A tuple's `items` is a list of schemas, which the reader only notes; the first stands.
+        if (!Array.isArray(value)) {
+          addPart(items, value);
+        } else if (!Array.isArray(held)) {
+          merged.items = value;
+        }
+      } else if (keyword === "allOf" && Array.isArray(value)) {
+        for (const entry of value) {
+          allOf.push(entry);
         }
       } else if (keyword === "required") {
         if (Array.isArray(value)) {
@@ -382,8 +403,18 @@ function foldSchemas(parts: ReadonlyArray<Record<string, unknown>>, context: Rea
     }
     foldChoices(merged, part, context, notes);
   }
-  if (Object.keys(properties).length > 0) {
-    merged.properties = properties;
+  if (properties.size > 0) {
+    const folded: Record<string, unknown> = {};
+    for (const [name, schemas] of properties) {
+      defineOwn(folded, name, allOfParts(schemas));
+    }
+    merged.properties = folded;
+  }
+  if (items.size > 0 && !Array.isArray(merged.items)) {
+    merged.items = allOfParts(items);
+  }
+  if (allOf.length > 0) {
+    merged.allOf = allOf;
   }
   if (required.length > 0) {
     merged.required = [...new Set(required)];
@@ -481,21 +512,41 @@ function flatten(
   return { schema: current, stack: refs };
 }
 
-/** Sets `name` on `target` as a plain data property (see `mergeProperties`). */
+/**
+ * Sets `name` on `target` as a plain data property. Assigning it would run the `__proto__` setter
+ * for a property of that name, swapping the prototype of `target` and losing the property;
+ * defining it keeps it an ordinary own key, which the key assignment downstream then renames as
+ * it does at the top level.
+ */
 function defineOwn(target: Record<string, unknown>, name: string, value: unknown): void {
   Object.defineProperty(target, name, { value, enumerable: true, writable: true, configurable: true });
 }
 
 /**
- * Copies `source`'s own properties onto `target` as plain data properties. `Object.assign` would
- * run the `__proto__` setter for a property of that name, swapping the prototype of `target`
- * and losing the property; defining it keeps it an ordinary own key, which the key assignment
- * downstream then renames as it does at the top level.
+ * Adds `schema` to the schemas one value must meet. A bare `allOf` adds its parts, so a property
+ * folded at every level of a chain of definitions stays one flat list; and a schema already
+ * there is not added again, so the two sides of a diamond of shared definitions add one.
  */
-function mergeProperties(target: Record<string, unknown>, source: Record<string, unknown>): void {
-  for (const name of Object.keys(source)) {
-    defineOwn(target, name, source[name]);
+function addPart(schemas: Set<unknown>, schema: unknown): void {
+  if (isRecord(schema) && Array.isArray(schema.allOf) && Object.keys(schema).length === 1) {
+    for (const part of schema.allOf) {
+      schemas.add(part);
+    }
+  } else {
+    schemas.add(schema);
   }
+}
+
+/** The schemas one value must meet as one: the only one, or an `allOf` that `flatten` folds. */
+function allOfParts(schemas: ReadonlySet<unknown>): unknown {
+  if (schemas.size === 1) {
+    return [...schemas][0];
+  }
+  if (schemas.has(false)) {
+    return false;
+  }
+  const parts = [...schemas].filter(isRecord);
+  return parts.length === 0 ? true : parts.length === 1 ? parts[0] : { allOf: parts };
 }
 
 /** Whether an object schema is the attachment a file field stores (`{ storage, name, type, size }`). */
@@ -580,7 +631,12 @@ function read(
       if (isRecord(first)) {
         const { [combinator]: _dropped, ...rest } = schema;
         const inner = flatten(first, context, refs, []);
-        schema = inner === "cycle" ? rest : { ...inner.schema, ...rest };
+        // The keywords beside the choice hold too, as a $ref's siblings do (see `foldSchemas`).
+        const folded: DataModelNote[] = [];
+        schema = inner === "cycle" ? rest : foldSchemas([inner.schema, rest], context, folded);
+        for (const note of folded) {
+          addNote(node, note);
+        }
       }
     }
   }

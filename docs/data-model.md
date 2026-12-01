@@ -274,8 +274,8 @@ The subset a form can hold, from draft-07 and 2020-12:
 | `properties` (in order), `required` | An object's keys, and which are required |
 | `items` (one schema) | A list's entries; a tuple (`prefixItems`, or `items` as a list) is noted and not built |
 | `enum`, `const`, a `oneOf` or `anyOf` of `const`s | Choices, with each branch's `title` as its label |
-| a `oneOf` or `anyOf` of one schema and `null` | That schema, nullable |
-| `allOf` | Its parts folded into one: properties merged, requirements joined, the tightest of each bound kept and only the choices every part allows offered. Two different patterns or formats, or choices with none in common, keep the first part's, with a note |
+| a `oneOf` or `anyOf` of one schema and `null` | That schema, nullable, with the keywords beside the `oneOf` or `anyOf` folded in the same way as an `allOf`'s parts |
+| `allOf` | Its parts folded into one: properties merged, requirements joined, the tightest of each bound kept and only the choices every part allows offered. A property, or the `items`, that more than one part describes is folded the same way, and so is a part's own `allOf`. Two different patterns or formats, or choices with none in common, keep the first part's, with a note |
 | `$ref` to `#`, `#/$defs/…` or `#/definitions/…` | Followed, and its siblings folded in the same way as an `allOf`'s parts, a sibling's title or description standing over the target's; a reference back to itself stops with a note |
 | `title`, `description`, `default`, `format` | Label, description, default, format |
 | `pattern`, `minLength`, `maxLength` | Kept; the pattern is converted to the whole-answer match a form uses. A pattern that repeats a repeat (`(x+)+`) is not run unless the host allows risky patterns (see the formulas guide) |
