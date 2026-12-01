@@ -135,7 +135,9 @@ export interface LogicDiagnostic {
     /** A browser-only required rule, which the server does not enforce. */
     | "rule.browser-only-required"
     /** A secret rule reading a field a browser-only rule may hide. */
-    | "rule.secret-reads-browser-hidden";
+    | "rule.secret-reads-browser-hidden"
+    /** A number or true/false compared by `=` or `!=` with a choice field, whose options are text: never equal. */
+    | "choice-compared-with-non-text";
   /** Absent: a warning. */
   severity?: "error" | "warning" | undefined;
   message: string;
