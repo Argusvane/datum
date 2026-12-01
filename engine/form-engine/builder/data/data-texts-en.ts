@@ -168,6 +168,8 @@ export const DATA_EN = {
   "dataModel.schema.tuple": "A list whose entries differ by position cannot be a form field.",
   "dataModel.schema.notObject": "A JSON Schema must be an object.",
   "dataModel.schema.topObject": "The schema must describe an object at the top: { \"type\": \"object\", \"properties\": { … } }.",
+  "dataModel.schema.partsDisagree": "The parts of this schema ask for different values of {keyword} ({kept} and {other}); a form holds one, so the first is kept.",
+  "dataModel.schema.noCommonChoice": "The parts of this schema allow no value in common, so the first part's choices are kept.",
   "dataModel.schema.ignored": "Not read, as a form has nothing to hold them: {keywords}.",
   "schemaRows.type.anyOf": "Any of {count}",
   "schemaRows.type.oneOf": "One of {count}",

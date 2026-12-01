@@ -288,9 +288,106 @@ function chargeExpansion(context: ReadContext, work: number): void {
   }
 }
 
+/** Keywords whose tightest value is the largest: every part's lower bound must hold. */
+const LOWER_BOUNDS: ReadonlySet<string> = new Set(["minimum", "exclusiveMinimum", "minLength", "minItems"]);
+
+/** Keywords whose tightest value is the smallest: every part's upper bound must hold. */
+const UPPER_BOUNDS: ReadonlySet<string> = new Set(["maximum", "exclusiveMaximum", "maxLength", "maxItems"]);
+
+/** Keywords a form keeps one of, so two parts asking for different ones cannot both be kept. */
+const SINGLE_VALUED: ReadonlySet<string> = new Set(["pattern", "format"]);
+
+/** The values a schema allows, when it lists them (`const` or `enum`). */
+function allowedValues(schema: Record<string, unknown>): readonly unknown[] | undefined {
+  return "const" in schema ? [schema.const] : Array.isArray(schema.enum) ? schema.enum : undefined;
+}
+
+/** A value as a key that equal JSON values share. */
+function valueKey(value: unknown): string {
+  return JSON.stringify(value) ?? "undefined";
+}
+
 /**
- * A schema with its `$ref` resolved and its `allOf` folded in, siblings laid over (the 2020-12
- * reading). An `allOf` nested more than `MAX_DEPTH` deep is left out, with a note.
+ * Schemas that all describe one value — an `allOf`'s parts, or a `$ref`'s target and the
+ * siblings beside it — folded into one that asks for all of them. Properties are merged and
+ * `required` joined; of the bounds the tightest is kept, and of the choices those every part
+ * allows. What a form cannot hold together (two patterns, two formats, choices with none in
+ * common) keeps the first part's, with a note. Anything else is laid over in order, so a later
+ * title or description stands, as a `$ref`'s sibling title does over its target's.
+ */
+function foldSchemas(parts: ReadonlyArray<Record<string, unknown>>, context: ReadContext, notes: DataModelNote[]): Record<string, unknown> {
+  const merged: Record<string, unknown> = {};
+  const properties: Record<string, unknown> = {};
+  const required: string[] = [];
+  for (const part of parts) {
+    chargeExpansion(context, sizeOf(part) + sizeOf(part.properties) + sizeOf(part.required) + sizeOf(part.enum));
+    for (const keyword of Object.keys(part)) {
+      const value = part[keyword];
+      const held = Object.hasOwn(merged, keyword) ? merged[keyword] : undefined;
+      if (keyword === "properties") {
+        if (isRecord(value)) {
+          mergeProperties(properties, value);
+        }
+      } else if (keyword === "required") {
+        if (Array.isArray(value)) {
+          required.push(...value.filter((entry): entry is string => typeof entry === "string"));
+        }
+      } else if (keyword === "enum" || keyword === "const") {
+        // Read together, once per part, below.
+      } else if (typeof held === "number" && typeof value === "number" && LOWER_BOUNDS.has(keyword)) {
+        merged[keyword] = Math.max(held, value);
+      } else if (typeof held === "number" && typeof value === "number" && UPPER_BOUNDS.has(keyword)) {
+        merged[keyword] = Math.min(held, value);
+      } else if (held !== undefined && held !== value && SINGLE_VALUED.has(keyword)) {
+        notes.push({
+          code: "parts-disagree",
+          level: "warning",
+          message: context.words.text("dataModel.schema.partsDisagree", { keyword, kept: valueKey(held), other: valueKey(value) })
+        });
+      } else {
+        defineOwn(merged, keyword, value);
+      }
+    }
+    foldChoices(merged, part, context, notes);
+  }
+  if (Object.keys(properties).length > 0) {
+    merged.properties = properties;
+  }
+  if (required.length > 0) {
+    merged.required = [...new Set(required)];
+  }
+  return merged;
+}
+
+/** Narrows the choices `merged` holds to those `part` allows too (see `foldSchemas`). */
+function foldChoices(merged: Record<string, unknown>, part: Record<string, unknown>, context: ReadContext, notes: DataModelNote[]): void {
+  const theirs = allowedValues(part);
+  if (theirs === undefined) {
+    return;
+  }
+  const ours = allowedValues(merged);
+  let common: readonly unknown[] = theirs;
+  if (ours !== undefined) {
+    const allowed = new Set(theirs.map(valueKey));
+    common = ours.filter((value) => allowed.has(valueKey(value)));
+    if (common.length === 0) {
+      notes.push({ code: "no-common-choice", level: "warning", message: context.words.text("dataModel.schema.noCommonChoice") });
+      return;
+    }
+  }
+  // A `const` on either side leaves the one value it names, and stays a `const`.
+  if ("const" in part || "const" in merged) {
+    delete merged.enum;
+    merged.const = common[0];
+  } else {
+    merged.enum = common;
+  }
+}
+
+/**
+ * A schema with its `$ref` resolved and its `allOf` folded in, every part and sibling asking for
+ * its own conditions as well (the 2020-12 reading; see `foldSchemas`). An `allOf` nested more
+ * than `MAX_DEPTH` deep is left out, with a note.
  */
 function flatten(
   schema: Record<string, unknown>,
@@ -324,17 +421,15 @@ function flatten(
       current = rest;
       break;
     }
-    chargeExpansion(context, 1 + sizeOf(target) + sizeOf(current));
+    chargeExpansion(context, 1);
     const { $ref: _ref, ...siblings } = current;
-    current = { ...target, ...siblings };
+    current = foldSchemas([target, siblings], context, notes);
     refs = [...refs, ref];
     hops += 1;
   }
   if (Array.isArray(current.allOf)) {
     const { allOf, ...rest } = current;
-    let merged: Record<string, unknown> = {};
-    const properties: Record<string, unknown> = {};
-    const required: string[] = [];
+    const folded: Array<Record<string, unknown>> = [];
     const parts = depth < MAX_DEPTH ? allOf : [];
     if (parts.length < allOf.length && !notes.some((note) => note.code === "too-deep")) {
       notes.push({ code: "too-deep", level: "warning", message: context.words.text("dataModel.schema.tooDeep") });
@@ -345,34 +440,18 @@ function flatten(
       }
       chargeExpansion(context, 1);
       const flat = flatten(part, context, refs, notes, depth + 1);
-      if (flat === "cycle") {
-        continue;
+      if (flat !== "cycle") {
+        folded.push(flat.schema);
       }
-      chargeExpansion(context, sizeOf(flat.schema) + sizeOf(flat.schema.properties) + sizeOf(flat.schema.required));
-      if (isRecord(flat.schema.properties)) {
-        mergeProperties(properties, flat.schema.properties);
-      }
-      if (Array.isArray(flat.schema.required)) {
-        required.push(...flat.schema.required.filter((entry): entry is string => typeof entry === "string"));
-      }
-      merged = { ...merged, ...flat.schema };
     }
-    if (isRecord(rest.properties)) {
-      mergeProperties(properties, rest.properties);
-    }
-    if (Array.isArray(rest.required)) {
-      required.push(...rest.required.filter((entry): entry is string => typeof entry === "string"));
-    }
-    chargeExpansion(context, sizeOf(merged) + sizeOf(rest) + sizeOf(rest.properties) + sizeOf(rest.required));
-    current = { ...merged, ...rest };
-    if (Object.keys(properties).length > 0) {
-      current.properties = properties;
-    }
-    if (required.length > 0) {
-      current.required = [...new Set(required)];
-    }
+    current = foldSchemas([...folded, rest], context, notes);
   }
   return { schema: current, stack: refs };
+}
+
+/** Sets `name` on `target` as a plain data property (see `mergeProperties`). */
+function defineOwn(target: Record<string, unknown>, name: string, value: unknown): void {
+  Object.defineProperty(target, name, { value, enumerable: true, writable: true, configurable: true });
 }
 
 /**
@@ -383,12 +462,7 @@ function flatten(
  */
 function mergeProperties(target: Record<string, unknown>, source: Record<string, unknown>): void {
   for (const name of Object.keys(source)) {
-    Object.defineProperty(target, name, {
-      value: source[name],
-      enumerable: true,
-      writable: true,
-      configurable: true
-    });
+    defineOwn(target, name, source[name]);
   }
 }
 
