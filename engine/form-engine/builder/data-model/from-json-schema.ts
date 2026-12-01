@@ -95,6 +95,8 @@ interface ReadContext {
   ignored: Set<string>;
   /** The words of the notes read here. */
   words: BuilderWords;
+  /** Each choice value's key (see `valueKey`), by the object or string it was made from. */
+  keys: { objects: WeakMap<object, string>; strings: Map<string, string> };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -302,9 +304,39 @@ function allowedValues(schema: Record<string, unknown>): readonly unknown[] | un
   return "const" in schema ? [schema.const] : Array.isArray(schema.enum) ? schema.enum : undefined;
 }
 
-/** A value as a key that equal JSON values share. */
-function valueKey(value: unknown): string {
+/**
+ * A value as a key that equal JSON values share. A diamond of shared definitions folds the
+ * same choices thousands of times, so each object's or string's key is made once per read and
+ * kept: made afresh, one large value would cost its whole length at every fold.
+ */
+function valueKey(value: unknown, context: ReadContext): string {
+  const { objects, strings } = context.keys;
+  if (typeof value === "string") {
+    let key = strings.get(value);
+    if (key === undefined) {
+      key = JSON.stringify(value);
+      strings.set(value, key);
+    }
+    return key;
+  }
+  if (value !== null && typeof value === "object") {
+    let key = objects.get(value);
+    if (key === undefined) {
+      key = JSON.stringify(value) ?? "undefined";
+      objects.set(value, key);
+    }
+    return key;
+  }
   return JSON.stringify(value) ?? "undefined";
+}
+
+/** The most of a value a note shows. */
+const SHOWN_VALUE_LENGTH = 80;
+
+/** A value as a note shows it: its key, cut short when long. */
+function shownValue(value: unknown, context: ReadContext): string {
+  const key = valueKey(value, context);
+  return key.length > SHOWN_VALUE_LENGTH ? `${key.slice(0, SHOWN_VALUE_LENGTH)}…` : key;
 }
 
 /**
@@ -342,7 +374,7 @@ function foldSchemas(parts: ReadonlyArray<Record<string, unknown>>, context: Rea
         notes.push({
           code: "parts-disagree",
           level: "warning",
-          message: context.words.text("dataModel.schema.partsDisagree", { keyword, kept: valueKey(held), other: valueKey(value) })
+          message: context.words.text("dataModel.schema.partsDisagree", { keyword, kept: shownValue(held, context), other: shownValue(value, context) })
         });
       } else {
         defineOwn(merged, keyword, value);
@@ -368,8 +400,8 @@ function foldChoices(merged: Record<string, unknown>, part: Record<string, unkno
   const ours = allowedValues(merged);
   let common: readonly unknown[] = theirs;
   if (ours !== undefined) {
-    const allowed = new Set(theirs.map(valueKey));
-    common = ours.filter((value) => allowed.has(valueKey(value)));
+    const allowed = new Set(theirs.map((value) => valueKey(value, context)));
+    common = ours.filter((value) => allowed.has(valueKey(value, context)));
     if (common.length === 0) {
       notes.push({ code: "no-common-choice", level: "warning", message: context.words.text("dataModel.schema.noCommonChoice") });
       return;
@@ -698,7 +730,7 @@ export function dataModelFromJsonSchema(schema: unknown, given?: BuilderWords): 
   if (!isRecord(schema)) {
     throw new Error(words.text("dataModel.schema.notObject"));
   }
-  const context: ReadContext = { count: 0, expanded: 0, root: schema, targets: new Map(), ignored: new Set(), words };
+  const context: ReadContext = { count: 0, expanded: 0, root: schema, targets: new Map(), ignored: new Set(), words, keys: { objects: new WeakMap(), strings: new Map() } };
   const root = read(schema, "", "", context, [], 0);
   if (root.kind !== "object") {
     throw new Error(words.text("dataModel.schema.topObject"));

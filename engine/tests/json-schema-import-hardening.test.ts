@@ -118,6 +118,50 @@ describe("an imported JSON Schema's allOf expansion is bounded", () => {
   });
 });
 
+/**
+ * `$defs.e` is `leaf`, and `$defs.d0 … d(levels-1)` each an `allOf` of two `$ref`s to the next, the
+ * last a `$ref` to `e`: every expansion of the diamond folds `leaf` in once more.
+ */
+function diamondOver(leaf: unknown, levels = 11): string {
+  const defs: Record<string, unknown> = { e: leaf };
+  for (let level = 0; level < levels; level += 1) {
+    const next = { $ref: `#/$defs/d${level + 1}` };
+    defs[`d${level}`] = { allOf: [next, next] };
+  }
+  defs[`d${levels}`] = { $ref: "#/$defs/e" };
+  return JSON.stringify({ type: "object", properties: { p: { $ref: "#/$defs/d0" } }, $defs: defs });
+}
+
+describe("an imported JSON Schema's fold stays prompt when its values are large", () => {
+  const long = "x".repeat(400_000);
+
+  it("folds an enum whose one choice is a large list", () => {
+    const text = diamondOver({ enum: [Array.from({ length: 120_000 }, (_, index) => index)] });
+    const started = performance.now();
+    const read = readDataModelInput(text, "schema");
+    expect(performance.now() - started).toBeLessThan(1000);
+    expect(read.ok).toBe(true);
+  });
+
+  it("folds an enum whose one choice is a long string", () => {
+    const text = diamondOver({ enum: ["x".repeat(1_500_000)] });
+    const started = performance.now();
+    const read = readDataModelInput(text, "schema");
+    expect(performance.now() - started).toBeLessThan(1000);
+    expect(read.ok && read.model.root.children?.[0]?.options?.length).toBe(1);
+  });
+
+  it("notes two long patterns that disagree without copying them at every fold", () => {
+    const text = diamondOver({ allOf: [{ type: "string", pattern: `a${long}` }, { pattern: `b${long}` }] });
+    const started = performance.now();
+    const read = readDataModelInput(text, "schema");
+    expect(performance.now() - started).toBeLessThan(1000);
+    const notes = read.ok ? read.model.root.children?.[0]?.notes ?? [] : [];
+    expect(notes.map((note) => note.code)).toEqual(["parts-disagree"]);
+    expect(notes[0]!.message.length).toBeLessThan(400);
+  });
+});
+
 describe("escapeHtml", () => {
   it("escapes the single quote, so a single-quoted attribute cannot be closed", () => {
     expect(escapeHtml("it's")).toBe("it&#39;s");
