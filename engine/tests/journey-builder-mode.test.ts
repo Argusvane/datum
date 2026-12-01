@@ -2069,6 +2069,24 @@ describe("journey designer regressions", () => {
     expect(errors).toEqual([]);
   });
 
+  it("keeps a copied question's reference as written in a duplicated step, its label override and all", async () => {
+    const { mode, errors } = await activated({
+      journeys: [{ id: "j", pages: [{ id: "p1", components: [{ type: "journey-field", configuration: { componentId: "fullName", label: "Your name here" } }] }, { id: "p2", components: ["notes"] }] }]
+    });
+    const c = mode.controller;
+    const written = (): Journey => mode.journeyConfiguration?.journeys?.[0] as Journey;
+    expect(c.duplicate(pages(c)[0]!.id)).toBeDefined();
+    expect(written().pages.map((page) => page.id)).toEqual(["p1", "p1-2", "p2"]);
+    expect(written().pages[1]!.components).toEqual([{ type: "journey-field", configuration: { componentId: "fullName", label: "Your name here" } }]);
+    expect(written().pages[0]!.components).toEqual(written().pages[1]!.components);
+    // Undone, the copy goes; done again, it comes back written the same way.
+    c.undo();
+    expect(written().pages.map((page) => page.id)).toEqual(["p1", "p2"]);
+    c.redo();
+    expect(written().pages[1]!.components).toEqual([{ type: "journey-field", configuration: { componentId: "fullName", label: "Your name here" } }]);
+    expect(errors).toEqual([]);
+  });
+
   it("gives a duplicated step, and Add unassigned's new step, a page id no node of the journey's own has", async () => {
     const own = (id: string): Record<string, unknown> => ({ id, type: "text", configuration: { label: id } });
     const { mode, errors } = await activated({

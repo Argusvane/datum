@@ -217,8 +217,11 @@ export interface JourneyEntryDesignOptions {
   pageIds: ReadonlyMap<string, string>;
   /** The entry's route-link memory (`journey-tree.ts`), read, never changed here. */
   routeLinks?: ReadonlyMap<string, string> | undefined;
-  /** The entry's memory of references as written (`journey-tree.ts`), read, never changed here. */
-  references?: ReadonlyMap<string, Record<string, unknown>> | undefined;
+  /**
+   * The entry's memory of references as written (`journey-tree.ts`): read, and added to only for
+   * a duplicate's copied questions, which are written as their originals are.
+   */
+  references?: Map<string, Record<string, unknown>> | undefined;
   /** Declared journeys the catalog keeps without listing, for the root's findings. */
   unlisted?(): readonly UnlistedJourney[];
   /** The pages the block's other journeys declare, read live: what is left of the kernel's cap on pages in all is this journey's. */
@@ -687,9 +690,18 @@ export function createJourneyDesigner(context: JourneyDesignerContext): JourneyD
       reservedIds: () => [...options.pageIds.keys(), ...(options.references?.keys() ?? [])],
       // A copied page's id is none a page, a deleted page, a form component or a node of the
       // journey's own has: the check reads a page and an own node under one id as a clash.
+      // A copied question read from a reference is written as its original is, label override
+      // and all; the controller never hands the copy's ids out again (they are new, and a
+      // reference's id stays reserved), so the entry is left when an Undo takes the copy off.
       copied: (copy, renames) => {
         const tree = options.tree();
         followCopy(copy, renames, new Set([...journeyPageNodes(tree).map(writtenPageId), ...options.pageIds.values(), ...idsOf(context.formRoot()), ...journeyTreeOwnIds(tree)]));
+        for (const [from, to] of renames) {
+          const read = options.references?.get(from);
+          if (read) {
+            options.references?.set(to, structuredClone(read));
+          }
+        }
       },
       // The kernel refuses a definition past its caps on routes per page and pages in all
       // (`kernelStructureLimits`), so the designer adds none past them: a refused drop, add or
