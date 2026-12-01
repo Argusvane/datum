@@ -284,6 +284,18 @@ describe("expectations", () => {
     expect(steps("expect layout != 1")).toEqual([{ kind: "expectValue", path: "layout", op: "ne", value: 1, line: 2 }]);
   });
 
+  it("reads a backticked page, layout or path before one literal as that field's value check, and anything else as a formula", () => {
+    expect(steps('expect `page` = ("a", "b")', "expect `Layout` != 1", "expect `path` = 2 + 1", "expect `pager` = 1")).toEqual([
+      { kind: "expectValue", path: "page", op: "eq", value: ["a", "b"], line: 2 },
+      { kind: "expectValue", path: "Layout", op: "ne", value: 1, line: 3 },
+      expect.objectContaining({ kind: "expectFormula", formula: "`path` = 2 + 1", line: 4 }),
+      expect.objectContaining({ kind: "expectFormula", formula: "`pager` = 1", line: 5 })
+    ]);
+    // The ref is the name inside the backticks, as a formula read's is, so a rename rewrites the name.
+    const parsed = kernelParseFormTests('test "t"\n  expect `page` = ("a")', signatures);
+    expect(parsed.scenarios[0]!.refs).toEqual([{ kind: "path", text: "page", span: { line: 2, start: 19, end: 23 } }]);
+  });
+
   it("falls back to the formula parser, and keeps one literal on the value form", () => {
     const [value, formula] = steps("expect total = 5", "expect total = subtotal * 1.13");
     expect(value).toMatchObject({ kind: "expectValue", value: 5 });

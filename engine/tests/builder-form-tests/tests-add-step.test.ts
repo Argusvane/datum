@@ -118,7 +118,7 @@ describe("addStepChoices", () => {
 });
 
 describe("a field whose path the Tests language reads as a word of its own", () => {
-  it("offers its value check through the backticked id, which reads back as that field", () => {
+  it("offers its value check through the backticked path, which reads back as a value check", () => {
     const form = {
       id: "f",
       type: "form",
@@ -128,10 +128,10 @@ describe("a field whose path the Tests language reads as a word of its own", () 
     const page = addStepChoices(form, undefined, [], { field: "page" });
     expect(statementsOf(page, "value")).toEqual(["expect `page` = 0"]);
     expect(statementsOf(page, "state")).toContain("expect page visible");
-    // A data key that spells the word: the check reads the component by its own id.
-    expect(statementsOf(addStepChoices(form, undefined, [], { field: "layout" }), "value")).toEqual(["expect `pager` = 0"]);
-    const parsed = kernelParseFormTests('test "t"\n  expect `page` = 0\n  expect `pager` = 0', formulaFunctionSignatures());
+    // A data key that spells the word: the check reads the value path, in backticks too.
+    expect(statementsOf(addStepChoices(form, undefined, [], { field: "layout" }), "value")).toEqual(["expect `layout` = 0"]);
+    const parsed = kernelParseFormTests('test "t"\n  expect `page` = 0\n  expect `layout` = ("a")\n  expect `pager` = 0', formulaFunctionSignatures());
     expect(parsed.problems).toEqual([]);
-    expect(parsed.scenarios[0]!.steps.map((step) => step.kind)).toEqual(["expectFormula", "expectFormula"]);
+    expect(parsed.scenarios[0]!.steps.map((step) => step.kind)).toEqual(["expectValue", "expectValue", "expectFormula"]);
   });
 });
