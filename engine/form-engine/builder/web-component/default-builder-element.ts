@@ -2249,6 +2249,10 @@ export class DatumBuilderElement extends HTMLElementBase {
     const workspace = workspaceForMode(mode.id);
     if (workspace && this.availableWorkspaces().includes(workspace) && !this.hiddenModes.has(PRIMARY_BUILDER_MODE)) {
       this.activeController.requestLeave(() => {
+        // The host may have removed the mode, and its workspace with it, while the prompt held the add.
+        if (this.modeMap.get(mode.id) !== mode || !this.availableWorkspaces().includes(workspace)) {
+          return;
+        }
         this.enterWorkspace(workspace);
         void this.addFromOverview(mode, undefined, kind);
       });
@@ -9933,6 +9937,11 @@ export class DatumBuilderElement extends HTMLElementBase {
    * again, so it is never left active off the page.
    */
   private async activateMode(mode: BuilderMode, documentId?: string): Promise<void> {
+    // A switch held behind the unsaved-edits prompt runs when it is answered: the host may have
+    // removed (and disposed) the mode meanwhile, and a removed mode is never put on the page.
+    if (this.modeMap.get(mode.id) !== mode) {
+      return;
+    }
     this.endTrying();
     const token = (this.modeToken += 1);
     const previous = this.activeMode;
@@ -9996,6 +10005,10 @@ export class DatumBuilderElement extends HTMLElementBase {
 
   /** Moves the active mode to another of its documents; the tab shows busy meanwhile. */
   private async moveToDocument(mode: BuilderMode, documentId: string): Promise<void> {
+    // As activateMode: a move held behind the prompt opens nothing in a mode removed meanwhile.
+    if (this.modeMap.get(mode.id) !== mode) {
+      return;
+    }
     this.endTrying();
     const token = (this.modeToken += 1);
     // A mode switch still activating is superseded by this move.
