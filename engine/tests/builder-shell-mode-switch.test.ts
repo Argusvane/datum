@@ -285,3 +285,127 @@ describe("a designer left while it loads", () => {
     expect((element.controller.snapshot().children?.content?.[0]?.configuration as { label?: unknown }).label).toBe("Your name");
   });
 });
+
+describe("a switch held behind the unsaved-edits prompt, its mode removed meanwhile", () => {
+  /** A mode that counts what the shell asked of it; its documents, when asked for, are "a" and "b". */
+  function countedMode(id: string, withDocuments = false) {
+    const log: string[] = [];
+    let selected = "a";
+    const mode: BuilderMode = {
+      id,
+      label: id,
+      controller: new BuilderController({ initialRoot: formRoot() }),
+      activate: () => {
+        log.push("activate");
+      },
+      deactivate: () => {
+        log.push("deactivate");
+      },
+      dispose: () => {
+        log.push("dispose");
+      },
+      ...(withDocuments
+        ? {
+            documents: {
+              list: () => [
+                { id: "a", label: "A" },
+                { id: "b", label: "B" }
+              ],
+              selectedId: () => selected,
+              select: (documentId: string) => {
+                log.push(`select ${documentId}`);
+                selected = documentId;
+              },
+              add: () => {
+                log.push("add");
+              },
+              subscribe: () => () => undefined
+            }
+          }
+        : {})
+    };
+    return { mode, log };
+  }
+
+  /** An inspector draft on the form, so a leave is held behind the prompt. */
+  function draft(element: DatumBuilderElement): void {
+    element.controller.select("fullName");
+    element.controller.setDraftProperty("fullName", "label", "Your name");
+  }
+
+  const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+
+  it("setMode: a Discard after the removal lands nothing, and the removed mode is not activated", async () => {
+    const element = mount();
+    const steps = countedMode("steps");
+    element.addMode(steps.mode);
+    const changes: string[] = [];
+    element.addEventListener("builder-mode-change", (event) => changes.push((event as CustomEvent).detail.mode));
+    draft(element);
+    expect(element.setMode("steps")).toBe(false);
+    element.removeMode("steps");
+    element.controller.answerUnsavedChangesPrompt("discard");
+    await settle();
+    expect(element.mode).toBe("form");
+    expect(element.modes.map((mode) => mode.id)).toEqual(["form"]);
+    expect(element.getAttribute("mode") ?? "form").toBe("form");
+    expect(changes).toEqual([]);
+    expect(steps.log).toEqual(["dispose"]);
+  });
+
+  it("selectDocument: a Discard after the removal opens no document of the removed mode", async () => {
+    const element = mount();
+    const docs = countedMode("docs", true);
+    element.addMode(docs.mode);
+    draft(element);
+    expect(element.selectDocument("docs", "b")).toBe(false);
+    element.removeMode("docs");
+    element.controller.answerUnsavedChangesPrompt("discard");
+    await settle();
+    expect(element.mode).toBe("form");
+    expect(docs.log).toEqual(["dispose"]);
+  });
+
+  it("selectDocument on the mode on the page: a Discard after the removal opens no document of it", async () => {
+    const element = mount();
+    const docs = countedMode("docs", true);
+    element.addMode(docs.mode);
+    expect(element.setMode("docs")).toBe(true);
+    await until(() => element.mode === "docs");
+    docs.mode.controller.select("fullName");
+    docs.mode.controller.setDraftProperty("fullName", "label", "Your name");
+    expect(element.selectDocument("docs", "b")).toBe(false);
+    element.removeMode("docs");
+    docs.mode.controller.answerUnsavedChangesPrompt("discard");
+    await settle();
+    expect(element.mode).toBe("form");
+    expect(docs.log).not.toContain("select b");
+  });
+
+  it("newDocument: a Discard after the removal starts no add flow in the removed mode", async () => {
+    const element = mount();
+    const docs = countedMode("docs", true);
+    element.addMode(docs.mode);
+    draft(element);
+    expect(element.newDocument("docs")).toBe(true);
+    element.removeMode("docs");
+    element.controller.answerUnsavedChangesPrompt("discard");
+    await settle();
+    expect(element.mode).toBe("form");
+    expect(docs.log).toEqual(["dispose"]);
+  });
+
+  it("newDocument from a designer's overview: a Discard after the removal enters no workspace and starts no add flow", async () => {
+    const element = mount();
+    const journeys = countedMode("journeys", true);
+    element.addMode(journeys.mode);
+    draft(element);
+    expect(element.newDocument("journeys")).toBe(true);
+    element.removeMode("journeys");
+    element.controller.answerUnsavedChangesPrompt("discard");
+    await settle();
+    expect(element.mode).toBe("form");
+    expect(element.workspace).toBe("form");
+    expect(journeys.log).toEqual(["dispose"]);
+  });
+});
