@@ -491,6 +491,33 @@ describe("a rename and a move of the data are one step with the scenarios they r
     expect(follows).toBe(1);
   });
 
+  it("quick renames whose scenarios land once the chunk is in each keep theirs in their own step", async () => {
+    let release!: () => void;
+    loadGate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    chunkNotLoaded = true;
+    renameStub = (tests, from, to, signatures, options) =>
+      renameInTests(tests, from, to, signatures as Parameters<typeof renameInTests>[3], options as Parameters<typeof renameInTests>[4]);
+    const element = await mount((el) => {
+      el.tests = TESTS;
+    });
+    const ctrl = element.controller;
+    ctrl.renameId("fullName", "a");
+    ctrl.renameId("a", "c");
+    ctrl.renameId("c", "b");
+    release();
+    await until(() => sourceOf(element).includes("expect b visible"));
+    const id = (): string | undefined => ctrl.snapshot().children?.content?.[0]?.id;
+    for (const back of ["c", "a", "fullName"]) {
+      ctrl.undo();
+      expect(id()).toBe(back);
+      expect(sourceOf(element)).toContain(`expect ${back} visible`);
+    }
+    // Three renames, three entries: no follow-up was a step of its own.
+    expect(ctrl.canUndo()).toBe(false);
+  });
+
   it("a data key edit tells each mode where the data went at once, and the scenarios follow in the edit's step", async () => {
     const moved: unknown[] = [];
     const element = await mount((el) => {

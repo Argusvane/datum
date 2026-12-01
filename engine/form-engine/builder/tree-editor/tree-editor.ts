@@ -596,6 +596,16 @@ export class TreeEditor {
     return this.history.dropRedo(holding);
   }
 
+  /** The entries made after `entry` and not undone, oldest first; `undefined` when `entry` is not on the undo side. */
+  public entriesAfter(entry: object): readonly object[] | undefined {
+    return this.history.entriesAfter(entry);
+  }
+
+  /** Runs `run` with `entry` offered the commands run meanwhile in the top's place (see `CommandHistory.offerTo`). */
+  public offerTo<T>(entry: object, run: () => T): T {
+    return this.history.offerTo(entry, run);
+  }
+
   /** The entry atop the undo side (opaque; compared by identity, see `BuilderController.undoMark`). */
   public undoMark(): object | undefined {
     return this.history.peekUndo();

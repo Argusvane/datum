@@ -8,7 +8,8 @@ import type { BuilderCommand } from "./command-history.js";
  * A follow-up is a command run while the step is {@link join}ing: the history hands it here
  * ({@link absorb}) instead of making it an entry of its own. One that lands a moment after the
  * rename (the scenarios, rewritten by a chunk that loads on demand) joins the same way, as long
- * as the step is still the history's last entry.
+ * as the step is still the history's last entry, or only other renames and moves of data were
+ * made since (the history offers it the follow-up in the top's place).
  */
 export class RenameStep implements BuilderCommand {
   private readonly commands: BuilderCommand[];

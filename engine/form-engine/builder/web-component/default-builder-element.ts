@@ -7651,8 +7651,8 @@ export class DatumBuilderElement extends HTMLElementBase {
   /**
    * One rename's rewrite of the scenarios, queued behind the one before it: the chunk loads if it
    * has not, and a form opened meanwhile drops the follow. A component's rename takes the rewrite
-   * into its own step of the history while nothing else was done since (one Undo puts the id and
-   * the scenarios back together), writes nothing while the rename is undone (its Redo brings the
+   * into its own step of the history while nothing but other renames was done since (one Undo
+   * puts the id and the scenarios back together), writes nothing while the rename is undone (its Redo brings the
    * rewrite back, {@link followInStep}), and is a step of its own after other edits; a page's or
    * a journey's is always a step of its own.
    */

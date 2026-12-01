@@ -1739,6 +1739,8 @@ export class BuilderController {
   private renameSteppedToAnnounce: BuilderRenameStepped | undefined;
   /** The last rename's history entry while it is still the last thing done ({@link followRename}). */
   private openRename: RenameStep | undefined;
+  /** A rename's step below the top of the history taking a late follow-up of its own ({@link followRename}). */
+  private lateJoin: RenameStep | undefined;
   /** The latest renames and moves of data, newest last, so a late follow-up of one an Undo took back is known as such ({@link followRename}). */
   private recentSteps: RenameStep[] = [];
   /** The rename or move of data a Redo just made again: open to follow-ups once the Redo is through. */
@@ -1909,7 +1911,7 @@ export class BuilderController {
    * rename.
    */
   private mutated(mutation: BuilderMutationEvent): void {
-    if (this.openRename?.isJoining()) {
+    if (this.openRename?.isJoining() || this.lateJoin?.isJoining()) {
       return;
     }
     if (mutation.action === "execute" && this.joinDepth > 0 && this.joinedStep !== undefined && this.editor.undoMark() === this.joinedStep) {
@@ -7306,8 +7308,9 @@ export class BuilderController {
    * the last thing done, and again on the change a Redo of it makes. While the rename is undone,
    * `run` is not run at all: it would write what the Undo took away and cost the Redo; the Redo
    * announces the rename again ({@link BuilderChangeEvent.historyStep}) for it to follow then.
-   * After another edit, or for a rename the builder does not know, `run` writes a step of its
-   * own. Whether it joined.
+   * Behind later renames or moves of data alone, it still joins the rename's entry, so quick
+   * renames whose scenarios land late each keep theirs. After any other edit, or for a rename
+   * the builder does not know, `run` writes a step of its own. Whether it joined.
    */
   public followRename(rename: { from: string; to: string }, run: () => void): boolean {
     // `rename` is the rename's ids, or the first value path an edit moved (`dataMoved[0]`), a
@@ -7326,6 +7329,20 @@ export class BuilderController {
     }
     if (known?.isUndone()) {
       return false;
+    }
+    // Below the top behind later renames and moves of data only, the step still takes it: those
+    // write no scenarios but through follow-ups of their own, which land in the order the steps
+    // were made, after this one. So each Undo takes one rename's scenarios back with its id. Any
+    // other step since (an edit of the scenarios among them) makes it a step of its own.
+    const since = known === undefined ? undefined : this.editor.entriesAfter(known);
+    if (known !== undefined && since !== undefined && since.length > 0 && since.every((entry) => entry instanceof RenameStep)) {
+      this.lateJoin = known;
+      try {
+        this.editor.offerTo(known, () => known.join(run));
+      } finally {
+        this.lateJoin = undefined;
+      }
+      return true;
     }
     run();
     return false;
