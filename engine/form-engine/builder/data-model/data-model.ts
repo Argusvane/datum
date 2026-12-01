@@ -85,6 +85,8 @@ export interface DataModelNode {
   maximum?: number;
   /** For a list: at least this many entries. */
   minItems?: number;
+  /** For a list: at most this many entries. */
+  maxItems?: number;
   default?: unknown;
   /** An object's keys, in order. */
   children?: DataModelNode[];

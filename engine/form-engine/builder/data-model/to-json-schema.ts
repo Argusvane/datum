@@ -120,6 +120,9 @@ export function dataModelToJsonSchema(model: DataModel): Record<string, unknown>
         if (node.minItems !== undefined) {
           schema.minItems = node.minItems;
         }
+        if (node.maxItems !== undefined) {
+          schema.maxItems = node.maxItems;
+        }
         break;
       }
       case "file": {

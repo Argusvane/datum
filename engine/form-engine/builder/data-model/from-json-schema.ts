@@ -45,6 +45,7 @@ const READ_KEYWORDS: ReadonlySet<string> = new Set([
   "exclusiveMaximum",
   "multipleOf",
   "minItems",
+  "maxItems",
   "contentEncoding",
   "nullable"
 ]);
@@ -62,7 +63,6 @@ const QUIET_KEYWORDS: ReadonlySet<string> = new Set([
   "writeOnly",
   "deprecated",
   "additionalProperties",
-  "maxItems",
   "uniqueItems",
   "contentMediaType"
 ]);
@@ -681,6 +681,9 @@ function read(
     }
     if (typeof schema.minItems === "number" && schema.minItems >= 1) {
       node.minItems = Math.floor(schema.minItems);
+    }
+    if (typeof schema.maxItems === "number" && Number.isFinite(schema.maxItems) && schema.maxItems >= 0) {
+      node.maxItems = Math.floor(schema.maxItems);
     }
   }
   return node;
