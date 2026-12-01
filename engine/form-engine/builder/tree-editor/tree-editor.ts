@@ -24,8 +24,9 @@ function canonicalJson(value: unknown): string {
  * What a step that took `from` to `to` leaves when it is made over `current`: `to` itself when
  * `current` is still `from`, else `current` with only the paths the step changed set to `to`'s.
  * A value written since without a step of its own (a catalog's name kept in step with the tree)
- * is not the step's, and stays. Objects are followed key by key; anything else (a list, a text)
- * is one value, and where both changed it the step's wins.
+ * is not the step's, and stays. Objects are followed key by key, an object absent on one side
+ * (a configuration the step added or took away whole) as an empty one; anything else (a list, a
+ * text) is one value, and where both changed it the step's wins.
  */
 function stepOver(current: unknown, from: unknown, to: unknown): unknown {
   if (canonicalJson(current) === canonicalJson(from)) {
@@ -34,17 +35,21 @@ function stepOver(current: unknown, from: unknown, to: unknown): unknown {
   if (canonicalJson(from) === canonicalJson(to)) {
     return current;
   }
-  if (!isKeyedObject(current) || !isKeyedObject(from) || !isKeyedObject(to)) {
+  const was = from ?? {};
+  const now = to ?? {};
+  if (!isKeyedObject(current) || !isKeyedObject(was) || !isKeyedObject(now)) {
     return structuredClone(to);
   }
-  const keys = [...Object.keys(to), ...Object.keys(current).filter((key) => !Object.prototype.hasOwnProperty.call(to, key))];
+  const keys = [...Object.keys(now), ...Object.keys(current).filter((key) => !Object.prototype.hasOwnProperty.call(now, key))];
   // `fromEntries`: a key named `__proto__` is a key like any other.
-  return Object.fromEntries(
+  const out = Object.fromEntries(
     keys.flatMap((key) => {
-      const value = stepOver(current[key], from[key], to[key]);
+      const value = stepOver(current[key], was[key], now[key]);
       return value === undefined ? [] : [[key, value] as const];
     })
   );
+  // Taken away whole, it stays away unless something written since is left in it.
+  return to === undefined && Object.keys(out).length === 0 ? undefined : out;
 }
 
 /** A private deep copy of a children map, so the tree's own edits never reach what a step puts back. */

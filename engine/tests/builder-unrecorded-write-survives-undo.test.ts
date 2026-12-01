@@ -50,4 +50,29 @@ describe("an unrecorded write made after a whole-configuration step", () => {
     editor.redo();
     expect(tree.getConfiguration("email")).toEqual({ label: "Email address", required: true, hint: "We never share it" });
   });
+
+  it("survives the Undo of a Save made over a component with no configuration at all", () => {
+    const root = contactRequestRoot();
+    delete root.configuration;
+    const ctrl = contactRequestController({ root });
+    ctrl.select("root");
+    ctrl.setDraftProperty("root", "title", "New title");
+    expect(ctrl.commitDraft("root")).toBe(true);
+    ctrl.setPropertyUnrecorded("root", "name", "New");
+    ctrl.undo();
+    expect(ctrl.getProperty("root", "title")).toBeUndefined();
+    expect(ctrl.getProperty("root", "name")).toBe("New");
+    ctrl.redo();
+    expect(ctrl.getProperty("root", "title")).toBe("New title");
+    expect(ctrl.getProperty("root", "name")).toBe("New");
+  });
+
+  it("survives the Undo of a step that added a block an unrecorded write has since added to", () => {
+    const editor = new TreeEditor(contactRequestRoot());
+    const tree = editor.componentTree();
+    editor.replaceConfiguration("email", { label: "Email", required: true, chrome: { frame: "card" } });
+    editor.executeUnrecorded(new SetPropertyCommand(tree, "email", "chrome.name", "Kept"));
+    editor.undo();
+    expect(tree.getConfiguration("email")).toEqual({ label: "Email", required: true, chrome: { name: "Kept" } });
+  });
 });
