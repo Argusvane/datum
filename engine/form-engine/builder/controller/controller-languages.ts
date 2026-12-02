@@ -19,6 +19,7 @@ import type { ControllerInternals } from "./controller-internals.js";
 import { isPlainObject } from "./controller-property-paths.js";
 import { renameLayoutLanguage } from "./controller-renames.js";
 import type { DefaultSwapPlan } from "./controller-types.js";
+import { defaultsByAddress, allTexts } from "./controller-texts.js";
 
 /**
  * One history command rewriting the outside documents `rewrite` changes, or `undefined` when
@@ -215,7 +216,7 @@ export function setTranslations(
     }
   }
   localization = normalizeLocalizationConfiguration(localization);
-  const defaults = controller.defaultsByAddress();
+  const defaults = defaultsByAddress(controller);
   const declared = new Set(supportedLocaleCodes(localization));
   const defaultLocale = effectiveDefaultLocale(localization);
   const before = controller.translationsValue ?? {};
@@ -263,7 +264,7 @@ export function reconcileTranslations(controller: ControllerInternals, items: Re
   if (items.length === 0) {
     return 0;
   }
-  const defaults = controller.defaultsByAddress();
+  const defaults = defaultsByAddress(controller);
   let next = controller.translationsValue ?? {};
   let confirmed = 0;
   for (const item of items) {
@@ -378,7 +379,7 @@ export function makeDefaultLocale(controller: ControllerInternals, requested: st
  * string straight back.
  */
 export function defaultSwapPlan(controller: ControllerInternals, from: string, to: string): DefaultSwapPlan {
-  const texts = controller.allTexts();
+  const texts = allTexts(controller);
   const swapped = swapDefaultTranslations(controller.translationsValue, texts.map((text) => ({ address: text.address, default: text.default })), from, to);
   const byComponent = new Map<string, Array<{ propertyPath: string; value: string }>>();
   const outside: OutsideDefaultEdit[] = [];

@@ -8,7 +8,6 @@
 import type { BuilderController } from "./builder-controller.js";
 
 export interface ControllerInternals {
-  allTexts: BuilderController["allTexts"];
   announceRenames: BuilderController["announceRenames"];
   builderWords: BuilderController["builderWords"];
   canvasRootId: BuilderController["canvasRootId"];
@@ -25,7 +24,6 @@ export interface ControllerInternals {
   cssClassWarning: BuilderController["cssClassWarning"];
   dataKeyError: BuilderController["dataKeyError"];
   dataMovedToAnnounce: BuilderController["dataMovedToAnnounce"];
-  defaultsByAddress: BuilderController["defaultsByAddress"];
   draftProperty: BuilderController["draftProperty"];
   readonly drafts: BuilderController["drafts"];
   drawingNotes: BuilderController["drawingNotes"];
@@ -80,6 +78,7 @@ export interface ControllerInternals {
   setLocalization: BuilderController["setLocalization"];
   slotChildCount: BuilderController["slotChildCount"];
   stepping: BuilderController["stepping"];
+  translatableTexts: BuilderController["translatableTexts"];
   translationCatalog: BuilderController["translationCatalog"];
   translationsValue: BuilderController["translationsValue"];
 }
