@@ -1,4 +1,5 @@
 import type { CanonicalSubmission, SignedSubmissionDocument } from "@argusvane/datum-engine";
+import { isRecord } from "@argusvane/datum-engine";
 
 import { parseStrictJson } from "../strict-json.js";
 
@@ -68,6 +69,4 @@ function checkEnvelope(value: Record<string, unknown>, where: string): Canonical
   return value as unknown as CanonicalSubmission;
 }
 
-export function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
+export { isRecord };

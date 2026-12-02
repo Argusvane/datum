@@ -69,7 +69,8 @@ import {
   type WasmLogLevel,
   type WasmPluginModule,
   type WasmSubmissionOutcome,
-  type WasmValidationRequest
+  type WasmValidationRequest,
+  isPlainObjectOfAnyRealm
 } from "@argusvane/datum-engine";
 
 import {
@@ -579,19 +580,6 @@ const NOTICE_DATA_MAX_DEPTH = 8;
 const NOTICE_DATA_MAX_VALUES = 500;
 const NOTICE_DATA_MAX_STRING = 2000;
 
-/** A plain object of any realm: `{}` or `Object.create(null)`, never a class instance, a Response, a Map or a Proxy whose traps throw. */
-function isPlainRecord(value: unknown): value is Record<string, unknown> {
-  try {
-    if (value === null || typeof value !== "object" || Array.isArray(value) || Object.prototype.toString.call(value) !== "[object Object]") {
-      return false;
-    }
-    const proto: unknown = Object.getPrototypeOf(value);
-    return proto === null || Object.getPrototypeOf(proto) === null;
-  } catch {
-    return false;
-  }
-}
-
 /**
  * `value` reduced to plain JSON for a notice's `data`: strings, finite numbers, booleans, null,
  * arrays and plain objects, within the bounds above; anything else (a function, a symbol, a
@@ -629,7 +617,7 @@ function plainNoticeData(value: unknown): Record<string, unknown> | undefined {
     } catch {
       return undefined;
     }
-    if (!list && !isPlainRecord(input)) {
+    if (!list && !isPlainObjectOfAnyRealm(input)) {
       return undefined;
     }
     reading.add(input);
@@ -675,11 +663,11 @@ function plainNoticeData(value: unknown): Record<string, unknown> | undefined {
       reading.delete(input);
     }
   };
-  if (!isPlainRecord(value)) {
+  if (!isPlainObjectOfAnyRealm(value)) {
     return undefined;
   }
   const top = reduce(value, 0);
-  return top !== undefined && isPlainRecord(top.value) ? top.value : undefined;
+  return top !== undefined && isPlainObjectOfAnyRealm(top.value) ? top.value : undefined;
 }
 
 /**
@@ -689,7 +677,7 @@ function plainNoticeData(value: unknown): Record<string, unknown> | undefined {
  */
 function receiptData(replies: readonly unknown[]): Record<string, unknown> | undefined {
   for (const reply of replies) {
-    if (!isPlainRecord(reply)) {
+    if (!isPlainObjectOfAnyRealm(reply)) {
       continue;
     }
     let inner: unknown;
@@ -698,7 +686,7 @@ function receiptData(replies: readonly unknown[]): Record<string, unknown> | und
     } catch {
       inner = undefined;
     }
-    const data = plainNoticeData(isPlainRecord(inner) ? inner : reply);
+    const data = plainNoticeData(isPlainObjectOfAnyRealm(inner) ? inner : reply);
     if (data !== undefined) {
       return data;
     }
