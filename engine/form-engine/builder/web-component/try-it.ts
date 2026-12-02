@@ -1896,7 +1896,12 @@ export function createTryIt(options: TryItOptions & TryItWordsOptions): TryItCon
     try {
       const renderer = options.renderer();
       if (renderer && typeof source === "function") {
+        // The host may take the support away (or lend another) while it loads: then nothing is drawn with it.
+        const ticket = hold(() => options.pdf(), () => options.renderer());
         const support = await source();
+        if (!ticket()) {
+          return;
+        }
         renderer.pdfProvider = support.provider;
         renderer.pdfFonts = support.fonts;
       }
