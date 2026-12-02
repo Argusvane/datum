@@ -12,6 +12,12 @@ import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { sourceHash } from "../../form-engine/core/localization/translations.js";
+import * as agentForms from "../fixtures/agent-form.js";
+import * as coverageForms from "../fixtures/coverage-forms.js";
+import * as coverageOtherForms from "../fixtures/coverage-other-forms.js";
+import * as featureCoverageForms from "../fixtures/feature-coverage-forms.js";
+import * as presentationForm from "../fixtures/presentation-form.js";
+import { fixtureWithTests } from "../form-tests/fixtures/form-tests-fixture.js";
 import type { ComponentNode, FormDefinition } from "../../form-engine/core/schema/types.js";
 
 /** A small LCG: the same seed gives the same numbers. */
@@ -112,6 +118,42 @@ export function repositoryDefinitions(): Array<{ name: string; definition: FormD
       if (!seen.has(key)) {
         seen.add(key);
         found.push({ name: `${relative(REPO, file)}#${at}`, definition });
+      }
+    });
+  }
+  // The definitions the engine's TypeScript fixtures export, and the form-test fixtures with their scenarios.
+  const modules: Array<[string, Record<string, unknown>]> = [
+    ["agent-form", agentForms],
+    ["coverage-forms", coverageForms],
+    ["coverage-other-forms", coverageOtherForms],
+    ["feature-coverage-forms", featureCoverageForms],
+    ["presentation-form", presentationForm]
+  ];
+  const exported: Array<[string, unknown]> = [
+    ["form-tests-fixture main", fixtureWithTests("main")],
+    ["form-tests-fixture clock", fixtureWithTests("clock")]
+  ];
+  for (const [file, module] of modules) {
+    for (const [name, value] of Object.entries(module)) {
+      let made: unknown = value;
+      if (typeof value === "function" && value.length === 0 && /Form$|Definition$|form$/.test(name)) {
+        try {
+          made = (value as () => unknown)();
+        } catch {
+          continue;
+        }
+      }
+      exported.push([`${file}.${name}`, made]);
+    }
+  }
+  for (const [name, value] of exported) {
+    const definitions: FormDefinition[] = [];
+    definitionsIn(value, definitions);
+    definitions.forEach((definition, at) => {
+      const key = JSON.stringify(definition);
+      if (!seen.has(key)) {
+        seen.add(key);
+        found.push({ name: `${name}#${at}`, definition: structuredClone(definition) });
       }
     });
   }

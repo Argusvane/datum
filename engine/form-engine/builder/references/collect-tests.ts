@@ -54,15 +54,21 @@ export function collectTestReferences(tests: FormTestConfiguration | undefined, 
     if (parsed.problems.length > 0) {
       return;
     }
-    const scenarioSite = { index, id: entry.id };
-    const site = (span: { line: number; start: number; end: number }, extra: Partial<ReferenceSite> = {}): ReferenceSite => ({
-      document: "tests",
-      path: ["scenarios", index, "source"],
-      scenario: scenarioSite,
-      span: { line: span.line, start: span.start, end: span.end },
-      ...extra
-    });
     for (const scenario of parsed.scenarios) {
+      const given = scenario.givens.find((entry) => entry.kind === "given" && entry.key === "journey");
+      const scenarioSite = { index, id: entry.id, ...(given !== undefined && given.kind === "given" && given.key === "journey" ? { journey: given.value } : {}) };
+      const statements = new Map<number, string>();
+      for (const step of scenario.steps) {
+        statements.set(step.line, step.kind);
+      }
+      const site = (span: { line: number; start: number; end: number }, extra: Partial<ReferenceSite> = {}): ReferenceSite => ({
+        document: "tests",
+        path: ["scenarios", index, "source"],
+        scenario: scenarioSite,
+        span: { line: span.line, start: span.start, end: span.end },
+        ...(statements.has(span.line) ? { statement: statements.get(span.line)! } : {}),
+        ...extra
+      });
       const formulas = linesOf(scenario, "expectFormula");
       const exits = linesOf(scenario, "expectPathEnd", (step) => step.kind === "expectPathEnd" && step.exit !== undefined);
       const collectionOfLine = new Map<number, string>();

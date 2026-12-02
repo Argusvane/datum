@@ -461,19 +461,32 @@ export function pluckKeyEdits(
   }
   const edits: Array<{ start: number; end: number; text: string }> = [];
   for (const call of pluckCallsOf(text, signatures, (section) => real.some((move) => move.sections.includes(section)))) {
-    const { key, quote } = call;
-    let move: PluckKeyMove | undefined;
-    for (const entry of real) {
-      if (entry.sections.includes(call.section) && (key === entry.from || key.startsWith(entry.from + ".")) && (move === undefined || entry.from.length > move.from.length)) {
-        move = entry;
-      }
-    }
-    if (move !== undefined) {
-      const moved = move.to + key.slice(move.from.length);
-      edits.push({ start: call.start, end: call.end, text: quote + moved.replace(/\\/g, "\\\\").split(quote).join("\\" + quote) + quote });
+    const edit = pluckCallEdit(call, real);
+    if (edit !== undefined) {
+      edits.push(edit);
     }
   }
   return edits;
+}
+
+/**
+ * The edit that makes one `pluck` call read the key it moved to: the most specific of `moves`
+ * (the longest `from`) whose sections hold the call's section and whose key is the call's key or
+ * leads it, written in the quote the call had; `undefined` when none reaches it.
+ */
+export function pluckCallEdit(call: PluckCall, moves: readonly PluckKeyMove[]): { start: number; end: number; text: string } | undefined {
+  const { key, quote } = call;
+  let move: PluckKeyMove | undefined;
+  for (const entry of moves) {
+    if (entry.from !== "" && entry.from !== entry.to && entry.sections.includes(call.section) && (key === entry.from || key.startsWith(entry.from + ".")) && (move === undefined || entry.from.length > move.from.length)) {
+      move = entry;
+    }
+  }
+  if (move === undefined) {
+    return undefined;
+  }
+  const moved = move.to + key.slice(move.from.length);
+  return { start: call.start, end: call.end, text: quote + moved.replace(/\\/g, "\\\\").split(quote).join("\\" + quote) + quote };
 }
 
 /** `text` with `edits` applied, back to front so no edit moves another's span. */

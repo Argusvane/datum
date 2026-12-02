@@ -5,6 +5,7 @@ import { pluckKeyMovesOf, rowKeyMoveOf } from "../../form-engine/builder/formula
 import { renamePdfLayoutConditions } from "../../form-engine/builder/pdf-designer/layout-conditions.js";
 import { moveRowKeysInRules, renameRules, ruleHolders } from "../../form-engine/builder/references/rewrite-rules.js";
 import { moveReviewLabelTexts } from "../../form-engine/builder/controller/translation-rules.js";
+import { moveValuePathsInTests, renameInTests, renameLocaleInTests, testsNamingLocale } from "../../form-engine/builder/form-tests/tests-rename.js";
 import { buildRowCollections } from "../../form-engine/core/tree/data-scope.js";
 import type { Journey } from "../../form-engine/core/schema/journey.js";
 import type { FormDefinition } from "../../form-engine/core/schema/types.js";
@@ -13,6 +14,12 @@ import { renameEntry as legacyRenameEntry, renameJourneyReferences as legacyRena
 import { renamePdfLayoutConditions as legacyRenamePdfLayoutConditions } from "./legacy/pdf-rename-legacy.js";
 import { moveRowKeysInRules as legacyMoveRowKeysInRules, renameRules as legacyRenameRules } from "./legacy/rules-rename-legacy.js";
 import { moveReviewLabelTexts as legacyMoveReviewLabelTexts } from "./legacy/review-labels-legacy.js";
+import {
+  moveValuePathsInTests as legacyMoveValuePathsInTests,
+  renameInTests as legacyRenameInTests,
+  renameLocaleInTests as legacyRenameLocaleInTests,
+  testsNamingLocale as legacyTestsNamingLocale
+} from "./legacy/tests-rename-legacy.js";
 import { nextOp } from "./rewrite-ops.js";
 
 /**
@@ -172,6 +179,62 @@ describe("the rewriters on the reference index rewrite as before", () => {
         current = next;
         legacy = before;
         operations += 1;
+      }
+    });
+    expect(operations).toBeGreaterThan(3000);
+  });
+
+  it(`renameInTests, moveValuePathsInTests and the locale's: ${STEPS} edits per definition with scenarios`, () => {
+    let operations = 0;
+    all.forEach(({ name, definition }, at) => {
+      if (!definition.tests) {
+        return;
+      }
+      const r = rng(at + 23);
+      const root = structuredClone(definition.root);
+      const pages = ((definition.journey as { journeys?: Array<{ id: string; pages: Array<{ id: string }> }> } | undefined)?.journeys ?? []).flatMap((journey) => journey.pages.map((page) => [journey.id, page.id] as const));
+      let current = definition.tests;
+      let legacy = definition.tests;
+      const same = (next: unknown, before: unknown, label: string): void => {
+        expect(JSON.stringify(next ?? null), `${name} ${label}`).toBe(JSON.stringify(before ?? null));
+        operations += 1;
+      };
+      for (let step = 0; step < STEPS; step += 1) {
+        const op = nextOp(root, r);
+        if (!op) {
+          break;
+        }
+        let next;
+        let before;
+        if (op.kind === "rename") {
+          const pluckKeys = op.dataPath ? pluckKeyMovesOf(root, [op.dataPath]) : [];
+          const options = r.chance(0.3) ? { formulaReadsOnly: true } : pluckKeys.length > 0 ? { pluckKeys } : {};
+          next = renameInTests(current, op.from, op.to, [], options);
+          before = legacyRenameInTests(legacy, op.from, op.to, [], options);
+        } else {
+          const pluckKeys = pluckKeyMovesOf(root, op.moves);
+          next = moveValuePathsInTests(current, op.moves, [], pluckKeys);
+          before = legacyMoveValuePathsInTests(legacy, op.moves, [], pluckKeys);
+        }
+        same(next, before, `step ${step}`);
+        current = next ?? current;
+        legacy = before ?? legacy;
+        // A page's or a journey's rename, and a language's.
+        if (pages.length > 0) {
+          const [journeyId, pageId] = r.pick(pages);
+          const to = r.chance(0.2) ? "not an id!" : `${pageId}_${r.int(9)}`;
+          const options = { kind: "page" as const, ...(r.chance(0.6) ? { journeyId } : {}), ...(r.chance(0.5) ? { defaultJourneyId: r.pick(pages)[0] } : {}) };
+          next = renameInTests(current, pageId, to, [], options);
+          before = legacyRenameInTests(legacy, pageId, to, [], options);
+          same(next, before, `page step ${step}`);
+          next = renameInTests(current, journeyId, `${journeyId}2`, [], { kind: "journey" });
+          before = legacyRenameInTests(legacy, journeyId, `${journeyId}2`, [], { kind: "journey" });
+          same(next, before, `journey step ${step}`);
+        }
+        const locale = r.pick(["fr", "en", "fr-CA", "es"]);
+        same(testsNamingLocale(current, locale), legacyTestsNamingLocale(legacy, locale), `locale count step ${step}`);
+        const code = r.pick(["de", "fr", "pt-BR", "x\"y"]);
+        same(renameLocaleInTests(current, locale, code, []), legacyRenameLocaleInTests(legacy, locale, code, []), `locale step ${step}`);
       }
     });
     expect(operations).toBeGreaterThan(3000);
