@@ -33,6 +33,18 @@ release across npm, Maven Central and PyPI. 0.1.0 is published to npm only. What
   assistant's `preview_pdf` leave a remote image out with `image.unresolved` until the author agrees, and draw it in the
   next preview after. The PDF image fetcher (`createPdfSupport`'s) sends no referrer. Layouts a host assigns through
   `pdfConfiguration` after the author agreed wait for a new agreement on a layout's canvas. See GHSA-wx9w-c7r7-xqx4.
+- The structure check refuses a tab whose id is missing, outside the id grammar, a name every object has (`constructor`,
+  `toString`, `__proto__`), or repeated in its tab set (`component.tab.id.invalid`, `component.tab.id.prototype`,
+  `component.tab.id.duplicate`). A definition carrying one used to open in the builder and then break the tree view of
+  whoever opened it; the builder no longer opens it, and every reader of a container's slots reads only the container's
+  own keys.
+- `<datum-form-builder>` draws under a Content-Security-Policy whose `style-src` has no `'unsafe-inline'`, as Security
+  headers documents: every panel adopts its rules as constructed stylesheets, and measured sizes are set through the
+  CSSOM instead of `style` attributes. `npm run integrity:browser` now draws the builder under that policy and fails on
+  any violation.
+- The builder's `save` attribute resolves its address once, as it is set, before the origin check, so a `<base>` element
+  added to the page later no longer moves where Save sends the definition; the `save` property reads back the absolute
+  URL for an address the attribute gave.
 
 ### Changed
 
@@ -82,6 +94,17 @@ release across npm, Maven Central and PyPI. 0.1.0 is published to npm only. What
   boundaries on every host.
 - Builder: a drag of an existing component carries the builder it came from: build its payload with
   `controller.dragPayloadForComponent(id)`; `applyDrop` refuses an `existing-component` payload without its `source`.
+- A formula that names a repeating section or a data grid reads its entries: the section's id is the list of its
+  entries, each an object of its answers by row key, so `count(items)`, `len(items)` and `sum(pluck(items, "amount"))`
+  work in rules, calculations, a test's `expect` and a PDF layout's condition, in the browser and on the server alike;
+  they came to zero or no answer before. The sandbox works out again a calculation that names a section and replaces a
+  forged value (`recalculated`), instead of keeping it as sent; with no entry sent for a section that can be hidden or
+  skipped, it keeps the value and lists it in `clientDerived`.
+- Builder: listing where a component may move (the Move to dialog, the keyboard move mode, an assistant's reads) and
+  Move to itself take about one reading of the form instead of one per container, so a large form no longer freezes on a
+  move; the refusals are unchanged.
+- Builder: while the host hides the Languages workspace, the `languages` tool and `remove_part` refuse to change the
+  form's languages (`feature-off`, `hidden: true`).
 
 ### Removed
 
@@ -218,6 +241,64 @@ release across npm, Maven Central and PyPI. 0.1.0 is published to npm only. What
 - Builder: quick renames made before the Tests code loads each keep their scenario rewrite in their own undo step.
 - Builder: an inspector Save that renames a repeating section or a row field and changes anything else leaves the
   collection's path to the rename itself, so Undo puts it back with the id.
+- Builder: renaming a component now moves a Check answers step's translated row wording (`review.labels`) with it,
+  whether or not the Journeys mode is loaded, and reports each row in `renamedIds` with its new `path`.
+- Builder: the Data workspace's JSON Schema no longer lists in `required` an answer that a rule may hide or that a
+  journey's path may skip; its description says when the answer is required.
+- Builder: the Data workspace's JSON Schema now accepts an optional answer sent blank (`""`) whatever its kind, as the
+  form does; reading such a schema back gives the same model.
+- Builder: previewing a translations import no longer works out a language's plural forms for every cell, so large files
+  with many languages preview quickly, and the Languages grid no longer slows quadratically as languages with extra
+  plural forms are added.
+- Builder: swapping two options' values moves each option's translations to the value its label has.
+- Builder: replacing a component, or the form's content, with one that reuses an id prunes the translations of options,
+  messages and tabs the new configuration no longer has.
+- The builder's Tests panel and `datum-form-test` give the sandbox the host's plugin functions, so a scenario on a form
+  whose rule calls a plugin function is no longer refused at check, submit and Continue.
+- Builder: a rule in the inspector may read its own field (`email2 = email` on a confirmation); it is no longer flagged
+  as an unknown field, and its quick fix no longer renames it to a neighbouring field.
+- Builder: Accept new behaviour keeps the backticks on a field stored at `page`, `layout` or `path`, so ``expect `page`
+  = 5`` is no longer rewritten as a page check.
+- Builder: the plain formula box and the words under an inspector rule now warn about a `matches` pattern the form
+  refuses as risky, and about a condition that never comes to yes, as the full editor already did.
+- The Tests panel's rule coverage and `datum-form-test --coverage` read each scenario once rather than once per rule, so
+  a large form with many scenarios no longer stalls the builder on each edit; a very long hyphenated name no longer
+  holds the formula box for seconds on each keystroke.
+- Builder: the Logic editor opens a hide rule's condition as written when a text in it escapes a quote, and a condition
+  comparing with a blank text reads "is blank" instead of ending on "is".
+- Docs: a formula names a field by its component id; a data key changes only where the answer is stored.
+- PDF designer: a size, orientation or other page setting chosen in the inspector on a layout started "From the form"
+  now prints: the derived layout puts its page setup on the document root, and the designer moves document settings a
+  layout carries at its top level onto the root when it opens it.
+- PDF designer: a template layout's root settings no longer save a layout the next Open or a render would drop; an
+  attachment name with a `/` or `\` blocks Apply under its box, and a signature field or attachment name made only of
+  spaces is left unset.
+- Builder: renaming a field, or changing its data key, updates the `{{placeholders}}` in the print header and footer and
+  their translations; the title, date, page, receipt and host placeholders stay as written.
+- PDF: renaming a field updates a `pdf-text`'s `expression` tree in the catalog and in an open designer, and the
+  missing-bindings check reports an expression that reads a field the form no longer has.
+- PDF designer: a template area whose id is `template` is no longer confused with the designer's root node, and a
+  template field's `null` literal (which blanks the field) and a format `pattern` written as a number survive an edit.
+- Builder: Try it holds a data grid to its `rules.minRows` and `rules.maxRows`: Add stops at the rule's maximum, and
+  Check and Submit count the rows against the rule's numbers, not only the grid's fixed ones.
+- Builder: Try it's Submission data, its submit and the server's checks leave out an answer the form's hidden-value
+  policy leaves out and send a cleared one empty, and leave out an answer typed under a component since renamed or taken
+  away by Undo (taking the edit back brings it back).
+- Builder: Try it runs on the author's calendar day, so a rule reading `today()` or `age()` decides as it does in the
+  form; editing still reads no clock, and a test's `given today` still wins while it is shown.
+- Builder: Move up, Move down and Move to on the selected component no longer ask about its unsaved edits, as dragging
+  it never did; a move of another component still asks.
+- Builder: a component definition's slot `min` and `allowReorder` are enforced: a move or delete that would leave a slot
+  below `min`, or a reorder in a slot with `allowReorder: false`, is refused with the reason shown on the canvas and
+  given to an assistant.
+- Builder: renaming a field inside a repeating section or data grid, or giving it a data key, rewrites the key of
+  `pluck(items, "<key>")` in every rule, open draft and test `expect`, and the rename names the rules it rewrote;
+  removing the field lists those rules among its dependents.
+- Builder: the agent tools refuse an unusable tab list, a write to one option that leaves an invalid option list, a list
+  path that is not an index, a value nested past 320 levels and a collection path that is not text, as `bad-input` or
+  `structure-limit` instead of writing it or answering `internal`; a tool that fails after its change landed says so
+  (`details.changed`, the components or paths it touched) and that it must not be retried.
+- Builder: the agent reads no longer return the site's translation catalog wording in component labels.
 
 ## [0.1.0] - 2026-11-26
 
