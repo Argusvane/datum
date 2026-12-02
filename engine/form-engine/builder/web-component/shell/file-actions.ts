@@ -72,9 +72,14 @@ export interface FileActionsHost extends HTMLElement {
   schemeToggleOffered(): boolean;
   toggleScheme(): void;
   syncHostSeparator(): void;
+  suppliedFileActions(): Record<BuilderFileActionDetail["action"], boolean>;
   closeFileMenu(focusToggle?: boolean): void;
+  fileSave(): void;
   runSave(trigger?: "agent"): Promise<BuilderSaveOutcome>;
   saving: boolean;
+  fileNew(opener: HTMLElement): void;
+  fileOpen(): void;
+  fileDownload(): void;
   localeTargets: Map<string, string>;
   closeDocumentMenu(): void;
   readonly onFileMenuOutside: (event: MouseEvent) => void;
@@ -92,7 +97,7 @@ export function suppliedFileActions(shell: FileActionsHost): Record<BuilderFileA
 }
 
 export function hasFileActions(shell: FileActionsHost): boolean {
-  const supplied = suppliedFileActions(shell);
+  const supplied = shell.suppliedFileActions();
   return supplied.new || supplied.open || supplied.download || supplied.save;
 }
 
@@ -102,7 +107,7 @@ export function syncFileActions(shell: FileActionsHost): void {
   if (!group) {
     return;
   }
-  const supplied = suppliedFileActions(shell);
+  const supplied = shell.suppliedFileActions();
   const show = (selector: string, on: boolean): void => {
     const button = group.querySelector<HTMLElement>(selector);
     if (button) {
@@ -384,7 +389,7 @@ export function onFileActionsClick(shell: FileActionsHost, event: Event): void {
     return;
   }
   if (has("fileSave")) {
-    fileSave(shell);
+    shell.fileSave();
     return;
   }
   if (has("fileErrorDismiss")) {
@@ -402,15 +407,15 @@ export function onFileActionsClick(shell: FileActionsHost, event: Event): void {
     return;
   }
   if (has("fileNew")) {
-    fileNew(shell, shell.rootNode.querySelector<HTMLElement>("[data-file-menu]") ?? has("fileNew")!);
+    shell.fileNew(shell.rootNode.querySelector<HTMLElement>("[data-file-menu]") ?? has("fileNew")!);
     return;
   }
   if (has("fileOpen")) {
-    fileOpen(shell);
+    shell.fileOpen();
     return;
   }
   if (has("fileDownload")) {
-    fileDownload(shell);
+    shell.fileDownload();
   }
 }
 

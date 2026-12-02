@@ -81,9 +81,12 @@ export interface ModesAndDocumentsHost extends HTMLElement {
   deepActiveElement(): HTMLElement | undefined;
   fitDesignerSoon(): void;
   documentTabs(): Array<{ mode: BuilderMode; document?: BuilderDocument }>;
+  modeTabLabel(mode: BuilderMode): string;
+  isTabSelected(tab: { mode: BuilderMode; document?: BuilderDocument }): boolean;
   renderDocuments(): void;
   closeDocumentMenu(): void;
   readonly onWindowClick: (event: MouseEvent) => void;
+  removeNoteHtml(mode: BuilderMode, document: BuilderDocument, deleteAttribute: string, keepAttribute: string): string;
   activateMode(mode: BuilderMode, documentId?: string): Promise<void>;
   placeModeActions(mode?: BuilderMode | undefined): void;
   applyShellWidth(): void;
@@ -479,7 +482,7 @@ export function whileRegistered(shell: ModesAndDocumentsHost, mode: BuilderMode,
 
 /** The drawer's options for the document on the page: the bar's document menu, on a phone. */
 export function runPhoneDocumentAction(shell: ModesAndDocumentsHost, action: string): void {
-  const active = shell.documentTabs().find((tab) => isTabSelected(shell, tab));
+  const active = shell.documentTabs().find((tab) => shell.isTabSelected(tab));
   const documents = active?.document ? active.mode.documents : undefined;
   if (!active?.document || !documents) {
     return;
@@ -568,7 +571,7 @@ export function renderDocuments(shell: ModesAndDocumentsHost): void {
     return;
   }
   const tabs = shell.documentTabs();
-  const active = tabs.find((tab) => isTabSelected(shell, tab));
+  const active = tabs.find((tab) => shell.isTabSelected(tab));
   const hidden = !shell.showModeSwitchValue || !active;
   // A page that lays out its own switch (showModeSwitch off) still gets the way back out of a designer: only the document's face goes.
   const backOnly = hidden && !!active && isDesignerWorkspace(shell.workspaceValue) && !shell.onOverview();
@@ -586,7 +589,7 @@ export function renderDocuments(shell: ModesAndDocumentsHost): void {
     hasOptions,
     shell.renaming ? [shell.renaming.mode.id, shell.renaming.id] : null,
     active
-      ? [active.mode.id, active.document?.id ?? null, active.document?.label ?? modeTabLabel(shell, active.mode), active.document?.isDefault ?? null, active.document?.badge ?? null]
+      ? [active.mode.id, active.document?.id ?? null, active.document?.label ?? shell.modeTabLabel(active.mode), active.document?.isDefault ?? null, active.document?.badge ?? null]
       : null,
     shell.textLocaleValue ?? null
   ]);
@@ -597,7 +600,7 @@ export function renderDocuments(shell: ModesAndDocumentsHost): void {
   container.hidden = hidden && !backOnly;
   const wrap = container.querySelector<HTMLElement>("[data-document-picker-wrap]")!;
   wrap.hidden = hidden;
-  const activeLabel = active ? (active.document?.label ?? modeTabLabel(shell, active.mode)) : "";
+  const activeLabel = active ? (active.document?.label ?? shell.modeTabLabel(active.mode)) : "";
   // Rename edits the document on the page (the menu is its), in the label's place.
   const renaming = !!shell.renaming && !!active?.document && shell.renaming.mode === active.mode && shell.renaming.id === active.document.id;
   if (shell.renaming && !renaming) {
@@ -651,7 +654,7 @@ export function toggleDocumentMenu(shell: ModesAndDocumentsHost): void {
     return;
   }
   shell.closeFileMenu();
-  const active = shell.documentTabs().find((tab) => isTabSelected(shell, tab));
+  const active = shell.documentTabs().find((tab) => shell.isTabSelected(tab));
   const documents = active?.document ? active.mode.documents : undefined;
   if (!active?.document || !documents) {
     return;
@@ -698,7 +701,7 @@ export function closeDocumentMenu(shell: ModesAndDocumentsHost): void {
 }
 
 export function runDocumentAction(shell: ModesAndDocumentsHost, button: HTMLElement): void {
-  const active = shell.documentTabs().find((tab) => isTabSelected(shell, tab));
+  const active = shell.documentTabs().find((tab) => shell.isTabSelected(tab));
   const documents = active?.document ? active.mode.documents : undefined;
   if (!active?.document || !documents) {
     shell.closeDocumentMenu();
@@ -745,7 +748,7 @@ export function runDocumentAction(shell: ModesAndDocumentsHost, button: HTMLElem
         const menu = documentMenuEl(shell);
         menu.removeAttribute("role");
         menu.removeAttribute("aria-label");
-        menu.innerHTML = removeNoteHtml(shell, mode, active.document, "data-document-action=\"remove\"", "data-document-remove-keep");
+        menu.innerHTML = shell.removeNoteHtml(mode, active.document, "data-document-action=\"remove\"", "data-document-remove-keep");
         menu.querySelector<HTMLElement>("[data-document-remove-keep]")?.focus();
         return;
       }

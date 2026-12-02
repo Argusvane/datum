@@ -93,9 +93,7 @@ import { VARIABLES_PANEL_TAG as DATUM_BUILDER_VARIABLES_PANEL_TAG } from "./vari
 import { TESTS_PANEL_TAG as DATUM_BUILDER_TESTS_PANEL_TAG, loadTestsPanel, testsPanelLoaded } from "./tests-panel-loader.js";
 import { PROPS_MAX, PROPS_MIN, SIDE_MAX, SIDE_MIN, readPanelMemory, writePanelMemory, type PanelMemory, readSchemeMemory, writeSchemeMemory, type BuilderScheme } from "./panel-memory.js";
 import { DATUM_DARK_BUILDER_THEME } from "./studio-dark-theme.js";
-import { PHONE_BOTTOM_BAR_MAX, PHONE_BOTTOM_ORDER, RESULTS_SHEET_STYLES } from "./phone-styles.js";
-import { attachSheetGestures, sheetBodyScrolled } from "./sheet-gestures.js";
-import { PHONE_MENU_ICONS, phoneMenuButtonName, phoneMenuSectionsHtml, type PhoneMenuRow, type PhoneMenuSection } from "./phone-menu.js";
+import { PHONE_MENU_ICONS } from "./phone-menu.js";
 import {
   featureOn,
   normalizeBuilderFeatures,
@@ -119,14 +117,14 @@ import type {
   DatumBuilderPanel,
   TranslationsCatalogSource,
   BuilderFileActions,
+  BuilderFileActionDetail,
   BuilderSaveOutcome,
   BuilderAgentTryParts,
   BuilderAgentLanguageInputs
 } from "./shell/element-types.js";
 import { type BuilderWorkspace, BUILDER_WORKSPACES, DESIGNER_WORKSPACES, type FormWorkspace, isDesignerWorkspace, isWorkspace } from "./shell/workspace-ids.js";
 import { wrapperStyles } from "./shell/shell-styles.js";
-import { glyphSlot, saveGlyph, isApplePlatform, fullWindowGlyph } from "./shell/glyphs-and-keys.js";
-import { documentNoun, documentKind } from "./shell/document-words.js";
+import { glyphSlot, saveGlyph, fullWindowGlyph } from "./shell/glyphs-and-keys.js";
 import {
   type ShellPanel,
   SHELL_PANELS,
@@ -136,7 +134,6 @@ import {
   type LazyPanelId,
   panelLoader,
   isLazyPanel,
-  panelLabel,
   stripItems
 } from "./shell/strip-panels.js";
 import {
@@ -254,6 +251,26 @@ import {
   applyPanelIcons,
   type WordsAndGlyphsHost
 } from "./shell/words-and-glyphs.js";
+import {
+  type PhoneSheet,
+  syncSaveCue,
+  setPhone,
+  syncMenuHostSection,
+  workspaceCount,
+  syncPhone,
+  syncTopRow,
+  syncSheets,
+  disposeSheetGestures,
+  deepActiveElement,
+  closeSheet,
+  onPhoneClick,
+  setResults,
+  fitDesignerSoon,
+  closeMore,
+  putPhoneSheetsAway,
+  type PhoneTierHost
+} from "./shell/phone-tier.js";
+import { openMenu, closeMenu, renderMenu, onMenuGo, type PhoneMenuDrawerHost } from "./shell/phone-menu-drawer.js";
 
 // The builder's `features` list is a pure model; a bundle's element reads it through
 // these, and a host can parse a list the way the builder will.
@@ -359,12 +376,6 @@ const PHONE_SHORT_MAX = 500;
 const PHONE_SMALL_WIDTH = 360;
 const PHONE_SMALL_HEIGHT = 600;
 
-/** The sheet up on a phone: one at a time. */
-type PhoneSheet = "menu" | "more" | "results" | "surface" | "side" | "props";
-
-/** The host's bar slots, which a phone moves into its menu drawer (spec 3.6). */
-const PHONE_HOST_SLOTS: readonly string[] = ["canvas-actions", "toolbar", "history", "comments", "publish", "account"];
-
 /** The rail's types, most used first: the ones the form offers, in this order. */
 const RAIL_ORDER: readonly string[] = ["text", "textarea", "number", "date", "select", "radio", "checkboxes", "checkbox", "file", "signature", "fieldset", "panel"];
 /** How many types the rail shows before All components. */
@@ -401,7 +412,9 @@ export class DatumBuilderElement
     WorkspaceSurfacesHost,
     PaletteCommandsHost,
     TryItWiringHost,
-    WordsAndGlyphsHost
+    WordsAndGlyphsHost,
+    PhoneTierHost,
+    PhoneMenuDrawerHost
 {
   readonly rootNode: ShadowRoot;
   readonly ctrl = new BuilderController();
@@ -440,7 +453,7 @@ export class DatumBuilderElement
    * attributes and inline style (hidden, the phone flags, the theme's tokens), never a property.
    */
   chromePanelEl: DatumBuilderChromePanelElement | undefined;
-  private chromePanelHost: HTMLElement | undefined;
+  chromePanelHost: HTMLElement | undefined;
   /**
    * The Variables panel: what a rule or a PDF text may reference. Pointed at the
    * form's own controller on every tab — the references are the form's fields whichever
@@ -448,14 +461,14 @@ export class DatumBuilderElement
    * like the Header & footer panel: {@link variablesPanelHost} until it is loaded.
    */
   variablesPanelEl: DatumBuilderVariablesPanelElement | undefined;
-  private variablesPanelHost: HTMLElement | undefined;
+  variablesPanelHost: HTMLElement | undefined;
   /**
    * The Tests panel: the form's scenarios, run on the browser's runtime. Pointed at the
    * form's own controller on every tab, since tests are the form's whichever document is being
    * edited. Lazy like the Variables panel: {@link testsPanelHost} until its chunk is loaded.
    */
   testsPanelEl: DatumBuilderTestsPanelElement | undefined;
-  private testsPanelHost: HTMLElement | undefined;
+  testsPanelHost: HTMLElement | undefined;
   /** How many tests the panel last reported failing, erroring or unparsed: the count on the strip item. */
   private testsFailing = 0;
   /** The rename follow in flight, so a second rename waits for the first and each sees the tests as the last left them. */
@@ -638,34 +651,34 @@ export class DatumBuilderElement
   /** The phone tier: set beside `narrow` by the width observer. */
   phone = false;
   /** Set while the phone's attributes are on anything, so the first sync off the phone clears them. */
-  private phoneTouched = false;
+  phoneTouched = false;
   menuOpen = false;
-  private moreOpen = false;
-  private resultsOpen = false;
+  moreOpen = false;
+  resultsOpen = false;
   /** Surfaces (Logic, Data) whose own editor is up as a sheet: they say so with builder-sheet-change. */
-  private readonly surfaceSheets = new Set<Element>();
+  readonly surfaceSheets = new Set<Element>();
   /** The sheet the last sync drew, so a change of sheet moves focus once. */
-  private sheetKind: PhoneSheet | undefined;
+  sheetKind: PhoneSheet | undefined;
   /** What had focus when the first sheet came up: it gets focus back when the last goes. */
-  private sheetOpener: HTMLElement | undefined;
+  sheetOpener: HTMLElement | undefined;
   /** Sheets the author made tall with the handle, for this page only (spec 3.5). */
-  private readonly tallSheets = new Set<string>();
+  readonly tallSheets = new Set<string>();
   /** Sheets the author shrank with the handle on a small phone, where the default is tall. */
-  private readonly shortSheets = new Set<string>();
+  readonly shortSheets = new Set<string>();
   /** Whether the phone is a small one (see PHONE_SMALL_WIDTH): framed sheets open tall. */
-  private smallPhone = false;
+  smallPhone = false;
   /** The sheet the gestures are attached to, and what takes them away again (sheet-gestures.ts). */
-  private sheetGestureKind: PhoneSheet | undefined;
-  private sheetGestureOff: Array<() => void> = [];
+  sheetGestureKind: PhoneSheet | undefined;
+  sheetGestureOff: Array<() => void> = [];
   /** The results sheet's own look, adopted into the canvas's shadow root. */
-  private resultsSheetStyles: CSSStyleSheet | undefined;
+  resultsSheetStyles: CSSStyleSheet | undefined;
   /** Whether the Try it results sheet is raised to its tall height (the grabber's tap or a drag up). */
-  private resultsTall = false;
+  resultsTall = false;
   /** The bottom bar's items past four, in order, which More lists. */
-  private moreItems: HTMLElement[] = [];
+  moreItems: HTMLElement[] = [];
   /** Where each host slot moved into the drawer stood on the bar. */
-  private hostSlotHomes: Array<{ part: HTMLElement; marker: Comment }> = [];
-  private saveStateValue: "saved" | "unsaved" | undefined;
+  hostSlotHomes: Array<{ part: HTMLElement; marker: Comment }> = [];
+  saveStateValue: "saved" | "unsaved" | undefined;
   /** The selection the last syncInspector saw, so a phone tells a new selection from a repaint. */
   private selectionSeen: string | undefined;
 
@@ -751,7 +764,7 @@ export class DatumBuilderElement
     this.shellListeners?.abort();
     this.shellListeners = undefined;
     // A builder taken off the page in full window, or under a sheet, gives the window its scroll back.
-    this.disposeSheetGestures();
+    disposeSheetGestures(this);
     this.syncFullWindow();
   }
 
@@ -1124,24 +1137,6 @@ export class DatumBuilderElement
     };
   }
 
-  /** A phone's sheets go with a workspace switch: the drawer, More, Try it and its results, and the inspector. */
-  putPhoneSheetsAway(): void {
-    this.menuOpen = false;
-    this.rootNode.querySelector<HTMLElement>("[data-menu-drawer]")?.toggleAttribute("hidden", true);
-    this.moreOpen = false;
-    this.rootNode.querySelector<HTMLElement>("[data-more-sheet]")?.toggleAttribute("hidden", true);
-    if (this.resultsOpen) {
-      this.resultsOpen = false;
-      this.canvasEl?.removeAttribute("data-results-open");
-    }
-    if (this.canvasEl?.previewing) {
-      this.canvasEl.previewing = false;
-    }
-    if (this.propertiesEl && !this.propertiesEl.collapsed) {
-      this.foldInspector(true);
-    }
-  }
-
   /**
    * The print theme the canvas's renderer and the Print workspace draw a print with (the page's
    * own, as `<datum-form>` takes it); unset, the basic one.
@@ -1502,7 +1497,7 @@ export class DatumBuilderElement
    * the sheet), where the page is a host's and scrolls. The page layout is
    * the page, so it never scrolls under its own sheet.
    */
-  private syncDocumentLock(): void {
+  syncDocumentLock(): void {
     const want = this.isConnected && (this.fullWindow || (this.isContained() && this.phone && this.sheetKind !== undefined));
     const held = this.heldDocumentOverflow !== undefined;
     if (want && !held) {
@@ -1971,7 +1966,7 @@ export class DatumBuilderElement
     this.moreOpen = false;
     this.resultsOpen = false;
     this.sheetKind = undefined;
-    this.disposeSheetGestures();
+    disposeSheetGestures(this);
     this.hostSlotHomes = [];
     this.surfaceSheets.clear();
     // Adopted sheets, not <style> elements, so the shell draws under a style-src without 'unsafe-inline'.
@@ -2368,7 +2363,7 @@ export class DatumBuilderElement
         // A host's strip items arrive or go: they follow the workspace like the shell's own.
         this.applyWorkspace();
         this.syncHostSeparator();
-        this.syncMenuHostSection();
+        syncMenuHostSection(this);
         // A host item slotted after a panel opened shows its state at once, not at the next change.
         if (slot.name === "strip") {
           this.markHostStripItems();
@@ -2632,7 +2627,7 @@ export class DatumBuilderElement
       }
       // A phone's results sheet goes with the preview.
       if (!trying && this.resultsOpen) {
-        this.setResults(false);
+        setResults(this, false);
       }
       // The side column goes too: the page makes room for Try it's panel at the end, and a
       // drawer at the start would then lie over the form. It comes back on Back to editing,
@@ -2661,7 +2656,7 @@ export class DatumBuilderElement
           this.setPanel(before);
         }
       }
-      this.syncPhone();
+      syncPhone(this);
     });
     // A surface's own editor up as a sheet on a phone: the shell dims and stills the bars.
     listen(this.rootNode, "builder-sheet-change", (event) => {
@@ -2674,17 +2669,17 @@ export class DatumBuilderElement
       } else {
         this.surfaceSheets.delete(surface);
       }
-      this.syncPhone();
+      syncPhone(this);
     });
     // Try it's results sheet asks to go (its close, a problem's Go to).
-    listen(this.rootNode, "canvas-results-close", () => this.setResults(false));
+    listen(this.rootNode, "canvas-results-close", () => setResults(this, false));
     // Its scrim is drawn inside the canvas, over the form: a tap anywhere but on the sheet puts the sheet away.
     this.canvasEl.addEventListener(
       "click",
       (event) => {
         if (this.resultsOpen && !event.composedPath().some((node) => node instanceof Element && node.hasAttribute("data-try-panel"))) {
           event.stopPropagation();
-          this.closeSheet();
+          closeSheet(this);
         }
       },
       true
@@ -3222,7 +3217,7 @@ export class DatumBuilderElement
     const path = event.composedPath() as HTMLElement[];
     const has = (key: string): HTMLElement | undefined => path.find((el) => el?.dataset?.[key] !== undefined);
     // A phone's own controls: the Menu button, the drawer, the sheets, the bottom bar's extras.
-    if (this.onPhoneClick(has)) {
+    if (onPhoneClick(this, has)) {
       return;
     }
     // The bar's icon buttons. Matched along the path, not on the target: the click usually
@@ -3312,7 +3307,7 @@ export class DatumBuilderElement
     // A phone's sheet or drawer goes on Escape; a surface's own editor answers for itself.
     if (event.key === "Escape" && this.phone && this.sheetKind !== undefined && this.sheetKind !== "surface") {
       event.preventDefault();
-      this.closeSheet();
+      closeSheet(this);
       return;
     }
     if (event.key === "Escape" && !documentMenuEl(this).hidden) {
@@ -3392,7 +3387,7 @@ export class DatumBuilderElement
    * that edits the root's draft — Form, Header & footer — asks about its unapplied edits before
    * it goes, as the inspector does when its selection changes.
    */
-  private switchPanel(panel: DatumBuilderPanel | undefined): void {
+  switchPanel(panel: DatumBuilderPanel | undefined): void {
     // The author's own move: the palette's state is theirs from here.
     this.autoPalette = false;
     const holdsRoot = this.activePanel === "form" || this.activePanel === "chrome";
@@ -3466,7 +3461,7 @@ export class DatumBuilderElement
       this.yieldedProps = false;
       this.foldInspector(false);
     }
-    this.syncPhone();
+    syncPhone(this);
     this.savePanels();
     this.syncLazyPanelNotes();
     // The shell settling its own palette as it mounts is no move for a host to hear of.
@@ -4328,7 +4323,7 @@ export class DatumBuilderElement
     if (isRoot && this.activePanel !== "form" && !panelOff(this, "form")) {
       this.setPanel("form");
     }
-    this.syncPhone();
+    syncPhone(this);
   }
 
   /** Opens the inspector; Narrow shows one drawer at a time, so the side drawer goes. */
@@ -4341,12 +4336,12 @@ export class DatumBuilderElement
   }
 
   /** Folds or opens the inspector from the shell's side (its stub's button goes through panel-toggle). */
-  private foldInspector(collapsed: boolean): void {
+  foldInspector(collapsed: boolean): void {
     if (this.propertiesEl.collapsed !== collapsed) {
       this.propertiesEl.collapsed = collapsed;
     }
     this.wrapEl.toggleAttribute("data-props-collapsed", collapsed);
-    this.syncPhone();
+    syncPhone(this);
   }
 
   // --- the phone tier ---------------------------------------
@@ -4362,7 +4357,7 @@ export class DatumBuilderElement
    */
   public set saveState(value: "saved" | "unsaved" | undefined) {
     this.saveStateValue = value;
-    this.syncSaveCue();
+    syncSaveCue(this);
     if (this.menuOpen) {
       this.renderMenu();
     }
@@ -4370,759 +4365,6 @@ export class DatumBuilderElement
 
   public get saveState(): "saved" | "unsaved" | undefined {
     return this.saveStateValue;
-  }
-
-  /**
-   * The bar's cue that the form is unsaved: a dot and its words, in view (the tooltip
-   * repeats them), drawn here from `saveState` rather than slotted in by the host element, so
-   * the host's `history` slot stays the page's own (a phone's drawer lists that slot's items under
-   * "From the page"). Shown only while the state is `"unsaved"`.
-   */
-  syncSaveCue(): void {
-    const cue = this.rootNode?.querySelector<HTMLElement>("[data-save-cue]");
-    if (!cue) {
-      return;
-    }
-    // The words are read each time (not left to the markup): a language change reaches them here.
-    const words = this.words.text("shell.menu.unsaved");
-    cue.title = words;
-    const text = cue.querySelector<HTMLElement>("[data-save-cue-text]");
-    if (text && text.textContent !== words) {
-      text.textContent = words;
-    }
-    cue.hidden = this.saveStateValue !== "unsaved";
-  }
-
-  /** Turns the phone tier on or off: the parts are told, the host's bar slots move, the sheets put away. */
-  private setPhone(on: boolean): void {
-    if (on === this.phone || !this.wrapEl) {
-      return;
-    }
-    this.phone = on;
-    this.phoneTouched = true;
-    this.wrapEl.toggleAttribute("data-phone", on);
-    if (on) {
-      // A phone opens on a clear canvas: no sheet until the author asks for one.
-      if (this.activePanel !== undefined) {
-        this.setPanel(undefined);
-      }
-      this.foldInspector(true);
-    } else {
-      this.menuOpen = false;
-      this.moreOpen = false;
-      this.resultsOpen = false;
-      this.canvasEl?.removeAttribute("data-results-open");
-      this.rootNode.querySelector<HTMLElement>("[data-menu-drawer]")?.toggleAttribute("hidden", true);
-      this.rootNode.querySelector<HTMLElement>("[data-more-sheet]")?.toggleAttribute("hidden", true);
-    }
-    this.applyPhoneToParts();
-    placeModeActions(this);
-    this.moveHostSlots(on);
-    this.syncPhone();
-    if (on && this.activeMode.id !== PRIMARY_BUILDER_MODE) {
-      this.fitDesignerSoon();
-    }
-  }
-
-  /** Every part with a look of its own reads the tier from its own attribute (its shadow root cannot see the shell's). */
-  private applyPhoneToParts(): void {
-    const on = this.phone;
-    for (const part of [
-      this.canvasEl,
-      this.propertiesEl,
-      this.toolbarEl,
-      this.outlineEl,
-      this.fieldsEl,
-      this.formSettingsEl,
-      this.chromePanelHost,
-      this.variablesPanelHost,
-      this.testsPanelHost,
-      this.logicEl,
-      this.dataEl,
-      this.languagesEl,
-      this.printEl,
-      this.overviewEl,
-      this.paletteEl
-    ]) {
-      part?.toggleAttribute("data-phone", on);
-    }
-    // On a phone the inspector and the Form panels sit in a sheet with a frame of their own, not as floating cards.
-    for (const part of [this.propertiesEl, this.formSettingsEl, this.chromePanelHost]) {
-      part?.toggleAttribute("data-floating", !on);
-    }
-  }
-
-  /**
-   * The host's bar controls (the slots) and a mode's own actions move into the menu
-   * drawer on a phone, a marker left where each stood, and back again when the shell widens.
-   * The slots move, not what is slotted: the host's elements stay where the host put them.
-   */
-  private moveHostSlots(on: boolean): void {
-    const host = this.rootNode.querySelector<HTMLElement>("[data-menu-host]");
-    if (!host) {
-      return;
-    }
-    if (on && this.hostSlotHomes.length === 0) {
-      const parts: HTMLElement[] = [
-        ...PHONE_HOST_SLOTS.map((name) => this.rootNode.querySelector<HTMLElement>(`.bar-end slot[name="${name}"]`)).filter((slot): slot is HTMLElement => slot !== null),
-        ...(this.modeActionsEl ? [this.modeActionsEl] : [])
-      ];
-      for (const part of parts) {
-        const marker = document.createComment("phone");
-        part.before(marker);
-        host.append(part);
-        this.hostSlotHomes.push({ part, marker });
-      }
-    } else if (!on) {
-      for (const { part, marker } of this.hostSlotHomes) {
-        marker.replaceWith(part);
-      }
-      this.hostSlotHomes = [];
-    }
-    this.syncMenuHostSection();
-  }
-
-  /** The drawer's "From the page" section shows only when the host put something in one of its slots. */
-  private syncMenuHostSection(): void {
-    const section = this.rootNode.querySelector<HTMLElement>("[data-menu-host-section]");
-    const host = this.rootNode.querySelector<HTMLElement>("[data-menu-host]");
-    if (!section || !host) {
-      return;
-    }
-    const filled =
-      this.phone &&
-      ([...host.querySelectorAll("slot")].some((slot) => slot.assignedElements({ flatten: true }).length > 0) || (this.modeActionsEl?.childElementCount ?? 0) > 0);
-    section.hidden = !filled;
-  }
-
-  /** The count a workspace shows: the reported problems, and for Data the form's data-key clashes. */
-  private workspaceCount(id: BuilderWorkspace): number {
-    return (this.workspaceProblemsValue[id] ?? 0) + (id === "data" ? this.ctrl.dataKeyProblems().length : 0);
-  }
-
-  /** Brings the phone's parts up to date: the top row, the bottom bar, the sheet that is up. */
-  syncPhone(): void {
-    if (!this.wrapEl || (!this.phone && !this.phoneTouched)) {
-      return;
-    }
-    this.syncTopRow();
-    this.syncBottomBar();
-    this.syncSheets();
-    if (!this.phone) {
-      this.phoneTouched = false;
-    }
-  }
-
-  /** The top row (spec 3.1): Menu named by the workspace and its problems, or a designer's back title. */
-  syncTopRow(): void {
-    if (!this.phone || !this.wrapEl) {
-      return;
-    }
-    const id = this.workspaceValue;
-    const label = workspaceLabel(this, id);
-    const count = this.workspaceCount(id);
-    const button = this.rootNode.querySelector<HTMLElement>("[data-menu-open]");
-    const labelEl = this.rootNode.querySelector<HTMLElement>("[data-menu-open-label]");
-    const chip = this.rootNode.querySelector<HTMLElement>("[data-menu-open-count]");
-    if (labelEl && labelEl.textContent !== label) {
-      labelEl.textContent = label;
-    }
-    if (chip) {
-      chip.hidden = count === 0;
-      chip.textContent = count > 0 ? String(count) : "";
-    }
-    button?.setAttribute("aria-label", phoneMenuButtonName(label, count, this.words));
-    button?.setAttribute("aria-expanded", String(this.menuOpen));
-    const designer = this.activeMode.id !== PRIMARY_BUILDER_MODE;
-    this.wrapEl.toggleAttribute("data-designer", designer);
-    const back = this.rootNode.querySelector<HTMLElement>("[data-document-back]");
-    if (!back) {
-      return;
-    }
-    back.hidden = !designer;
-    if (!designer) {
-      return;
-    }
-    const active = this.documentTabs().find((tab) => isTabSelected(this, tab));
-    const name = active?.document?.label ?? modeLabel(this, this.activeMode);
-    const kind = [active ? documentKind(this.activeMode, active.document, this.words) : "", active?.document?.isDefault === true ? this.words.text("shell.doc.default") : ""].filter(Boolean).join(" · ");
-    const overview = this.words.text(isDesignerWorkspace(id) ? (id === "pdf" ? "shell.phone.place.layouts" : "shell.phone.place.journeys") : "shell.phone.place.overview");
-    back.querySelector<HTMLElement>("[data-document-back-name]")!.textContent = name;
-    back.querySelector<HTMLElement>("[data-document-back-kind]")!.textContent = kind;
-    // The name is the visible title, then the hidden "Back to ..." (WCAG 2.5.3, Label in Name: the
-    // visible words come first and in order, so no aria-label that rewrites them).
-    back.querySelector<HTMLElement>("[data-document-back-place]")!.textContent = this.words.text("shell.phone.backPlace", { place: overview });
-    back.title = this.words.text("shell.phone.backTitle", { place: overview });
-  }
-
-  /** What the bottom bar can hold, in the DOM's order: the rail's Add, the strip's items, the host's, Try it. */
-  private bottomBarItems(): HTMLElement[] {
-    const one = (selector: string): HTMLElement[] => {
-      const found = this.rootNode.querySelector<HTMLElement>(selector);
-      return found ? [found] : [];
-    };
-    return [...one("[data-rail-more]"), ...this.rootNode.querySelectorAll<HTMLElement>("[data-strip] [data-panel]"), ...this.hostStripItems(), ...one("[data-bottom-try]")];
-  }
-
-  private bottomKey(item: HTMLElement): string {
-    if (item.dataset.railMore !== undefined) {
-      return "add";
-    }
-    if (item.dataset.bottomTry !== undefined) {
-      return "try";
-    }
-    if (item.getRootNode() !== this.rootNode) {
-      return "host";
-    }
-    return item.dataset.panel ?? "host";
-  }
-
-  /**
-   * The bottom bar (spec 3.4): the workspace's items in the phone's order, at most four, the rest
-   * behind More. While trying the form, Results takes More's place. Script places them (an inline
-   * order) and marks the overflow; everything else is the phone's CSS.
-   */
-  private syncBottomBar(): void {
-    const items = this.bottomBarItems();
-    const tryButton = this.rootNode.querySelector<HTMLElement>("[data-bottom-try]");
-    const results = this.rootNode.querySelector<HTMLElement>("[data-bottom-results]");
-    const more = this.rootNode.querySelector<HTMLElement>("[data-bottom-more]");
-    const railMore = this.rootNode.querySelector<HTMLButtonElement>("[data-rail-more]");
-    const components = this.rootNode.querySelector<HTMLElement>('[data-strip] [data-panel="components"]');
-    for (const item of items) {
-      item.style.removeProperty("order");
-      if (item.hasAttribute("data-bottom-overflow") && item.getRootNode() !== this.rootNode) {
-        item.style.removeProperty("display");
-      }
-      item.removeAttribute("data-bottom-overflow");
-      item.toggleAttribute("data-bottom-item", this.phone && item.getRootNode() !== this.rootNode);
-    }
-    if (!tryButton || !results || !more) {
-      return;
-    }
-    if (!this.phone) {
-      tryButton.hidden = true;
-      results.hidden = true;
-      more.hidden = true;
-      this.moreItems = [];
-      if (railMore) {
-        railMore.disabled = false;
-        railMore.setAttribute("aria-label", this.words.text("shell.rail.all"));
-      }
-      components?.setAttribute("aria-label", this.words.text("components.title"));
-      return;
-    }
-    // Try it on every canvas that has it: the Form's and a designer's open document.
-    const tryable = canvasTryable(this);
-    const trying = tryable && this.canvasEl?.previewing === true;
-    tryButton.hidden = !tryable;
-    tryButton.setAttribute("aria-pressed", String(trying));
-    // Results are the Try it panel's phone form: no panel (the `try-it` feature left out), no Results.
-    results.hidden = !trying || !this.featureEnabled("try-it");
-    results.setAttribute("aria-expanded", String(this.resultsOpen));
-    // The words on the bar are the names said (WCAG 2.5.3): the rail's button reads Add here.
-    if (railMore) {
-      railMore.disabled = trying;
-      railMore.setAttribute("aria-label", this.words.text("shell.rail.label"));
-      // The rail's one Tab stop is Add: the typed buttons it would otherwise rove to are not drawn here.
-      for (const button of this.rootNode.querySelectorAll<HTMLElement>("[data-add-rail] button")) {
-        button.tabIndex = button === railMore ? 0 : -1;
-      }
-    }
-    components?.setAttribute("aria-label", this.words.text("shell.rail.label"));
-    const railShown = this.rootNode.querySelector<HTMLElement>("[data-add-rail]")?.hidden === false;
-    const shown = items
-      .filter((item) => !item.hidden && !item.hasAttribute("data-out-of-workspace") && (item !== railMore || railShown))
-      .sort((a, b) => (PHONE_BOTTOM_ORDER[this.bottomKey(a)] ?? PHONE_BOTTOM_ORDER.host!) - (PHONE_BOTTOM_ORDER[this.bottomKey(b)] ?? PHONE_BOTTOM_ORDER.host!));
-    shown.forEach((item, index) => item.style.setProperty("order", String(index)));
-    results.style.setProperty("order", "90");
-    more.style.setProperty("order", "91");
-    const room = trying || shown.length > PHONE_BOTTOM_BAR_MAX ? PHONE_BOTTOM_BAR_MAX - 1 : shown.length;
-    const overflow = shown.slice(room);
-    for (const item of overflow) {
-      item.setAttribute("data-bottom-overflow", "");
-      // A host's item is styled by the host: hidden inline, so no class of its own brings it back.
-      if (item.getRootNode() !== this.rootNode) {
-        item.style.setProperty("display", "none");
-      }
-    }
-    this.moreItems = overflow;
-    more.hidden = trying || overflow.length === 0;
-    more.setAttribute("aria-expanded", String(this.moreOpen));
-    if (more.hidden && this.moreOpen) {
-      this.closeMore();
-    }
-  }
-
-  /** The sheet up on a phone, if any; one at a time, in this order of precedence. */
-  private currentSheet(): PhoneSheet | undefined {
-    if (!this.phone || !this.wrapEl) {
-      return undefined;
-    }
-    if (this.menuOpen) {
-      return "menu";
-    }
-    if (this.moreOpen) {
-      return "more";
-    }
-    if (this.resultsOpen) {
-      return "results";
-    }
-    if ([...this.surfaceSheets].some((surface) => surface.isConnected && !surface.closest("[hidden]"))) {
-      return "surface";
-    }
-    if (this.activePanel !== undefined) {
-      return "side";
-    }
-    const workspace = this.workspaceValue;
-    const inspectorShown =
-      !this.propertiesEl.collapsed &&
-      !this.wrapEl.hasAttribute("data-no-selection") &&
-      !this.wrapEl.hasAttribute("data-trying") &&
-      !this.wrapEl.hasAttribute("data-overview") &&
-      workspace !== "logic" &&
-      workspace !== "data" &&
-      workspace !== "languages" &&
-      workspace !== "print";
-    return inspectorShown ? "props" : undefined;
-  }
-
-  /** Whether a framed sheet is at full height: the author raised it, or a small phone opens it so. */
-  private sheetIsTall(key: string): boolean {
-    return this.tallSheets.has(key) || (this.smallPhone && !this.shortSheets.has(key));
-  }
-
-  /** Raises or lowers the sheet that is up, remembered for this page. */
-  private setSheetTall(tall: boolean): void {
-    const key = this.sheetKey(this.sheetKind);
-    if (tall) {
-      this.shortSheets.delete(key);
-      this.tallSheets.add(key);
-    } else {
-      this.tallSheets.delete(key);
-      this.shortSheets.add(key);
-    }
-    this.syncSheets();
-  }
-
-  /** The key a sheet's height is remembered under, for this page only. */
-  private sheetKey(kind: PhoneSheet | undefined): string {
-    return kind === "side" ? `side:${this.activePanel ?? ""}` : (kind ?? "");
-  }
-
-  /**
-   * Draws the sheet that is up (spec 3.5): the scrim, the handle row, its height, its dialog
-   * semantics, everything behind it inert, and focus into it and back to what opened it.
-   */
-  syncSheets(): void {
-    const wrap = this.wrapEl;
-    if (!wrap) {
-      return;
-    }
-    const kind = this.currentSheet();
-    const previous = this.sheetKind;
-    this.sheetKind = kind;
-    if (kind) {
-      wrap.dataset.sheet = kind;
-    } else {
-      delete wrap.dataset.sheet;
-    }
-    const framed = kind === "side" || kind === "props";
-    const head = this.rootNode.querySelector<HTMLElement>("[data-sheet-head]");
-    const tall = framed && this.sheetIsTall(this.sheetKey(kind));
-    wrap.toggleAttribute("data-sheet-tall", tall);
-    if (head) {
-      head.hidden = !framed;
-      const grab = head.querySelector<HTMLElement>("[data-sheet-grab]");
-      grab?.setAttribute("aria-expanded", String(tall));
-      grab?.setAttribute("aria-label", this.words.text(tall ? "shell.sheet.grabTall" : "shell.sheet.grab"));
-      head.querySelector<HTMLElement>("[data-sheet-close]")?.setAttribute("aria-label", kind === "props" ? this.words.text("shell.sheet.closeSettings") : this.words.text("shell.sheet.closeNamed", { name: this.sheetLabel() }));
-    }
-    // Dialog semantics while a sheet, the column's own role otherwise.
-    const side = this.rootNode.querySelector<HTMLElement>("[data-side]");
-    if (side) {
-      if (kind === "side") {
-        side.setAttribute("role", "dialog");
-        side.setAttribute("aria-modal", "true");
-        side.setAttribute("aria-label", this.sheetLabel());
-      } else if (side.getAttribute("role") === "dialog") {
-        side.setAttribute("role", "tabpanel");
-        side.removeAttribute("aria-modal");
-        side.removeAttribute("aria-label");
-      }
-    }
-    const props = this.propertiesEl;
-    if (props) {
-      if (kind === "props") {
-        props.setAttribute("role", "dialog");
-        props.setAttribute("aria-modal", "true");
-        props.setAttribute("aria-label", this.words.text("shell.sheet.settings"));
-      } else if (props.getAttribute("role") === "dialog") {
-        props.removeAttribute("role");
-        props.removeAttribute("aria-modal");
-        props.removeAttribute("aria-label");
-      }
-    }
-    this.syncResultsSheet(kind === "results");
-    this.syncSheetGestures(kind);
-    this.syncDocumentLock();
-    // Nothing behind the sheet is reachable (Focus Not Obscured): the scrim covers it, inert keeps the keys off it.
-    const bar = this.rootNode.querySelector<HTMLElement>("[data-shell=bar]");
-    const body = this.rootNode.querySelector<HTMLElement>(".body");
-    const rails = this.rootNode.querySelector<HTMLElement>("[data-rails]");
-    const hosts = [...this.rootNode.querySelectorAll<HTMLElement>(".logic-host")];
-    const behind: Record<PhoneSheet, Array<HTMLElement | null | undefined>> = {
-      menu: [bar, body],
-      more: [bar, body],
-      side: [bar, rails, this.canvasEl, props, ...hosts],
-      props: [bar, rails, this.canvasEl, side, ...hosts],
-      results: [bar, rails],
-      surface: [bar, rails]
-    };
-    const inert = new Set(kind ? behind[kind] : []);
-    for (const part of [bar, body, rails, side, props, this.canvasEl, ...hosts]) {
-      if (part && part.hasAttribute("inert") !== inert.has(part)) {
-        part.toggleAttribute("inert", inert.has(part));
-      }
-    }
-    if (kind === previous) {
-      return;
-    }
-    if (previous === undefined && kind !== undefined) {
-      this.sheetOpener = this.deepActiveElement();
-    }
-    if (kind === "menu") {
-      this.rootNode.querySelector<HTMLElement>("[data-menu-title]")?.focus({ preventScroll: true });
-    } else if (kind === "more") {
-      this.rootNode.querySelector<HTMLElement>("[data-more-title]")?.focus({ preventScroll: true });
-    } else if (kind === "side" && side && !side.contains(this.rootNode.activeElement)) {
-      side.focus({ preventScroll: true });
-    } else if (kind === "results") {
-      this.focusResultsSheet();
-    } else if (kind === undefined && previous !== undefined) {
-      const opener = this.sheetOpener;
-      this.sheetOpener = undefined;
-      this.returnFocus(opener);
-    }
-  }
-
-  /**
-   * Gives focus back after the last sheet goes: to what opened it, else (that is hidden now,
-   * the tier having left the phone, or gone) to the nearest control the shell still draws,
-   * so focus never falls to the page.
-   */
-  private returnFocus(opener: HTMLElement | undefined): void {
-    const fallbacks = [
-      this.phone ? "[data-menu-open]" : "[data-workspace-menu]",
-      "[data-workspace-tab][aria-selected=true]",
-      "[data-document-menu]",
-      "[data-strip] [data-panel]"
-    ].map((selector) => this.rootNode.querySelector<HTMLElement>(selector));
-    for (const target of [opener, ...fallbacks]) {
-      if (target?.isConnected && !target.closest("[inert]") && shownDeep(this, target)) {
-        target.focus({ preventScroll: true });
-        if (this.deepActiveElement() === target) {
-          return;
-        }
-      }
-    }
-  }
-
-  /** The Try it results sheet's own panel, in the canvas's shadow root (it is redrawn there, so asked for each time). */
-  private resultsPanel(): HTMLElement | undefined {
-    return this.canvasEl?.shadowRoot?.querySelector<HTMLElement>("[data-try-panel]") ?? undefined;
-  }
-
-  /** Moves focus into the results sheet, to its title (the same place Try again sends it). */
-  private focusResultsSheet(): void {
-    const focus = (): boolean => {
-      const title = this.resultsPanel()?.querySelector<HTMLElement>("[data-try-sheet-title]");
-      title?.focus({ preventScroll: true });
-      return title !== undefined && title !== null && this.canvasEl.shadowRoot?.activeElement === title;
-    };
-    // The panel may only just have been shown: one more try on the next frame.
-    if (!focus() && typeof requestAnimationFrame === "function") {
-      requestAnimationFrame(() => {
-        if (this.sheetKind === "results") {
-          focus();
-        }
-      });
-    }
-  }
-
-  /**
-   * The results sheet as a dialog, like the other sheets: role, modal, its
-   * title for a name (the catalog's words if the panel has no title yet), and its look adopted
-   * into the canvas's shadow root, which the shell cannot style from outside.
-   */
-  private syncResultsSheet(on: boolean): void {
-    const canvas = this.canvasEl;
-    if (canvas) {
-      // The grabber is drawn by the canvas, from these (it redraws the panel): height and words.
-      canvas.toggleAttribute("data-results-tall", on && this.resultsTall);
-      canvas.setAttribute("data-grab-label", this.words.text("shell.sheet.grab"));
-      canvas.setAttribute("data-grab-label-tall", this.words.text("shell.sheet.grabTall"));
-    }
-    const panel = this.resultsPanel();
-    if (!panel) {
-      return;
-    }
-    const grab = panel.querySelector<HTMLElement>("[data-try-grab]");
-    if (grab) {
-      const tall = on && this.resultsTall;
-      grab.setAttribute("aria-expanded", String(tall));
-      grab.setAttribute("aria-label", this.words.text(tall ? "shell.sheet.grabTall" : "shell.sheet.grab"));
-    }
-    if (on) {
-      const root = this.canvasEl.shadowRoot!;
-      if (this.resultsSheetStyles === undefined && typeof CSSStyleSheet === "function") {
-        try {
-          const sheet = new CSSStyleSheet();
-          sheet.replaceSync(RESULTS_SHEET_STYLES);
-          this.resultsSheetStyles = sheet;
-        } catch {
-          // No constructable sheets here: the sheet keeps the canvas's own look, without the pill.
-        }
-      }
-      const adopted = this.resultsSheetStyles;
-      if (adopted && Array.isArray(root.adoptedStyleSheets) && !root.adoptedStyleSheets.includes(adopted)) {
-        root.adoptedStyleSheets = [...root.adoptedStyleSheets, adopted];
-      }
-      const title = panel.querySelector<HTMLElement>("[data-try-sheet-title]");
-      panel.setAttribute("role", "dialog");
-      panel.setAttribute("aria-modal", "true");
-      panel.setAttribute("aria-label", this.words.text(textKey(this, "shell.sheet.results")));
-      if (title) {
-        title.id = title.id || "try-sheet-title";
-        panel.setAttribute("aria-labelledby", title.id);
-      }
-    } else if (panel.getAttribute("role") === "dialog") {
-      panel.removeAttribute("role");
-      panel.removeAttribute("aria-modal");
-      panel.removeAttribute("aria-labelledby");
-      panel.setAttribute("aria-label", this.words.text(textKey(this, "shell.sheet.try")));
-    }
-  }
-
-  /** Takes the gestures off the sheet they were on. */
-  private disposeSheetGestures(): void {
-    for (const off of this.sheetGestureOff) {
-      off();
-    }
-    this.sheetGestureOff = [];
-    this.sheetGestureKind = undefined;
-  }
-
-  /**
-   * Drag, fling and swipe for the sheet that is up: attached when it
-   * comes up, taken away when it goes. The handle row follows a drag by pointer events; a body
-   * scrolled to its top follows a swipe down by touch events. Both end in the sheet's own
-   * close path, so unapplied edits are asked about as they are for its Close button.
-   */
-  private syncSheetGestures(kind: PhoneSheet | undefined): void {
-    if (kind === this.sheetGestureKind) {
-      return;
-    }
-    this.disposeSheetGestures();
-    this.sheetGestureKind = kind;
-    const root = this.rootNode;
-    const off = this.sheetGestureOff;
-    const dismiss = (): void => this.closeSheet();
-    if (kind === "side" || kind === "props") {
-      const head = root.querySelector<HTMLElement>("[data-sheet-head]");
-      const panel = kind === "side" ? root.querySelector<HTMLElement>("[data-side]") : this.propertiesEl;
-      if (head && panel) {
-        const common = {
-          onDismiss: dismiss,
-          onExpand: (): void => this.setSheetTall(true),
-          onCollapse: (): void => this.setSheetTall(false),
-          isExpanded: (): boolean => this.sheetIsTall(this.sheetKey(this.sheetKind)),
-          follow: [head]
-        };
-        off.push(attachSheetGestures(panel, { ...common, handle: head, grab: head.querySelector<HTMLElement>("[data-sheet-grab]") }));
-        off.push(attachSheetGestures(panel, { ...common, handle: panel, input: "touch" }));
-      }
-    } else if (kind === "more") {
-      const sheet = root.querySelector<HTMLElement>("[data-more-sheet]");
-      const head = sheet?.querySelector<HTMLElement>(".more-head");
-      const list = sheet?.querySelector<HTMLElement>("[data-more-list]");
-      if (sheet && head && list) {
-        off.push(attachSheetGestures(sheet, { handle: head, onDismiss: dismiss }));
-        off.push(attachSheetGestures(sheet, { handle: list, onDismiss: dismiss, input: "touch" }));
-      }
-    } else if (kind === "menu") {
-      const drawer = root.querySelector<HTMLElement>("[data-menu-drawer]");
-      if (drawer) {
-        // Toward the edge it came from: left, or right in a right-to-left page.
-        const rtl = typeof getComputedStyle === "function" && getComputedStyle(drawer).direction === "rtl";
-        off.push(attachSheetGestures(drawer, { handle: drawer, onDismiss: dismiss, direction: rtl ? "right" : "left" }));
-      }
-    } else if (kind === "results") {
-      // The sheet lives in the canvas's shadow root and is redrawn there: listen on the canvas, find the panel each time.
-      const inPanel = (path: readonly EventTarget[]): boolean => path.some((node) => node instanceof Element && node.hasAttribute("data-try-panel"));
-      const inHead = (path: readonly EventTarget[]): boolean => path.some((node) => node instanceof Element && node.classList.contains("try-sheet-head"));
-      const onGrab = (path: readonly EventTarget[]): boolean => path.some((node) => node instanceof Element && node.hasAttribute("data-try-grab"));
-      const elements = (): readonly HTMLElement[] => {
-        const panel = this.resultsPanel();
-        return panel ? [panel] : [];
-      };
-      const setTall = (tall: boolean): void => {
-        this.resultsTall = tall;
-        this.syncResultsSheet(true);
-      };
-      // The grabber is a real button: pointer events on it (touch-action none by its style), tap toggles tall, a drag down puts the sheet away, a drag up raises it.
-      off.push(
-        attachSheetGestures(this.canvasEl, {
-          handle: this.canvasEl,
-          elements,
-          startFilter: (path) => inPanel(path) && onGrab(path),
-          isGrab: onGrab,
-          touchAction: null,
-          isExpanded: () => this.resultsTall,
-          onExpand: () => setTall(true),
-          onCollapse: () => setTall(false),
-          onDismiss: dismiss
-        })
-      );
-      // Keyboard (and assistive) clicks on the grabber toggle too; a tap the gesture answered never gets here.
-      const onClick = (event: Event): void => {
-        if (onGrab(event.composedPath())) {
-          setTall(!this.resultsTall);
-        }
-      };
-      this.canvasEl.addEventListener("click", onClick);
-      off.push(() => this.canvasEl.removeEventListener("click", onClick));
-      off.push(
-        attachSheetGestures(this.canvasEl, {
-          handle: this.canvasEl,
-          input: "touch",
-          elements,
-          startFilter: (path) => inPanel(path) && !onGrab(path),
-          canDrag: (path) => inHead(path) || !sheetBodyScrolled(path, this.canvasEl),
-          onDismiss: dismiss
-        })
-      );
-    }
-  }
-
-  /** The open side panel's name, for its sheet's dialog and close button. */
-  private sheetLabel(): string {
-    const panel = SHELL_PANELS.find((entry) => entry.id === this.activePanel);
-    if (panel) {
-      return panelLabel(panel, this.words);
-    }
-    const hosted = this.hostPanels().find((element) => element.dataset.panel === this.activePanel);
-    return hosted?.getAttribute("aria-label") ?? hosted?.dataset.panel ?? this.words.text("shell.sheet.panelFallback");
-  }
-
-  /** The element with focus, through every shadow root on the way down; the host's own light DOM too. */
-  deepActiveElement(): HTMLElement | undefined {
-    let element: Element | null = this.rootNode.activeElement;
-    if (!element) {
-      const outside = document.activeElement;
-      return outside && outside !== this && this.contains(outside) ? (outside as HTMLElement) : undefined;
-    }
-    while (element?.shadowRoot?.activeElement) {
-      element = element.shadowRoot.activeElement;
-    }
-    return (element as HTMLElement | null) ?? undefined;
-  }
-
-  /** Puts away the sheet that is up, as its close button would: a panel or the inspector asks about unapplied edits first. */
-  private closeSheet(): void {
-    switch (this.sheetKind) {
-      case "menu":
-        this.closeMenu();
-        return;
-      case "more":
-        this.closeMore();
-        return;
-      case "results":
-        this.setResults(false);
-        return;
-      case "side":
-        this.switchPanel(undefined);
-        return;
-      case "props":
-        this.activeMode.controller.requestLeave(() => this.foldInspector(true));
-        return;
-      default:
-        return;
-    }
-  }
-
-  /** The phone's own controls; answers whether the click was one of theirs. */
-  private onPhoneClick(has: (key: string) => HTMLElement | undefined): boolean {
-    if (has("menuOpen")) {
-      if (this.menuOpen) {
-        this.closeMenu();
-      } else {
-        this.openMenu();
-      }
-      return true;
-    }
-    if (has("menuClose")) {
-      this.closeMenu();
-      return true;
-    }
-    const go = has("menuGo");
-    if (go) {
-      this.onMenuGo(go);
-      return true;
-    }
-    const keep = has("menuRemoveKeep");
-    if (keep) {
-      const note = keep.closest("[data-remove-note]");
-      (note?.previousElementSibling as HTMLElement | null)?.focus();
-      note?.remove();
-      return true;
-    }
-    if (has("scrim")) {
-      this.closeSheet();
-      return true;
-    }
-    if (has("documentBack")) {
-      backToOverview(this);
-      return true;
-    }
-    if (has("sheetGrab")) {
-      // The handle by keyboard or a click without a pointer; a tap or a drag is the gestures' (sheet-gestures.ts).
-      this.setSheetTall(!this.sheetIsTall(this.sheetKey(this.sheetKind)));
-      return true;
-    }
-    if (has("sheetClose")) {
-      this.closeSheet();
-      return true;
-    }
-    if (has("moreClose")) {
-      this.closeMore();
-      return true;
-    }
-    const moreGo = has("moreGo");
-    if (moreGo) {
-      const item = this.moreItems[Number(moreGo.dataset.moreGo)];
-      this.closeMore();
-      // The item itself answers, as it would on the bar: a shell panel, a host's launcher.
-      item?.click();
-      return true;
-    }
-    if (has("bottomTry")) {
-      toggleTryIt(this);
-      return true;
-    }
-    if (has("bottomResults")) {
-      this.setResults(!this.resultsOpen);
-      return true;
-    }
-    if (has("bottomMore")) {
-      if (this.moreOpen) {
-        this.closeMore();
-      } else {
-        this.openMore();
-      }
-      return true;
-    }
-    return false;
   }
 
   // --- The builder agent tools' seams ----------------------------
@@ -5424,287 +4666,6 @@ export class DatumBuilderElement
     }
   }
 
-  /** Try it's results as a sheet over the live form (spec 4.7). */
-  private setResults(open: boolean): void {
-    const next = open && this.phone && this.featureEnabled("try-it");
-    if (next === this.resultsOpen) {
-      return;
-    }
-    this.resultsOpen = next;
-    this.canvasEl?.toggleAttribute("data-results-open", next);
-    this.syncPhone();
-  }
-
-  /** A PDF page drawn to fit a phone's width: after the designer has drawn it. */
-  fitDesignerSoon(): void {
-    setTimeout(() => {
-      if (this.phone && this.activeMode.id !== PRIMARY_BUILDER_MODE) {
-        // The canvas fits a fixed sheet wider than itself on its own; this is the
-        // phone's nudge once the designer has drawn.
-        this.canvasEl?.fitIfOverflowing();
-      }
-    }, 0);
-  }
-
-  // --- More: the bottom bar's overflow ----------------------------------
-
-  private openMore(): void {
-    const list = this.rootNode.querySelector<HTMLElement>("[data-more-list]");
-    const sheet = this.rootNode.querySelector<HTMLElement>("[data-more-sheet]");
-    if (!list || !sheet || !this.phone) {
-      return;
-    }
-    list.innerHTML = this.moreItems
-      .map((item, index) => {
-        const label = item.getAttribute("aria-label") ?? item.getAttribute("title") ?? item.textContent?.trim() ?? "";
-        const glyph =
-          item.getRootNode() === this.rootNode
-            ? (item.querySelector(".glyph")?.innerHTML ?? "")
-            : `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" focusable="false"><path d="M4 4h16v16H4zM4 9h16"></path></svg>`;
-        return `<button type="button" class="more-row" data-more-go="${index}"><span class="more-row-icon" aria-hidden="true">${glyph}</span><span class="more-row-label">${escapeHtml(label)}</span></button>`;
-      })
-      .join("");
-    sheet.hidden = false;
-    this.moreOpen = true;
-    this.syncPhone();
-  }
-
-  private closeMore(): void {
-    if (!this.moreOpen) {
-      return;
-    }
-    this.moreOpen = false;
-    this.rootNode.querySelector<HTMLElement>("[data-more-sheet]")?.toggleAttribute("hidden", true);
-    this.syncPhone();
-  }
-
-  // --- the menu drawer (spec 3.6) ----------------------------------------
-
-  private openMenu(): void {
-    const drawer = this.rootNode.querySelector<HTMLElement>("[data-menu-drawer]");
-    if (!drawer || !this.phone) {
-      return;
-    }
-    this.closeMore();
-    this.renderMenu();
-    drawer.hidden = false;
-    this.menuOpen = true;
-    this.syncPhone();
-  }
-
-  private closeMenu(): void {
-    if (!this.menuOpen) {
-      return;
-    }
-    this.menuOpen = false;
-    this.rootNode.querySelector<HTMLElement>("[data-menu-drawer]")?.toggleAttribute("hidden", true);
-    this.syncPhone();
-  }
-
-  /** Draws the drawer's head and sections from the shell as it stands. */
-  renderMenu(): void {
-    const title = this.rootNode.querySelector<HTMLElement>("[data-menu-title]");
-    const state = this.rootNode.querySelector<HTMLElement>("[data-menu-state]");
-    const sections = this.rootNode.querySelector<HTMLElement>("[data-menu-sections]");
-    if (!title || !state || !sections) {
-      return;
-    }
-    title.textContent = modeTabLabel(this, this.modeMap.get(PRIMARY_BUILDER_MODE)!);
-    const saved = this.saveStateValue === "unsaved" ? this.words.text("shell.menu.unsaved") : this.saveStateValue === "saved" ? this.words.text("shell.menu.saved") : "";
-    state.textContent = saved;
-    state.hidden = saved === "";
-    sections.innerHTML = phoneMenuSectionsHtml(this.phoneMenuSections(), this.words);
-    this.syncMenuHostSection();
-  }
-
-  /** What the drawer lists (spec 3.6): workspaces, the designer's documents, the canvas, files, tools. */
-  private phoneMenuSections(): PhoneMenuSection[] {
-    const workspace = this.workspaceValue;
-    const controller = this.activeMode.controller;
-    const sections: PhoneMenuSection[] = [
-      {
-        id: "workspaces",
-        heading: this.words.text("shell.menu.workspaces"),
-        rows: this.availableWorkspaces().map((id) => ({
-          go: `workspace:${id}`,
-          label: workspaceLabel(this, id),
-          icon: PHONE_MENU_ICONS[id],
-          current: id === workspace,
-          count: this.workspaceCount(id)
-        }))
-      }
-    ];
-    // A designer workspace lists its documents, and the one on the page its options (the overview stays one tap away).
-    if (isDesignerWorkspace(workspace)) {
-      const mode = this.modeMap.get(DESIGNER_WORKSPACES[workspace]);
-      const documents = mode?.documents;
-      const open = mode && this.activeMode === mode ? documents?.selectedId() : undefined;
-      const noun = mode ? documentNoun(mode, undefined, this.words) : this.words.text("shell.doc.noun");
-      const rows: PhoneMenuRow[] = (documents?.list() ?? []).map((document) => ({
-        go: "document",
-        label: document.label,
-        icon: PHONE_MENU_ICONS.document,
-        current: document.id === open,
-        chip: document.isDefault === true ? this.words.text("shell.doc.default") : document.badge,
-        attributes: { "data-menu-mode": mode!.id, "data-menu-document": document.id }
-      }));
-      if (this.activeMode !== this.modeMap.get(PRIMARY_BUILDER_MODE)) {
-        rows.push({ go: "overview", label: this.words.text(workspace === "pdf" ? "shell.menu.allLayouts" : "shell.menu.allJourneys"), icon: PHONE_MENU_ICONS.overview });
-      }
-      sections.push({ id: "documents", heading: this.words.text(workspace === "pdf" ? "shell.menu.layouts" : "shell.menu.journeys"), rows });
-      const active = this.documentTabs().find((tab) => isTabSelected(this, tab));
-      if (mode && this.activeMode === mode && active?.document && documents) {
-        const list = documents.list();
-        const place = list.findIndex((document) => document.id === active.document!.id);
-        const actions: PhoneMenuRow[] = [];
-        if (documents.rename) actions.push({ go: "docaction:rename", label: this.words.text("shell.doc.rename"), icon: PHONE_MENU_ICONS.rename });
-        if (documents.duplicate) actions.push({ go: "docaction:duplicate", label: this.words.text("shell.doc.duplicate"), icon: PHONE_MENU_ICONS.duplicate });
-        if (documents.move) {
-          actions.push({ go: "docaction:move-up", label: this.words.text("shell.doc.moveUp"), icon: PHONE_MENU_ICONS.up, disabled: place <= 0 });
-          actions.push({ go: "docaction:move-down", label: this.words.text("shell.doc.moveDown"), icon: PHONE_MENU_ICONS.down, disabled: place < 0 || place >= list.length - 1 });
-        }
-        if (documents.setDefault) actions.push({ go: "docaction:default", label: this.words.text("shell.doc.setDefault"), icon: PHONE_MENU_ICONS.star, disabled: active.document.isDefault === true });
-        if (documents.remove) actions.push({ go: "docaction:remove", label: this.words.text("shell.doc.delete"), icon: PHONE_MENU_ICONS.delete, danger: true });
-        sections.push({ id: "document", heading: this.words.text("shell.menu.thisDocument", { noun }), rows: actions });
-      }
-    }
-    const canvasRows: PhoneMenuRow[] = [];
-    const formCanvas = workspace === "form" && this.activeMode.id === PRIMARY_BUILDER_MODE;
-    const designer = this.activeMode.id !== PRIMARY_BUILDER_MODE;
-    // A designer's document is tried too; its zoom rows follow.
-    if (canvasTryable(this)) {
-      const trying = this.canvasEl.previewing;
-      canvasRows.push({ go: "try", label: this.words.text(trying ? "shell.menu.backToEditing" : textKey(this, "shell.menu.tryIt")), icon: PHONE_MENU_ICONS.try });
-      if (trying && this.featureEnabled("try-it")) {
-        canvasRows.push({ go: "panel:settings", label: this.words.text("shell.menu.trySettings"), icon: PHONE_MENU_ICONS.settings });
-      }
-    }
-    if (formCanvas || designer) {
-      canvasRows.push({ go: "show-hidden", label: this.words.text("shell.menu.showHidden"), icon: PHONE_MENU_ICONS.hidden, checked: controller.showHiddenComponents() });
-    }
-    if (designer && controller.sheetWidth() !== undefined) {
-      canvasRows.push({ go: "zoom:in", label: this.words.text("shell.menu.zoomIn"), icon: PHONE_MENU_ICONS.zoomIn });
-      canvasRows.push({ go: "zoom:out", label: this.words.text("shell.menu.zoomOut"), icon: PHONE_MENU_ICONS.zoomOut });
-      canvasRows.push({ go: "zoom:fit", label: this.words.text("shell.menu.fit"), icon: PHONE_MENU_ICONS.fit });
-    }
-    sections.push({ id: "canvas", heading: this.words.text("shell.menu.canvas"), rows: canvasRows });
-    const supplied = suppliedFileActions(this);
-    const apple = isApplePlatform();
-    sections.push({
-      id: "file",
-      heading: this.words.text("shell.menu.file"),
-      rows: [
-        ...(supplied.save ? [{ go: "file:save", label: this.words.text("shell.file.save"), icon: PHONE_MENU_ICONS.save, ...(this.coarsePointer ? {} : { shortcut: apple ? "⌘S" : "Ctrl+S" }) }] : []),
-        ...(supplied.new ? [{ go: "file:new", label: this.words.text("shell.file.new"), icon: PHONE_MENU_ICONS.new }] : []),
-        ...(supplied.open ? [{ go: "file:open", label: this.words.text("shell.file.open"), icon: PHONE_MENU_ICONS.open }] : []),
-        ...(supplied.download ? [{ go: "file:download", label: this.words.text("shell.file.download"), icon: PHONE_MENU_ICONS.download }] : [])
-      ]
-    });
-    const fullWindowOffered = this.fullWindow || !this.hasAttribute("no-full-window");
-    sections.push({
-      id: "tools",
-      heading: this.words.text("shell.menu.tools"),
-      rows: [
-        ...(this.featureEnabled("palette")
-          ? [{ go: "search", label: this.words.text("shell.menu.search"), icon: PHONE_MENU_ICONS.search, ...(this.coarsePointer ? {} : { shortcut: apple ? "⌘K" : "Ctrl+K" }) }]
-          : []),
-        ...(fullWindowOffered
-          ? [{ go: "full-window", label: this.words.text(this.fullWindow ? "shell.bar.leaveFullWindow" : "shell.bar.fullWindow"), icon: this.fullWindow ? PHONE_MENU_ICONS.leaveFullWindow : PHONE_MENU_ICONS.fullWindow }]
-          : []),
-        ...(this.schemeToggleOffered()
-          ? [{ go: "scheme", label: this.words.text(this.scheme === "dark" ? "shell.menu.lightMode" : "shell.menu.darkMode"), icon: this.scheme === "dark" ? PHONE_MENU_ICONS.lightMode : PHONE_MENU_ICONS.darkMode }]
-          : [])
-      ]
-    });
-    return sections;
-  }
-
-  /** A drawer row: a switch and a first Delete keep the drawer up; everything else puts it away, then runs. */
-  private onMenuGo(row: HTMLElement): void {
-    const go = row.dataset.menuGo ?? "";
-    const at = go.indexOf(":");
-    const verb = at < 0 ? go : go.slice(0, at);
-    const argument = at < 0 ? "" : go.slice(at + 1);
-    if (verb === "show-hidden") {
-      const controller = this.activeMode.controller;
-      controller.setShowHiddenComponents(!controller.showHiddenComponents());
-      this.renderMenu();
-      this.rootNode.querySelector<HTMLElement>('[data-menu-go="show-hidden"]')?.focus();
-      return;
-    }
-    if (verb === "docaction" && argument === "remove" && row.dataset.confirm === undefined) {
-      // Asked in place, under the row (see removeNoteHtml); the drawer stays up meanwhile.
-      const active = this.documentTabs().find((tab) => isTabSelected(this, tab));
-      if (active?.document && !row.nextElementSibling?.hasAttribute("data-remove-note")) {
-        row.insertAdjacentHTML("afterend", removeNoteHtml(this, active.mode, active.document, "data-menu-go=\"docaction:remove\"", "data-menu-remove-keep"));
-      }
-      row.nextElementSibling?.querySelector<HTMLElement>("[data-menu-remove-keep]")?.focus();
-      return;
-    }
-    const opener = this.rootNode.querySelector<HTMLElement>("[data-menu-open]") ?? row;
-    this.closeMenu();
-    switch (verb) {
-      case "scheme":
-        // Dark mode / Light mode: the other scheme, the drawer put away like any action,
-        // and focus back on the button that opened it (the row went with the drawer).
-        this.toggleScheme();
-        opener.focus();
-        return;
-      case "workspace":
-        if (isWorkspace(argument)) {
-          this.setWorkspace(argument);
-        }
-        return;
-      case "document": {
-        const mode = row.dataset.menuMode;
-        const id = row.dataset.menuDocument;
-        if (mode && id !== undefined && this.modeMap.has(mode)) {
-          this.selectDocument(mode, id);
-        }
-        return;
-      }
-      case "overview":
-        backToOverview(this);
-        return;
-      case "docaction":
-        this.runPhoneDocumentAction(argument);
-        return;
-      case "try":
-        toggleTryIt(this);
-        return;
-      case "panel":
-        if (STRIP_PANEL_IDS.has(argument)) {
-          this.switchPanel(argument as DatumBuilderPanel);
-        }
-        return;
-      case "zoom": {
-        const zoom = this.canvasEl.zoom;
-        this.canvasEl.zoomTo(argument === "in" ? zoom * 1.25 : argument === "out" ? zoom / 1.25 : "fit-width");
-        return;
-      }
-      case "file":
-        if (argument === "save") {
-          fileSave(this);
-        } else if (argument === "new") {
-          fileNew(this, opener);
-        } else if (argument === "open") {
-          fileOpen(this);
-        } else if (argument === "download") {
-          fileDownload(this);
-        }
-        return;
-      case "search":
-        void this.openPalette();
-        return;
-      case "full-window":
-        this.fullWindow = !this.fullWindow;
-        opener.focus();
-        return;
-      default:
-        return;
-    }
-  }
-
   // --- remembered panels and the narrow layout ---------------
 
   /** Puts back the layout remembered under the key, if any: widths first, then the panel and the inspector's fold. */
@@ -5832,11 +4793,11 @@ export class DatumBuilderElement
     // A touch screen has no keyboard to hint at: CSS reads data-pointer, and the token carries it into the panels' shadow roots.
     this.setPointer(typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches);
     // Inside narrow: the drawers are already put away when a phone comes up.
-    this.setPhone(phone);
+    setPhone(this, phone);
     if (small !== this.smallPhone) {
       this.smallPhone = small;
       // The inspector's sheet is tall by default here: redraw the sheet that is up.
-      this.syncPhone();
+      syncPhone(this);
     }
     // The shell's box, not the window, sizes what the popovers may take.
     if (width > 0) {
@@ -5848,7 +4809,7 @@ export class DatumBuilderElement
   }
 
   /** Whether the primary pointer is coarse (a finger): keyboard and drag hints are hidden then. */
-  private coarsePointer = false;
+  coarsePointer = false;
 
   /** Sets `data-pointer` on the shell and `--db-hint-display`, which the panels' hint rules read. */
   private setPointer(coarse: boolean): void {
@@ -6539,6 +5500,10 @@ export class DatumBuilderElement
   // hands it on.
 
   // shell/file-actions.ts
+  suppliedFileActions(): Record<BuilderFileActionDetail["action"], boolean> {
+    return suppliedFileActions(this);
+  }
+
   syncFileActions(): void {
     syncFileActions(this);
   }
@@ -6547,8 +5512,24 @@ export class DatumBuilderElement
     closeFileMenu(this, focusToggle);
   }
 
+  fileSave(): void {
+    fileSave(this);
+  }
+
   runSave(trigger?: "agent"): Promise<BuilderSaveOutcome> {
     return runSave(this, trigger);
+  }
+
+  fileNew(opener: HTMLElement): void {
+    fileNew(this, opener);
+  }
+
+  fileOpen(): void {
+    fileOpen(this);
+  }
+
+  fileDownload(): void {
+    fileDownload(this);
   }
 
   // shell/modes-and-documents.ts
@@ -6564,12 +5545,20 @@ export class DatumBuilderElement
     supersedeActivation(this);
   }
 
-  private runPhoneDocumentAction(action: string): void {
+  runPhoneDocumentAction(action: string): void {
     runPhoneDocumentAction(this, action);
   }
 
   documentTabs(): Array<{ mode: BuilderMode; document?: BuilderDocument }> {
     return documentTabs(this);
+  }
+
+  modeTabLabel(mode: BuilderMode): string {
+    return modeTabLabel(this, mode);
+  }
+
+  isTabSelected(tab: { mode: BuilderMode; document?: BuilderDocument }): boolean {
+    return isTabSelected(this, tab);
   }
 
   renderDocuments(): void {
@@ -6578,6 +5567,10 @@ export class DatumBuilderElement
 
   closeDocumentMenu(): void {
     closeDocumentMenu(this);
+  }
+
+  removeNoteHtml(mode: BuilderMode, document: BuilderDocument, deleteAttribute: string, keepAttribute: string): string {
+    return removeNoteHtml(this, mode, document, deleteAttribute, keepAttribute);
   }
 
   activateMode(mode: BuilderMode, documentId?: string): Promise<void> {
@@ -6647,6 +5640,10 @@ export class DatumBuilderElement
     syncOverviewBack(this);
   }
 
+  backToOverview(): void {
+    backToOverview(this);
+  }
+
   shownDeep(element: Element | undefined): boolean {
     return shownDeep(this, element);
   }
@@ -6700,6 +5697,64 @@ export class DatumBuilderElement
 
   applyFormulaFunctions(): void {
     applyFormulaFunctions(this);
+  }
+
+  // shell/phone-tier.ts
+  putPhoneSheetsAway(): void {
+    putPhoneSheetsAway(this);
+  }
+
+  syncSaveCue(): void {
+    syncSaveCue(this);
+  }
+
+  syncMenuHostSection(): void {
+    syncMenuHostSection(this);
+  }
+
+  workspaceCount(id: BuilderWorkspace): number {
+    return workspaceCount(this, id);
+  }
+
+  syncPhone(): void {
+    syncPhone(this);
+  }
+
+  syncTopRow(): void {
+    syncTopRow(this);
+  }
+
+  syncSheets(): void {
+    syncSheets(this);
+  }
+
+  deepActiveElement(): HTMLElement | undefined {
+    return deepActiveElement(this);
+  }
+
+  fitDesignerSoon(): void {
+    fitDesignerSoon(this);
+  }
+
+  closeMore(): void {
+    closeMore(this);
+  }
+
+  // shell/phone-menu-drawer.ts
+  openMenu(): void {
+    openMenu(this);
+  }
+
+  closeMenu(): void {
+    closeMenu(this);
+  }
+
+  renderMenu(): void {
+    renderMenu(this);
+  }
+
+  onMenuGo(row: HTMLElement): void {
+    onMenuGo(this, row);
   }
 }
 
