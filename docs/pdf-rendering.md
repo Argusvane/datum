@@ -527,7 +527,8 @@ pending Rules-tab draft's too rather than overwriting it, and the layouts' own b
 (`pdf-field.componentId`, collection paths, template component bindings), and the `{{path}}`
 placeholders of a `pdf-text`'s text, a `pdf-signature`'s caption and a template's `template`
 fills, which follow as value paths do (`applicant.email` to `applicant.mail` by the move of the
-data; `row.`, `ancestor.` and `host.` placeholders are left as written). The mode learns of it
+data; `row.`, `ancestor.` and `host.` placeholders are left as written), and the paths of a
+`pdf-text`'s `expression` tree, which follow as a formula's do. The mode learns of it
 through `BuilderMode.formRenamed({ from, to })`, which the shell calls for every mode right
 after the form's change that carries `renamed`, with no host wiring. Catalog layouts are
 rewritten, and each built designer is rewritten in place (`followRenameInLayoutTree`: the root's

@@ -146,6 +146,10 @@ export function missingLayoutBindings(formRoot: ComponentNode, configuration: Pd
         if (textKey !== undefined && isRecord(node.configuration)) {
           checkPlaceholders(node.configuration[textKey]);
         }
+        // A text block's expression reads the form as a formula source does.
+        if (node.type === "pdf-text" && isRecord(node.configuration) && node.configuration.expression !== undefined) {
+          formulaPaths(node.configuration.expression).forEach(checkPath);
+        }
         for (const group of Object.values(node.children ?? {})) {
           group.forEach(walk);
         }
