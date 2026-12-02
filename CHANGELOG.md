@@ -319,6 +319,9 @@ release across npm, Maven Central and PyPI. 0.1.0 is published to npm only. What
 - PDF builder: renaming a field, or moving its data, rewrites its `{{id}}` placeholders in the translations of a text
   block, a signature caption and a template fill too, so a translated PDF no longer prints them blank; a translation as
   fresh as its text stays fresh. *Also remove references* takes the placeholder out of those translations as well.
+- Builder: renaming a field follows it into a journey the journeys' reader refuses (two pages sharing an id, a node of
+  the wrong shape), as deleting the field already listed and cleared it there, so fixing the journey later finds no
+  stale id. Only the field's references change; the rest of the journey is left as written.
 
 ## [0.1.0] - 2026-11-26
 

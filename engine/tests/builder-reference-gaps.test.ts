@@ -324,3 +324,22 @@ describe("a PDF text's translations", () => {
     expect(fr(ctrl)).toEqual((translations() as { fr: { pdf: unknown } }).fr.pdf);
   });
 });
+
+describe("a journey the journeys' reader refuses", () => {
+  // Two pages share an id: the reader refuses the journey until the author fixes it.
+  const journeys = (): unknown => ({
+    journeys: [
+      { id: "broken", name: "Broken", pages: [{ id: "p", title: "P", components: ["amount"], routes: [{ when: "amount > 1", to: "p" }] }, { id: "p", components: ["other"] }] }
+    ]
+  });
+
+  it("follows a rename as a delete reads it, so fixing it later finds no stale id", () => {
+    const { ctrl, held } = harness(form(), { journeys: journeys() });
+    expect(ctrl.dependentsOf("amount").map((entry) => entry.kind === "journey" && entry.where)).toEqual(["question", "route"]);
+    ctrl.renameId("amount", "total");
+    expect((held.journeys!.value as { journeys: Array<{ pages: unknown[] }> }).journeys[0]!.pages[0]).toEqual({ id: "p", title: "P", components: ["total"], routes: [{ when: "total > 1", to: "p" }] });
+    expect(ctrl.dependentsOf("total").map((entry) => entry.kind === "journey" && entry.where)).toEqual(["question", "route"]);
+    ctrl.undo();
+    expect(held.journeys!.value).toEqual(journeys());
+  });
+});

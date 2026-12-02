@@ -4,8 +4,8 @@
  * follow when they are the old id exactly; a route's condition and the conditions of a node the
  * journey owns follow path by path ({@link renameConditionPaths}); a Check answers step's row
  * wording moves to the new id's key, in its place. A worked-out value's formula reads the page's
- * own fields (the overlay works it out from those alone), so it is left as written. Only the journeys the journeys' reader accepts are
- * followed; the rest are kept as they are.
+ * own fields (the overlay works it out from those alone), so it is left as written. Every journey
+ * the index reads is followed, whether or not the journeys' reader accepts it, as a delete reads it.
  */
 import type { JourneyConfiguration } from "../../core/schema/journey.js";
 import { journeyLeadingSegment } from "../../core/journey/journey-shared.js";
@@ -131,21 +131,18 @@ export function renameJourneyEdit(document: unknown, reference: Reference, from:
 }
 
 /**
- * The journeys' block with the component `from` renamed to `to` in every journey it declares
- * that the journeys' reader accepts (`accepted` says which: by default the reader's own check);
- * every other journey and key is kept as it is. The block itself when nothing in it names `from`.
+ * The journeys' block with the component `from` renamed to `to` in every journey it declares,
+ * whether or not the journeys' reader accepts it: a delete reads every one of them, and a journey
+ * refused now (two pages sharing an id, a node of the wrong shape) is one the author is fixing,
+ * which would keep a stale id once fixed. Only the references the index found are rewritten, at
+ * their own places, so nothing else in a refused journey is touched. Every other key is kept as
+ * it is. The block itself when nothing in it names `from`.
  */
-export function renameJourneyReferencesIn(
-  configuration: JourneyConfiguration | undefined,
-  from: string,
-  to: string,
-  accepted: (reference: Reference) => boolean = (reference) => reference.site.journey?.valid === true
-): JourneyConfiguration | undefined {
+export function renameJourneyReferencesIn(configuration: JourneyConfiguration | undefined, from: string, to: string): JourneyConfiguration | undefined {
   if (!Array.isArray(configuration?.journeys as unknown) || from === "" || from === to) {
     return configuration;
   }
   const edits = collectJourneyReferences(configuration)
-    .filter(accepted)
     .map((reference) => renameJourneyEdit(configuration, reference, from, to))
     .filter((edit) => edit !== undefined);
   return applyDocumentEdits(configuration, edits);

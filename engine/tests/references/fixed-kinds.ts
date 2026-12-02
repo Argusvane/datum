@@ -5,6 +5,7 @@
  * compares (or the journey, layout or text that holds it), so everything else is still held to
  * the oracle byte for byte. Each mask names the behaviour that changed.
  */
+import { validateJourneyShape } from "../../form-engine/core/schema/journey.js";
 import { isRecord } from "../../form-engine/core/util/values.js";
 
 /** Whether a journey condition is an expression tree (or the object form's `expression`), not a formula. */
@@ -148,4 +149,16 @@ export function withoutPrintSlots<T extends { configuration?: unknown }>(root: T
     delete copy.configuration.print;
   }
   return copy;
+}
+
+/**
+ * For a rename of the journeys' block: a journey the journeys' reader refuses, which the legacy
+ * rename left as it was while a delete read it (a rename now follows every journey a delete reads).
+ */
+export function withoutRefusedJourneys<T>(journeys: T): T {
+  const copy: unknown = structuredClone(journeys);
+  if (isRecord(copy) && Array.isArray(copy.journeys)) {
+    copy.journeys = copy.journeys.filter((journey: unknown) => validateJourneyShape(journey).length === 0);
+  }
+  return copy as T;
 }

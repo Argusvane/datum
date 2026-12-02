@@ -8,8 +8,8 @@
  * entries (a node before what it holds), then its routes.
  *
  * Every journey that is an object with a `pages` list is read, whether or not the journeys'
- * reader would accept it; the site says which (`journey.valid`), as the rename follows only
- * those it accepts.
+ * reader would accept it, and a rename and a delete follow every one; the site says which
+ * (`journey.valid`).
  */
 import { PRESENTATION_REFERENCE_TYPE, PRESENTATION_VALUE_TYPE, validateJourneyShape, type JourneyConfiguration } from "../../core/schema/journey.js";
 import { isRecord } from "../../core/util/values.js";

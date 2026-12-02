@@ -112,7 +112,7 @@ describe("renameJourneyReferences", () => {
 });
 
 describe("renameReferencesInConfiguration", () => {
-  it("renames across every usable journey and keeps the rest of the block as it was", () => {
+  it("renames across every journey, one the reader refuses included, and keeps the rest of the block as it was", () => {
     const unreadable = { id: "broken", pages: [{ id: "p", components: ["contactMethod"], routes: [{}] }] };
     const other: Journey = { id: "short", pages: [{ id: "only", components: ["contactMethod"] }] };
     const duplicate: Journey = { id: "short", pages: [{ id: "again", components: ["notes"], routes: [{ when: eq("contactMethod", "x"), to: "$end" }] }] };
@@ -123,7 +123,9 @@ describe("renameReferencesInConfiguration", () => {
     } as unknown as JourneyConfiguration;
     const renamed = renameReferencesInConfiguration(configuration, "contactMethod", "contact") as JourneyConfiguration;
     const journeys = renamed.journeys as unknown[];
-    expect(journeys[1]).toBe(unreadable);
+    // Refused (a route with no page) yet followed, as a delete reads it: only the reference changes.
+    expect(journeys[1]).toEqual({ id: "broken", pages: [{ id: "p", components: ["contact"], routes: [{}] }] });
+    expect((journeys[1] as { pages: Array<{ routes: unknown[] }> }).pages[0]!.routes).toBe(unreadable.pages[0]!.routes);
     expect((journeys[2] as Journey).pages[0]?.components).toEqual(["contact"]);
     expect((journeys[3] as Journey).pages[0]?.routes?.[0]?.when).toEqual(eq("contact", "x"));
     expect((renamed as unknown as Record<string, unknown>)["x-owner"]).toBe("forms-team");

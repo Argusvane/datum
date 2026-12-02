@@ -18,9 +18,6 @@ import { renameJourneyReferencesIn } from "../references/rewrite-journeys.js";
 export { isScopedPath, renameConditionPaths, renamePathSegment, renameReviewLabels } from "../references/rewrite-journeys.js";
 export { JOURNEY_OWN_RULE_KEYS as OWN_RULE_KEYS } from "../references/collect-journeys.js";
 
-/** Every reference counts, whatever the journey: the callers below hand in one journey, page or entry of their own. */
-const ANY = (): boolean => true;
-
 /**
  * One entry of a page with the component `from` renamed to `to`: an id, or a node
  * the presentation owns with everything under it — its references, what it fills or works out,
@@ -32,7 +29,7 @@ export function renameEntry(entry: JourneyPageEntry, from: string, to: string): 
     return entry === from ? to : entry;
   }
   const held = { journeys: [{ id: "", pages: [{ id: "", components: [entry] }] }] } as unknown as JourneyConfiguration;
-  const renamed = renameJourneyReferencesIn(held, from, to, ANY);
+  const renamed = renameJourneyReferencesIn(held, from, to);
   return renamed === held ? entry : (renamed!.journeys![0]!.pages[0]!.components![0] as JourneyPageEntry);
 }
 
@@ -42,14 +39,14 @@ export function renameEntry(entry: JourneyPageEntry, from: string, to: string): 
  */
 export function renameJourneyReferences(journey: Journey, from: string, to: string): Journey {
   const held = { journeys: [journey] } as JourneyConfiguration;
-  const renamed = renameJourneyReferencesIn(held, from, to, ANY);
+  const renamed = renameJourneyReferencesIn(held, from, to);
   return renamed === held ? journey : renamed!.journeys![0]!;
 }
 
 /**
- * The block with the component `from` renamed to `to` in every usable journey it declares,
- * listed or not (a later journey sharing an id is still a journey someone wrote); unreadable
- * journeys and every other key are kept as they are.
+ * The block with the component `from` renamed to `to` in every journey it declares, listed or
+ * not (a later journey sharing an id is still a journey someone wrote), and whether or not the
+ * journeys' reader accepts it, as a delete reads it; every other key is kept as it is.
  */
 export function renameReferencesInConfiguration(
   configuration: JourneyConfiguration | undefined,
