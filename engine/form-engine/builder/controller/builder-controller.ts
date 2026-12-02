@@ -134,12 +134,9 @@ import {
   mapRuleSourcePaths,
   moveValuePath,
   pluckKeyMovesOf,
-  renameIdInRuleSource,
   renamePluckKeysInRuleSource,
-  repointLeadingIds,
   renameRowKeysInRuleSource,
   rowKeyMoveOf,
-  unparsedFormulaNaming,
   type ValuePathMove
 } from "../formula/rename.js";
 import { rewritePlaceholders } from "../../core/text/placeholders.js";
@@ -169,6 +166,7 @@ import { slotChildren } from "../../core/tree/slots.js";
 import { normalizeFormIdentity, normalizeTestsConfiguration, normalizeLocalizationConfiguration } from "./controller-form-settings.js";
 import { typesOf, DEFAULT_TYPES } from "./controller-palette.js";
 import { canonicalJson, isPlainObject, writeRule, UNSET_WHEN_EMPTY, UNSET_WHEN_DEFAULT, removeNestedValue, setNestedValue, getNestedValue } from "./controller-property-paths.js";
+import { repointRulePaths, renameRules, renameLayoutLanguage } from "./controller-renames.js";
 import { defaultRoot, FORM_TOO_DEEP, assertOpenable, normalizeRoot, reusedNodes, collectIds, componentDepth, structureProblem, componentDepthProblem, componentLevels, collectNodes, treeShape, isSeededSubmit, ancestorsOf } from "./controller-tree-shape.js";
 import type { TranslatableText, LocalizationActions, DefaultSwapPlan, BuilderComponentType, BuilderTypeInfo, BuilderLocaleOption, BuilderBindingOption, BuilderBindingChoice, FormIdentity, BuilderControllerOptions, BuilderNote, BuilderIdRow, BuilderRootSetting, BuilderChangeReason, AddComponentInit, InsertComponentEntry, InsertComponentsOptions, BuilderProblem, CanvasRegionOwner, CanvasStepper, InsertComponentsResult, BuilderMoveTarget, BuilderMoveToResult, HeldActionKind, HeldRun, UnsavedChangesPrompt, UnsavedChangesDecision, LeaveGuard, BuilderRename, BuilderRenameStepped, BuilderRenameNote, LocaleChanges, BuilderChangeEvent, BuilderControllerEventMap, Listener } from "./controller-types.js";
 
@@ -304,26 +302,6 @@ class DraftRenameCommand implements BuilderCommand {
 }
 
 /**
- * The PDF layouts' block with every layout's own document language (`accessibility.lang`) that was
- * `from` now `to`: it is a code the form declares written as plain text, outside any translation,
- * so a language renamed in the form must reach it. The block itself when no layout names `from`.
- */
-function renameLayoutLanguage(block: unknown, from: string, to: string): unknown {
-  if (!isPlainObject(block) || !Array.isArray(block.layouts)) {
-    return block;
-  }
-  let touched = false;
-  const layouts = block.layouts.map((layout: unknown) => {
-    if (!isPlainObject(layout) || !isPlainObject(layout.accessibility) || layout.accessibility.lang !== from) {
-      return layout;
-    }
-    touched = true;
-    return { ...layout, accessibility: { ...layout.accessibility, lang: to } };
-  });
-  return touched ? { ...block, layouts } : block;
-}
-
-/**
  * What is wrong with an identity's id and version against the kernel's limits, in words, by field
  * (the Identity section and {@link BuilderController.setIdentity} read the same limits).
  */
@@ -336,35 +314,6 @@ function identityLimitProblems(identity: FormIdentity | undefined): { id?: strin
     problems.version = `The version can be at most ${kernelStructureVersionMax()} characters.`;
   }
   return problems;
-}
-
-/** `rules` with each rule's reads of a renamed node led by its new id ({@link repointLeadingIds}). */
-function repointRulePaths(rules: ComponentRules, renames: ReadonlyMap<string, string>): ComponentRules {
-  return Object.fromEntries(Object.entries(rules).map(([key, rule]) => [key, repointLeadingIds(rule, renames)])) as ComponentRules;
-}
-
-/**
- * `rules` with every rule that reads `from` rewritten to read `to` (`renameIdInRuleSource`: a
- * formula string over the parser's spans, the object form through its formula), the same object
- * when none does; and, per rule, a formula that spells `from` but does
- * not parse, left as written. Every key of the object is a rule, so every key is read. A read of
- * a row's key (`row.sku`) is not the id's: it follows the keys the rename moved instead.
- */
-function renameRules(rules: ComponentRules, from: string, to: string): { rules: ComponentRules; unparsed: Array<{ rule: string; formula: string }> } {
-  const unparsed: Array<{ rule: string; formula: string }> = [];
-  let next: Record<string, unknown> | undefined;
-  for (const [key, rule] of Object.entries(rules)) {
-    const formula = unparsedFormulaNaming(rule, from);
-    if (formula !== undefined) {
-      unparsed.push({ rule: key, formula });
-    }
-    const renamed = renameIdInRuleSource(rule, from, to);
-    if (renamed !== rule) {
-      next ??= { ...rules };
-      next[key] = renamed;
-    }
-  }
-  return { rules: next === undefined ? rules : (next as ComponentRules), unparsed };
 }
 
 /**
