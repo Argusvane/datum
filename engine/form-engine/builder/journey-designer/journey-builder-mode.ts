@@ -1746,6 +1746,8 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
   }
 
   public async openAdd(anchor?: HTMLElement, options: BuilderModeAddOptions = {}): Promise<void> {
+    // A mode the host removed while the designer came opens no popover: the flow ends with nothing made.
+    const ticket = hold(() => this.disposed);
     let designer: JourneyDesigner;
     try {
       designer = await this.ensureDesigner();
@@ -1754,7 +1756,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
       throw error;
     }
     const host = this.ensureAddHost();
-    if (!host) {
+    if (!host || !ticket()) {
       options.onEnd?.(undefined);
       return;
     }

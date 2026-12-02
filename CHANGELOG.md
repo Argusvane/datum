@@ -370,6 +370,8 @@ release across npm, Maven Central and PyPI. 0.1.0 is published to npm only. What
   `documents` new, the New journey popover after the page-only fields failed to load once) is refused when the host
   removes the Journeys mode or loads other journeys meanwhile, instead of being added to the removed mode or to the
   journeys loaded since, with a step in the form's history and change events.
+- Builder: a Journeys Add started while the designer's code was still loading ends with nothing made when the host
+  removes the Journeys mode meanwhile, so its popover no longer opens over the Form workspace for a mode that is gone.
 
 ## [0.1.0] - 2026-11-26
 
