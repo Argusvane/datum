@@ -374,13 +374,15 @@ export function withPastedTranslations(controller: ControllerInternals, map: For
  * `reused` are the components a replacement puts back under an id that was there: each keeps
  * its words, swept against its new configuration as an edit of it is (the entries of an option,
  * message or tab it no longer has pruned, an option's retyped value followed). The ids that
- * sweep moves are pushed on `renamed`.
+ * sweep moves are pushed on `renamed`. `cleared`, when given, rewrites the map once that is done:
+ * the translations of the references a removal clears.
  */
 export function pruneOwnersCommand(
   controller: ControllerInternals,
   ids: Iterable<string>,
   reused: ReadonlyArray<{ before: ComponentNode; after: ComponentNode }> = [],
-  renamed?: RenamedTextId[]
+  renamed?: RenamedTextId[],
+  cleared?: (map: FormTranslations) => FormTranslations
 ): BuilderCommand | undefined {
   let next = controller.translationsValue ?? {};
   for (const id of ids) {
@@ -388,6 +390,10 @@ export function pruneOwnersCommand(
   }
   for (const { before, after } of reused) {
     next = sweepConfigurationTexts(next, after.id, false, before.configuration, after.configuration, renamed);
+  }
+  // What a removal that clears its references takes from the translations of what named it.
+  if (cleared) {
+    next = cleared(next);
   }
   return translationsCommand(controller, controller.translationsValue, next);
 }

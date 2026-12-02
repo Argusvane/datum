@@ -3,6 +3,7 @@
  * references to it cleared in the same step. Kept apart from the controller, which holds the tree
  * and the selection a removal puts down.
  */
+import type { FormTranslations } from "../../core/localization/translations.js";
 import { CompositeCommand, RemoveComponentCommand, SetRulesCommand } from "../tree-editor/tree-editor.js";
 import type { BuilderCommand } from "../history/command-history.js";
 import { draftRulesCommand } from "./controller-drafts.js";
@@ -12,6 +13,7 @@ import { outsideCommand } from "./controller-languages.js";
 import { slotMinReason } from "./controller-placement.js";
 import { collectIds } from "./controller-tree-shape.js";
 import { removalOf, rowKeysOf, rulesWithout, withoutDependents } from "./dependents.js";
+import { withoutReviewLabelTranslations } from "../references/rewrite-translations.js";
 
 /**
  * The commands that clear what names `componentId`: the rules of other components, and the
@@ -56,8 +58,10 @@ export function remove(controller: ControllerInternals, componentId: string, opt
   const references = options.removeReferences && removed ? referenceClearing(controller, componentId) : [];
   // The references first and the removal last: an Undo puts the component back before it
   // puts the rules and blocks that name it back. Its translations go in the same entry, from
-  // every language (delete prunes), and come back with it.
-  const prune = removed ? pruneOwnersCommand(controller, collectIds(removed)) : undefined;
+  // every language (delete prunes), and come back with it; with its references, so do the
+  // translations of the Check answers wording of its row the journeys' block loses.
+  const cleared = options.removeReferences && taken ? (map: FormTranslations): FormTranslations => withoutReviewLabelTranslations(map, taken.ids) : undefined;
+  const prune = removed ? pruneOwnersCommand(controller, collectIds(removed), [], undefined, cleared) : undefined;
   // A rule an open draft holds would write the reference back at its Save, whether or not
   // the committed tree had one to clear. Cleared in the same entry, an Undo gives it back.
   const drafted = options.removeReferences && removed && taken ? draftRulesCommand(controller, (id, rules) => rulesWithout(rules, taken.ids, rowKeysOf(taken, id))) : undefined;

@@ -152,3 +152,45 @@ describe("a PDF text block's computed words (its expression tree)", () => {
     expect(bodyOf(held.pdf!.value)[0]!.configuration).toEqual({ text: "Total" });
   });
 });
+
+describe("a Check answers step's wording of a row", () => {
+  const journeys = (): unknown => ({
+    journeys: [{ id: "apply", name: "Apply", pages: [{ id: "start", title: "Start", components: ["other"] }, { id: "check", title: "Check", kind: "review", review: { labels: { amount: "How much", other: "Else" } } }] }]
+  });
+  const translations = (): unknown => ({
+    fr: {
+      components: { amount: { label: { text: "Montant", source: "h" } } },
+      journeys: { apply: { pages: { check: { review: { labels: { amount: { text: "Combien", source: "h" }, other: { text: "Autre", source: "h" } } } } } } }
+    }
+  });
+  const labelsOf = (held: { value: unknown }): unknown => (held.value as { journeys: Array<{ pages: Array<{ review?: { labels: unknown } }> }> }).journeys[0]!.pages[1]!.review!.labels;
+
+  it("is listed among a delete's dependents", () => {
+    const { ctrl } = harness(form(), { journeys: journeys() }, { translations: translations() });
+    const found = ctrl.dependentsOf("amount");
+    expect(found).toEqual([{ kind: "journey", journeyId: "apply", journeyName: "Apply", pageId: "check", pageName: "Check", where: "label" }]);
+    expect(dependentLines(found)).toEqual(["Journey “Apply”, step “Check” words its row on Check answers"]);
+  });
+
+  it("is cleared with the references, its translations with it, and both come back with one Undo", () => {
+    const { ctrl, held } = harness(form(), { journeys: journeys() }, { translations: translations() });
+    const journeysBefore = JSON.stringify(held.journeys!.value);
+    const translationsBefore = JSON.stringify(ctrl.translations());
+    ctrl.remove("amount", { removeReferences: true });
+    expect(labelsOf(held.journeys!)).toEqual({ other: "Else" });
+    expect(ctrl.translations()).toEqual({ fr: { journeys: { apply: { pages: { check: { review: { labels: { other: { text: "Autre", source: "h" } } } } } } } } });
+    ctrl.undo();
+    expect(JSON.stringify(held.journeys!.value)).toBe(journeysBefore);
+    expect(JSON.stringify(ctrl.translations())).toBe(translationsBefore);
+    ctrl.redo();
+    expect(labelsOf(held.journeys!)).toEqual({ other: "Else" });
+    expect(Object.keys((ctrl.translations() as { fr: Record<string, unknown> }).fr)).toEqual(["journeys"]);
+  });
+
+  it("stays, with its translations, when the references are kept", () => {
+    const { ctrl, held } = harness(form(), { journeys: journeys() }, { translations: translations() });
+    ctrl.remove("amount");
+    expect(labelsOf(held.journeys!)).toEqual({ amount: "How much", other: "Else" });
+    expect((ctrl.translations() as { fr: { journeys: unknown } }).fr.journeys).toEqual((translations() as { fr: { journeys: unknown } }).fr.journeys);
+  });
+});

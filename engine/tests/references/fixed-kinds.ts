@@ -90,7 +90,8 @@ export function withoutScopedJourneyConditions<T>(journeys: T): T {
  * For a delete: a journey condition stored as an expression tree (the legacy delete never read
  * one), one whose text reads `row.` or `ancestor.` (the legacy delete read an `ancestor.` read as
  * the field's), and a worked-out value's formula (it reads the page's own fields, and the legacy
- * delete dropped a value whose formula spelt a form component).
+ * delete dropped a value whose formula spelt a form component), and a Check answers step's wording
+ * of a row (now listed and cleared).
  */
 export function withoutJourneyConditionsDeleteReadsNow<T>(journeys: T): T {
   const copy = structuredClone(journeys);
@@ -100,6 +101,14 @@ export function withoutJourneyConditionsDeleteReadsNow<T>(journeys: T): T {
       delete node.configuration.value;
     }
   });
+  // A Check answers step's wording of a row, which the legacy delete neither listed nor cleared.
+  for (const journey of journeysOf(copy)) {
+    for (const page of isRecord(journey) && Array.isArray(journey.pages) ? journey.pages : []) {
+      if (isRecord(page) && isRecord(page.review)) {
+        delete page.review.labels;
+      }
+    }
+  }
   return copy;
 }
 

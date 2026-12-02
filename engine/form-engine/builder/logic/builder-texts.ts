@@ -673,6 +673,7 @@ const EN = {
   "confirm.delete.dependents.journey.value": "Journey “{journey}”, step “{page}” works out a value into it",
   "confirm.delete.dependents.journey.rule": "Journey “{journey}”, step “{page}” has a field with a rule that reads it",
   "confirm.delete.dependents.journey.route": "Journey “{journey}”, a route from step “{page}” reads it",
+  "confirm.delete.dependents.journey.label": "Journey “{journey}”, step “{page}” words its row on Check answers",
   "confirm.delete.dependents.pdf.when": "PDF layout “{layout}”: its condition reads it",
   "confirm.delete.dependents.pdf.node": "PDF layout “{layout}”: {detail} is bound to it",
   "confirm.delete.dependents.pdf.field": "PDF layout “{layout}”: the field {detail} is filled from it",

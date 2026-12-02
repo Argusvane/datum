@@ -284,9 +284,9 @@ export function textWithout(value: unknown, ids: ReadonlySet<string>): unknown {
  * Whether `reference` reads what `removal` takes, as its kind reads ({@link referenceKind}): an
  * id by the subtree's ids, a binding or a path by their ids and data paths, a formula by its
  * paths (a rule of the form also by the keys of its row), a journey condition by its form-scoped
- * paths, a template text by its placeholders, an expression tree by its `path` nodes. A kind read in none of these ways (a worked-out
- * value's formula over the page's own fields, a key of a map, a page, a language) reads nothing a
- * removal takes.
+ * paths, a template text by its placeholders, an expression tree by its `path` nodes, a key of a
+ * map by the subtree's ids. A kind read in none of these ways (a worked-out value's formula over
+ * the page's own fields, a page, a language) reads nothing a removal takes.
  */
 export function referenceReadsRemoval(reference: Reference, removal: Removal): boolean {
   const { target } = reference;
@@ -308,6 +308,9 @@ export function referenceReadsRemoval(reference: Reference, removal: Removal): b
       return target.type === "template" && textReads(target.text, removal.ids);
     case "expression":
       return target.type === "expression" && expressionReads(target.tree, removal.ids);
+    case "key":
+      // A map keyed by a component's id (a Check answers row's wording): the id itself.
+      return target.type === "component" && removal.ids.has(target.id);
     default:
       return false;
   }

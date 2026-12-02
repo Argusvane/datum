@@ -12,8 +12,8 @@
  *
  * Both read the reference index (`../references/`): the references the tree, the journeys and the
  * layouts hold, and which of them read what the removal takes (`referenceReadsRemoval`). The kinds
- * looked at here are those a delete lists; the index knows more (a Check answers row's wording,
- * the print header and footer), which a delete does not list.
+ * looked at here are those a delete lists; the index knows more (the print header and footer),
+ * which a delete does not list.
  *
  * Pure, static and free of work at import.
  */
@@ -61,9 +61,9 @@ export interface JourneyDependent {
   /**
    * `question`: the page lists it. `fills`: a field the page owns is filled from it. `value`: a
    * worked-out value writes to it (its formula reads the page's own fields, never the form). `rule`: a field the page owns has a rule that
-   * reads it. `route`: a route's condition.
+   * reads it. `route`: a route's condition. `label`: a Check answers step words its row.
    */
-  where: "question" | "fills" | "value" | "rule" | "route";
+  where: "question" | "fills" | "value" | "rule" | "route" | "label";
 }
 
 /** A PDF layout bound to the component. */
@@ -95,7 +95,8 @@ const JOURNEY_WHERE: Partial<Record<ReferenceKindId, JourneyDependent["where"]>>
   "journey-fills": "fills",
   "journey-value-to": "value",
   "journey-own-rule": "rule",
-  "journey-route-when": "route"
+  "journey-route-when": "route",
+  "journey-review-label": "label"
 };
 
 /** How a delete lists each kind of reference in a PDF layout; a template's sources by the list they are in. */
@@ -206,7 +207,8 @@ export function dependentsOf(source: DependentsSource, componentId: string): Dep
 /**
  * What the owners of the references hold once those are cleared (the "Also remove references"
  * choice). A rule that reads the component is removed; a journey page drops the question and
- * any field it owns that is filled from the component, loses a condition that reads it, and
+ * any field it owns that is filled from the component, and its Check answers wording of the
+ * component's row (the translations of that wording go too: `withoutReviewLabelTranslations`), loses a condition that reads it, and
  * loses a route whose condition does (a route with no condition is always taken, which is the
  * opposite of what it said); a generated layout drops the nodes bound to it; a template layout
  * unmaps the fields and removes the areas drawn from it, and loses a `when` that reads it. A
@@ -243,7 +245,7 @@ export function withoutDependents(source: DependentsSource, componentId: string)
  * How a page drops a reference that reads the removal: a question (an id, or a question node), a
  * field filled from it and a worked-out value that writes to it go whole; a condition of
  * a node the journey owns goes from its rules (the rules themselves when none is left); a route
- * whose condition reads it goes.
+ * whose condition reads it goes; a Check answers step's wording of its row goes.
  */
 function journeyClearing(reference: Reference): DocumentEdit {
   const path = reference.site.path;
@@ -256,6 +258,9 @@ function journeyClearing(reference: Reference): DocumentEdit {
       return { path: path.slice(0, -2), op: "drop" };
     case "journey-own-rule":
       return { path: path.slice(0, -2), op: "drop-rule", key: reference.site.property! };
+    case "journey-review-label":
+      // The row's wording goes from the step's labels; the row itself goes with the component.
+      return { path, op: "delete" };
     default:
       // A route's condition: the route goes.
       return { path: path.slice(0, -1), op: "drop" };

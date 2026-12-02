@@ -309,6 +309,9 @@ release across npm, Maven Central and PyPI. 0.1.0 is published to npm only. What
   longer counts such a read as using it.
 - PDF builder: deleting a field lists a text block whose computed words (its expression) read the field, and *Also
   remove references* takes the expression out, so the block prints its own text instead of a blank.
+- Builder: deleting a field lists a journey's Check answers step that words the field's row, and *Also remove
+  references* takes that wording out with its translations, instead of leaving it to word a later field that takes
+  the id.
 
 ## [0.1.0] - 2026-11-26
 
