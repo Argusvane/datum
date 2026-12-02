@@ -12,6 +12,7 @@
 import { defaultAfterRemoval, withLanguageRemoved } from "../../builder/controller/language-edits.js";
 import type { JourneyConfiguration } from "../../core/schema/journey.js";
 import type { PdfConfiguration } from "../../core/schema/pdf-layout.js";
+export { stableJsonOrEmpty as canonicalJson } from "../../core/util/values.js";
 
 /** Which designer a document belongs to, in the shell's words (`selectDocument`, the journal). */
 export type DocumentSide = "journeys" | "pdf";
@@ -48,31 +49,6 @@ export function withDefaults(side: DocumentSide, next: Record<string, unknown>, 
 /** A place in a list of `length`, clamped (a non-finite index goes last). */
 export function clampIndex(index: number, length: number): number {
   return Math.max(0, Math.min(Number.isFinite(index) ? Math.trunc(index) : length, length));
-}
-
-/** JSON with object keys sorted, so two reads of the same value compare equal. "" when it cannot be written. */
-export function canonicalJson(value: unknown): string {
-  const sort = (input: unknown): unknown => {
-    if (Array.isArray(input)) {
-      return input.map(sort);
-    }
-    if (typeof input !== "object" || input === null) {
-      return input;
-    }
-    const out: Record<string, unknown> = {};
-    for (const key of Object.keys(input as Record<string, unknown>).sort()) {
-      const inner = (input as Record<string, unknown>)[key];
-      if (inner !== undefined) {
-        out[key] = sort(inner);
-      }
-    }
-    return out;
-  };
-  try {
-    return JSON.stringify(sort(value) ?? null);
-  } catch {
-    return "";
-  }
 }
 
 /**

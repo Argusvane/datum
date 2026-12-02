@@ -3,6 +3,8 @@ import type { ErrorSeverity, HostError } from "../errors/form-error.js";
 import { parseComponentPath } from "../tree/component-path.js";
 import type { JourneyCheckOutcome, JourneyCheckUnavailableReason } from "../events/event-types.js";
 import type { JourneyValidationRequest } from "./journey-types.js";
+import { isRecord, stableJson } from "../util/values.js";
+export { stableJson as journeyStableJson } from "../util/values.js";
 
 /**
  * The pure half of a journey's checks against the host's server: the key a request
@@ -11,38 +13,13 @@ import type { JourneyValidationRequest } from "./journey-types.js";
  * so a host, a server or a test can read a reply exactly as the browser does.
  */
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-/**
- * JSON with every object's keys in code-unit order, so equal requests always serialize alike.
- * Never `localeCompare`: collation differs between engines (the validation ABI's rule too).
- */
-export function journeyStableJson(value: unknown): string {
-  const sort = (input: unknown): unknown => {
-    if (Array.isArray(input)) {
-      return input.map(sort);
-    }
-    if (isRecord(input)) {
-      const out: Record<string, unknown> = {};
-      for (const key of Object.keys(input).sort()) {
-        out[key] = sort(input[key]);
-      }
-      return out;
-    }
-    return input;
-  };
-  return JSON.stringify(sort(value)) ?? "";
-}
-
 /**
  * A request's key: the SHA-256 of the whole request — scope, journey, page, every submittable
  * value, the locale. A page's clean check is remembered by it, so the cache answers only for
  * exactly the request the server passed.
  */
 export function journeyCheckKey(request: JourneyValidationRequest): string {
-  return sha256Hex(journeyStableJson(request));
+  return sha256Hex(stableJson(request));
 }
 
 /** A value path's component, when the form has one there (the runtime's `componentIdForPath`, rows included). */

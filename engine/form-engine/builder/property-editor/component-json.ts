@@ -12,6 +12,7 @@ import type { ComponentNode, ComponentRules } from "../../core/schema/types.js";
 import { isPrototypeName } from "../../core/tree/prototype-names.js";
 import { componentIdProblem, isReservedComponentId } from "../../core/tree/component-id.js";
 import { isRuleSourceShape } from "./rules-model.js";
+import { isRecord, canonicalJson } from "../../core/util/values.js";
 
 /** What the box can say is wrong with its text, and where (1-based) when there is a place to point at. */
 export interface ComponentJsonProblem {
@@ -46,7 +47,7 @@ export interface ComponentJsonReadOptions {
 function valueAt(target: unknown, path: string): unknown {
   let cursor: unknown = target;
   for (const part of path.split(".")) {
-    if (!isPlainObject(cursor) || !Object.prototype.hasOwnProperty.call(cursor, part)) {
+    if (!isRecord(cursor) || !Object.prototype.hasOwnProperty.call(cursor, part)) {
       return undefined;
     }
     cursor = cursor[part];
@@ -160,20 +161,9 @@ function ruleKeySuggestion(key: string): string {
   return `Did you mean "${near.key}"?`;
 }
 
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 /** Whether two values are the same JSON, whatever order their objects' keys were written in. */
 function same(a: unknown, b: unknown): boolean {
   return canonicalJson(a) === canonicalJson(b);
-}
-
-/** `value` as JSON with every object's keys sorted and `undefined` members left out. */
-function canonicalJson(value: unknown): string {
-  return JSON.stringify(value ?? null, (_key, entry: unknown) =>
-    isPlainObject(entry) ? Object.fromEntries(Object.keys(entry).sort().filter((key) => entry[key] !== undefined).map((key) => [key, entry[key]])) : entry
-  );
 }
 
 /** The text the JSON view shows for `node` (its draft applied): id, type, configuration, then rules when it has any. */
@@ -181,7 +171,7 @@ export function componentJsonText(node: ComponentNode): string {
   const shown: Record<string, unknown> = {
     id: node.id,
     type: node.type,
-    configuration: isPlainObject(node.configuration) ? node.configuration : {}
+    configuration: isRecord(node.configuration) ? node.configuration : {}
   };
   if (node.rules && Object.keys(node.rules).length > 0) {
     shown.rules = node.rules;
@@ -437,7 +427,7 @@ export function readComponentJson(text: string, node: ComponentNode, options: Co
     ok: false,
     problem: placed(text, message, key !== undefined ? keyOffset(text, key, parent) : undefined)
   });
-  if (!isPlainObject(parsed)) {
+  if (!isRecord(parsed)) {
     return refuse('The JSON must be one object: { "id": …, "type": …, "configuration": { … } }.');
   }
   for (const key of Object.keys(parsed)) {
@@ -462,7 +452,7 @@ export function readComponentJson(text: string, node: ComponentNode, options: Co
   if ("type" in parsed && parsed.type !== node.type) {
     return refuse(`The type cannot change: this component is a "${node.type}". Add a new component of the other type instead.`, "type");
   }
-  if (!isPlainObject(parsed.configuration)) {
+  if (!isRecord(parsed.configuration)) {
     return refuse(
       "configuration" in parsed
         ? '"configuration" must be an object (it can be empty: {}).'
@@ -485,7 +475,7 @@ export function readComponentJson(text: string, node: ComponentNode, options: Co
   }
   let rules: ComponentRules | undefined;
   if ("rules" in parsed && parsed.rules !== null) {
-    if (!isPlainObject(parsed.rules)) {
+    if (!isRecord(parsed.rules)) {
       return refuse('"rules" must be an object, one formula per rule.', "rules");
     }
     const current = (node.rules ?? {}) as Record<string, unknown>;
@@ -523,7 +513,7 @@ export function readComponentJson(text: string, node: ComponentNode, options: Co
 
 /** What drafting `next` over `node` (as drafted) takes: only what differs. */
 export function componentJsonChanges(node: ComponentNode, next: ComponentJsonValue): ComponentJsonChanges {
-  const current = isPlainObject(node.configuration) ? node.configuration : {};
+  const current = isRecord(node.configuration) ? node.configuration : {};
   const set = Object.entries(next.configuration)
     .filter(([key, value]) => !(key in current) || !same(current[key], value))
     .map(([key, value]) => ({ key, value: structuredClone(value) }));

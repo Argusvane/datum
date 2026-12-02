@@ -27,6 +27,7 @@ import { applyDialogFrame, beginDialogDrag, captureDialogFrame, openDialogModall
 import { showBuilderModal } from "../modal-place.js";
 import type { InspectorInternals } from "./inspector-shared.js";
 import { captureFocus, restoreFocus } from "./inspector-focus.js";
+import { canonicalJson, isRecord } from "../../../core/util/values.js";
 
 /** A component's label as the panel names it: the string it stores, "" when it is not text. */
 function labelText(value: unknown): string {
@@ -47,20 +48,9 @@ function authoredMessages(value: unknown): Record<string, string> {
   return messages;
 }
 
-/** A value as JSON with object keys sorted and `undefined` members left out: equal configurations compare equal. */
+/** Whether two configuration values are equal, whatever order their keys were written in (see `canonicalJson`). */
 function sameConfigurationValue(left: unknown, right: unknown): boolean {
-  const canonical = (value: unknown): string =>
-    JSON.stringify(value ?? null, (_key, entry: unknown) =>
-      typeof entry === "object" && entry !== null && !Array.isArray(entry)
-        ? Object.fromEntries(
-            Object.keys(entry)
-              .sort()
-              .filter((key) => (entry as Record<string, unknown>)[key] !== undefined)
-              .map((key) => [key, (entry as Record<string, unknown>)[key]])
-          )
-        : entry
-    );
-  return canonical(left) === canonical(right);
+  return canonicalJson(left) === canonicalJson(right);
 }
 
 /**
@@ -627,8 +617,7 @@ function commitsStraight(controller: BuilderController, nodeId: string, path: st
   // draft, the write lands on what the author sees whatever the list's order; else not.
   const parent = segments.slice(0, -1).join(".");
   const committed = controller.getProperty(nodeId, parent);
-  const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
-  return isObject(committed) && sameConfigurationValue(committed, controller.draftProperty(nodeId, parent));
+  return isRecord(committed) && sameConfigurationValue(committed, controller.draftProperty(nodeId, parent));
 }
 
 /** The working copy in the schema's own shape, whichever list the dialog is editing. */

@@ -47,6 +47,7 @@ import type { PdfConfiguration, PdfLayoutDocument } from "../../core/schema/pdf-
 import type { BuilderCallScope, BuilderMemory } from "./context.js";
 import type { BuilderToolHost, JourneyActions, PdfActions } from "./host.js";
 import type { DocumentKind } from "./types.js";
+import { stableJsonOrEmpty } from "../../core/util/values.js";
 
 /** The journal holds at most this many entries; the oldest go first. */
 export const OUTSIDE_JOURNAL_CAP = 100;
@@ -265,31 +266,6 @@ function sideOfKind(kind: DocumentKind): CatalogSide {
   return kind === "journey" ? "journeys" : "pdf";
 }
 
-/** JSON with object keys sorted, so two reads of the same document compare equal. */
-function canonical(value: unknown): string {
-  const sort = (input: unknown): unknown => {
-    if (Array.isArray(input)) {
-      return input.map(sort);
-    }
-    if (typeof input !== "object" || input === null) {
-      return input;
-    }
-    const out: Record<string, unknown> = {};
-    for (const key of Object.keys(input as Record<string, unknown>).sort()) {
-      const inner = (input as Record<string, unknown>)[key];
-      if (inner !== undefined) {
-        out[key] = sort(inner);
-      }
-    }
-    return out;
-  };
-  try {
-    return JSON.stringify(sort(value) ?? null);
-  } catch {
-    return "";
-  }
-}
-
 function copy<T>(value: T): T {
   return value === undefined ? value : (JSON.parse(JSON.stringify(value)) as T);
 }
@@ -482,7 +458,7 @@ export function createOutsideJournal(host: BuilderToolHost, memory: BuilderMemor
         if (controller === undefined) {
           return "unavailable";
         }
-        if (canonical(controller.identity()) !== canonical(entry.after)) {
+        if (stableJsonOrEmpty(controller.identity()) !== stableJsonOrEmpty(entry.after)) {
           return "person-edited";
         }
         asAgent(() => controller.setIdentity(entry.before === undefined ? undefined : { ...entry.before }));
@@ -499,14 +475,14 @@ export function createOutsideJournal(host: BuilderToolHost, memory: BuilderMemor
           // changed since stays theirs (the entry is then reported kept).
           for (const source of entry.sources ?? []) {
             const now = controller.simulatedDataSources().get(source.sourceId);
-            if (canonical(now) !== canonical(source.after)) {
+            if (stableJsonOrEmpty(now) !== stableJsonOrEmpty(source.after)) {
               kept = true;
               continue;
             }
             controller.setSimulatedDataSource(source.sourceId, source.before === undefined ? undefined : copy(source.before));
           }
           if (entry.trySubmission !== undefined) {
-            if (canonical(controller.trySubmission()) !== canonical(entry.trySubmission.after)) {
+            if (stableJsonOrEmpty(controller.trySubmission()) !== stableJsonOrEmpty(entry.trySubmission.after)) {
               kept = true;
             } else {
               controller.setTrySubmission(copy(entry.trySubmission.before));
@@ -554,20 +530,20 @@ export function createOutsideJournal(host: BuilderToolHost, memory: BuilderMemor
         // The default the removal changed comes back only while the catalog still declares what
         // the removal left; a default the person chose since stays theirs, and the entry says so.
         // A removal that left the default as it was puts nothing back over the current one.
-        const declared = canonical(declaredDefaults(entry.side, catalog.configuration as CatalogDefaults));
-        const untouched = entry.leftDefaults === undefined || declared === canonical(entry.leftDefaults);
+        const declared = stableJsonOrEmpty(declaredDefaults(entry.side, catalog.configuration as CatalogDefaults));
+        const untouched = entry.leftDefaults === undefined || declared === stableJsonOrEmpty(entry.leftDefaults);
         if (untouched) {
           putDefaults(entry.side, next, entry.defaults);
         }
         apply(entry.side, next, entry.id);
-        return untouched || canonical(entry.defaults) === canonical(entry.leftDefaults) ? undefined : "person-edited";
+        return untouched || stableJsonOrEmpty(entry.defaults) === stableJsonOrEmpty(entry.leftDefaults) ? undefined : "person-edited";
       }
       case "catalog": {
         const catalog = catalogOf(entry.side);
         if (catalog === undefined) {
           return "unavailable";
         }
-        if (canonical(probe(entry.side, entry.action, entry.id)) !== canonical(entry.left)) {
+        if (stableJsonOrEmpty(probe(entry.side, entry.action, entry.id)) !== stableJsonOrEmpty(entry.left)) {
           return "person-edited";
         }
         const actions = entry.side === "journeys" ? journeyActions() : pdfActions();
