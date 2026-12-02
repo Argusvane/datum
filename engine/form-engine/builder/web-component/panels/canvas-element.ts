@@ -4,7 +4,6 @@
  * module-level helpers only the canvas reads.
  */
 import { BuilderController, type BuilderChangeEvent, type BuilderChangeReason, type CanvasRegionOwner } from "../../controller/builder-controller.js";
-import type { CanvasMoveHost } from "../../drag-drop/move-ui.js";
 import type { BuilderMode, CanvasSurfaceOptions } from "../builder-modes.js";
 import type { PdfConfiguration } from "../../../core/schema/pdf-layout.js";
 import { BuilderWords, type BuilderTextCatalog, type BuilderTextKey, type BuilderTextOptions } from "../../logic/builder-texts.js";
@@ -42,8 +41,6 @@ import {
   builderTokens,
   declaredSlotsByComponent,
   slotEmptyHintsByComponent,
-  placeMarker,
-  deleteConfirmHtml,
   esc,
   CANVAS_PANEL_STYLES,
   CANVAS_CHROME_STYLES
@@ -51,14 +48,13 @@ import {
 import { rovingToolbar } from "../toolbar-roving.js";
 import { kernelJsonAnswers } from "../../../core/state/submittable-fold.js";
 import { guardRemoteImages, isRemoteContentConfirmed, newRemoteLoadToken, remoteImageCreationScope } from "../remote-images.js";
-import { showBuilderModal } from "../modal-place.js";
-import { describeDelete, removesReferences, DATUM_BUILDER_PROPERTIES_TAG, type FormulaFunctionsSource } from "./panel-shared.js";
+import { removesReferences, type FormulaFunctionsSource } from "./panel-shared.js";
 import { BuilderPanelElement } from "./panel-element.js";
-import type { DatumBuilderPropertiesElement } from "./inspector-element.js";
 import { CanvasTry, type CanvasTryHost } from "./canvas-try.js";
 import { writeText } from "./canvas-shared.js";
 import { CanvasPanZoom, CANVAS_ZOOM_STEP, CANVAS_ZOOM_MAX, PAN_STEP, type CanvasPanZoomHost } from "./canvas-pan-zoom.js";
 import { CanvasDrop, type CanvasDropHost } from "./canvas-drop.js";
+import { CanvasSelection, readingOrder, SELECTION_ACTIONS, type CanvasSelectionHost } from "./canvas-selection.js";
 
 /**
  * The id of the row of a Check answers step's list a press on the step's heading region landed
@@ -156,21 +152,6 @@ const FIELD_FOCUSABLES = "input, select, textarea, button, a[href], summary, [ta
  */
 const REGION_BOX = ".db-region";
 
-/** The canvas's components in reading order (depth first, slot by slot), the root left out: what the arrow keys walk. */
-function readingOrder(view: NestedTreeNodeView): NestedTreeNodeView[] {
-  const out: NestedTreeNodeView[] = [];
-  const walk = (node: NestedTreeNodeView): void => {
-    for (const slot of node.slots) {
-      for (const child of slot.children) {
-        out.push(child);
-        walk(child);
-      }
-    }
-  };
-  walk(view);
-  return out;
-}
-
 /** The device widths the canvas bar offers: desktop, tablet, phone. */
 const DEVICE_WIDTHS: ReadonlyArray<{ id: "desktop" | "tablet" | "phone"; label: BuilderTextKey; width: number; glyph: string }> = [
   { id: "desktop", label: "canvas.device.desktop", width: 1280, glyph: "M3 5h18v11H3zM8 20h8M12 16v4" },
@@ -181,45 +162,12 @@ const DEVICE_WIDTHS: ReadonlyArray<{ id: "desktop" | "tablet" | "phone"; label: 
 const strokeIcon = (path: string): string =>
   `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="${path}"></path></svg>`;
 
-/**
- * The Move to... dialog and the keyboard move mode: a lazy chunk, loaded on the first
- * Move to... or `M`. A rejected load is forgotten, as `loadTryIt`'s is, so the next press asks again.
- */
-type MoveUiModule = typeof import("../../drag-drop/move-ui.js");
-type CanvasMoveType = InstanceType<MoveUiModule["CanvasMove"]>;
-
-let moveUiLoad: Promise<MoveUiModule> | undefined;
-
 let canvasDatum: LiveBinding | undefined;
 
 /** One Datum binding for every canvas on the page: the base a tree's own types are laid over when the canvas draws with Datum's. */
 function canvasDatumBinding(): LiveBinding {
   return (canvasDatum ??= createDatumBinding());
 }
-
-function loadMoveUi(): Promise<MoveUiModule> {
-  if (!moveUiLoad) {
-    const next = import("../../drag-drop/move-ui.js");
-    next.catch(() => {
-      if (moveUiLoad === next) {
-        moveUiLoad = undefined;
-      }
-    });
-    moveUiLoad = next;
-  }
-  return moveUiLoad;
-}
-
-/** The selection bar's actions, in its order. */
-const SELECTION_ACTIONS: ReadonlyArray<{ id: "up" | "down" | "move" | "duplicate" | "logic" | "delete"; label: BuilderTextKey; tip?: BuilderTextKey; glyph: string }> = [
-  { id: "up", label: "common.moveUp", glyph: "M12 19V5M6 11l6-6 6 6" },
-  { id: "down", label: "common.moveDown", glyph: "M12 5v14M6 13l6 6 6-6" },
-  // Anywhere it may go; the dialog's and the move mode's words are the chunk's.
-  { id: "move", label: "canvas.action.move", tip: "canvas.action.moveTip", glyph: "M5 9l-3 3 3 3M9 5l3-3 3 3M15 19l-3 3-3-3M19 9l3 3-3 3M2 12h20M12 2v20" },
-  { id: "duplicate", label: "canvas.action.duplicate", glyph: "M9 9h11v11H9zM5 15H4V4h11v1" },
-  { id: "logic", label: "canvas.action.logic", glyph: "M6 3v6a3 3 0 003 3h6a3 3 0 013 3v6M6 21v-2M18 3v2" },
-  { id: "delete", label: "common.delete", glyph: "M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" }
-];
 
 /**
  * The build-mode canvas. It mounts the real `<datum-form-renderer>` over a
@@ -363,18 +311,41 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
   };
   /** What the inspector last read of the selection's drawing, so a draw that moved nothing wakes nothing. */
   private drawingSignal: string | undefined;
-  /** The Move to... dialog and the keyboard move mode, once their chunk is in. */
-  private mover: CanvasMoveType | undefined;
-  /**
-   * What the Delete prompt on the page names, as it was put up: the controller and what
-   * describeDelete said then. The prompt is static markup, so a change under it is checked
-   * against this (see {@link syncDeleteConfirm}).
-   */
-  private deleteConfirmFor: { controller: BuilderController; componentId: string; described: string } | undefined;
+  /** The selection's actions, the Delete prompt, Move to... and the arrow keys' walk (canvas-selection.ts). */
+  private readonly selection = new CanvasSelection(this.selectionHost());
 
   constructor() {
     super();
     defineDatumFormRendererElement();
+  }
+
+  /** What {@link selection} reads of this canvas, read when it is needed. */
+  private selectionHost(): CanvasSelectionHost {
+    const canvas = this;
+    return {
+      canvas,
+      get root() {
+        return canvas.root;
+      },
+      get ctrl() {
+        return canvas.ctrl;
+      },
+      get rendererEl() {
+        return canvas.rendererEl;
+      },
+      get words() {
+        return canvas.words;
+      },
+      get canvasFeaturesValue() {
+        return canvas.canvasFeaturesValue;
+      },
+      get drop() {
+        return canvas.drop;
+      },
+      wordsFor: (fallbackLocale) => canvas.wordsFor(fallbackLocale),
+      guarded: (run) => canvas.guarded(run),
+      announce: (text) => canvas.announce(text)
+    };
   }
 
   /** What {@link drop} reads of this canvas, read when it is needed. */
@@ -497,7 +468,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
   public override set controller(controller: BuilderController | undefined) {
     super.controller = controller;
     // Another controller's tree under the prompt (a mode switch): it named a component of the old one.
-    this.syncDeleteConfirm();
+    this.selection.syncDeleteConfirm();
   }
 
   public override get controller(): BuilderController | undefined {
@@ -515,16 +486,16 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       this.addedSincePaint = true;
     }
     // A form loaded from scratch is another form, even where an id and its label are the same.
-    this.syncDeleteConfirm(reason === "init");
-    if (this.pendingEditOptions !== undefined && !this.ctrl?.unsavedChangesPrompt()) {
+    this.selection.syncDeleteConfirm(reason === "init");
+    if (this.selection.pendingEditOptions !== undefined && !this.ctrl?.unsavedChangesPrompt()) {
       // The prompt that held the hint's selection is gone. Apply and Discard follow with a
       // selection event (which settles the target); Keep editing and a refused Apply send none,
       // so a target still unselected a microtask on is stale and would open the options editor
       // on some later, ordinary selection of that field.
-      const target = this.pendingEditOptions;
+      const target = this.selection.pendingEditOptions;
       queueMicrotask(() => {
-        if (this.pendingEditOptions === target && this.ctrl?.selectedComponentId() !== target) {
-          this.pendingEditOptions = undefined;
+        if (this.selection.pendingEditOptions === target && this.ctrl?.selectedComponentId() !== target) {
+          this.selection.pendingEditOptions = undefined;
         }
       });
     }
@@ -1124,7 +1095,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
 
   protected render(): void {
     // A change from anywhere else (an edit, an undo, a click, Try it) ends a keyboard move.
-    this.mover?.end(true);
+    this.selection.mover?.end(true);
     if (!this.ctrl) {
       this.root.innerHTML = `${rootStyleMarkup(this.root, "panel", builderTokens())}<div class="panel"><p class="empty">${esc(this.words.text("shell.noController"))}</p></div>`;
       this.rendererEl = undefined;
@@ -1642,7 +1613,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
     disable("duplicate", fixedNode);
     disable("delete", fixedNode);
     // A mode's action standing in for Delete words the button ("Take off this step").
-    this.syncDeleteLabel();
+    this.selection.syncDeleteLabel();
     // Keep the bar's one Tab stop on an enabled button, the one last used where it still is.
     this.syncSelectionTools?.();
   }
@@ -1853,7 +1824,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
    * command palette: the same guarded paths, Delete's confirmation included.
    */
   public runAction(action: "up" | "down" | "move" | "duplicate" | "logic" | "delete"): void {
-    this.runSelectionAction(action);
+    this.selection.runSelectionAction(action);
   }
 
   /** See {@link selectionGuard}. */
@@ -1887,11 +1858,6 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
     return guard(run);
   }
 
-  /** See {@link deleteAction}. */
-  private deleteActionValue: { componentId: string; label: string; run(): void } | undefined;
-  /** Whether the bar's Delete button carries {@link deleteAction}'s words, to be put back when it goes. */
-  private deleteRelabelled = false;
-
   /**
    * What the selection bar's Delete (and the Delete key) does for the selection named, when a
    * mode says so (`BuilderInspectorAction.deleteLabel`): "Take off this step" for a form
@@ -1901,288 +1867,26 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
    * paints nothing: the bar's button is reworded in place.
    */
   public get deleteAction(): { componentId: string; label: string; run(): void } | undefined {
-    return this.deleteActionValue;
+    return this.selection.deleteActionValue;
   }
 
   public set deleteAction(value: { componentId: string; label: string; run(): void } | undefined) {
-    this.deleteActionValue = value;
-    this.syncDeleteLabel();
+    this.selection.deleteActionValue = value;
+    this.selection.syncDeleteLabel();
   }
-
-  /** The Delete action for the selection now: the mode's (see {@link deleteAction}) when it names it. */
-  private deleteActionFor(componentId: string | undefined): { label: string; run(): void } | undefined {
-    const action = this.deleteActionValue;
-    return action && componentId !== undefined && action.componentId === componentId ? action : undefined;
-  }
-
-  /** Words the bar's Delete as the mode's action for the selection, or puts its own words back. */
-  private syncDeleteLabel(): void {
-    const action = this.deleteActionFor(this.ctrl?.selectedComponentId());
-    if (!action && !this.deleteRelabelled) {
-      return;
-    }
-    const entry = SELECTION_ACTIONS.find((candidate) => candidate.id === "delete")!;
-    for (const button of this.root.querySelectorAll<HTMLElement>('[data-selection-action="delete"]')) {
-      const label = action ? action.label : this.words.text(entry.label);
-      button.setAttribute("aria-label", label);
-      button.setAttribute("data-tip", action ? action.label : this.words.text(entry.tip ?? entry.label));
-    }
-    this.deleteRelabelled = action !== undefined;
-  }
-
-  private runSelectionAction(action: string): void {
-    const controller = this.ctrl;
-    const selected = controller?.selectedComponentId();
-    if (!controller || selected === undefined || selected === controller.canvasRootId()) {
-      return;
-    }
-    switch (action) {
-      case "up":
-        controller.requestMoveBy(selected, -1);
-        return;
-      case "down":
-        controller.requestMoveBy(selected, 1);
-        return;
-      case "move":
-        // Another place may be another container out of sight (another journey step): asked first.
-        this.guarded(() => this.withMover((mover) => mover.openDialog(selected)));
-        return;
-      case "duplicate":
-        controller.requestDuplicate(selected);
-        return;
-      case "logic":
-        if (this.canvasFeaturesValue.logic) {
-          this.dispatchEvent(new CustomEvent<{ componentId: string }>("canvas-add-logic", { detail: { componentId: selected }, bubbles: true, composed: true }));
-        }
-        return;
-      case "delete": {
-        // A mode's action standing in for Delete (a placement taken off its step) asks nothing more.
-        const replaced = this.deleteActionFor(selected);
-        if (replaced) {
-          if (!controller.isFixedNode(selected)) {
-            replaced.run();
-          }
-          return;
-        }
-        this.openDeleteConfirm(selected);
-        return;
-      }
-    }
-  }
-
-  /** Delete asks first, with the inspector's own prompt (it names the subtree that goes with it). */
-  private openDeleteConfirm(componentId: string): void {
-    const controller = this.ctrl;
-    const host = this.root.querySelector<HTMLElement>("[data-canvas-prompt]");
-    const pending = controller && !controller.isFixedNode(componentId) ? describeDelete(controller, componentId, this.wordsFor(undefined)) : undefined;
-    if (!host || !controller || !pending) {
-      return;
-    }
-    host.innerHTML = deleteConfirmHtml(pending, this.wordsFor(undefined));
-    this.deleteConfirmFor = { controller, componentId, described: JSON.stringify(pending) };
-    const dialog = host.querySelector<HTMLDialogElement>("dialog")!;
-    if (typeof dialog.showModal === "function") {
-      showBuilderModal(dialog);
-    } else {
-      dialog.setAttribute("open", "");
-    }
-    dialog.querySelector<HTMLElement>("[data-confirm-cancel]")?.focus();
-  }
-
-  /**
-   * Takes the Delete prompt down when the form under it no longer is the one it asked about:
-   * another controller on the canvas, a form loaded from scratch (`stale`), or the component it
-   * names gone or described differently (renamed, its subtree or what names it changed). The
-   * prompt's Delete would otherwise remove whatever has that id now.
-   */
-  private syncDeleteConfirm(stale = false): void {
-    const shown = this.deleteConfirmFor;
-    if (!shown) {
-      return;
-    }
-    const controller = this.ctrl;
-    if (!stale && controller === shown.controller) {
-      const id = shown.componentId;
-      const now = controller.isFixedNode(id) ? undefined : describeDelete(controller, id, this.wordsFor(undefined));
-      if (now && JSON.stringify(now) === shown.described) {
-        return;
-      }
-    }
-    this.closeDeleteConfirm();
-  }
-
-  private closeDeleteConfirm(): void {
-    this.deleteConfirmFor = undefined;
-    const host = this.root.querySelector<HTMLElement>("[data-canvas-prompt]");
-    const dialog = host?.querySelector<HTMLDialogElement>("dialog");
-    if (!host || !dialog) {
-      return;
-    }
-    if (typeof dialog.close === "function" && dialog.open) {
-      dialog.close();
-    }
-    host.innerHTML = "";
-    this.root.querySelector<HTMLElement>(".canvas-page")?.focus();
-  }
-
-  /**
-   * A choice field's "No options yet": the field is selected through the unsaved-edits
-   * guard, the inspector opened as Enter opens it, and its options editor put up. A selection
-   * the guard holds (its prompt is up) goes no further.
-   */
-  private editOptionsOf(componentId: string): void {
-    const controller = this.ctrl;
-    this.pendingEditOptions = undefined;
-    if (!controller?.requestSelect(componentId)) {
-      // Held by the unsaved prompt: once Apply or Discard lets the selection land on this
-      // component, the options editor follows, so the author clicks the hint once.
-      this.pendingEditOptions = componentId;
-      return;
-    }
-    this.openOptionsEditorOn(componentId);
-  }
-
-  /** The component whose "No options yet" was clicked while the unsaved prompt held the selection. */
-  private pendingEditOptions: string | undefined;
 
   protected override onSelectionChange(): void {
     super.onSelectionChange();
-    const pending = this.pendingEditOptions;
+    const pending = this.selection.pendingEditOptions;
     if (pending === undefined) {
       return;
     }
-    this.pendingEditOptions = undefined;
+    this.selection.pendingEditOptions = undefined;
     // Only the selection the click asked for; any other (Keep editing, another click) drops it.
     // A microtask on: the inspector hears the same selection and takes its subject first.
     if (this.ctrl?.selectedComponentId() === pending) {
-      queueMicrotask(() => this.openOptionsEditorOn(pending));
+      queueMicrotask(() => this.selection.openOptionsEditorOn(pending));
     }
-  }
-
-  private openOptionsEditorOn(componentId: string): void {
-    this.dispatchEvent(new CustomEvent("canvas-edit-selection", { bubbles: true, composed: true }));
-    const scope = this.getRootNode() as ParentNode;
-    (scope.querySelector?.(DATUM_BUILDER_PROPERTIES_TAG) as DatumBuilderPropertiesElement | null | undefined)?.editOptions(componentId);
-  }
-
-  // --- Move to... and the keyboard move mode ----------------------------------------
-
-  /**
-   * The mover, once its chunk is in: `run` gets it then. A load that fails is forgotten (the
-   * module's memo retries), and the canvas is as it was; nothing is said for a key press.
-   */
-  private withMover(run: (mover: CanvasMoveType) => void): void {
-    if (this.mover) {
-      run(this.mover);
-      return;
-    }
-    void loadMoveUi().then(
-      (module) => {
-        this.mover ??= new module.CanvasMove(this.moverHost());
-        run(this.mover);
-      },
-      (error: unknown) => console.warn("datum-builder: the Move to… chunk did not load.", error)
-    );
-  }
-
-  /** What the mover borrows from the canvas: its controller, roots, words and the drag's marker. */
-  private moverHost(): CanvasMoveHost {
-    return {
-      controller: () => this.ctrl,
-      root: this.root,
-      previewRoot: () => this.previewRoot(),
-      words: () => this.words,
-      announce: (text) => this.announce(text),
-      revealComponent: (componentId) => this.rendererEl?.revealComponent(componentId),
-      showMarker: (zone, before) => {
-        if (this.drop.activeZone && this.drop.activeZone !== zone) {
-          this.drop.activeZone.removeAttribute("data-db-drag-over");
-        }
-        this.drop.activeZone = zone;
-        zone.setAttribute("data-db-drag-over", "");
-        const marker = this.drop.ensureMarker();
-        placeMarker(marker, zone, before, undefined, zone.dataset.axis === "horizontal" ? "horizontal" : "vertical");
-        return marker;
-      },
-      clearMarker: () => this.drop.clearDropIndicator(),
-      focusCanvas: () => this.root.querySelector<HTMLElement>(".canvas-page")?.focus(),
-      rtl: () => getComputedStyle(this).direction === "rtl"
-    };
-  }
-
-  /** Arrow keys walk the components in reading order; the selection says where it landed. */
-  private stepSelection(to: "next" | "previous" | "first" | "last" | "in" | "out"): void {
-    const controller = this.ctrl;
-    if (!controller) {
-      return;
-    }
-    const view = controller.canvasTreeView();
-    // A root whose own chrome is drawn (a journey step's heading and buttons) is a stop too, the
-    // first: where its heading sits. Every other root is reached from the strip, not the walk.
-    const owner = controller.canvasRegionOwner();
-    const ownsChrome = owner !== undefined && owner.id === view.id;
-    const order = ownsChrome ? [view, ...readingOrder(view)] : readingOrder(view);
-    if (order.length === 0) {
-      return;
-    }
-    const at = order.findIndex((entry) => entry.id === controller.selectedComponentId());
-    let index: number;
-    if (to === "in" || to === "out") {
-      const current = order[at];
-      if (!current) {
-        index = 0;
-      } else if (to === "in") {
-        const first = current.slots.find((slot) => slot.children.length > 0)?.children[0];
-        index = first ? order.findIndex((entry) => entry.id === first.id) : -1;
-      } else {
-        const parent = controller.parentOf(current.id)?.parentId;
-        index = parent === undefined ? -1 : order.findIndex((entry) => entry.id === parent);
-      }
-      if (index < 0) {
-        return;
-      }
-    } else {
-      index =
-        to === "first" ? 0 : to === "last" ? order.length - 1 : at < 0 ? 0 : Math.min(order.length - 1, Math.max(0, at + (to === "next" ? 1 : -1)));
-    }
-    const target = order[index]!;
-    const go = (): void => {
-      if (controller.requestSelect(target.id)) {
-        const announce = this.root.querySelector<HTMLElement>("[data-canvas-announce]");
-        if (announce) {
-          // The root that owns its chrome is said as its chrome is named.
-          const label = ownsChrome && target === view ? owner.label : target.label || target.id;
-          announce.textContent = this.words.text("canvas.position", { label, type: target.type, n: index + 1, total: order.length });
-        }
-      }
-    };
-    // Through the inspector's guard when it edits on another controller.
-    if (target.id === controller.selectedComponentId()) {
-      go();
-    } else {
-      this.guarded(go);
-    }
-  }
-
-  /**
-   * Selects `componentId` from a click: through the controller's own guard, and first through
-   * {@link selectionGuard} when the selection moves. The component already selected is
-   * selected again at once, as the controller does.
-   */
-  private selectAway(componentId: string | undefined, before?: () => void): void {
-    const controller = this.ctrl;
-    if (!controller) {
-      return;
-    }
-    if (componentId === controller.selectedComponentId()) {
-      before?.();
-      controller.requestSelect(componentId);
-      return;
-    }
-    this.guarded(() => {
-      before?.();
-      controller.requestSelect(componentId);
-    });
   }
 
   /**
@@ -2615,7 +2319,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       }
       const action = path.find((el) => el?.dataset?.selectionAction !== undefined);
       if (action) {
-        this.runSelectionAction(action.dataset.selectionAction!);
+        this.selection.runSelectionAction(action.dataset.selectionAction!);
         return;
       }
       // A phone's Edit: the inspector's sheet, on the selection.
@@ -2624,14 +2328,14 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
         return;
       }
       if (path.some((el) => el?.dataset?.confirmCancel !== undefined)) {
-        this.closeDeleteConfirm();
+        this.selection.closeDeleteConfirm();
         return;
       }
       const confirmDelete = path.find((el) => el?.dataset?.confirmDelete !== undefined);
       if (confirmDelete) {
         const id = confirmDelete.dataset.confirmDelete!;
         const cascade = removesReferences(confirmDelete.closest("dialog"));
-        this.closeDeleteConfirm();
+        this.selection.closeDeleteConfirm();
         const controller = this.ctrl;
         // Through the unsaved-edits guard, with the references when ticked as one
         // step. A draft of the component going (the selection deleted from its own bar) goes
@@ -2644,11 +2348,11 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       }
       // The Move to... dialog.
       if (path.some((el) => el?.dataset?.moveCancel !== undefined)) {
-        this.mover?.closeDialog();
+        this.selection.mover?.closeDialog();
         return;
       }
       if (path.some((el) => el?.dataset?.moveConfirm !== undefined)) {
-        this.mover?.confirmDialog();
+        this.selection.mover?.confirmDialog();
         return;
       }
       if (path.some((el) => el?.dataset?.selectionBar !== undefined || el?.dataset?.canvasBar !== undefined || el?.tagName === "DIALOG")) {
@@ -2691,7 +2395,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
         // A row of a Check answers step's list is in the heading's region: which row says what the step's Wording opens on.
         const row = buttons ? undefined : pressedReviewRow(region, path, event as MouseEvent);
         // Through the inspector's guard when it edits on another controller: Keep editing opens nothing.
-        this.selectAway(owner, () => pressed?.onPress?.(buttons ? "buttons" : "heading", row));
+        this.selection.selectAway(owner, () => pressed?.onPress?.(buttons ? "buttons" : "heading", row));
         return;
       }
 
@@ -2743,7 +2447,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       // A choice field's "No options yet": its options editor, on it.
       const noOptions = path.find((el) => el?.dataset?.noOptions !== undefined);
       if (noOptions) {
-        this.editOptionsOf(noOptions.dataset.noOptions!);
+        this.selection.editOptionsOf(noOptions.dataset.noOptions!);
         return;
       }
       const node = path.find((el) => el?.classList?.contains?.("db-node"));
@@ -2761,7 +2465,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
         // Asks first when the selection has unsaved edits — the prompt shows in the
         // properties panel, where Apply and Discard live; so does the inspector's guard when it
         // edits on another controller.
-        this.selectAway(id);
+        this.selection.selectAway(id);
         return;
       }
       const controller = this.ctrl;
@@ -2781,8 +2485,8 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
     this.root.addEventListener("keydown", (event) => {
       const keyEvent = event as KeyboardEvent;
       // The keyboard move mode has every key while it is on.
-      if (this.mover?.active) {
-        this.mover.key(keyEvent);
+      if (this.selection.mover?.active) {
+        this.selection.mover.key(keyEvent);
         return;
       }
       const undoKey = (keyEvent.metaKey || keyEvent.ctrlKey) && (keyEvent.key.toLowerCase() === "z" || keyEvent.key.toLowerCase() === "y");
@@ -2840,28 +2544,28 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       }
       if (keyEvent.altKey && (key === "ArrowUp" || key === "ArrowDown")) {
         keyEvent.preventDefault();
-        this.runSelectionAction(key === "ArrowUp" ? "up" : "down");
+        this.selection.runSelectionAction(key === "ArrowUp" ? "up" : "down");
       } else if (key === "ArrowDown" || key === "ArrowUp") {
         keyEvent.preventDefault();
-        this.stepSelection(key === "ArrowDown" ? "next" : "previous");
+        this.selection.stepSelection(key === "ArrowDown" ? "next" : "previous");
       } else if (key === "ArrowRight" || key === "ArrowLeft") {
         // Into a container's first component, or out to the container; the
         // inline direction flips them in a right-to-left page.
         keyEvent.preventDefault();
         const rtl = getComputedStyle(this).direction === "rtl";
-        this.stepSelection((key === "ArrowRight") !== rtl ? "in" : "out");
+        this.selection.stepSelection((key === "ArrowRight") !== rtl ? "in" : "out");
       } else if (key === "Home" || key === "End") {
         keyEvent.preventDefault();
-        this.stepSelection(key === "Home" ? "first" : "last");
+        this.selection.stepSelection(key === "Home" ? "first" : "last");
       } else if ((key === "m" || key === "M") && !keyEvent.altKey && !keyEvent.metaKey && !keyEvent.ctrlKey) {
         // Move mode: the arrows choose any place it may go, Enter moves it there.
         keyEvent.preventDefault();
-        this.guarded(() => this.withMover((mover) => mover.start()));
+        this.guarded(() => this.selection.withMover((mover) => mover.start()));
       } else if (key === "Delete" || key === "Backspace") {
         keyEvent.preventDefault();
-        this.runSelectionAction("delete");
+        this.selection.runSelectionAction("delete");
       } else if (key === "Escape") {
-        this.selectAway(undefined);
+        this.selection.selectAway(undefined);
       } else if (key === "Enter" && this.ctrl?.selectedComponentId() !== undefined) {
         keyEvent.preventDefault();
         this.dispatchEvent(new CustomEvent("canvas-edit-selection", { bubbles: true, composed: true }));
@@ -2871,15 +2575,15 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       // Escape in the delete prompt: the browser closes the dialog; the canvas takes focus back.
       if ((event.target as HTMLElement | null)?.dataset?.deletePrompt !== undefined) {
         event.preventDefault();
-        this.closeDeleteConfirm();
+        this.selection.closeDeleteConfirm();
       }
       // Escape in the Move to... dialog: nothing moves, the canvas takes focus back.
       if ((event.target as HTMLElement | null)?.dataset?.movePrompt !== undefined) {
         event.preventDefault();
-        this.mover?.closeDialog();
+        this.selection.mover?.closeDialog();
       }
     }, true);
     // The Move to... dialog's selects: another place lists its positions; a position turns Move on or off.
-    this.root.addEventListener("change", (event) => this.mover?.changed(event.target as HTMLElement | null));
+    this.root.addEventListener("change", (event) => this.selection.mover?.changed(event.target as HTMLElement | null));
   }
 }
