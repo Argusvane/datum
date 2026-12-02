@@ -397,7 +397,8 @@ function flatten(raw: readonly unknown[], mode: PlanMode, warnings: string[]): S
     want("options", Array.isArray, "an array of strings or { value, label } objects");
     want("configuration", isRecord, "a JSON object");
     want("rules", isRecord, "a JSON object of rule key to FEEL text");
-    want("collection", isRecord, "a JSON object");
+    // The structure check refuses a collection path that is not text, and a host's Save with it.
+    want("collection", (field) => isRecord(field) && (field.collectionPath === undefined || typeof field.collectionPath === "string"), 'a JSON object whose collectionPath, when given, is a text');
     // A tab set's tabs name its slots: an unusable or repeated id is refused before anything is built.
     if (value.type === TABS_COMPONENT_TYPE && isRecord(value.configuration) && value.configuration.tabs !== undefined && !isUsableTabList(value.configuration.tabs)) {
       problems.push({ key: `${next.key}.configuration.tabs`, expected: TAB_LIST_EXPECTED });
