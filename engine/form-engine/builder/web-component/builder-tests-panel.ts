@@ -833,7 +833,9 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
       this.skipOpeningRun = false;
     }
     if (reason === "init") {
-      // A different form: what the last one's tests made of it is not this one's.
+      // A different form: what the last one's tests made of it is not this one's, and a run of
+      // them still going lands nothing on it.
+      this.cancelRun();
       this.results.clear();
       this.resultAt.clear();
       this.stale.clear();

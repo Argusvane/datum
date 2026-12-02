@@ -1688,3 +1688,24 @@ describe("the popovers fit the panel's scroller", () => {
     expect(onShadow).toHaveBeenCalledWith("scroll", scrollOn, true);
   });
 });
+
+describe("a run in flight when another form loads", () => {
+  it("lands nothing on the form loaded since: no dots, no summary, no failing count", async () => {
+    localStorage.setItem(TESTS_RUN_AS_I_EDIT_KEY, "false");
+    const { el, ctrl, shadow, statuses, definition } = mount();
+    click(shadow, "[data-tests-run-all]");
+    expect(shadow.querySelector("[data-tests-entry][data-status=\"running\"]")).not.toBeNull();
+    // The same scenarios over a form loaded afresh: their ids name this form's entries now.
+    ctrl.setOptions({ initialRoot: structuredClone(definition.root) });
+    ctrl.setTests(definition.tests, { silent: true });
+    const heard = statuses.length;
+    await idle(el);
+    await vi.advanceTimersByTimeAsync(1000);
+    for (const index of MAIN.keys()) {
+      expect(q(shadow, `[data-tests-entry="main-${index + 1}"]`).dataset.status).toBe("unrun");
+    }
+    expect(q(shadow, "[data-tests-summary]")?.textContent ?? "").not.toMatch(/^Ran /);
+    expect(statuses.slice(heard).some((status) => status.failed > 0)).toBe(false);
+    expect(el.runsStarted).toBe(1);
+  });
+});

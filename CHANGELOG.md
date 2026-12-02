@@ -345,6 +345,8 @@ release across npm, Maven Central and PyPI. 0.1.0 is published to npm only. What
 - Builder: the canvas's Move to… dialog closes when the form under it changes what it lists (the host loads another
   form, another mode takes the canvas, a component is added, moved or removed there), so its Move no longer lands a
   component by places and positions the form no longer has.
+- Builder: a Tests run still going when the host loads another form is stopped, so its results no longer land on the new
+  form's tests of the same ids, its summary and the strip's failing count no longer describe the last form.
 
 ## [0.1.0] - 2026-11-26
 
