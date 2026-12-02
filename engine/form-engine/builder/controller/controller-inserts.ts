@@ -21,8 +21,8 @@ import { translationsCommand } from "./controller-languages.js";
 import { addTarget, subtreeSlotProblem } from "./controller-placement.js";
 import { validateId } from "./controller-problems.js";
 import { isPlainObject } from "./controller-property-paths.js";
-import { repointRulePaths } from "./controller-renames.js";
 import { textsOf } from "./controller-texts.js";
+import { repointCopiedReferences } from "../references/rewrite-rules.js";
 import { FORM_TOO_DEEP, reusedNodes, collectIds, collectNodes, isSeededSubmit } from "./controller-tree-shape.js";
 import type { AddComponentInit, InsertComponentEntry, InsertComponentsOptions, InsertComponentsResult } from "./controller-types.js";
 import { addressKey, sweepConfigurationTexts, type RenamedTextId } from "./translation-rules.js";
@@ -425,13 +425,6 @@ export function copyOf(controller: ControllerInternals, original: ComponentNode)
     }
     if (node.collection) {
       delete node.collection.collectionPath;
-      // The row's fields are named by id: the copied section's rows hold the copies.
-      if (node.collection.itemFields) {
-        node.collection.itemFields = node.collection.itemFields.map((id) => renames.get(id) ?? id);
-      }
-    }
-    if (node.rules) {
-      node.rules = repointRulePaths(node.rules, renames);
     }
     // Below a data-scoping container or a repeating section, places hang off its new one.
     const childScope = sameScope && !isDataScopeContainer(node) && node.collection === undefined;
@@ -442,6 +435,8 @@ export function copyOf(controller: ControllerInternals, original: ComponentNode)
     }
   };
   visit(copy, true);
+  // The rules read the copies, and the row fields name them: the copied section's rows hold the copies.
+  repointCopiedReferences(copy, renames);
   controller.copiedHook?.(copy, renames);
   return { node: copy, renames };
 }

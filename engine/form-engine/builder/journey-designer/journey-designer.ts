@@ -22,8 +22,10 @@
  */
 import type { ComponentDefinition } from "../../core/schema/contracts.js";
 import type { TextAddress, TextSources } from "../../core/localization/translations.js";
-import { JOURNEY_END, PRESENTATION_VALUE_TYPE, type Journey } from "../../core/schema/journey.js";
+import { JOURNEY_END, type Journey } from "../../core/schema/journey.js";
 import { repointLeadingIds } from "../formula/rename.js";
+import { ownedNodeReferences } from "../references/collect-journeys.js";
+import type { Reference } from "../references/reference-types.js";
 import type { ComponentNode } from "../../core/schema/types.js";
 import { journeyCertainWalk } from "../../core/journey/journey-diagnostics.js";
 import { kernelStructureLimits } from "../../core/expressions/definition-structure.js";
@@ -420,7 +422,7 @@ function undrawnJourney(root: ComponentNode): ComponentNode {
  * as no rename while the copy still holds the old id. A copied worked-out value reads the
  * copied fields, as the copy's rules already do.
  */
-function followCopy(copy: ComponentNode, renames: ReadonlyMap<string, string>, taken: Set<string>): void {
+export function followCopy(copy: ComponentNode, renames: ReadonlyMap<string, string>, taken: Set<string>): void {
   const stack: ComponentNode[] = [copy];
   while (stack.length > 0) {
     const node = stack.pop() as ComponentNode;
@@ -436,8 +438,13 @@ function followCopy(copy: ComponentNode, renames: ReadonlyMap<string, string>, t
       configuration.pageId = `${base}-${n}`;
       taken.add(`${base}-${n}`);
     }
-    if (node.type === PRESENTATION_VALUE_TYPE && configuration?.value !== undefined) {
-      configuration.value = repointLeadingIds(configuration.value, renames);
+    // A worked-out value's formula, as the reference index reads a node of the journey's own.
+    const references: Reference[] = [];
+    ownedNodeReferences(node as unknown as Record<string, unknown>, [], (path) => ({ document: "journeys", path }), references);
+    for (const reference of references) {
+      if (reference.kind === "journey-value-formula" && reference.target.type === "condition") {
+        configuration!.value = repointLeadingIds(reference.target.source, renames);
+      }
     }
     for (const group of Object.values(node.children ?? {})) {
       stack.push(...group);

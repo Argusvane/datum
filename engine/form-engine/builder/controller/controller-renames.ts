@@ -6,7 +6,7 @@
  * language. Kept apart from the controller, which holds the steps these make.
  */
 import type { ComponentRules } from "../../core/schema/types.js";
-import { repointLeadingIds, pluckKeyMovesOf, rowKeyMoveOf, type ValuePathMove } from "../formula/rename.js";
+import { pluckKeyMovesOf, rowKeyMoveOf, type ValuePathMove } from "../formula/rename.js";
 import { movePrintSlotReferences } from "../references/rewrite-print.js";
 import { moveComponentTranslations } from "../references/rewrite-translations.js";
 import { moveRowKeysInRules, renameRules, ruleHolders } from "../references/rewrite-rules.js";
@@ -26,12 +26,7 @@ import { isPlainObject } from "./controller-property-paths.js";
 import type { BuilderRenameNote } from "./controller-types.js";
 import type { RenamedTextId } from "./translation-rules.js";
 
-/** `rules` with each rule's reads of a renamed node led by its new id ({@link repointLeadingIds}). */
-export function repointRulePaths(rules: ComponentRules, renames: ReadonlyMap<string, string>): ComponentRules {
-  return Object.fromEntries(Object.entries(rules).map(([key, rule]) => [key, repointLeadingIds(rule, renames)])) as ComponentRules;
-}
-
-export { renameRules } from "../references/rewrite-rules.js";
+export { renameRules, repointRules as repointRulePaths } from "../references/rewrite-rules.js";
 
 /**
  * The PDF layouts' block with every layout's own document language (`accessibility.lang`) that was

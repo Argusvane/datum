@@ -1,12 +1,14 @@
 /**
- * How the rules of the form's components follow a rename and a move of row keys. A component's
- * rename reaches every rule that reads its id (`renameIdInRuleSource`: over the parser's spans,
- * a grid row's `row.<key>` reads left to the keys); a move of row keys reaches the rules inside
- * that row (`row.<key>`) and, anywhere, a `pluck(<section>, "<key>")` of the section. The rules
- * are the reference index's: each component that has any, in tree order.
+ * How the rules and row fields of the form's components follow a rename, a move of row keys and
+ * a copy. A component's rename reaches every rule that reads its id (`renameIdInRuleSource`: over
+ * the parser's spans, a grid row's `row.<key>` reads left to the keys) and every repeating
+ * section that lists it among its row fields; a move of row keys reaches the rules inside that
+ * row (`row.<key>`) and, anywhere, a `pluck(<section>, "<key>")` of the section; a copy's rules
+ * and row fields read the copies. The rules and the row fields are the reference index's: each
+ * component that has any, in tree order.
  */
 import type { ComponentNode, ComponentRules } from "../../core/schema/types.js";
-import { renameIdInRuleSource, renamePluckKeysInRuleSource, renameRowKeysInRuleSource, unparsedFormulaNaming, type PluckKeyMove } from "../formula/rename.js";
+import { renameIdInRuleSource, renamePluckKeysInRuleSource, renameRowKeysInRuleSource, repointLeadingIds, unparsedFormulaNaming, type PluckKeyMove } from "../formula/rename.js";
 import { collectFormReferences, formNodeAt } from "./collect-form.js";
 
 /** Every component under `root` whose rules the index finds, in tree order, with its rules. */
@@ -57,4 +59,41 @@ export function renameRules(rules: ComponentRules, from: string, to: string): { 
  */
 export function moveRowKeysInRules(rules: ComponentRules, keys: ReadonlyArray<{ from: string; to: string }> | undefined, plucked: readonly PluckKeyMove[]): ComponentRules {
   return Object.fromEntries(Object.entries(rules).map(([key, rule]) => [key, renamePluckKeysInRuleSource(keys ? renameRowKeysInRuleSource(rule, keys) : rule, plucked)])) as ComponentRules;
+}
+
+/** The repeating sections under `root` that list `id` among their row fields, each once, in tree order. */
+export function rowFieldHolders(root: ComponentNode, id: string): ComponentNode[] {
+  const out: ComponentNode[] = [];
+  for (const reference of collectFormReferences(root)) {
+    if (reference.kind === "row-field" && reference.target.type === "component" && reference.target.id === id) {
+      const holder = formNodeAt(root, reference.site.path);
+      if (out[out.length - 1] !== holder) {
+        out.push(holder);
+      }
+    }
+  }
+  return out;
+}
+
+/** `rules` with each rule's reads of a renamed node led by its new id (`renames`, old id → new id; {@link repointLeadingIds}): a copy of every entry. */
+export function repointRules(rules: ComponentRules, renames: ReadonlyMap<string, string>): ComponentRules {
+  return Object.fromEntries(Object.entries(rules).map(([key, rule]) => [key, repointLeadingIds(rule, renames)])) as ComponentRules;
+}
+
+/**
+ * A copy's references re-pointed at the copies (`renames`, each copied id → its copy's), in
+ * place, the copy being the caller's own: every component's rules under `root` read a copied
+ * node by its new id ({@link repointRules}), and a repeating section's row fields list the copies.
+ */
+export function repointCopiedReferences(root: ComponentNode, renames: ReadonlyMap<string, string>): void {
+  let last: ComponentNode | undefined;
+  for (const reference of collectFormReferences(root)) {
+    const node = formNodeAt(root, reference.site.path);
+    if (reference.kind === "row-field" && reference.target.type === "component") {
+      node.collection!.itemFields![reference.site.path[reference.site.path.length - 1] as number] = renames.get(reference.target.id) ?? reference.target.id;
+    } else if (reference.kind === "rule" && node !== last) {
+      node.rules = repointRules(node.rules as ComponentRules, renames);
+      last = node;
+    }
+  }
 }
