@@ -10,6 +10,7 @@ import type { PresentationIndex } from "../../core/journey/presentation.js";
 import { defaultJourneyEngine, type JourneyEngine, type PresentationOverlay } from "./journey-engine.js";
 import { kernelBaseSemanticState } from "../../core/state/semantic-state.js";
 import {
+  kernelCompiledRule,
   kernelFoldSubmittable,
   kernelJsonAnswers,
   kernelJsonValue,
@@ -456,7 +457,7 @@ export class RuntimeOrchestrator {
       if (kernelOwn(this.foldNodeById, node.id) === undefined) {
         this.uniqueIds.push(node.id);
       }
-      this.foldNodeById[node.id] = node;
+      this.foldNodeById[node.id] = isDataGrid(node) ? this.foldGridNode(node) : node;
       // The root is not a section (the kernel's `kernelCollectionOwners` starts below it).
       const collectionPath = parent ? collectionPathOf(node) : undefined;
       if (collectionPath !== undefined && kernelOwn(this.foldCollectionOwners, collectionPath) === undefined) {
@@ -492,6 +493,29 @@ export class RuntimeOrchestrator {
     if (cycle) {
       throw new Error(`Calculation rule cycle detected: ${cycle.join(" -> ")}`);
     }
+  }
+
+  /**
+   * A data grid as the fold reads it. The fold reads a `rules.minRows` / `rules.maxRows` only as
+   * a tree, since it must tell one that reads `row.` (never evaluated) from one that does not; a
+   * bound still written as text (the builder's canvas hands its tree uncompiled) is put in as
+   * the tree it parses to, so it bounds the rows there as it does in the form. A grid whose
+   * bounds are trees already, or are no rule on this side, is handed over as it is.
+   */
+  private foldGridNode(node: ComponentNode): ComponentNode {
+    const rules = node.rules;
+    if (!rules) {
+      return node;
+    }
+    let parsed: ComponentRules | undefined;
+    for (const key of ["minRows", "maxRows"] as const) {
+      const source: unknown = rules[key];
+      const tree = source && kernelCompiledRule(source) === undefined ? this.ruleOf(rules, key) : undefined;
+      if (tree !== undefined) {
+        parsed = { ...(parsed ?? rules), [key]: tree };
+      }
+    }
+    return parsed !== undefined ? { ...node, rules: parsed } : node;
   }
 
   /**
