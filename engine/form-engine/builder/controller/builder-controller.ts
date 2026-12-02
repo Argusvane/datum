@@ -163,6 +163,7 @@ import { composePropertyEditor } from "../property-editor/editor-composer.js";
 import { normalizeTrySubmission, type TrySubmissionSettings, type TrySubmissionUpdate } from "./try-submission.js";
 import { dependentsOf, removalOf, rowKeysOf, rulesWithout, withoutDependents, type Dependent, type DependentsSource } from "./dependents.js";
 import { slotChildren } from "../../core/tree/slots.js";
+import { SCOPE_DATA_PROPERTY, scratchTreeOf, followCollectionPath, dataPlacesOf, replaceScratchConfiguration, movesData, rowBoundOf } from "./controller-data-paths.js";
 import { normalizeFormIdentity, normalizeTestsConfiguration, normalizeLocalizationConfiguration } from "./controller-form-settings.js";
 import { typesOf, DEFAULT_TYPES } from "./controller-palette.js";
 import { canonicalJson, isPlainObject, writeRule, UNSET_WHEN_EMPTY, UNSET_WHEN_DEFAULT, removeNestedValue, setNestedValue, getNestedValue } from "./controller-property-paths.js";
@@ -354,31 +355,6 @@ function restoreTouchedPaths(draft: unknown, before: unknown, after: unknown, ke
  */
 const RECENT_STEPS_KEPT = 32;
 
-/** A container's switch between holding its children's answers in a record of its own and leaving them where it sits. */
-const SCOPE_DATA_PROPERTY = "scopeData";
-
-/**
- * A copy of `root` to try an edit on before it is made. Deep: a snapshot copies the components
- * but shares their records (a configuration, a collection), and an edit tried on the copy writes
- * some of those in place (a rename's collection path and row fields), which must never reach the
- * committed tree, where the real edit would then find nothing to change and Undo nothing to restore.
- */
-function scratchTreeOf(root: ComponentNode): ComponentTree {
-  return new ComponentTree(structuredClone(root));
-}
-
-/**
- * A node that follows its id when the id changes: the collection path that equals the old id
- * becomes the new one, so a repeating section or data grid whose path was seeded from its id
- * keeps reading "path else id" after a rename (for a node without a path nothing
- * changes). A path that names another place is the author's own and stays.
- */
-function followCollectionPath(node: ComponentNode, from: string, to: string): void {
-  if (node.collection?.collectionPath === from) {
-    node.collection.collectionPath = to;
-  }
-}
-
 /**
  * The page id `after` (a configuration) gives its node that a map cannot key, when `before` did
  * not already have it. A journey page's texts are translated under its page id
@@ -445,19 +421,6 @@ function renameNodeCommand(tree: ComponentTree, from: string, to: string): Build
   };
 }
 
-/** Each data-holding component's value path (`buildDataPaths`), by id: what a move of data is measured on. */
-function dataPlacesOf(tree: ComponentTree): Map<string, string> {
-  const paths = buildDataPaths(tree.getRoot());
-  const places = new Map<string, string>();
-  for (const node of tree.descendantsOf(tree.rootId())) {
-    const path = paths.get(node.id);
-    if (path !== undefined && holdsData(node)) {
-      places.set(node.id, path);
-    }
-  }
-  return places;
-}
-
 /**
  * A note under the maximum when a field's limits contradict each other (`minLength` above
  * `maxLength`, a number's or a date's `min` above its `max`), as the definition's check reads
@@ -479,25 +442,6 @@ function invertedLimitNotes(node: ComponentNode): BuilderNote[] {
     notes.push({ target: "max", message, severity: "warning", code });
   }
   return notes;
-}
-
-/** Puts a copy of `configuration` on `componentId` in a scratch tree ({@link scratchTreeOf}). */
-function replaceScratchConfiguration(scratch: ComponentTree, componentId: string, configuration: unknown): void {
-  const node = scratch.find(componentId);
-  if (node) {
-    node.configuration = structuredClone(configuration) as ComponentNode["configuration"];
-  }
-}
-
-/** Whether a configuration change may move where answers are stored. */
-function movesData(before: unknown, after: unknown): boolean {
-  const read = (value: unknown, key: string): unknown => (isPlainObject(value) ? value[key] : undefined);
-  return ["dataKey", "scopeData"].some((key) => !sameData(read(before, key) ?? null, read(after, key) ?? null));
-}
-
-/** A row bound as the grid reads one: a finite number, else nothing. */
-function rowBoundOf(value: unknown): number | undefined {
-  return typeof value === "number" && Number.isFinite(value) ? value : undefined;
 }
 
 /**
