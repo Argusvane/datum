@@ -2840,13 +2840,22 @@ function innerOfNot(rule: LogicRule): string {
   return text;
 }
 
-/** Whether every parenthesis in `text` closes inside it (so `not(a) or not(b)` is not read as one `not(…)`). */
+/**
+ * Whether every parenthesis in `text` closes inside it (so `not(a) or not(b)` is not read as one
+ * `not(…)`). A backslash in a quoted text escapes the character after it, as the parser reads
+ * it, so `"say \"("` holds its bracket.
+ */
 function balanced(text: string): boolean {
   let depth = 0;
   let quote: string | undefined;
+  let escaped = false;
   for (const char of text) {
     if (quote !== undefined) {
-      if (char === quote) {
+      if (escaped) {
+        escaped = false;
+      } else if (char === "\\") {
+        escaped = true;
+      } else if (char === quote) {
         quote = undefined;
       }
       continue;
