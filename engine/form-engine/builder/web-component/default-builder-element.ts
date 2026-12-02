@@ -1,5 +1,4 @@
 import type { ComponentNode, FormDefinition, LocalizationConfiguration } from "../../core/schema/types.js";
-import { parseSimulatedOptions } from "../controller/simulated-options.js";
 import { findJourney, readJourneys } from "../../core/schema/journey.js";
 import type { PdfConfiguration } from "../../core/schema/pdf-layout.js";
 import { kernelJsonAnswers } from "../../core/state/submittable-fold.js";
@@ -18,7 +17,6 @@ import type { LiveAssets, LiveBinding } from "../../render/live/contract.js";
 import {
   BuilderController,
   type BuilderChangeReason,
-  type BuilderLocaleOption,
   type FormIdentity,
   type LeaveGuard,
   type LocaleChanges,
@@ -29,11 +27,7 @@ import type { TranslationCatalog } from "../../core/schema/contracts.js";
 import { composingKey } from "./builder-shared.js";
 import { adoptBuilderHostControlStyles, isBuilderHostControlRoot } from "./host-control-styles.js";
 import { escapeHtml } from "../../render/core/escape-html.js";
-import { plainHostContext } from "../../core/state/host-context.js";
 import { defaultIconSet, type IconSet } from "../../render/icons/icon-set.js";
-import {
-  type DatumLocaleSelectElement
-} from "../../render/web-component/locale-select-element.js";
 import { setRootStyles } from "../../render/web-component/root-styles.js";
 import {
   PRIMARY_BUILDER_MODE,
@@ -43,7 +37,7 @@ import {
   type BuilderModeInspection,
   type CanvasSurfaceOptions
 } from "./builder-modes.js";
-import { declaredDefaultLocale, localeDisplayName, supportedLocaleCodes } from "../../core/localization/supported-locales.js";
+import { supportedLocaleCodes } from "../../core/localization/supported-locales.js";
 import {
   defineBuilderPanels,
   DatumBuilderCanvasElement,
@@ -256,6 +250,7 @@ import {
 } from "./shell/phone-tier.js";
 import { openMenu, closeMenu, renderMenu, onMenuGo, type PhoneMenuDrawerHost } from "./shell/phone-menu-drawer.js";
 import { buildDom, syncHostSeparator, hostPanels, hostStripItems, renderAddRail, type ShellDomHost } from "./shell/shell-dom.js";
+import { bindBar, unbindBar, readHostValues, runSourceAction, listenModeHistory, syncBar, pickBinding, type BarControlsHost } from "./shell/bar-controls.js";
 
 // The builder's `features` list is a pure model; a bundle's element reads it through
 // these, and a host can parse a list the way the builder will.
@@ -373,7 +368,8 @@ export class DatumBuilderElement
     WordsAndGlyphsHost,
     PhoneTierHost,
     PhoneMenuDrawerHost,
-    ShellDomHost
+    ShellDomHost,
+    BarControlsHost
 {
   readonly rootNode: ShadowRoot;
   readonly ctrl = new BuilderController();
@@ -470,7 +466,7 @@ export class DatumBuilderElement
   viewPanelEl!: HTMLElement;
   settingsPanelEl!: HTMLElement;
   /** The data source whose simulated list is open for editing in the Settings panel, and what its box held. */
-  private editingSource: { id: string; text: string; error?: string | undefined } | undefined;
+  editingSource: { id: string; text: string; error?: string | undefined } | undefined;
   /** What the Settings panel's source list last drew, so a change that moved nothing in it repaints nothing. */
   sourcesSignature: string | undefined;
   /** Why the host values box was not taken (the box keeps its text, the last good values stay applied); `undefined` when it was. */
@@ -501,7 +497,7 @@ export class DatumBuilderElement
   documentMenuOpener: "menu" | undefined;
   /** The controller the panels and the bar are pointed at, so a re-point is only done on a change. */
   pointedController: BuilderController | undefined;
-  private barUnsub: Array<() => void> = [];
+  barUnsub: Array<() => void> = [];
   activePanel: DatumBuilderPanel | undefined = INITIAL_PANEL;
   /**
    * Whether the Components palette's open or shut state is the shell's own doing: it
@@ -711,7 +707,7 @@ export class DatumBuilderElement
       off();
     }
     this.unsub = [];
-    this.unbindBar();
+    unbindBar(this);
     this.panelsReady = false;
     this.widthObserver?.disconnect();
     this.widthObserver = undefined;
@@ -1793,372 +1789,8 @@ export class DatumBuilderElement
 
   // --- the bar's controls -------------------------------------------
 
-  /** Subscribes the bar to the controller on the page, so its controls follow that controller's state. */
-  private bindBar(controller: BuilderController): void {
-    this.unbindBar();
-    // Both events: `select` reports a selection, while an add (or an undo that takes one
-    // away) moves it as part of a change. The inspector's column follows either.
-    this.barUnsub.push(
-      controller.on("change", (event) => {
-        // A live draft write (a keystroke in a panel box) moves neither the bar's controls nor
-        // the inspector's column: they catch up with the plain change the box sends on blur.
-        if (!event.live) {
-          // Where the inspector edits first: an edit may have taken its subject away.
-          this.syncInspection();
-          this.syncBar();
-          this.syncInspector();
-        }
-        // The form's tab is its title, which an edit on the Form panel moves.
-        renderDocuments(this);
-      })
-    );
-    this.barUnsub.push(
-      controller.on("selection", () => {
-        // Where the inspector edits first. This listener is the controller's first (the
-        // bar is bound before the panels are pointed), so a move of the inspector to another
-        // controller takes it off this one before its own listener would paint the wrong subject.
-        this.syncInspection();
-        this.syncBar();
-        this.syncInspector();
-      })
-    );
-  }
-
-  private unbindBar(): void {
-    for (const off of this.barUnsub) {
-      off();
-    }
-    this.barUnsub = [];
-  }
-
-  /**
-   * The Settings panel's data sources: every source the form's choices name, the host's own and
-   * the simulated ones, each saying where its list comes from, with a box to simulate one.
-   */
-  private syncSettingsSources(): void {
-    const host = this.rootNode.querySelector<HTMLElement>("[data-settings-sources]");
-    if (!host) {
-      return;
-    }
-    const controller = this.ctrl;
-    const named = new Set<string>();
-    const walk = (node: ComponentNode): void => {
-      const source = (node.configuration as { data?: { sourceId?: unknown } } | undefined)?.data?.sourceId;
-      if (typeof source === "string" && source.trim()) {
-        named.add(source.trim());
-      }
-      for (const children of Object.values(node.children ?? {})) {
-        for (const child of children) {
-          walk(child);
-        }
-      }
-    };
-    walk(controller.snapshot());
-    const provided = new Set(controller.hostDataSourceIdList());
-    const simulated = controller.simulatedDataSources();
-    const ids = [...new Set([...named, ...provided, ...simulated.keys()])].sort((a, b) => a.localeCompare(b));
-    const editing = this.editingSource && ids.includes(this.editingSource.id) ? this.editingSource : undefined;
-    const signature = JSON.stringify([ids, [...provided], [...simulated.entries()], editing ? [editing.id, editing.error ?? null] : null]);
-    if (signature === this.sourcesSignature) {
-      return;
-    }
-    this.sourcesSignature = signature;
-    if (ids.length === 0) {
-      host.innerHTML = `<p class="view-note">${escapeHtml(this.words.text("settings.sources.none"))}</p>`;
-      return;
-    }
-    host.innerHTML = `<ul class="source-list">${ids
-      .map((id) => {
-        const state = simulated.has(id) ? "simulated" : provided.has(id) ? "host" : "missing";
-        const word = this.words.text(`settings.sources.state.${state}` as BuilderTextKey);
-        const box =
-          editing?.id === id
-            ? `<textarea data-source-text aria-label="${escapeHtml(this.words.text("settings.sources.options", { id }))}" aria-describedby="source-format-${escapeHtml(id)}">${escapeHtml(editing.text)}</textarea>
-              <p class="view-note" id="source-format-${escapeHtml(id)}">${escapeHtml(this.words.text("settings.sources.format"))}</p>
-              ${editing.error ? `<p class="source-error" role="alert">${escapeHtml(editing.error)}</p>` : ""}
-              <div class="source-actions"><button type="button" class="btn primary" data-source-apply>${escapeHtml(this.words.text("settings.sources.use"))}</button><button type="button" class="btn" data-source-cancel>${escapeHtml(this.words.text("settings.sources.cancel"))}</button></div>`
-            : `<div class="source-actions"><button type="button" class="btn" data-source-edit>${escapeHtml(this.words.text(state === "simulated" ? "settings.sources.edit" : "settings.sources.simulate"))}</button>${
-                state === "simulated" ? `<button type="button" class="btn" data-source-clear>${escapeHtml(this.words.text("settings.sources.clear"))}</button>` : ""
-              }</div>`;
-        return `<li class="source-item" data-source-id="${escapeHtml(id)}"><div class="source-head"><span class="source-id">${escapeHtml(id)}</span><span class="source-state" data-state="${state}">${escapeHtml(word)}</span></div>${box}</li>`;
-      })
-      .join("")}</ul>`;
-    if (editing) {
-      host.querySelector<HTMLTextAreaElement>("[data-source-text]")?.focus();
-    }
-  }
-
-  /**
-   * The Settings panel's Host values, drawn from the form's controller: the box shows the values
-   * in use, except while it is focused or holds a problem (what is typed stays until it is
-   * applied), and the problem sits under it. The line saying the form reads host values shows
-   * only when a rule or calculation does (a scan of the rules' text, redone when it changes).
-   */
-  private syncHostValues(): void {
-    const section = this.rootNode.querySelector<HTMLElement>("[data-settings-host]");
-    if (!section) {
-      return;
-    }
-    const controller = this.ctrl;
-    const box = section.querySelector<HTMLTextAreaElement>("[data-host-values]");
-    if (box && this.hostValuesProblem === undefined && this.rootNode.activeElement !== box) {
-      const context = controller.tryHostContext();
-      const next = context === undefined ? "" : JSON.stringify(context, null, 2);
-      let shown: unknown;
-      try {
-        shown = box.value.trim() === "" ? undefined : JSON.parse(box.value);
-      } catch {
-        shown = undefined;
-      }
-      // The box already says these values (as typed, however spaced): left alone, so a caret in it stays put.
-      if (JSON.stringify(shown ?? null) !== JSON.stringify(context ?? null)) {
-        box.value = next;
-      }
-    }
-    const problem = section.querySelector<HTMLElement>("[data-host-problem]");
-    if (problem) {
-      const text = this.hostValuesProblem ?? "";
-      if (problem.textContent !== text) {
-        problem.textContent = text;
-      }
-      problem.hidden = text === "";
-      box?.setAttribute("aria-invalid", text === "" ? "false" : "true");
-    }
-    const reads = section.querySelector<HTMLElement>("[data-settings-host-reads]");
-    if (reads) {
-      const rules: string[] = [];
-      const walk = (node: ComponentNode): void => {
-        if (node.rules !== undefined) {
-          rules.push(JSON.stringify(node.rules));
-        }
-        for (const children of Object.values(node.children ?? {})) {
-          for (const child of children) {
-            walk(child);
-          }
-        }
-      };
-      walk(controller.snapshot());
-      const signature = rules.join("\n");
-      if (signature !== this.hostReadsSignature) {
-        this.hostReadsSignature = signature;
-        reads.hidden = !/\bhost\.[A-Za-z_]/.test(signature);
-      }
-    }
-  }
-
-  /**
-   * The Host values box was changed (on blur, never per keystroke): empty
-   * means none; a JSON object goes through `plainHostContext` (the page property's own rules) to
-   * the controller; text that is not JSON, or JSON that is not an object, is said under the box
-   * and the last good values stay in use. Never an edit of the form.
-   */
-  private readHostValues(box: HTMLTextAreaElement): void {
-    const text = box.value.trim();
-    if (text === "") {
-      this.hostValuesProblem = undefined;
-      this.ctrl.setTryHostContext(undefined);
-      this.syncHostValues();
-      return;
-    }
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(text);
-    } catch (error) {
-      this.hostValuesProblem = this.words.text("settings.host.problem.json", { reason: error instanceof Error ? error.message : String(error) });
-      this.syncHostValues();
-      return;
-    }
-    const kept = plainHostContext(parsed);
-    if (kept.context === undefined) {
-      this.hostValuesProblem = this.words.text("settings.host.problem.object");
-      this.syncHostValues();
-      return;
-    }
-    // Parsed JSON holds only what JSON carries, but the depth and size bounds still apply: what they leave out is named.
-    this.hostValuesProblem = kept.problems.length > 0 ? this.words.text("settings.host.problem.left", { details: kept.problems.join("; ") }) : undefined;
-    this.ctrl.setTryHostContext(kept.context);
-    this.syncHostValues();
-  }
-
-  /** A Settings panel source button: open the box, use its list, cancel, or stop simulating. */
-  private runSourceAction(button: HTMLElement): void {
-    const item = button.closest<HTMLElement>("[data-source-id]");
-    const id = item?.dataset.sourceId;
-    if (!id) {
-      return;
-    }
-    const controller = this.ctrl;
-    if (button.dataset.sourceEdit !== undefined) {
-      const items = controller.simulatedDataSources().get(id) ?? [];
-      // Lines hold plain labels; a localized one needs the JSON form to survive an edit.
-      const plain = items.every((entry) => typeof entry.label === "string");
-      this.editingSource = {
-        id,
-        text: plain
-          ? items.map((entry) => (entry.label === entry.value ? entry.value : `${entry.value} | ${entry.label as string}`)).join("\n")
-          : JSON.stringify(items, null, 2)
-      };
-    } else if (button.dataset.sourceCancel !== undefined) {
-      this.editingSource = undefined;
-    } else if (button.dataset.sourceClear !== undefined) {
-      this.editingSource = undefined;
-      controller.setSimulatedDataSource(id, undefined);
-    } else if (button.dataset.sourceApply !== undefined) {
-      const text = item.querySelector<HTMLTextAreaElement>("[data-source-text]")?.value ?? "";
-      const parsed = parseSimulatedOptions(text, this.words);
-      if (typeof parsed === "string") {
-        this.editingSource = { id, text, error: parsed };
-      } else {
-        this.editingSource = undefined;
-        controller.setSimulatedDataSource(id, parsed);
-      }
-    }
-    this.sourcesSignature = undefined;
-    this.syncSettingsSources();
-    if (!this.editingSource) {
-      const row = [...this.rootNode.querySelectorAll<HTMLElement>("[data-source-id]")].find((entry) => entry.dataset.sourceId === id);
-      row?.querySelector<HTMLElement>("[data-source-edit]")?.focus();
-    }
-  }
-
-  /** The bar's Undo and Redo, enabled as {@link canHistoryStep} answers (the mode's history first). */
-  private syncHistoryButtons(): void {
-    const root = this.rootNode;
-    const undo = root.querySelector<HTMLButtonElement>("[data-undo]");
-    if (undo) {
-      undo.disabled = !this.canHistoryStep("undo");
-    }
-    const redo = root.querySelector<HTMLButtonElement>("[data-redo]");
-    if (redo) {
-      redo.disabled = !this.canHistoryStep("redo");
-    }
-  }
-
   /** The mode whose `subscribeHistory` is heard, and the unsubscribe. */
-  private historySubscription: { mode: BuilderMode; off: () => void } | undefined;
-
-  /**
-   * Hears the mode on the page say its history moved, so the bar's Undo and Redo follow a step
-   * made on a controller the bar is not bound to (a form field edited from a journey's Step
-   * view); the previous mode is no longer heard.
-   */
-  private listenModeHistory(): void {
-    const mode = this.activeMode;
-    if (this.historySubscription?.mode === mode) {
-      return;
-    }
-    this.historySubscription?.off();
-    this.historySubscription = undefined;
-    const off = mode.subscribeHistory?.(() => {
-      if (this.activeMode === mode && this.wrapEl) {
-        this.syncHistoryButtons();
-      }
-    });
-    if (off) {
-      this.historySubscription = { mode, off };
-    }
-  }
-
-  syncBar(): void {
-    const root = this.rootNode;
-    if (!this.wrapEl) {
-      return;
-    }
-    const controller = this.activeMode.controller;
-    const primary = this.activeMode.id === PRIMARY_BUILDER_MODE;
-    this.syncHistoryButtons();
-    syncPreviewChrome(this);
-    this.syncSettingsSources();
-    syncTrySubmission(this);
-    this.syncHostValues();
-
-    const fixedWidth = controller.sheetWidth(controller.previewSnapshot());
-    const widthSelect = root.querySelector<HTMLSelectElement>("[data-preview-width]");
-    const widthField = root.querySelector<HTMLElement>("[data-width-field]");
-    if (widthSelect && widthField) {
-      // A width no device entry matches — one dragged out by hand, or set by the host — shows
-      // as the Custom entry; the readout beside the select carries the number.
-      const value = String(controller.previewWidth() ?? "");
-      const match = Array.from(widthSelect.options).some((option) => option.value === value);
-      widthSelect.value = match ? value : "custom";
-      widthField.hidden = fixedWidth !== undefined;
-      // The picker is an icon button, so the tooltip is where the current choice reads out.
-      const label = widthSelect.selectedOptions[0]?.textContent;
-      widthField.title = label ? this.words.text("view.width.tip", { choice: label }) : this.words.text("view.width.label");
-    }
-    const readout = root.querySelector<HTMLElement>("[data-width-readout]");
-    if (readout) {
-      const width = fixedWidth === undefined ? controller.previewWidth() : undefined;
-      readout.hidden = width === undefined;
-      readout.textContent = width === undefined ? "" : `${width}px`;
-    }
-
-    // The binding picker appears only when the host offered bindings to pick from — a
-    // control with one entry is not a choice.
-    const bindingField = root.querySelector<HTMLElement>("[data-binding-field]");
-    const bindingSelect = root.querySelector<HTMLSelectElement>("[data-binding]");
-    if (bindingField && bindingSelect) {
-      // Each entry is named as the canvas draws it under the builder's scheme: a dark builder
-      // lists a binding under its dark variant's name, so the picker says what shows.
-      const choices = controller.bindingChoices();
-      // Also away without the `binding-picker` feature: `binding` still sets the binding itself.
-      bindingField.hidden = choices.length < 2 || !this.featureEnabled("binding-picker");
-      const markup = choices
-        .map((choice) => `<option value="${escapeHtml(choice.id)}">${escapeHtml(choice.label)}</option>`)
-        .join("");
-      if (bindingSelect.innerHTML !== markup) {
-        bindingSelect.innerHTML = markup;
-      }
-      // With no entry for what the canvas draws with (a host's binding the picker does not
-      // list) none claims it (-1): choosing any one is a change.
-      bindingSelect.selectedIndex = choices.findIndex((choice) => choice.selected);
-      const label = bindingSelect.selectedOptions[0]?.textContent;
-      bindingField.title = label ? this.words.text("view.theme.tip", { choice: label }) : this.words.text("view.theme.name");
-    }
-
-    const localeSelect = root.querySelector<DatumLocaleSelectElement>("[data-locale-select]");
-    if (localeSelect) {
-      // The switcher moves the form's locale. On another mode's tree (a PDF layout, whose
-      // faces and previews are built for the host's locale) it would move only that
-      // controller's, half the picture, so it stays put away there: an empty list hides it.
-      localeSelect.locales = primary ? this.settingsLocaleOptions(controller) : [];
-      localeSelect.value = controller.currentLocale();
-      // Languages keeps the bar's language for itself; a removal moves it, so follow.
-      if (primary && this.languagesEl && this.languagesEl.locale !== controller.currentLocale()) {
-        this.languagesEl.locale = controller.currentLocale();
-      }
-      // Settings says why there is no menu: a form in one language, or another mode's tree.
-      const none = root.querySelector<HTMLElement>("[data-settings-language-none]");
-      if (none) {
-        none.hidden = localeSelect.locales.length > 0;
-        none.textContent = this.words.text(primary ? "settings.language.none" : "settings.language.noneDesigner");
-      }
-    }
-
-    const showHidden = root.querySelector<HTMLInputElement>("[data-show-hidden]");
-    if (showHidden) {
-      showHidden.checked = controller.showHiddenComponents();
-    }
-  }
-
-  /**
-   * The Settings language list: the form's supported languages, and, when the form's own
-   * language (`defaultLocale`, else "en") is not one of them, that language first as "Form
-   * default (English)". A form with a French translation alone declares only "fr", and the
-   * select the canvas shows English in would otherwise be blank, or have no way back from French.
-   * Empty while the form declares no other language (the section says so instead).
-   */
-  private settingsLocaleOptions(controller: BuilderController): BuilderLocaleOption[] {
-    const options = controller.localeOptions();
-    if (options.length === 0) {
-      return options;
-    }
-    const fallback = declaredDefaultLocale(controller.localization()) ?? "en";
-    const lead = options.some((option) => option.code === fallback)
-      ? []
-      : [{ code: fallback, label: this.words.text("settings.language.default", { language: localeDisplayName(fallback) }) }];
-    return [...lead, ...options];
-  }
+  historySubscription: { mode: BuilderMode; off: () => void } | undefined;
 
   onChange(event: Event): void {
     const target = event.target as HTMLSelectElement;
@@ -2176,7 +1808,7 @@ export class DatumBuilderElement
       return;
     }
     if (target?.dataset?.hostValues !== undefined) {
-      this.readHostValues(target as unknown as HTMLTextAreaElement);
+      readHostValues(this, target as unknown as HTMLTextAreaElement);
       return;
     }
     if (target?.dataset?.previewWidth !== undefined) {
@@ -2190,30 +1822,8 @@ export class DatumBuilderElement
       return;
     }
     if (target?.dataset?.binding !== undefined) {
-      this.pickBinding(this.ctrl, target.value);
+      pickBinding(this, this.ctrl, target.value);
     }
-  }
-
-  /**
-   * The View panel's binding picker, chosen: the form's controller draws the canvas with the
-   * binding (`undefined`: the host's own, else Datum's), and the host hears which (`""` for
-   * that). Shared with {@link setBindingForAgent}. Nothing is written into the form or its PDF
-   * layouts: the choice is how the canvas shows the form.
-   */
-  private pickBinding(controller: BuilderController, id: string | undefined): void {
-    controller.setBindingId(id);
-    /*
-     * The canvas redraws itself off the controller's change event; this tells the *host* which
-     * binding was picked, so it can draw the live form with the same one. Composed so it
-     * crosses the shadow boundary and can be listened for on <datum-builder>.
-     */
-    this.dispatchEvent(
-      new CustomEvent<{ bindingId: string }>("builder-binding-change", {
-        detail: { bindingId: id ?? "" },
-        bubbles: true,
-        composed: true
-      })
-    );
   }
 
   onClick(event: Event): void {
@@ -2243,7 +1853,7 @@ export class DatumBuilderElement
     }
     const source = has("sourceEdit") ?? has("sourceApply") ?? has("sourceCancel") ?? has("sourceClear");
     if (source) {
-      this.runSourceAction(source);
+      runSourceAction(this, source);
       return;
     }
     /*
@@ -3532,11 +3142,11 @@ export class DatumBuilderElement
       return false;
     }
     if (options.some((option) => option.id === id)) {
-      this.pickBinding(controller, id);
+      pickBinding(this, controller, id);
       return true;
     }
     if (id === undefined || id === "") {
-      this.pickBinding(controller, undefined);
+      pickBinding(this, controller, undefined);
       return true;
     }
     return false;
@@ -3921,13 +3531,13 @@ export class DatumBuilderElement
       this.listenModeInspect();
       this.syncInspection();
       // What Undo and Redo go through: the bar follows the mode's history too.
-      this.listenModeHistory();
+      listenModeHistory(this);
     } finally {
       for (const panel of panels) {
         panel.resumePaints();
       }
     }
-    this.syncBar();
+    syncBar(this);
     // A move between documents brings another selection with it.
     this.syncInspector();
   }
@@ -3986,7 +3596,7 @@ export class DatumBuilderElement
    * held here: the inspector stays on it with the prompt up. A shell whose modes say nothing of
    * this (the form, the PDF designer) is left exactly as it was.
    */
-  private syncInspection(): void {
+  syncInspection(): void {
     if (!this.propertiesEl || !this.canvasEl) {
       return;
     }
@@ -4258,7 +3868,7 @@ export class DatumBuilderElement
     applyPanelIcons(this);
     if (this.pointedController !== controller) {
       this.pointedController = controller;
-      this.bindBar(controller);
+      bindBar(this, controller);
       this.toolbarEl.controller = controller;
       // The canvas before the outline: the outline reads which components the canvas is
       // hiding, so it must paint after the canvas has.
@@ -4729,6 +4339,14 @@ export class DatumBuilderElement
     return definitionPdf(this);
   }
 
+  syncPreviewChrome(): void {
+    syncPreviewChrome(this);
+  }
+
+  syncTrySubmission(): void {
+    syncTrySubmission(this);
+  }
+
   toggleTryIt(): void {
     toggleTryIt(this);
   }
@@ -4831,6 +4449,11 @@ export class DatumBuilderElement
 
   syncHostSeparator(): void {
     syncHostSeparator(this);
+  }
+
+  // shell/bar-controls.ts
+  syncBar(): void {
+    syncBar(this);
   }
 }
 

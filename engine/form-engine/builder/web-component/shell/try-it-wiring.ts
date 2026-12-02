@@ -25,6 +25,7 @@ export interface TryItWiringHost {
   workspaceValue: BuilderWorkspace;
   readonly words: BuilderWords;
   canvasTryable(): boolean;
+  syncTrySubmission(): void;
 }
 
 /**
@@ -170,7 +171,7 @@ export function readTrySubmission(shell: TryItWiringHost, target: HTMLElement): 
   const [head, key] = path.split(".");
   const update: TrySubmissionUpdate = key ? { [head!]: { [key]: value } } : { [head!]: value };
   shell.ctrl.setTrySubmission(update);
-  syncTrySubmission(shell);
+  shell.syncTrySubmission();
 }
 
 /** Try it from the bottom bar or the drawer: unapplied edits are asked about first, as the canvas's own Try it does. */
