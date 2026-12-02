@@ -85,6 +85,27 @@ export function collectJourneyReferences(configuration: JourneyConfiguration | u
 
 /** The references of one node a page holds (`path` leads to it), and of what it holds. */
 function ownedNode(node: Record<string, unknown>, path: readonly PathSegment[], base: (path: readonly PathSegment[], extra?: Partial<ReferenceSite>) => ReferenceSite, out: Reference[]): void {
+  if (!ownedNodeReferences(node, path, base, out) || !isRecord(node.children)) {
+    return;
+  }
+  for (const [slot, held] of Object.entries(node.children)) {
+    if (Array.isArray(held)) {
+      held.forEach((child, index) => {
+        if (isRecord(child)) {
+          ownedNode(child, [...path, "children", slot, index], base, out);
+        }
+      });
+    }
+  }
+}
+
+/**
+ * The references one node a page holds keeps of its own (`path` leads to it), not those of what
+ * it holds: a question's component, or what a node of the journey's own fills, works out and
+ * reads in its rules. A journey designer's tree holds the same nodes. Whether the node may hold
+ * others (a question holds none).
+ */
+export function ownedNodeReferences(node: Record<string, unknown>, path: readonly PathSegment[], base: (path: readonly PathSegment[], extra?: Partial<ReferenceSite>) => ReferenceSite, out: Reference[]): boolean {
   const nodeId = typeof node.id === "string" ? node.id : undefined;
   const nodeType = typeof node.type === "string" ? node.type : undefined;
   const at = (rest: readonly PathSegment[], property: string): ReferenceSite => base([...path, ...rest], { ...(nodeId !== undefined ? { nodeId } : {}), ...(nodeType !== undefined ? { nodeType } : {}), property });
@@ -94,7 +115,7 @@ function ownedNode(node: Record<string, unknown>, path: readonly PathSegment[], 
     if (typeof configuration?.componentId === "string") {
       out.push({ kind: "journey-question", site: at(["configuration", "componentId"], "componentId"), target: { type: "component", id: configuration.componentId } });
     }
-    return;
+    return false;
   }
   if (typeof configuration?.fills === "string") {
     out.push({ kind: "journey-fills", site: at(["configuration", "fills"], "fills"), target: { type: "component", id: configuration.fills } });
@@ -115,15 +136,5 @@ function ownedNode(node: Record<string, unknown>, path: readonly PathSegment[], 
       }
     }
   }
-  if (isRecord(node.children)) {
-    for (const [slot, held] of Object.entries(node.children)) {
-      if (Array.isArray(held)) {
-        held.forEach((child, index) => {
-          if (isRecord(child)) {
-            ownedNode(child, [...path, "children", slot, index], base, out);
-          }
-        });
-      }
-    }
-  }
+  return true;
 }

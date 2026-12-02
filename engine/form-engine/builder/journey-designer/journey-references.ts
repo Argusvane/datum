@@ -31,7 +31,10 @@ import type { ComponentNode } from "../../core/schema/types.js";
 import { PRESENTATION_REFERENCE_TYPE, PRESENTATION_VALUE_TYPE, type Journey, type JourneyPageEntry } from "../../core/schema/journey.js";
 import { journeyLeadingSegment } from "../../core/journey/journey-shared.js";
 import { formulaReadsField } from "../formula/rename.js";
-import { OWN_RULE_KEYS, isScopedPath, renameConditionPaths, renameEntry, renameReviewLabels } from "./journey-config-rename.js";
+import { OWN_RULE_KEYS, isScopedPath, renameConditionPaths, renameEntry } from "./journey-config-rename.js";
+import { ownedNodeReferences } from "../references/collect-journeys.js";
+import type { PathSegment, Reference, ReferenceSite } from "../references/reference-types.js";
+import { renameJourneyEdit } from "../references/rewrite-journeys.js";
 import { isRecord } from "../../core/util/values.js";
 
 // The configuration-level rename lives in an eager module of its own, so the builder
@@ -206,45 +209,51 @@ export function journeyTreeRenames(root: ComponentNode, from: string, to: string
   return treeNodes(root).flatMap((node) => formRenamesOf(node, from, to));
 }
 
-/** One node's edits for a form component renamed (see {@link journeyTreeRenames}). */
+/**
+ * One node's edits for a form component renamed (see {@link journeyTreeRenames}): each reference
+ * it keeps of its own ({@link treeNodeReferences}) rewritten by the reference index's rule for its
+ * kind, as the stored journey's are, and written as the property of the node it sits at.
+ */
 function formRenamesOf(node: ComponentNode, from: string, to: string): JourneyTreeRename[] {
   const out: JourneyTreeRename[] = [];
   if (from === "" || from === to) {
     return out;
   }
+  for (const reference of treeNodeReferences(node)) {
+    const edit = renameJourneyEdit(node, reference, from, to);
+    if (edit) {
+      const [where, ...property] = edit.path;
+      out.push({ nodeId: node.id, property: property.join("."), value: edit.value, ...(where === "rules" ? { rules: true as const } : {}) });
+    }
+  }
+  return out;
+}
+
+/**
+ * The references one node of a designer's tree keeps of its own, at paths from the node: on the
+ * designer's frame, a Check answers page's row wording (`review.labels`) and a route's (or any
+ * frame's) condition; on any other node, what a page's node keeps (`ownedNodeReferences`): a
+ * question's component, or what a node of the journey's own fills, works out and reads in its
+ * rules.
+ */
+function treeNodeReferences(node: ComponentNode): Reference[] {
+  const out: Reference[] = [];
+  const site = (path: readonly PathSegment[], extra: Partial<ReferenceSite> = {}): ReferenceSite => ({ document: "journeys", path, ...extra });
+  if (!DESIGNER_FRAME_TYPES.includes(node.type)) {
+    ownedNodeReferences(node as unknown as Record<string, unknown>, [], site, out);
+    return out;
+  }
   const configuration = isRecord(node.configuration) ? node.configuration : {};
-  if (node.type === PRESENTATION_REFERENCE_TYPE) {
-    if (configuration.componentId === from) {
-      out.push({ nodeId: node.id, property: "componentId", value: to });
+  const review = configuration.review;
+  const labels = isRecord(review) ? review.labels : undefined;
+  if (node.type === "journey-page" && isRecord(labels)) {
+    for (const key of Object.keys(labels)) {
+      out.push({ kind: "journey-review-label", site: site(["configuration", "review", "labels", key]), target: { type: "component", id: key } });
     }
-    return out;
   }
-  if (DESIGNER_FRAME_TYPES.includes(node.type)) {
-    // A Check answers step words its rows by form field.
-    const review = configuration.review;
-    const labels = isRecord(review) ? review.labels : undefined;
-    if (node.type === "journey-page" && isRecord(labels)) {
-      const renamed = renameReviewLabels(labels, from, to);
-      if (renamed !== labels) {
-        out.push({ nodeId: node.id, property: "review.labels", value: renamed });
-      }
-    }
-    // A route's condition; a page has none of its own.
-    if (configuration.when !== undefined) {
-      const when = renameConditionPaths(configuration.when, from, to);
-      if (when !== configuration.when) {
-        out.push({ nodeId: node.id, property: "when", value: when });
-      }
-    }
-    return out;
+  if (configuration.when !== undefined) {
+    out.push({ kind: "journey-route-when", site: site(["configuration", "when"]), target: { type: "condition", source: configuration.when } });
   }
-  if (configuration.fills === from) {
-    out.push({ nodeId: node.id, property: "fills", value: to });
-  }
-  if (node.type === PRESENTATION_VALUE_TYPE && configuration.to === from) {
-    out.push({ nodeId: node.id, property: "to", value: to });
-  }
-  out.push(...ownRuleRenames(node, from, to));
   return out;
 }
 
