@@ -21,6 +21,7 @@ import { validateId, nestingProblemsFor, chromeIdProblemsFor, pageIdProblemsFor,
 import { renameWith, executeMovingData } from "./controller-renames.js";
 import { treeShape } from "./controller-tree-shape.js";
 import { validateComponentCssClasses } from "../property-editor/css-classes.js";
+import { translationsCommand } from "./controller-languages.js";
 
 /**
  * Uncommitted properties-panel edits for one component. The panel writes here on every
@@ -297,7 +298,7 @@ export function commitDraft(controller: ControllerInternals, componentId: string
   if (treeChanged) {
     translations = sweepConfigurationTexts(translations, componentId, isRoot, node?.configuration, nextConfiguration, renamedTexts);
   }
-  const translationsStep = controller.translationsCommand(controller.translationsValue, translations);
+  const translationsStep = translationsCommand(controller, controller.translationsValue, translations);
   let edit: BuilderCommand | undefined;
   let moved: RenameStep | undefined;
   if (treeChanged || translationsStep) {

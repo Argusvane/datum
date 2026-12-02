@@ -24,6 +24,7 @@ import type { ControllerInternals } from "./controller-internals.js";
 import { collectNodes } from "./controller-tree-shape.js";
 import type { BuilderRenameNote } from "./controller-types.js";
 import { draftRulesCommand } from "./controller-drafts.js";
+import { translationsCommand } from "./controller-languages.js";
 
 /** `rules` with each rule's reads of a renamed node led by its new id ({@link repointLeadingIds}). */
 export function repointRulePaths(rules: ComponentRules, renames: ReadonlyMap<string, string>): ComponentRules {
@@ -166,7 +167,7 @@ export function renameWith(controller: ControllerInternals, currentId: string, n
       // A Check answers step's row wording is keyed by the component's id too, and moves with it.
       const renamedIds: RenamedTextId[] = [{ kind: "components", from: currentId, to: nextId }];
       if (controller.translationsValue && isSafeSegment(nextId)) {
-        const moved = controller.translationsCommand(
+        const moved = translationsCommand(controller,
           controller.translationsValue,
           moveReviewLabelTexts(
             moveTranslations(controller.translationsValue, { kind: "components", owner: currentId }, { kind: "components", owner: nextId }),
@@ -215,7 +216,7 @@ export function renameWith(controller: ControllerInternals, currentId: string, n
       const rowRules = followRowKeys(controller, tree, keyMoves);
       // The print header and footer read answers by value path: they follow every path the step moved.
       const pathsAfter = buildDataPaths(tree.getRoot());
-      followPrintSlots(controller, 
+      followPrintSlots(controller,
         tree,
         [...pathsBefore].flatMap(([id, was]) => {
           const now = pathsAfter.get(id === currentId ? nextId : id);
@@ -324,7 +325,7 @@ export function followPrintSlots(controller: ControllerInternals, tree: Componen
   if (nextPrint) {
     controller.editor.execute(new SetPropertyCommand(tree, rootId, "print", nextPrint));
   }
-  const translated = controller.translationsCommand(controller.translationsValue, translations);
+  const translated = translationsCommand(controller, controller.translationsValue, translations);
   if (translated) {
     controller.editor.execute(translated);
   }

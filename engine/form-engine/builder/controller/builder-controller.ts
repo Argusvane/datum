@@ -5,7 +5,7 @@ import type {
   PropertyEditorDefinition,
   PropertyEditorField
 } from "../../core/schema/contracts.js";
-import { enginePluralAddresses, engineTexts, isEngineTextAddress } from "../languages/engine-texts.js";
+import { enginePluralAddresses, engineTexts } from "../languages/engine-texts.js";
 import type {
   ComponentNode,
   ComponentRules,
@@ -36,11 +36,10 @@ import {
 import { TABS_COMPONENT_TYPE } from "../../render/core/tab-descriptors.js";
 import { isInlineOption } from "../../core/schema/inline-options.js";
 import { newRemoteLoadToken } from "../web-component/remote-images.js";
-import { normalizeLocaleTag, resolveLocalizedText } from "../../core/localization/localized-text.js";
+import { resolveLocalizedText } from "../../core/localization/localized-text.js";
 import type { TranslationCatalog } from "../../core/schema/contracts.js";
 import {
   supportedLocaleCodes,
-  supportedLocaleEntries,
   supportedLocaleOptions
 } from "../../core/localization/supported-locales.js";
 import {
@@ -48,44 +47,24 @@ import {
   addressOfPropertyPath,
   copyTranslations,
   isSafeSegment,
-  isStale,
   listTranslations,
-  makeDefaultLocale as swapDefaultTranslations,
   pruneTranslations,
-  reconcileTranslation,
-  removeLocale as removeLocaleTranslations,
-  renameLocale as renameLocaleTranslations,
   readFormTranslations,
   readFormTranslationsReport,
-  readTranslation,
   resolveText,
   writeTranslation,
   writeTranslationEntry,
-  writeTranslations,
   type DroppedTranslations,
   type FormTranslations,
-  type TranslationEdit,
   type TextAddress,
   type TranslationPrefix
 } from "../../core/localization/translations.js";
-import { carryChange, carryLocalization, sameData, type OutsideDefaultEdit, type OutsideDocument } from "../../core/localization/locale-documents.js";
-import {
-  defaultAfterRemoval,
-  effectiveDefaultLocale,
-  languageCodeProblem,
-  languageRenameProblem,
-  withDefaultLanguage,
-  withLanguageAdded,
-  withLanguageLabel,
-  withLanguageRemoved,
-  withLanguageRenamed
-} from "./language-edits.js";
+import { sameData, type OutsideDocument } from "../../core/localization/locale-documents.js";
 import {
   addressKey,
   chromeTextRows,
   sweepConfigurationTexts,
   tabLabelAddress,
-  writeTextInConfiguration,
   type RenamedTextId
 } from "./translation-rules.js";
 import { ComponentRegistry } from "../../registry/components/component-registry.js";
@@ -106,7 +85,6 @@ import {
 import {
   AddComponentCommand,
   CompositeCommand,
-  EditComponentCommand,
   RegistryBackedTreeEditor,
   RemoveComponentCommand,
   ReplaceChildrenCommand,
@@ -144,13 +122,14 @@ import { followCollectionPath, replaceScratchConfiguration, movesData, dataPlace
 import { type ComponentDraft, ensureDraft, hasPendingChanges, setDraftProperty, commitDraft, keepDraftsInStep, draftRulesCommand, stepThroughHistory } from "./controller-drafts.js";
 import { normalizeFormIdentity, normalizeTestsConfiguration, normalizeLocalizationConfiguration } from "./controller-form-settings.js";
 import type { ControllerInternals } from "./controller-internals.js";
+import { outsideCommand, followLocales, translationsCommand, rewriteTranslations, setTranslations, reconcileTranslations, addLocale, relabelLocale, removeLocale, makeDefaultLocale, renameLocale, leaveLocaleIfGone, setLocalization } from "./controller-languages.js";
 import { typesOf, DEFAULT_TYPES } from "./controller-palette.js";
 import { addTarget, slotTakes, subtreeSlotProblem, fixedMoveReason, isFixedType, slotMinReason, moveTargetsIn, moveToResult, isOwnPlace, moveIndexAfterRemoval } from "./controller-placement.js";
 import { identityLimitProblems, validateId, problemsOf, refuseReservedPageId, refuseRepeatedChromeId, notesOf } from "./controller-problems.js";
 import { canonicalJson, isPlainObject, writeRule, setNestedValue, getNestedValue } from "./controller-property-paths.js";
-import { repointRulePaths, renameLayoutLanguage, renameWith, executeMovingData, followRename } from "./controller-renames.js";
+import { repointRulePaths, renameWith, executeMovingData, followRename } from "./controller-renames.js";
 import { defaultRoot, FORM_TOO_DEEP, assertOpenable, normalizeRoot, reusedNodes, collectIds, componentDepthProblem, collectNodes, isSeededSubmit } from "./controller-tree-shape.js";
-import type { TranslatableText, LocalizationActions, DefaultSwapPlan, BuilderComponentType, BuilderTypeInfo, BuilderLocaleOption, BuilderBindingOption, BuilderBindingChoice, FormIdentity, BuilderControllerOptions, BuilderNote, BuilderIdRow, BuilderRootSetting, BuilderChangeReason, AddComponentInit, InsertComponentEntry, InsertComponentsOptions, BuilderProblem, CanvasRegionOwner, CanvasStepper, InsertComponentsResult, BuilderMoveTarget, BuilderMoveToResult, HeldActionKind, HeldRun, UnsavedChangesPrompt, UnsavedChangesDecision, LeaveGuard, BuilderRename, BuilderRenameStepped, BuilderRenameNote, LocaleChanges, BuilderChangeEvent, BuilderControllerEventMap, Listener } from "./controller-types.js";
+import type { TranslatableText, LocalizationActions, BuilderComponentType, BuilderTypeInfo, BuilderLocaleOption, BuilderBindingOption, BuilderBindingChoice, FormIdentity, BuilderControllerOptions, BuilderNote, BuilderIdRow, BuilderRootSetting, BuilderChangeReason, AddComponentInit, InsertComponentEntry, InsertComponentsOptions, BuilderProblem, CanvasRegionOwner, CanvasStepper, InsertComponentsResult, BuilderMoveTarget, BuilderMoveToResult, HeldActionKind, HeldRun, UnsavedChangesPrompt, UnsavedChangesDecision, LeaveGuard, BuilderRename, BuilderRenameStepped, BuilderRenameNote, LocaleChanges, BuilderChangeEvent, BuilderControllerEventMap, Listener } from "./controller-types.js";
 
 // What leans on a component: the delete confirmation lists it, and Remove can clear it in one step.
 export { dependentLines, dependentsHeading, dependentsOf, withoutDependents } from "./dependents.js";
@@ -460,6 +439,7 @@ export class BuilderController {
    * it ({@link ControllerInternals}): each member reaches this controller's own when it is used.
    */
   private readonly internals: ControllerInternals = ((controller: BuilderController): ControllerInternals => ({
+    allTexts: (...args) => controller.allTexts(...args),
     announceRenames: (...args) => controller.announceRenames(...args),
     builderWords: (...args) => controller.builderWords(...args),
     canvasRootId: (...args) => controller.canvasRootId(...args),
@@ -500,6 +480,7 @@ export class BuilderController {
     set dataMovedToAnnounce(value: ControllerInternals["dataMovedToAnnounce"]) {
       controller.dataMovedToAnnounce = value;
     },
+    defaultsByAddress: (...args) => controller.defaultsByAddress(...args),
     draftProperty: (...args) => controller.draftProperty(...args),
     get drafts() {
       return controller.drafts;
@@ -520,6 +501,7 @@ export class BuilderController {
     },
     emit: (...args) => controller.emit(...args),
     emitChange: (...args) => controller.emitChange(...args),
+    executeJoining: (...args) => controller.executeJoining(...args),
     getProperty: (...args) => controller.getProperty(...args),
     gridColumnFoldFor: (...args) => controller.gridColumnFoldFor(...args),
     hasPendingChanges: (...args) => controller.hasPendingChanges(...args),
@@ -557,6 +539,22 @@ export class BuilderController {
     get locale() {
       return controller.locale;
     },
+    set locale(value: ControllerInternals["locale"]) {
+      controller.locale = value;
+    },
+    get localeBaseline() {
+      return controller.localeBaseline;
+    },
+    get localeLineage() {
+      return controller.localeLineage;
+    },
+    get localizationValue() {
+      return controller.localizationValue;
+    },
+    set localizationValue(value: ControllerInternals["localizationValue"]) {
+      controller.localizationValue = value;
+    },
+    markLocalesSaved: (...args) => controller.markLocalesSaved(...args),
     move: (...args) => controller.move(...args),
     get nodeLabeler() {
       return controller.nodeLabeler;
@@ -572,6 +570,9 @@ export class BuilderController {
     },
     set openRename(value: ControllerInternals["openRename"]) {
       controller.openRename = value;
+    },
+    get outsideDocuments() {
+      return controller.outsideDocuments;
     },
     parentOf: (...args) => controller.parentOf(...args),
     get problemCache() {
@@ -627,6 +628,7 @@ export class BuilderController {
     get revision() {
       return controller.revision;
     },
+    rewriteTranslations: (...args) => controller.rewriteTranslations(...args),
     rootId: (...args) => controller.rootId(...args),
     get ruleTargetsOption() {
       return controller.ruleTargetsOption;
@@ -637,6 +639,7 @@ export class BuilderController {
     set selectedId(value: ControllerInternals["selectedId"]) {
       controller.selectedId = value;
     },
+    setLocalization: (...args) => controller.setLocalization(...args),
     slotChildCount: (...args) => controller.slotChildCount(...args),
     get stepping() {
       return controller.stepping;
@@ -645,9 +648,11 @@ export class BuilderController {
       controller.stepping = value;
     },
     translationCatalog: (...args) => controller.translationCatalog(...args),
-    translationsCommand: (...args) => controller.translationsCommand(...args),
     get translationsValue() {
       return controller.translationsValue;
+    },
+    set translationsValue(value: ControllerInternals["translationsValue"]) {
+      controller.translationsValue = value;
     }
   }))(this);
 
@@ -773,7 +778,7 @@ export class BuilderController {
         // A host handing the form its languages is loading it: the baseline is what it handed.
         this.markLocalesSaved();
         if (options.locale === undefined) {
-          this.leaveLocaleIfGone(before);
+          leaveLocaleIfGone(this.internals, before);
         }
       }
     }
@@ -1217,73 +1222,6 @@ export class BuilderController {
   }
 
   /**
-   * One history command rewriting the outside documents `rewrite` changes, or `undefined` when
-   * it changes none. Its first run writes the rewritten block; an Undo or Redo carries just that
-   * change onto the block as it stands then ({@link carryChange}), so what the author did to a
-   * journey or a layout in its own tab since is not thrown away with it.
-   */
-  private outsideCommand(rewrite: (document: OutsideDocument, value: unknown) => unknown): BuilderCommand | undefined {
-    const changes: Array<{ document: OutsideDocument; before: unknown; after: unknown }> = [];
-    for (const document of this.outsideDocuments?.() ?? []) {
-      const before = document.read();
-      const after = rewrite(document, before);
-      if (after !== before && !sameData(after, before)) {
-        changes.push({ document, before, after });
-      }
-    }
-    if (changes.length === 0) {
-      return undefined;
-    }
-    let first = true;
-    return {
-      id: "OUTSIDE_TEXTS",
-      execute: () => {
-        for (const { document, before, after } of changes) {
-          document.write(first ? after : carryChange(document.read(), before, after));
-        }
-        first = false;
-      },
-      undo: () => {
-        for (const { document, before, after } of [...changes].reverse()) {
-          document.write(carryChange(document.read(), after, before));
-        }
-      }
-    };
-  }
-
-  /**
-   * The localization as a history command: Undo and Redo put the languages (and the default)
-   * back with the texts that went with them. `renamed` moves the canvas's language along.
-   * The first run writes `after`; an Undo or Redo carries just this entry's change onto the
-   * localization as it stands then ({@link carryLocalization}), so a language added since —
-   * which is no step of the history — is not lost with it.
-   */
-  private localizationCommand(
-    before: LocalizationConfiguration | undefined,
-    after: LocalizationConfiguration | undefined,
-    renamed?: { from: string; to: string }
-  ): BuilderCommand {
-    const put = (value: LocalizationConfiguration | undefined, move?: { from: string; to: string }): void => {
-      const codes = supportedLocaleCodes(this.localizationValue);
-      this.localizationValue = value ? structuredClone(value) : undefined;
-      if (move && this.locale === move.from) {
-        this.locale = move.to;
-      }
-      this.followLocales(move);
-      this.leaveLocaleIfGone(codes);
-    };
-    let first = true;
-    return {
-      id: "LOCALIZATION",
-      execute: () => {
-        put(first ? after : normalizeLocalizationConfiguration(carryLocalization(this.localizationValue, before, after)), renamed);
-        first = false;
-      },
-      undo: () => put(normalizeLocalizationConfiguration(carryLocalization(this.localizationValue, after, before)), renamed && { from: renamed.to, to: renamed.from })
-    };
-  }
-
-  /**
    * The `tests` block as a history command: Undo and Redo swap the whole block, so the panel's
    * Apply, Accept new behaviour and a rename's rewrite are each one step.
    * The block is replaced rather than carried (as {@link localizationCommand} carries): nothing
@@ -1298,35 +1236,6 @@ export class BuilderController {
       execute: () => put(after),
       undo: () => put(before)
     };
-  }
-
-  /**
-   * Brings the lineage of the languages in step with the committed localization, after it moved
-   * (`move`: by a rename of `move.from` to `move.to`): a rename carries the baseline origin along,
-   * a language gone loses it, and a baseline language that has come back (an Undo of its removal)
-   * takes its own origin again unless a rename already holds it.
-   */
-  private followLocales(move?: { from: string; to: string }): void {
-    const codes = supportedLocaleCodes(this.localizationValue);
-    if (move) {
-      const origin = this.localeLineage.get(move.from);
-      this.localeLineage.delete(move.from);
-      if (origin !== undefined && codes.includes(move.to)) {
-        this.localeLineage.set(move.to, origin);
-      }
-    }
-    for (const code of [...this.localeLineage.keys()]) {
-      if (!codes.includes(code)) {
-        this.localeLineage.delete(code);
-      }
-    }
-    const owned = new Set(this.localeLineage.values());
-    for (const code of codes) {
-      if (!this.localeLineage.has(code) && this.localeBaseline.includes(code) && !owned.has(code)) {
-        this.localeLineage.set(code, code);
-        owned.add(code);
-      }
-    }
   }
 
   /**
@@ -1378,7 +1287,7 @@ export class BuilderController {
           this.localeLineage.set(code, first);
         }
       }
-      this.followLocales();
+      followLocales(this.internals);
     };
   }
 
@@ -1428,39 +1337,11 @@ export class BuilderController {
       this.translationsValue = next;
       return;
     }
-    const command = this.translationsCommand(this.translationsValue, next);
+    const command = translationsCommand(this.internals, this.translationsValue, next);
     if (command) {
       this.editor.execute(command);
       this.emitChange("edit");
     }
-  }
-
-  /**
-   * The map as a history command: Undo and Redo put the entries back with the edit that moved
-   * them, or alone. The first run writes `after`; an Undo or Redo carries just this entry's change
-   * onto the map as it stands then ({@link carryChange}), so a translation typed since is not
-   * lost with it.
-   * `undefined` when `after` is the map as it was.
-   */
-  private translationsCommand(before: FormTranslations | undefined, after: FormTranslations | undefined): BuilderCommand | undefined {
-    if (sameData(before ?? {}, after ?? {})) {
-      return undefined;
-    }
-    const record = { before: structuredClone(before ?? {}), after: structuredClone(after ?? {}) };
-    const put = (value: FormTranslations): void => {
-      this.translationsValue = Object.keys(value).length > 0 ? structuredClone(value) : undefined;
-    };
-    const carry = (from: FormTranslations, to: FormTranslations): FormTranslations =>
-      (carryChange(this.translationsValue ?? {}, from, to) ?? {}) as FormTranslations;
-    let first = true;
-    return {
-      id: "TRANSLATIONS",
-      execute: () => {
-        put(first ? record.after : carry(record.before, record.after));
-        first = false;
-      },
-      undo: () => put(carry(record.after, record.before))
-    };
   }
 
   /**
@@ -1484,16 +1365,7 @@ export class BuilderController {
     alongside?: BuilderCommand | readonly BuilderCommand[],
     renamed?: readonly RenamedTextId[]
   ): boolean {
-    const before = this.translationsValue ?? {};
-    const command = this.translationsCommand(before, update(before));
-    if (!command) {
-      return false;
-    }
-    const extra: readonly BuilderCommand[] = alongside === undefined ? [] : Array.isArray(alongside) ? alongside : [alongside as BuilderCommand];
-    this.executeJoining(extra.length === 0 ? command : new CompositeCommand(command.id, [command, ...extra]));
-    this.announceRenames(renamed);
-    this.emitChange("edit");
-    return true;
+    return rewriteTranslations(this.internals, update, alongside, renamed);
   }
 
   /**
@@ -1581,56 +1453,7 @@ export class BuilderController {
     edits: ReadonlyArray<{ locale: string; address: TextAddress; text: string; source?: string }>,
     options: { addLocales?: ReadonlyArray<{ code: string; label?: string; sourceLocale?: string }> } = {}
   ): number {
-    const added = options.addLocales ?? [];
-    if (edits.length === 0 && added.length === 0) {
-      return 0;
-    }
-    const localizationBefore = this.localizationValue;
-    let localization = localizationBefore;
-    for (const locale of added) {
-      const grown = this.localizationWithAdded(localization, locale.code, locale.label ?? "", locale.sourceLocale);
-      if (grown !== undefined) {
-        localization = grown;
-      }
-    }
-    localization = normalizeLocalizationConfiguration(localization);
-    const defaults = this.defaultsByAddress();
-    const declared = new Set(supportedLocaleCodes(localization));
-    const defaultLocale = effectiveDefaultLocale(localization);
-    const before = this.translationsValue ?? {};
-    const accepted: TranslationEdit[] = [];
-    for (const edit of edits) {
-      const known = defaults.get(addressKey(edit.address));
-      // An engine word's source is its English, not the default language's string, so the
-      // default language takes a translation of it like any other.
-      if (known === undefined || (edit.locale === defaultLocale && !isEngineTextAddress(edit.address)) || !declared.has(edit.locale)) {
-        continue;
-      }
-      accepted.push({
-        locale: edit.locale,
-        address: edit.address,
-        text: edit.text,
-        defaultText: known,
-        ...(edit.source !== undefined ? { source: edit.source } : {})
-      });
-    }
-    // One pass over the map: an import brings thousands of edits, and a copy of the locale per
-    // edit would go quadratic.
-    const { translations: next, changed } = writeTranslations(before, accepted);
-    const languagesChanged = localization !== localizationBefore && !sameData(localization, localizationBefore);
-    if (!languagesChanged) {
-      return changed === 0 || !this.rewriteTranslations(() => next) ? 0 : changed;
-    }
-    // The languages lead, so a host hearing a mode's change mid-step reads a definition that
-    // already declares them; the entries follow in the same entry.
-    const commands: BuilderCommand[] = [this.localizationCommand(localizationBefore, localization)];
-    const map = this.translationsCommand(before, next);
-    if (map) {
-      commands.push(map);
-    }
-    this.editor.execute(commands.length === 1 ? commands[0]! : new CompositeCommand("SET_TRANSLATIONS", commands));
-    this.emitChange("edit");
-    return changed;
+    return setTranslations(this.internals, edits, options);
   }
 
   /**
@@ -1639,25 +1462,7 @@ export class BuilderController {
    * were confirmed; an address with no entry, or an entry already current, is passed over.
    */
   public reconcileTranslations(items: ReadonlyArray<{ locale: string; address: TextAddress }>): number {
-    if (items.length === 0) {
-      return 0;
-    }
-    const defaults = this.defaultsByAddress();
-    let next = this.translationsValue ?? {};
-    let confirmed = 0;
-    for (const item of items) {
-      const known = defaults.get(addressKey(item.address));
-      const entry = known === undefined ? undefined : readTranslation(next, item.locale, item.address);
-      if (known === undefined || !entry || !isStale(entry, known)) {
-        continue;
-      }
-      next = reconcileTranslation(next, item.locale, item.address, known);
-      confirmed += 1;
-    }
-    if (confirmed === 0 || !this.rewriteTranslations(() => next)) {
-      return 0;
-    }
-    return confirmed;
+    return reconcileTranslations(this.internals, items);
   }
 
   /**
@@ -1701,182 +1506,12 @@ export class BuilderController {
    * form's own settings have changes not applied.
    */
   public readonly localizationActions: LocalizationActions = {
-    addLocale: (code, label, options) => this.addLocale(code, label ?? "", options?.sourceLocale),
-    removeLocale: (code) => this.removeLocale(code),
+    addLocale: (code, label, options) => addLocale(this.internals, code, label ?? "", options?.sourceLocale),
+    removeLocale: (code) => removeLocale(this.internals, code),
     renameLocale: (from, to) => this.renameLocale(from, to),
-    makeDefaultLocale: (code) => this.makeDefaultLocale(code),
-    relabelLocale: (code, label) => this.relabelLocale(code, label)
+    makeDefaultLocale: (code) => makeDefaultLocale(this.internals, code),
+    relabelLocale: (code, label) => relabelLocale(this.internals, code, label)
   };
-
-  /**
-   * Adds a language (one undo step). A form that declares none is given `sourceLocale` first
-   * when it names one other than `code`: the language its strings are written in, which stays
-   * the default.
-   */
-  private addLocale(code: string, label: string, sourceLocale?: string): boolean {
-    const next = this.localizationWithAdded(this.localizationValue, code, label, sourceLocale);
-    if (next === undefined) {
-      return false;
-    }
-    this.setLocalization(next);
-    return true;
-  }
-
-  /**
-   * `current` with the language added (and `sourceLocale` first, for a form that declares none),
-   * or `undefined` when the code is malformed or taken. Shared by {@link addLocale} and the
-   * additions {@link setTranslations} makes in its one step.
-   */
-  private localizationWithAdded(current: LocalizationConfiguration | undefined, code: string, label: string, sourceLocale?: string): LocalizationConfiguration | undefined {
-    if (languageCodeProblem(code, current) !== undefined) {
-      return undefined;
-    }
-    let base = current;
-    const source = sourceLocale?.trim();
-    if (supportedLocaleEntries(current).length === 0 && source && source.toLowerCase() !== code.trim().toLowerCase()) {
-      if (languageCodeProblem(source, undefined) !== undefined) {
-        return undefined;
-      }
-      base = withLanguageAdded(undefined, source, "");
-    }
-    return withLanguageAdded(base, code, label);
-  }
-
-  /** Names a language (one undo step); `false` for a code the form does not have or a label it already has. */
-  private relabelLocale(code: string, label: string): boolean {
-    const current = this.localizationValue;
-    const next = normalizeLocalizationConfiguration(withLanguageLabel(current, code, label));
-    if (!supportedLocaleEntries(current).some((entry) => entry.code === code) || sameData(next, current)) {
-      return false;
-    }
-    this.setLocalization(next);
-    return true;
-  }
-
-  /**
-   * Removes a language and its translations (one undo step). The default language can go when
-   * another is left: that one is made the default first, so its wording becomes the strings
-   * (Make default), and the old default's wording goes with the language.
-   */
-  private removeLocale(code: string): boolean {
-    const current = this.localizationValue;
-    const entries = supportedLocaleEntries(current);
-    if (!entries.some((entry) => entry.code === code)) {
-      return false;
-    }
-    const successor = defaultAfterRemoval(current, code);
-    if (successor !== undefined && this.hasPendingChanges(this.rootId())) {
-      return false;
-    }
-    const swap = successor !== undefined ? this.defaultSwapPlan(code, successor) : undefined;
-    const after = normalizeLocalizationConfiguration(withLanguageRemoved(successor !== undefined ? withDefaultLanguage(current, successor) : current, code));
-    const translations = removeLocaleTranslations(swap?.translations ?? this.translationsValue, code);
-    return this.runLanguageStep("REMOVE_LOCALE", current, after, translations, swap);
-  }
-
-  /**
-   * Makes `code` the language the strings are written in (one undo step): every text that has a
-   * wording in `code` takes it as its string and keeps the old string as the translation in the
-   * old default (`makeDefaultLocale` in `translations.ts`); a text with no wording in `code`
-   * keeps its string. The configuration, the journeys' and layouts' strings and the map change
-   * together.
-   */
-  private makeDefaultLocale(requested: string): boolean {
-    const current = this.localizationValue;
-    const from = effectiveDefaultLocale(current);
-    // Codes are read as the form reads them (case-insensitive, `_` as `-`); the language is
-    // written as the list declares it.
-    const declared = supportedLocaleEntries(current).find((entry) => normalizeLocaleTag(entry.code) === normalizeLocaleTag(requested));
-    if (declared === undefined || normalizeLocaleTag(declared.code) === normalizeLocaleTag(from) || this.hasPendingChanges(this.rootId())) {
-      return false;
-    }
-    const code = declared.code;
-    // The strings are in `from` whether or not the list declares it (an unwritten default is "en"):
-    // they move to the new default's wording and stay as `from`'s translations, as for a declared one.
-    const swap = this.defaultSwapPlan(from, code);
-    return this.runLanguageStep("MAKE_DEFAULT_LOCALE", current, normalizeLocalizationConfiguration(withDefaultLanguage(current, code)), swap?.translations ?? this.translationsValue, swap);
-  }
-
-  /**
-   * What making `to` the default does to the form's texts: the map after
-   * `makeDefaultLocale` over every text, and the commands that write the new default strings
-   * into the tree's configurations and the outside documents. `drafts` are the configuration
-   * edits an open draft of the same component needs so its later Save does not write the old
-   * string straight back.
-   */
-  private defaultSwapPlan(from: string, to: string): DefaultSwapPlan {
-    const texts = this.allTexts();
-    const swapped = swapDefaultTranslations(this.translationsValue, texts.map((text) => ({ address: text.address, default: text.default })), from, to);
-    const byComponent = new Map<string, Array<{ propertyPath: string; value: string }>>();
-    const outside: OutsideDefaultEdit[] = [];
-    texts.forEach((text, index) => {
-      const next = swapped.defaults[index]!.default;
-      if (next === text.default) {
-        return;
-      }
-      if (text.tree) {
-        const list = byComponent.get(text.tree.componentId) ?? [];
-        list.push({ propertyPath: text.tree.propertyPath, value: next });
-        byComponent.set(text.tree.componentId, list);
-      } else {
-        outside.push({ address: text.address, default: next });
-      }
-    });
-    const tree = this.editor.componentTree();
-    const commands: BuilderCommand[] = [];
-    for (const [componentId, edits] of byComponent) {
-      const node = tree.find(componentId);
-      if (!node) {
-        continue;
-      }
-      const configuration = structuredClone(isPlainObject(node.configuration) ? node.configuration : {});
-      for (const edit of edits) {
-        writeTextInConfiguration(configuration, edit.propertyPath, edit.value);
-      }
-      commands.push(new EditComponentCommand(tree, componentId, configuration, node.rules));
-    }
-    if (outside.length > 0) {
-      const command = this.outsideCommand((document, value) => document.setDefaults(value, outside));
-      if (command) {
-        commands.push(command);
-      }
-    }
-    return { translations: swapped.translations, commands, drafts: [...byComponent].map(([componentId, edits]) => ({ componentId, edits })) };
-  }
-
-  /**
-   * Runs one language-list change as a single history entry: the languages lead (so a host
-   * hearing a mode's change mid-step reads a definition that already declares them), then the
-   * map, then whatever rewrites the strings. A change that moves nothing but the list is the
-   * list's own entry.
-   */
-  private runLanguageStep(
-    id: string,
-    before: LocalizationConfiguration | undefined,
-    after: LocalizationConfiguration | undefined,
-    translations: FormTranslations | undefined,
-    swap?: DefaultSwapPlan,
-    renamed?: { from: string; to: string },
-    extra: readonly BuilderCommand[] = []
-  ): boolean {
-    const commands: BuilderCommand[] = [this.localizationCommand(before, after, renamed)];
-    const map = this.translationsCommand(this.translationsValue, translations);
-    if (map) {
-      commands.push(map);
-    }
-    commands.push(...(swap?.commands ?? []), ...extra);
-    this.editor.execute(commands.length === 1 ? commands[0]! : new CompositeCommand(id, commands));
-    for (const { componentId, edits } of swap?.drafts ?? []) {
-      const draft = this.drafts.get(componentId);
-      if (draft && isPlainObject(draft.configuration)) {
-        for (const edit of edits) {
-          writeTextInConfiguration(draft.configuration, edit.propertyPath, edit.value);
-        }
-      }
-    }
-    this.emitChange("edit");
-    return true;
-  }
 
   /**
    * Renames the language `from` to `to` as **one** undoable step: its translations
@@ -1889,31 +1524,7 @@ export class BuilderController {
    * taken (any case), blank or not a language code (`languageRenameProblem`), or while the form's own settings have changes not applied.
    */
   public renameLocale(from: string, to: string): boolean {
-    const target = to.trim();
-    const current = this.localizationValue;
-    const entries = supportedLocaleEntries(current);
-    // The one rule the Languages workspace and the agent check first: a code of the right shape,
-    // not taken by another language in any case. A host calling the controller directly gets the
-    // same refusal, so a malformed code (`__proto__`, one with a space) never reaches the list.
-    if (target === from || !entries.some((entry) => entry.code === from) || languageRenameProblem(from, target, current) !== undefined || this.hasPendingChanges(this.rootId())) {
-      return false;
-    }
-    const after = normalizeLocalizationConfiguration(withLanguageRenamed(current, from, target));
-    const layoutLanguage = this.outsideCommand((document, value) => (document.id === "pdf" ? renameLayoutLanguage(value, from, target) : value));
-    return this.runLanguageStep("RENAME_LOCALE", current, after, renameLocaleTranslations(this.translationsValue, from, target), undefined, { from, to: target }, layoutLanguage ? [layoutLanguage] : []);
-  }
-
-  /**
-   * The canvas and inspector locale, when the form supported it (`before`) and no longer does:
-   * the form's default locale, else the first left. A form left with no languages keeps it.
-   */
-  private leaveLocaleIfGone(before: readonly string[]): void {
-    const left = supportedLocaleCodes(this.localizationValue);
-    if (left.length === 0 || !before.includes(this.locale) || left.includes(this.locale)) {
-      return;
-    }
-    const preferred = this.localizationValue?.defaultLocale;
-    this.locale = preferred !== undefined && left.includes(preferred) ? preferred : left[0]!;
+    return renameLocale(this.internals, from, to);
   }
 
   /**
@@ -1924,22 +1535,7 @@ export class BuilderController {
    * declaring the form's locales on its own controller).
    */
   public setLocalization(value: LocalizationConfiguration | undefined, meta: { silent?: boolean } = {}): void {
-    const next = normalizeLocalizationConfiguration(value);
-    if (!meta.silent && !sameData(next, this.localizationValue)) {
-      // A host changing the languages is an edit of the form like any other: its own history
-      // entry, so an Undo takes it back (and Redo puts it again), and the languages' baseline stays
-      // where the last Save left it, so `localeChangesSinceSave` still reports the net change.
-      // Only the silent call below is the mirror a mode's own controller keeps of the form's
-      // languages, which is a state to follow and no step to undo.
-      this.editor.execute(this.localizationCommand(this.localizationValue, next));
-      this.emitChange("edit");
-      return;
-    }
-    this.localizationValue = next ? structuredClone(next) : undefined;
-    this.markLocalesSaved();
-    if (!meta.silent) {
-      this.emitChange("edit");
-    }
+    return setLocalization(this.internals, value, meta);
   }
 
   /**
@@ -3757,7 +3353,7 @@ export class BuilderController {
         translations = this.withPastedTranslations(translations, placed[index]!.node, entry.translations);
       }
     });
-    const carried = this.translationsCommand(this.translationsValue, translations);
+    const carried = translationsCommand(this.internals, this.translationsValue, translations);
     if (carried) {
       commands.push(carried);
     }
@@ -4032,7 +3628,7 @@ export class BuilderController {
     for (const { before, after } of reused) {
       next = sweepConfigurationTexts(next, after.id, false, before.configuration, after.configuration, renamed);
     }
-    return this.translationsCommand(this.translationsValue, next);
+    return translationsCommand(this.internals, this.translationsValue, next);
   }
 
   private refuseInsert(error: string): InsertComponentsResult {
@@ -4192,7 +3788,7 @@ export class BuilderController {
     const cleared = withoutDependents(this.dependentsSource(), componentId);
     const tree = this.editor.componentTree();
     const commands: BuilderCommand[] = cleared.rules.map((entry) => new SetRulesCommand(tree, entry.componentId, entry.rules));
-    const outside = this.outsideCommand((document, value) =>
+    const outside = outsideCommand(this.internals, (document, value) =>
       document.id === "journeys" && cleared.journey !== undefined ? cleared.journey : document.id === "pdf" && cleared.pdf !== undefined ? cleared.pdf : value
     );
     if (outside) {
@@ -4699,7 +4295,7 @@ export class BuilderController {
     const fold = this.gridColumnFoldFor(componentId, nextConfiguration);
     // An option, message, tab or part this write deletes takes its translations with it, in the same entry.
     const renamedTexts: RenamedTextId[] = [];
-    const swept = this.translationsCommand(
+    const swept = translationsCommand(this.internals,
       this.translationsValue,
       sweepConfigurationTexts(this.translationsValue ?? {}, componentId, componentId === this.rootId(), node.configuration, nextConfiguration, renamedTexts)
     );
@@ -4873,7 +4469,7 @@ export class BuilderController {
       refuseRepeatedChromeId(this.internals, componentId, tree.find(componentId)?.configuration, configuration);
       translations = sweepConfigurationTexts(translations, componentId, componentId === this.rootId(), tree.find(componentId)?.configuration, configuration, renamedTexts);
     }
-    const swept = this.translationsCommand(this.translationsValue, translations);
+    const swept = translationsCommand(this.internals, this.translationsValue, translations);
     if (swept) {
       commands.push(swept);
     }

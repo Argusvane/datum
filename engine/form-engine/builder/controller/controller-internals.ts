@@ -8,6 +8,7 @@
 import type { BuilderController } from "./builder-controller.js";
 
 export interface ControllerInternals {
+  allTexts: BuilderController["allTexts"];
   announceRenames: BuilderController["announceRenames"];
   builderWords: BuilderController["builderWords"];
   canvasRootId: BuilderController["canvasRootId"];
@@ -24,6 +25,7 @@ export interface ControllerInternals {
   cssClassWarning: BuilderController["cssClassWarning"];
   dataKeyError: BuilderController["dataKeyError"];
   dataMovedToAnnounce: BuilderController["dataMovedToAnnounce"];
+  defaultsByAddress: BuilderController["defaultsByAddress"];
   draftProperty: BuilderController["draftProperty"];
   readonly drafts: BuilderController["drafts"];
   drawingNotes: BuilderController["drawingNotes"];
@@ -33,6 +35,7 @@ export interface ControllerInternals {
   readonly editor: BuilderController["editor"];
   emit: BuilderController["emit"];
   emitChange: BuilderController["emitChange"];
+  executeJoining: BuilderController["executeJoining"];
   getProperty: BuilderController["getProperty"];
   gridColumnFoldFor: BuilderController["gridColumnFoldFor"];
   hasPendingChanges: BuilderController["hasPendingChanges"];
@@ -45,12 +48,17 @@ export interface ControllerInternals {
   kindsOffered: BuilderController["kindsOffered"];
   labelSources: BuilderController["labelSources"];
   lateJoin: BuilderController["lateJoin"];
-  readonly locale: BuilderController["locale"];
+  locale: BuilderController["locale"];
+  readonly localeBaseline: BuilderController["localeBaseline"];
+  readonly localeLineage: BuilderController["localeLineage"];
+  localizationValue: BuilderController["localizationValue"];
+  markLocalesSaved: BuilderController["markLocalesSaved"];
   move: BuilderController["move"];
   readonly nodeLabeler: BuilderController["nodeLabeler"];
   readonly normalizeCommitHook: BuilderController["normalizeCommitHook"];
   readonly notesHook: BuilderController["notesHook"];
   openRename: BuilderController["openRename"];
+  readonly outsideDocuments: BuilderController["outsideDocuments"];
   parentOf: BuilderController["parentOf"];
   problemCache: BuilderController["problemCache"];
   readonly problemsHook: BuilderController["problemsHook"];
@@ -65,12 +73,13 @@ export interface ControllerInternals {
   renameSteppedToAnnounce: BuilderController["renameSteppedToAnnounce"];
   readonly resolver: BuilderController["resolver"];
   readonly revision: BuilderController["revision"];
+  rewriteTranslations: BuilderController["rewriteTranslations"];
   rootId: BuilderController["rootId"];
   readonly ruleTargetsOption: BuilderController["ruleTargetsOption"];
   selectedId: BuilderController["selectedId"];
+  setLocalization: BuilderController["setLocalization"];
   slotChildCount: BuilderController["slotChildCount"];
   stepping: BuilderController["stepping"];
   translationCatalog: BuilderController["translationCatalog"];
-  translationsCommand: BuilderController["translationsCommand"];
-  readonly translationsValue: BuilderController["translationsValue"];
+  translationsValue: BuilderController["translationsValue"];
 }
