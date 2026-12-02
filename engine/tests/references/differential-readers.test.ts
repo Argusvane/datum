@@ -1,0 +1,77 @@
+import { describe, expect, it } from "vitest";
+
+import { dependentsOf, withoutDependents } from "../../form-engine/builder/controller/dependents.js";
+import { missingLayoutBindings } from "../../form-engine/builder/pdf-designer/layout-bindings.js";
+import type { ComponentNode, FormDefinition } from "../../form-engine/core/schema/types.js";
+import { generatedDefinition, idsOf, repositoryDefinitions } from "./fixtures.js";
+import { dependentsOf as legacyDependentsOf, withoutDependents as legacyWithoutDependents } from "./legacy/dependents-legacy.js";
+import { missingLayoutBindings as legacyMissingLayoutBindings } from "./legacy/layout-bindings-legacy.js";
+
+/**
+ * The readers moved onto the reference index against the code they replaced: for every fixture
+ * definition and every component in it, what a delete lists, what "Also remove references"
+ * leaves, and the layouts' bindings the form lacks once the component is gone, are the same as
+ * before, to the byte and to the identity of what was left untouched.
+ */
+
+const GENERATED = 400;
+
+function definitions(): Array<{ name: string; definition: FormDefinition }> {
+  return [...repositoryDefinitions(), ...Array.from({ length: GENERATED }, (_, seed) => ({ name: `generated #${seed}`, definition: generatedDefinition(seed + 1) }))];
+}
+
+/** `root` without the component `id`. */
+function without(root: ComponentNode, id: string): ComponentNode {
+  const copy = structuredClone(root);
+  const visit = (node: ComponentNode): void => {
+    for (const [slot, group] of Object.entries(node.children ?? {})) {
+      if (Array.isArray(group)) {
+        node.children![slot] = group.filter((child) => child.id !== id);
+        node.children![slot]!.forEach(visit);
+      }
+    }
+  };
+  visit(copy);
+  return copy;
+}
+
+describe("the readers on the reference index read as before", () => {
+  const all = definitions();
+  let operations = 0;
+
+  it("finds the repository's fixtures", () => {
+    expect(repositoryDefinitions().length).toBeGreaterThan(20);
+  });
+
+  it("dependentsOf and withoutDependents, for every component of every fixture", () => {
+    for (const { name, definition } of all) {
+      const source = { root: definition.root, journey: definition.journey, pdf: definition.pdf };
+      for (const id of idsOf(definition.root)) {
+        operations += 1;
+        expect(dependentsOf(source, id), `${name}: ${id}`).toEqual(legacyDependentsOf(source, id));
+        const next = withoutDependents(source, id);
+        const before = legacyWithoutDependents(source, id);
+        expect(JSON.stringify(next), `${name}: ${id}`).toBe(JSON.stringify(before));
+        expect(Object.keys(next), `${name}: ${id}`).toEqual(Object.keys(before));
+      }
+    }
+    expect(operations).toBeGreaterThan(1000);
+  });
+
+  it("missingLayoutBindings, for every fixture as it is and with each component gone", () => {
+    let checks = 0;
+    for (const { name, definition } of all) {
+      expect(missingLayoutBindings(definition.root, definition.pdf), name).toEqual(legacyMissingLayoutBindings(definition.root, definition.pdf));
+      checks += 1;
+      if (!definition.pdf) {
+        continue;
+      }
+      for (const id of idsOf(definition.root).slice(1)) {
+        const root = without(definition.root, id);
+        expect(missingLayoutBindings(root, definition.pdf), `${name}: ${id}`).toEqual(legacyMissingLayoutBindings(root, definition.pdf));
+        checks += 1;
+      }
+    }
+    expect(checks).toBeGreaterThan(1000);
+  });
+});

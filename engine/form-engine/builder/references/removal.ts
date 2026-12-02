@@ -1,0 +1,275 @@
+/**
+ * Whether a reference reads what a removal takes: a component and everything inside it, the data
+ * paths they sit at, the keys the fields have in their rows and the keys a `pluck` names them by.
+ * How each kind is read is its registry entry's `reads`; this module says what that means for a
+ * removal, and what a template text keeps once the placeholders that read it are taken out.
+ *
+ * What counts as a read is what a rename follows (`renameIdInRuleSource`,
+ * `renameRowKeysInRuleSource`, `renamePluckKeysInRuleSource`, `renameFormulaPath`), probed with a
+ * rename to a name no one can have, so the two agree on what "names a component" means.
+ */
+import type { ComponentNode, ComponentRules } from "../../core/schema/types.js";
+import { rewritePlaceholders, scanPlaceholders } from "../../core/text/placeholders.js";
+import { buildDataPaths, buildRowCollections, buildRowKeys, collectionPathOf } from "../../core/tree/data-scope.js";
+import { isRecord } from "../../core/util/values.js";
+import { formulaMentionsField, pathNamesField, pluckKeyEdits, renameFormulaPath, renameIdInRuleSource, renameRowKeysInRuleSource, unparsedFormulaNaming, type PluckKeyMove } from "../formula/rename.js";
+import { referenceKind } from "./registry.js";
+import type { Reference } from "./reference-types.js";
+
+/** A hand-built stand-in for an id no one can have: renaming to it shows whether a source reads the id. */
+const PROBE = "\u0001gone";
+
+/**
+ * The data paths of a subtree's ids, by the id set {@link removalOf} made. A PDF repeat or table
+ * binds by data path (`collectionPath`), and a component in a scoping container, with a data key,
+ * or with its own collection path sits at a path other than its id (`grp.items` for the id
+ * `items`), so the path readers match these as well as the ids.
+ */
+const DATA_PATHS = new WeakMap<ReadonlySet<string>, ReadonlySet<string>>();
+
+/**
+ * The row keys of a subtree's fields, by the id set {@link removalOf} made, each with the sections
+ * whose entries hold it: a rule anywhere reads a column of a section by key
+ * (`pluck(items, "<key>")`), never by id. Read as moves to a key no one has, as the probe reads.
+ */
+const PLUCK_KEYS = new WeakMap<ReadonlySet<string>, readonly PluckKeyMove[]>();
+
+/**
+ * What a removal takes with the component: the ids of the subtree, the row each component sits
+ * in, and the keys the subtree's fields have in each row. A rule inside a grid row reads the
+ * fields of its row by key (`row.sku`), which is not their id when the field has a data key.
+ */
+export interface Removal {
+  readonly ids: ReadonlySet<string>;
+  readonly rows: ReadonlyMap<string, string>;
+  readonly rowKeys: ReadonlyMap<string, readonly string[]>;
+}
+
+/** `id` and every id inside it, with their data paths and pluck keys remembered for the readers. */
+function subtreeIds(root: ComponentNode, id: string): Set<string> {
+  const result = subtreeIdsOnly(root, id);
+  const paths = buildDataPaths(root);
+  const pathSet = new Set<string>();
+  for (const member of result) {
+    const path = paths.get(member);
+    if (path !== undefined && path !== member) {
+      pathSet.add(path.replace(/\[\]/g, ""));
+    }
+  }
+  DATA_PATHS.set(result, pathSet);
+  const keyOf = buildRowKeys(root);
+  const rows = buildRowCollections(root);
+  const sections = new Map<string, string[]>();
+  const visit = (node: ComponentNode): void => {
+    for (const group of Object.values(node.children ?? {})) {
+      for (const child of group) {
+        const collection = collectionPathOf(child);
+        if (collection !== undefined) {
+          sections.set(collection, [...(sections.get(collection) ?? []), child.id]);
+        }
+        visit(child);
+      }
+    }
+  };
+  visit(root);
+  const plucked: PluckKeyMove[] = [];
+  for (const member of result) {
+    const key = keyOf.get(member);
+    const row = rows.get(member);
+    const holders = row === undefined ? undefined : sections.get(row);
+    if (key !== undefined && holders !== undefined) {
+      plucked.push({ sections: holders, from: key, to: key + PROBE });
+    }
+  }
+  PLUCK_KEYS.set(result, plucked);
+  return result;
+}
+
+function subtreeIdsOnly(root: ComponentNode, id: string): Set<string> {
+  const found = new Set<string>([id]);
+  const visit = (node: ComponentNode, inside: boolean): void => {
+    const within = inside || node.id === id;
+    if (within) {
+      found.add(node.id);
+    }
+    for (const group of Object.values(node.children ?? {})) {
+      for (const child of group) {
+        visit(child, within);
+      }
+    }
+  };
+  visit(root, false);
+  return found;
+}
+
+/** What removing `componentId` from the form under `root` takes ({@link Removal}). */
+export function removalOf(root: ComponentNode, componentId: string): Removal {
+  const ids = subtreeIds(root, componentId);
+  const rows = buildRowCollections(root);
+  const keyOf = buildRowKeys(root);
+  const rowKeys = new Map<string, string[]>();
+  for (const id of ids) {
+    const row = rows.get(id);
+    const key = keyOf.get(id);
+    if (row !== undefined && key !== undefined) {
+      rowKeys.set(row, [...(rowKeys.get(row) ?? []), key]);
+    }
+  }
+  return { ids, rows, rowKeys };
+}
+
+/** The keys, in the row the component `nodeId` sits in, of the fields a removal takes. */
+export function rowKeysOf(removal: Removal, nodeId: string): readonly string[] {
+  const row = removal.rows.get(nodeId);
+  return row === undefined ? [] : (removal.rowKeys.get(row) ?? []);
+}
+
+/** The formula texts a stored rule holds: the string itself, or the object form's `formula`. */
+function formulaTexts(rule: unknown): string[] {
+  if (typeof rule === "string") {
+    return [rule];
+  }
+  return isRecord(rule) && typeof rule.formula === "string" ? [rule.formula] : [];
+}
+
+/**
+ * Whether a stored rule (formula or object form) reads any of `ids`, or spells one in a
+ * formula that does not parse. `rowKeys` are the keys, in the row the rule sits in, of the
+ * fields among `ids`: a rule reads a field of its row as `row.<key>`, never as `row.<id>`. A
+ * rule anywhere reads one as a column of its section, `pluck(items, "<key>")`. A
+ * formula is looked at lexically first, once per id and without parsing, and only the ids it
+ * spells are probed with a rename (a parse each), so a rule is not parsed once per id of a
+ * large subtree.
+ */
+export function ruleReads(rule: unknown, ids: ReadonlySet<string>, rowKeys: readonly string[] = []): boolean {
+  if (rule === undefined || rule === null) {
+    return false;
+  }
+  const plucked = PLUCK_KEYS.get(ids) ?? [];
+  for (const text of formulaTexts(rule)) {
+    const spelt = plucked.filter((key) => text.includes(key.from) && key.sections.some((section) => formulaMentionsField(text, section)));
+    if (spelt.length > 0 && text.includes("pluck") && pluckKeyEdits(text, spelt).length > 0) {
+      return true;
+    }
+    for (const id of ids) {
+      if (formulaMentionsField(text, id) && (renameIdInRuleSource(text, id, id + PROBE) !== text || unparsedFormulaNaming(text, id) !== undefined)) {
+        return true;
+      }
+    }
+    for (const key of rowKeys) {
+      if (formulaMentionsField(text, key) && renameRowKeysInRuleSource(text, [{ from: key, to: key + PROBE }]) !== text) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+/**
+ * Whether a form path (`address.city`, `row.amount`, `items[0].sku`) leads with one of `ids` or
+ * their data paths. The data paths are held without entry marks, so an entry index in the path
+ * (`[0]`, `[]`) is read past.
+ */
+export function pathReads(path: unknown, ids: ReadonlySet<string>): boolean {
+  if (typeof path !== "string") {
+    return false;
+  }
+  const bare = path.replace(/\[\d*\]/g, "");
+  for (const id of [...ids, ...(DATA_PATHS.get(ids) ?? [])]) {
+    if (renameFormulaPath(path, id, id + PROBE) !== path || renameFormulaPath(bare, id, id + PROBE) !== bare) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/** Every text of a plain or localized value (the default and each translation). */
+export function textsOf(value: unknown): string[] {
+  if (typeof value === "string") {
+    return [value];
+  }
+  return isRecord(value) ? Object.values(value).filter((entry): entry is string => typeof entry === "string") : [];
+}
+
+/** Whether a placeholder's path (`id`, `id.sub`, a data path, an entry's `items[0].sku`) reads the subtree. */
+function placeholderReads(path: string, ids: ReadonlySet<string>): boolean {
+  // `{{row.key}}` names a field of the repeat's entry, not of the form.
+  if (path.startsWith("row.")) {
+    return false;
+  }
+  const bare = path.replace(/\[\d*\]/g, "");
+  for (const id of [...ids, ...(DATA_PATHS.get(ids) ?? [])]) {
+    if (pathNamesField(path, id) || pathNamesField(bare, id)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/** Whether a template text (plain or localized) has a placeholder that reads the subtree. */
+export function textReads(value: unknown, ids: ReadonlySet<string>): boolean {
+  return textsOf(value).some((text) => scanPlaceholders(text).some((piece) => "path" in piece && placeholderReads(piece.path, ids)));
+}
+
+/** A template text (plain or localized) with the placeholders that read the subtree taken out; the value itself when none does. */
+export function textWithout(value: unknown, ids: ReadonlySet<string>): unknown {
+  const strip = (text: string): string => rewritePlaceholders(text, (path) => (placeholderReads(path, ids) ? null : path));
+  if (typeof value === "string") {
+    return strip(value);
+  }
+  if (!isRecord(value)) {
+    return value;
+  }
+  let changed = false;
+  const next = Object.fromEntries(
+    Object.entries(value).map(([locale, text]) => {
+      const kept = typeof text === "string" ? strip(text) : text;
+      changed ||= kept !== text;
+      return [locale, kept];
+    })
+  );
+  return changed ? next : value;
+}
+
+/**
+ * Whether `reference` reads what `removal` takes, as its kind reads ({@link referenceKind}): an
+ * id by the subtree's ids, a binding or a path by their ids and data paths, a formula or a
+ * condition by its paths (a rule of the form also by the keys of its row), a template text by
+ * its placeholders. A kind read in none of these ways (an expression tree, a key of a map, a page,
+ * a language) reads nothing a removal takes.
+ */
+export function referenceReadsRemoval(reference: Reference, removal: Removal): boolean {
+  const { target } = reference;
+  switch (referenceKind(reference.kind).reads) {
+    case "id":
+      return target.type === "component" && removal.ids.has(target.id);
+    case "bound-id":
+    case "path":
+      // A binding is read as a path whichever it holds: a component id, or a collection path.
+      return pathReads(target.type === "component" ? target.id : target.type === "value-path" ? target.path : undefined, removal.ids);
+    case "formula":
+    case "condition": {
+      const source = target.type === "formula" || target.type === "condition" ? target.source : undefined;
+      const rowKeys = reference.site.document === "form" && reference.site.nodeId !== undefined ? rowKeysOf(removal, reference.site.nodeId) : [];
+      return ruleReads(source, removal.ids, rowKeys);
+    }
+    case "template":
+      return target.type === "template" && textReads(target.text, removal.ids);
+    default:
+      return false;
+  }
+}
+
+/**
+ * `rules` without the ones that read any of `ids`: the same object when none does, `undefined`
+ * when none is left. The controller applies it to the open drafts too, so a Save cannot write
+ * a removed component's reference back.
+ */
+export function rulesWithout(rules: ComponentRules, ids: ReadonlySet<string>, rowKeys: readonly string[] = []): ComponentRules | undefined {
+  const entries = Object.entries(rules);
+  const kept = entries.filter(([, value]) => !ruleReads(value, ids, rowKeys));
+  if (kept.length === entries.length) {
+    return rules;
+  }
+  return kept.length === 0 ? undefined : (Object.fromEntries(kept) as ComponentRules);
+}
