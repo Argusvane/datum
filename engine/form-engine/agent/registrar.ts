@@ -18,6 +18,7 @@ import type { AgentProvenance } from "../core/events/hooks.js";
 import { bindTools, detectModelContext, type BindingState } from "./model-context-binding.js";
 import { RESULT_BYTE_LIMIT, capRefusal, capResult, capWarnings, cleanText, cutString, jsonByteLength } from "./result-caps.js";
 import { checkInput } from "./schema-check.js";
+import { NESTING_MAX, nestsPast } from "../core/tree/nesting.js";
 import {
   SESSION_IDLE_TIMEOUT_MS,
   SESSION_PURPOSE_MAX,
@@ -377,6 +378,11 @@ function staleHint(kind: TargetKind): string {
  * the action event about that call must still be built without recursing forever.
  */
 function echoInput(value: unknown, ancestors: Set<object> = new Set()): unknown {
+  // Deeper than any form may nest, the echo stops: it recurses, and an input nested thousands of
+  // levels (refused before the tool runs) would exhaust the stack while being written to the event.
+  if (ancestors.size >= NESTING_MAX) {
+    return { omitted: "deep" };
+  }
   if (typeof value === "string") {
     return cutString(value, EVENT_STRING_CAP);
   }
@@ -1086,6 +1092,22 @@ class Registrar implements AgentRegistrar {
       return finishWithout(shaped.refusal, trace.kind, rawInput);
     }
     const input = shaped.input;
+    // A value nested past the levels a form may hold is refused before anything walks it: the
+    // byte count, the echo and the tools' copies recurse, and on a smaller stack (a worker's, a
+    // server's) a few thousand levels exhaust it first. The few levels a tool's own arguments add
+    // (edits, components, configuration) are allowed for; the tools refuse a value past the cap itself.
+    if (nestsPast(input, NESTING_MAX + 8)) {
+      return finishWithout(
+        refusalOf(
+          "structure-limit",
+          `The form nests more than ${NESTING_MAX} levels deep (rules, settings and components together; here in the input), so it cannot be opened.`,
+          `Send shallower values; the limit is ${NESTING_MAX} levels.`,
+          { limit: { name: "levels", max: NESTING_MAX } }
+        ),
+        trace.kind,
+        undefined
+      );
+    }
     trace.input = input;
 
     if (spec === undefined) {
