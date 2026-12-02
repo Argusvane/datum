@@ -48,6 +48,7 @@ export interface WorkspacesHost extends HTMLElement {
   availableWorkspaces(): BuilderWorkspace[];
   languagesFocus: BuilderLanguagesGotoDetail | undefined;
   deliverLanguagesFocus(): void;
+  enterOfferedWorkspace(id: BuilderWorkspace, options?: { fromMode?: boolean }): boolean;
   enterWorkspace(id: BuilderWorkspace, options?: { fromMode?: boolean }): void;
   syncLogic(): void;
   onOverview(): boolean;
@@ -149,7 +150,7 @@ export function switchWorkspace(shell: WorkspacesHost, id: BuilderWorkspace): bo
     return true;
   }
   return shell.activeController.requestLeave(() => {
-    if (!enterOfferedWorkspace(shell, id)) {
+    if (!shell.enterOfferedWorkspace(id)) {
       if (id === "languages") {
         shell.languagesFocus = undefined;
       }
@@ -198,7 +199,7 @@ export function leaveLanguagesFor(shell: WorkspacesHost, then: () => void): void
     return;
   }
   shell.activeController.requestLeave(() => {
-    if (enterOfferedWorkspace(shell, "form")) {
+    if (shell.enterOfferedWorkspace("form")) {
       then();
     }
   });

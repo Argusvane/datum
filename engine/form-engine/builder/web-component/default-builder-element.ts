@@ -1,11 +1,9 @@
 import type { ComponentNode, FormDefinition, LocalizationConfiguration } from "../../core/schema/types.js";
-import { findJourney, readJourneys } from "../../core/schema/journey.js";
+import { readJourneys } from "../../core/schema/journey.js";
 import type { PdfConfiguration } from "../../core/schema/pdf-layout.js";
 import { kernelJsonAnswers } from "../../core/state/submittable-fold.js";
 import type { DefinitionBudget } from "../definition-budget.js";
 import { BuilderWords, type BuilderTextCatalog, type BuilderTextKey, type BuilderTextOptions } from "../logic/builder-texts.js";
-import { pluckKeyMovesOf, type PluckKeyMove, type ValuePathMove } from "../formula/rename.js";
-import { formulaSignatures, formulaSignaturesKey } from "../formula/feel-functions.js";
 import type { FormulaFunctionsSource } from "./builder-panels.js";
 import type { TryItPdfSource, TryItServerChecksSource } from "./try-it-types.js";
 import { buildThemeStyleVars } from "../../render/core/token-style-vars.js";
@@ -35,7 +33,6 @@ import {
   type BuilderModeInspection,
   type CanvasSurfaceOptions
 } from "./builder-modes.js";
-import { supportedLocaleCodes } from "../../core/localization/supported-locales.js";
 import {
   defineBuilderPanels,
   DatumBuilderCanvasElement,
@@ -57,19 +54,12 @@ import type { DatumBuilderChromePanelElement } from "./builder-chrome-panel.js";
 import type { DatumBuilderVariablesPanelElement } from "./builder-variables-panel.js";
 import type { DatumBuilderTestsPanelElement } from "./builder-tests-panel.js";
 import type {
-  BuilderTestsOpenRuleDetail,
-  BuilderTestsStatusDetail,
   CanvasScenarioShowing,
   TestsAssertSnapshot,
-  TestsCanvasRecording,
-  TestsEntryModel,
-  TestsPin,
   TestsPinsOf,
   TestsRecordListener
 } from "../form-tests/tests-model.js";
-import type { FormulaFunctionSignature } from "../../core/expressions/formula-types.js";
 import type { FormTestConfiguration } from "../../core/form-tests/form-test-types.js";
-import { loadTestsPanel, testsPanelLoaded } from "./tests-panel-loader.js";
 import { PROPS_MAX, PROPS_MIN, SIDE_MAX, SIDE_MIN, readSchemeMemory, writeSchemeMemory, type BuilderScheme } from "./panel-memory.js";
 import { DATUM_DARK_BUILDER_THEME } from "./studio-dark-theme.js";
 import {
@@ -256,6 +246,24 @@ import {
   savePanels,
   type StripPanelStateHost
 } from "./shell/strip-panel-state.js";
+import {
+  showScenarioOnCanvas,
+  syncTestsPanelFeatures,
+  testsPanelRecording,
+  recordingCanvas,
+  canvasPutAway,
+  wireTestsPanelHost,
+  applyTestsCount,
+  flushPendingRuleOpen,
+  withTestsPanel,
+  feedTestsPins,
+  followRenameInTests,
+  followDataMovedInTests,
+  followLocaleRenames,
+  followRedone,
+  followJourneyChange,
+  type TestsWiringHost
+} from "./shell/tests-wiring.js";
 
 // The builder's `features` list is a pure model; a bundle's element reads it through
 // these, and a host can parse a list the way the builder will.
@@ -296,23 +304,6 @@ export { type BuilderWorkspace, BUILDER_WORKSPACES, type BuilderWorkspaceChangeD
  *: its hold is answered through the inspector's own prompt, never drawn by a surface.
  */
 const INSPECTED_LEAVE_GUARD = "inspected-elsewhere";
-
-/** What a refusal says: an Error's (or a DOMException's) message, or the thrown value itself. */
-/** The node with this id in a tree, if any. */
-function findNodeById(node: ComponentNode, id: string): ComponentNode | undefined {
-  if (node.id === id) {
-    return node;
-  }
-  for (const children of Object.values(node.children ?? {})) {
-    for (const child of children) {
-      const found = findNodeById(child, id);
-      if (found) {
-        return found;
-      }
-    }
-  }
-  return undefined;
-}
 
 /**
  * Under this wrap width (px) the side column and the inspector become drawers over the canvas;
@@ -376,7 +367,8 @@ export class DatumBuilderElement
     ShellDomHost,
     BarControlsHost,
     ShellEventsHost,
-    StripPanelStateHost
+    StripPanelStateHost,
+    TestsWiringHost
 {
   readonly rootNode: ShadowRoot;
   readonly ctrl = new BuilderController();
@@ -432,31 +424,31 @@ export class DatumBuilderElement
   testsPanelEl: DatumBuilderTestsPanelElement | undefined;
   testsPanelHost: HTMLElement | undefined;
   /** How many tests the panel last reported failing, erroring or unparsed: the count on the strip item. */
-  private testsFailing = 0;
+  testsFailing = 0;
   /** The rename follow in flight, so a second rename waits for the first and each sees the tests as the last left them. */
-  private testsRenameChain: Promise<void> = Promise.resolve();
+  testsRenameChain: Promise<void> = Promise.resolve();
   /** Moved by every form the controller loads, so a rename follow that waited for the chunk knows its form is still the one. */
-  private testsGeneration = 0;
+  testsGeneration = 0;
   /**
    * The scenarios' follow-ups the controller dropped because their step was undone before they
    * landed, each by the step's key ({@link followInStep}): a Redo of that step runs it again,
    * while the step can still be redone.
    */
-  private droppedFollows: Array<{ key: { from: string; to: string }; again: () => void }> = [];
+  droppedFollows: Array<{ key: { from: string; to: string }; again: () => void }> = [];
   /** The component whose rule the Tests panel asked Logic to open, until the surface is there to open it. */
-  private pendingRuleOpen: string | undefined;
+  pendingRuleOpen: string | undefined;
   /** The rule key (`visibleWhen`, ...) the Tests panel named with it, so the surface opens that rule. */
-  private pendingRuleKind: string | undefined;
+  pendingRuleKind: string | undefined;
   /** Set when `persist-panels` put the Tests panel back open: its first wiring says so, and the panel skips its opening run. */
   testsRestored = false;
   /**
    * The Logic surface's "Pinned by" source, memoised by the controller change
    * it was built at and the tests block it read, so a repaint or a second connect costs nothing.
    */
-  private testsPinsStamp = 0;
-  private testsPinsMemo: { stamp: number; key: string; source: TestsPinsOf } | undefined;
+  testsPinsStamp = 0;
+  testsPinsMemo: { stamp: number; key: string; source: TestsPinsOf } | undefined;
   /** Moved by every request for pins, so an answer that lands after a newer request is dropped. */
-  private testsPinsRequest = 0;
+  testsPinsRequest = 0;
   /** Set while Try it takes the side column away, so that is not the Tests panel being closed (a showing ends on a close, not on that). */
   enteringTry = false;
   /** A lazy panel's load in flight, per panel, for the host element it was asked for. */
@@ -1135,7 +1127,7 @@ export class DatumBuilderElement
     this.formulaFunctionsValue = value;
     applyFormulaFunctions(this);
     // The tests' pins on the rules are read with the functions too.
-    this.feedTestsPins();
+    feedTestsPins(this);
   }
 
   public get formulaFunctions(): FormulaFunctionsSource | undefined {
@@ -1604,7 +1596,7 @@ export class DatumBuilderElement
   public set tests(value: FormTestConfiguration | undefined) {
     this.ctrl.setTests(value, { silent: true });
     // Nor does it move Logic's Pinned-by line by itself.
-    this.feedTestsPins();
+    feedTestsPins(this);
     // A silent set tells nobody, so the panel is asked to read the block again (it may not be loaded: then it reads on adoption).
     const panel = this.testsPanelEl as (DatumBuilderTestsPanelElement & { refresh?: () => void }) | undefined;
     if (panel?.refresh) {
@@ -1802,92 +1794,13 @@ export class DatumBuilderElement
   // --- the Tests panel -------------------------------------------------------------
 
   /**
-   * Hands a scenario's step to the canvas for Show me, or ends the showing. The canvas method is
-   * the canvas role's (`showScenario`); until it exists the call is a no-op, and ending a showing
-   * asks nothing of a canvas that never showed one.
-   */
-  showScenarioOnCanvas(showing: CanvasScenarioShowing | undefined): void {
-    const canvas = this.canvasEl as unknown as { showScenario?(value: CanvasScenarioShowing | undefined): void; scenarioShowing?: CanvasScenarioShowing } | undefined;
-    if (showing === undefined) {
-      const current = canvas?.scenarioShowing;
-      if (current === undefined) {
-        return;
-      }
-      canvas?.showScenario?.(undefined);
-      // The shell's own ending (the panel closed, Back to editing) tells the panel, as the canvas's does.
-      try {
-        current.onStop();
-      } catch (error) {
-        console.warn("datum-builder: the Tests panel's onStop failed.", error);
-      }
-      return;
-    }
-    // Logic, Data and an overview put the canvas away: Show me brings the form's canvas back first, past the
-    // unsaved-edits guard, with the Tests panel the one open. A switch the prompt holds back shows nothing.
-    if (this.canvasPutAway()) {
-      if (!this.availableWorkspaces().includes("form")) {
-        showing.onStop();
-        return;
-      }
-      let now = true;
-      const ran = this.activeController.requestLeave(() => {
-        if (enterOfferedWorkspace(this, "form") && now) {
-          setPanel(this, "tests");
-          canvas?.showScenario?.(showing);
-        }
-      });
-      if (!ran) {
-        now = false;
-        showing.onStop();
-      }
-      return;
-    }
-    canvas?.showScenario?.(showing);
-  }
-
-  /**
-   * What the Tests panel offers that another feature owns: Show me needs Try it's step control
-   * (the `try-it` feature), Open rule the Logic workspace. Called when the panel is
-   * wired and whenever the features move.
-   */
-  syncTestsPanelFeatures(panel: DatumBuilderTestsPanelElement | undefined = this.testsPanelEl): void {
-    if (!panel) {
-      return;
-    }
-    const tryIt = featureOn(this.featuresValue, "try-it");
-    panel.showOnCanvas = tryIt ? (showing) => this.showScenarioOnCanvas(showing) : undefined;
-    panel.openRuleAvailable = this.availableWorkspaces().includes("logic");
-    // Record and Assert this ride on Try it's runtime: offered while the feature is on, else the
-    // panel draws neither. The callbacks reach the canvas when called, so a canvas rebuilt since is the one asked.
-    const recording = panel as unknown as {
-      recordOnCanvas?: ((listener: TestsRecordListener) => () => void) | undefined;
-      assertSnapshot?: (() => TestsAssertSnapshot | undefined) | undefined;
-      assertReady?: (() => boolean) | undefined;
-    };
-    // Stable functions, set only when the answer changes: the panel ends a recording when it loses the callback.
-    const record = tryIt ? this.recordOnCanvasForTests : undefined;
-    if (recording.recordOnCanvas !== record) {
-      recording.recordOnCanvas = record;
-    }
-    const assert = tryIt ? this.assertSnapshotForTests : undefined;
-    if (recording.assertSnapshot !== assert) {
-      recording.assertSnapshot = assert;
-    }
-    // Whether Assert this has a form to read, without building the snapshot to find out: set before a paint asks.
-    const ready = tryIt ? this.assertReadyForTests : undefined;
-    if (recording.assertReady !== ready) {
-      recording.assertReady = ready;
-    }
-  }
-
-  /**
    * Record from the Tests drawer in Logic, Data or an overview brings the form's canvas back
    * first, past the unsaved-edits guard, as Show me does: Try it on a canvas that is put
    * away would record over a form nobody can see. A switch the prompt holds back starts nothing
    * (the throw is the panel's "could not start").
    */
-  private readonly recordOnCanvasForTests = (listener: TestsRecordListener): (() => void) => {
-    if (this.canvasPutAway()) {
+  readonly recordOnCanvasForTests = (listener: TestsRecordListener): (() => void) => {
+    if (canvasPutAway(this)) {
       if (!this.availableWorkspaces().includes("form")) {
         throw new Error("datum-builder: Record needs the Form workspace.");
       }
@@ -1902,280 +1815,11 @@ export class DatumBuilderElement
         throw new Error("datum-builder: Record waits for the unsaved edits.");
       }
     }
-    return this.recordingCanvas()?.recordTry(listener) ?? (() => undefined);
+    return recordingCanvas(this)?.recordTry(listener) ?? (() => undefined);
   };
-
-  /** Whether the Tests panel is recording (its `recording` getter); false before its chunk is wired. */
-  testsPanelRecording(): boolean {
-    return (this.testsPanelEl as unknown as { recording?: unknown } | undefined)?.recording === true;
-  }
-  private readonly assertSnapshotForTests = (): TestsAssertSnapshot | undefined => this.recordingCanvas()?.assertSnapshot();
+  readonly assertSnapshotForTests = (): TestsAssertSnapshot | undefined => recordingCanvas(this)?.assertSnapshot();
   /** The canvas's own cheap answer to "would `assertSnapshot` give a form now" (its `assertReady`), read through a cast. */
-  private readonly assertReadyForTests = (): boolean => (this.recordingCanvas() as { assertReady?: unknown } | undefined)?.assertReady === true;
-
-  /** The canvas as the Tests panel's Record and Assert this see it; absent until the canvas role's methods land. */
-  private recordingCanvas(): TestsCanvasRecording | undefined {
-    const canvas = this.canvasEl as unknown as Partial<TestsCanvasRecording> | undefined;
-    return typeof canvas?.recordTry === "function" && typeof canvas.assertSnapshot === "function" ? (canvas as TestsCanvasRecording) : undefined;
-  }
-
-  /** Whether the workspace on the page puts the canvas away (the styles' `display: none` for these). */
-  private canvasPutAway(): boolean {
-    const workspace = this.workspaceValue;
-    return workspace === "logic" || workspace === "data" || workspace === "languages" || workspace === "print" || this.overviewShown;
-  }
-
-  /** Listens to the panel's events on its host, which outlives the upgrade; the markup redraw makes a new host and listens again. */
-  wireTestsPanelHost(): void {
-    const host = this.testsPanelHost;
-    if (!host) {
-      return;
-    }
-    host.addEventListener("builder-tests-status", (event) => {
-      const failed = (event as CustomEvent<BuilderTestsStatusDetail>).detail?.failed;
-      this.testsFailing = typeof failed === "number" && failed > 0 ? Math.floor(failed) : 0;
-      this.applyTestsCount();
-    });
-    host.addEventListener("builder-tests-open-rule", (event) => {
-      const detail = (event as CustomEvent<BuilderTestsOpenRuleDetail>).detail;
-      if (detail && typeof detail.componentId === "string") {
-        this.openRuleInLogic(detail.componentId, typeof detail.kind === "string" ? detail.kind : undefined);
-      }
-    });
-    // A leave held for the panel's unapplied edit is asked in the panel: a closed panel is opened to ask it.
-    host.addEventListener("builder-tests-reveal", () => {
-      if (this.activePanel !== "tests" && !panelOff(this, "tests")) {
-        setPanel(this, "tests");
-      }
-    });
-    this.applyTestsCount();
-  }
-
-  /**
-   * The count on the Tests strip item: tests failing, erroring or not parsing, as the panel last
-   * said. Drawn as the workspace tabs draw theirs (a danger chip, hidden from a screen reader and
-   * put into the item's name in words) and gone at zero.
-   */
-  applyTestsCount(): void {
-    const item = this.rootNode?.querySelector<HTMLElement>("[data-tests-panel-item]");
-    if (!item) {
-      return;
-    }
-    const label = this.words.text("shell.panel.tests.label");
-    let badge = item.querySelector<HTMLElement>(".strip-count");
-    if (this.testsFailing > 0) {
-      if (!badge) {
-        badge = document.createElement("span");
-        badge.className = "strip-count";
-        badge.setAttribute("aria-hidden", "true");
-        item.append(badge);
-      }
-      badge.textContent = String(this.testsFailing);
-      item.setAttribute("aria-label", this.words.text("phoneMenu.row", { label, problems: this.words.plural("problems.count", this.testsFailing) }));
-    } else {
-      badge?.remove();
-      item.setAttribute("aria-label", label);
-    }
-  }
-
-  /**
-   * Open rule: Logic comes up on the component's rule. Logic is a lazy
-   * surface, so the request waits in {@link pendingRuleOpen} until the surface is there. A switch
-   * the unsaved-edits prompt holds back drops the request: it should not fire later, when the
-   * author opens Logic for another reason.
-   */
-  private openRuleInLogic(componentId: string, kind?: string): void {
-    if (!this.availableWorkspaces().includes("logic")) {
-      return;
-    }
-    this.pendingRuleOpen = componentId;
-    this.pendingRuleKind = kind;
-    if (!this.setWorkspace("logic")) {
-      this.pendingRuleOpen = undefined;
-      this.pendingRuleKind = undefined;
-      return;
-    }
-    this.flushPendingRuleOpen();
-  }
-
-  flushPendingRuleOpen(): void {
-    if (this.pendingRuleOpen === undefined || !this.logicEl) {
-      return;
-    }
-    const componentId = this.pendingRuleOpen;
-    const kind = this.pendingRuleKind;
-    this.pendingRuleOpen = undefined;
-    this.pendingRuleKind = undefined;
-    // A field with several rules opens the one the test reads; no kind: its first.
-    if (kind === undefined) {
-      this.logicEl.openRuleFor(componentId);
-    } else {
-      this.logicEl.openRuleFor(componentId, kind);
-    }
-  }
-
-  /**
-   * Opens the Tests panel (the drawer of the workspace the author is in) and, once its chunk is
-   * wired, calls `call` on it: the Logic editor's Pinned-by buttons land here.
-   * Nothing happens where the Tests panel is off; a drawer switch the unsaved-edits prompt holds
-   * back drops the call, which should not fire later when the panel opens for another reason.
-   */
-  async withTestsPanel(call: (panel: { openEntry?(id: string): void; writeTestFor?(ruleId: string): void }) => void): Promise<void> {
-    if (panelOff(this, "tests")) {
-      return;
-    }
-    switchPanel(this, "tests");
-    await ensureLazyPanel(this, "tests");
-    const panel = this.testsPanelEl as unknown as { openEntry?(id: string): void; writeTestFor?(ruleId: string): void } | undefined;
-    if (panel && this.activePanel === "tests") {
-      call(panel);
-    }
-  }
-
-  /**
-   * Feeds the Logic surface's "Pinned by" line. With no scenarios there is
-   * nothing to read, so the surface gets an answer of "none" without the Tests chunk being
-   * fetched (its Write a test is then the way in); with scenarios the chunk is loaded and
-   * the pins are the coverage of the committed tree by the parsed entries, memoised by the
-   * controller change and the tests block. Until the chunk answers the surface draws no line.
-   * Recomputed only while Logic is the workspace, since nothing else shows the line.
-   */
-  feedTestsPins(): void {
-    const logic = this.logicEl;
-    if (!logic) {
-      return;
-    }
-    if (panelOff(this, "tests")) {
-      this.testsPinsMemo = undefined;
-      logic.testsPins = undefined;
-      return;
-    }
-    if (this.workspaceValue !== "logic") {
-      return;
-    }
-    const tests = this.ctrl.tests();
-    // The controller hands out a copy of the block each time, so the memo compares what it holds;
-    // and what the host's registry holds now, which can change while it stays the same object.
-    const key = tests ? `${formulaSignaturesKey(this.formulaFunctionsValue?.signatures() ?? [])}\u0000${JSON.stringify(tests)}` : "";
-    const memo = this.testsPinsMemo;
-    if (memo && memo.stamp === this.testsPinsStamp && memo.key === key) {
-      logic.testsPins = memo.source;
-      return;
-    }
-    const request = ++this.testsPinsRequest;
-    const stamp = this.testsPinsStamp;
-    const settle = (source: TestsPinsOf | undefined): void => {
-      if (request !== this.testsPinsRequest) {
-        return;
-      }
-      this.testsPinsMemo = source ? { stamp, key, source } : undefined;
-      if (this.logicEl === logic) {
-        logic.testsPins = source;
-      }
-    };
-    if (!tests?.scenarios.length) {
-      settle(() => []);
-      return;
-    }
-    const loaded = testsPanelLoaded();
-    if (loaded) {
-      settle(this.testsPinsFrom(loaded, tests));
-      return;
-    }
-    // Pins from before this change could name tests that are gone: draw nothing until the chunk answers.
-    logic.testsPins = undefined;
-    loadTestsPanel().then(
-      (module) => settle(this.testsPinsFrom(module, tests)),
-      (cause: unknown) => reportFailure(this, `${this.words.text("shell.load.failed.tests")} ${this.words.text("shell.load.check")}`, cause)
-    );
-  }
-
-  /** The pins of a tests block over the committed tree, through the chunk's coverage; `undefined` when the chunk cannot answer. */
-  private testsPinsFrom(module: unknown, tests: FormTestConfiguration): TestsPinsOf | undefined {
-    // The entries come from the chunk's parser: its own `parseTestsEntries`, else the runner it builds (`parse` is pure).
-    const chunk = module as {
-      parseTestsEntries?(tests: FormTestConfiguration, signatures: readonly FormulaFunctionSignature[]): TestsEntryModel[];
-      createTestsRunner?(options: { definition(): FormDefinition | undefined; root(): ComponentNode; signatures(): readonly FormulaFunctionSignature[] }): { parse(tests: FormTestConfiguration | undefined): TestsEntryModel[] };
-      testsPinsOf?(root: ComponentNode, definition: FormDefinition, entries: readonly TestsEntryModel[], signatures: readonly FormulaFunctionSignature[]): ReadonlyMap<string, readonly TestsPin[]>;
-    };
-    if (!chunk.testsPinsOf || (!chunk.parseTestsEntries && !chunk.createTestsRunner)) {
-      return undefined;
-    }
-    try {
-      const plugins: readonly FormulaFunctionSignature[] = this.formulaFunctionsValue?.signatures() ?? [];
-      // Coverage reads the rules with exactly the signatures it is given: the built-ins and the
-      // host's, as the Tests panel's own pins are read. The runner adds the built-ins itself.
-      const signatures = formulaSignatures(this.formulaFunctionsValue);
-      const root = this.ctrl.snapshot();
-      const whole = this.logicDefinitionSource?.();
-      const definition: FormDefinition = whole ? { ...whole, root } : { id: "builder-tests", version: "0.0.0", schemaVersion: "1", root };
-      const entries = chunk.parseTestsEntries
-        ? chunk.parseTestsEntries(tests, signatures)
-        : chunk.createTestsRunner!({ definition: () => undefined, root: () => root, signatures: () => plugins }).parse(tests);
-      const pins = chunk.testsPinsOf(root, definition, entries, signatures);
-      return (ruleId) => pins.get(ruleId) ?? [];
-    } catch (cause) {
-      console.warn("datum-builder: the Pinned-by line could not be read from the tests.", cause);
-      return undefined;
-    }
-  }
-
-  /**
-   * A rename in the form is followed in the scenarios that name the field:
-   * the tests panel's chunk rewrites the sources, in the rename's own step of the history. The
-   * chunk loads here when it has not (a form with scenarios renames before the panel was ever
-   * opened); a failed load is the host's datum-error and the scenarios stay as they were. Each
-   * rename waits for the one before it, so two quick renames both land.
-   */
-  private followRenameInTests(renamed: { from: string; to: string; dataPath?: ValuePathMove | undefined }, root: ComponentNode): void {
-    // No Tests panel on this page, no chunk to fetch: an absent-code host would answer each rename with a datum-error.
-    if (panelOff(this, "tests") || !this.ctrl.tests()?.scenarios.length) {
-      return;
-    }
-    // A component with a data key keeps its value path under a new id: the scenarios' value
-    // paths stay, and only an `expect <formula>`, which reads the component by id, follows.
-    const node = findNodeById(root, renamed.to);
-    const dataKey = (node?.configuration as { dataKey?: unknown } | undefined)?.dataKey;
-    // A row field's key moved with its id: a `pluck(<section>, "<key>")` follows it, read against the form now.
-    const pluckKeys = renamed.dataPath !== undefined ? pluckKeyMovesOf(root, [renamed.dataPath]) : [];
-    this.queueTestsRename({ from: renamed.from, to: renamed.to }, undefined, undefined, typeof dataKey === "string" && dataKey !== "", pluckKeys);
-  }
-
-  /**
-   * The scenarios' value paths follow a move of the data as a rename's ids do: queued
-   * behind any rename before it, every move of the edit applied as one map, and the rewrite joined
-   * to the edit's step of the history while nothing else was done since, or held for its Redo
-   * while the edit is undone. A step that also renamed the component is the rename's, so its ids
-   * are the step's key.
-   */
-  private followDataMovedInTests(moves: readonly ValuePathMove[], renamed: { from: string; to: string } | undefined): void {
-    if (panelOff(this, "tests") || !this.ctrl.tests()?.scenarios.length) {
-      return;
-    }
-    const [first] = moves;
-    const key = renamed ? { from: renamed.from, to: renamed.to } : first ? { from: first.from, to: first.to } : undefined;
-    if (!key) {
-      return;
-    }
-    // The row keys among the moves, with the sections that hold them as the form stands now.
-    const pluckKeys = pluckKeyMovesOf(this.ctrl.snapshot(), moves);
-    const generation = this.testsGeneration;
-    this.testsRenameChain = this.testsRenameChain.then(async () => {
-      try {
-        const module = await loadTestsPanel();
-        if (generation !== this.testsGeneration) {
-          return;
-        }
-        const signatures: readonly FormulaFunctionSignature[] = this.formulaFunctionsValue?.signatures() ?? [];
-        const next = module.moveValuePathsInTests(this.ctrl.tests(), moves, signatures, pluckKeys);
-        if (next !== undefined) {
-          this.followInStep(key, () => this.ctrl.setTests(next), () => this.followDataMovedInTests(moves, renamed));
-        }
-      } catch (cause) {
-        reportFailure(this, `${this.words.text("shell.load.failed.tests")} ${this.words.text("shell.load.check")}`, cause);
-      }
-    });
-  }
+  readonly assertReadyForTests = (): boolean => (recordingCanvas(this) as { assertReady?: unknown } | undefined)?.assertReady === true;
 
   /**
    * Where each language the form was loaded (or last saved) with stands now: its code then, to
@@ -2184,54 +1828,6 @@ export class DatumBuilderElement
    * the codes as they stand the baseline, starts the map over.
    */
   localeTargets = new Map<string, string>();
-
-  /** The scenarios follow every language whose code changed since the last change, in `given locale`. */
-  private followLocaleRenames(): void {
-    const now = new Map(this.ctrl.localeChangesSinceSave().renamed.map((entry) => [entry.from, entry.to]));
-    // The controller also starts its lineage over without a rename or an undo (the languages set
-    // again as they stand), which leaves a rename it had seen looking undone. A move counts only
-    // when it ends in a code the form declares and starts from one it no longer does.
-    const declared = new Set(supportedLocaleCodes(this.ctrl.localization()));
-    const moves: Array<{ from: string; to: string }> = [];
-    for (const [origin, code] of now) {
-      const before = this.localeTargets.get(origin) ?? origin;
-      if (before !== code && declared.has(code) && !declared.has(before)) {
-        moves.push({ from: before, to: code });
-      }
-    }
-    for (const [origin, before] of this.localeTargets) {
-      if (!now.has(origin) && before !== origin && declared.has(origin) && !declared.has(before)) {
-        moves.push({ from: before, to: origin });
-      }
-    }
-    this.localeTargets = now;
-    if (moves.length > 0 && !panelOff(this, "tests") && this.ctrl.tests()?.scenarios.length) {
-      this.queueLocaleRename(moves);
-    }
-  }
-
-  /** The same queue the component renames wait in, so a language rename and a component rename land in order. */
-  private queueLocaleRename(moves: ReadonlyArray<{ from: string; to: string }>): void {
-    const generation = this.testsGeneration;
-    this.testsRenameChain = this.testsRenameChain.then(async () => {
-      try {
-        const module = await loadTestsPanel();
-        if (generation !== this.testsGeneration) {
-          return;
-        }
-        const signatures: readonly FormulaFunctionSignature[] = this.formulaFunctionsValue?.signatures() ?? [];
-        for (const move of moves) {
-          const current = this.ctrl.tests();
-          const next = current ? module.renameLocaleInTests(current, move.from, move.to, signatures) : undefined;
-          if (next !== undefined) {
-            this.ctrl.setTests(next);
-          }
-        }
-      } catch (cause) {
-        reportFailure(this, `${this.words.text("shell.load.failed.tests")} ${this.words.text("shell.load.check")}`, cause);
-      }
-    });
-  }
 
   /**
    * A page or journey id the Journeys mode renamed is followed in the scenarios the same way a
@@ -2245,106 +1841,7 @@ export class DatumBuilderElement
    * did not make in this form is the host's to filter.
    */
   public followJourneyChange(detail: { reason?: string; renamed?: { journeyId?: unknown; from?: unknown; to?: unknown } | undefined } | undefined): void {
-    const kind = detail?.reason === "page-rename" ? "page" : detail?.reason === "journey-rename" ? "journey" : undefined;
-    const from = detail?.renamed?.from;
-    const to = detail?.renamed?.to;
-    if (kind === undefined || typeof from !== "string" || typeof to !== "string" || from === to) {
-      return;
-    }
-    if (panelOff(this, "tests") || !this.ctrl.tests()?.scenarios.length) {
-      return;
-    }
-    // A page id is the journey's own: another journey's page of the same id stays.
-    const journeyId = kind === "page" && typeof detail?.renamed?.journeyId === "string" ? detail.renamed.journeyId : undefined;
-    this.queueTestsRename({ from, to }, kind, journeyId);
-  }
-
-  /**
-   * One rename's rewrite of the scenarios, queued behind the one before it: the chunk loads if it
-   * has not, and a form opened meanwhile drops the follow. A component's rename takes the rewrite
-   * into its own step of the history while nothing but other renames was done since (one Undo
-   * puts the id and the scenarios back together), writes nothing while the rename is undone (its Redo brings the
-   * rewrite back, {@link followInStep}), and is a step of its own after other edits; a page's or
-   * a journey's is always a step of its own.
-   */
-  private queueTestsRename(
-    renamed: { from: string; to: string },
-    kind: "page" | "journey" | undefined,
-    journeyId?: string,
-    formulaReadsOnly = false,
-    pluckKeys: readonly PluckKeyMove[] = []
-  ): void {
-    const generation = this.testsGeneration;
-    this.testsRenameChain = this.testsRenameChain.then(async () => {
-      try {
-        const module = await loadTestsPanel();
-        // Another form opened while the chunk came: the rename was the last form's.
-        if (generation !== this.testsGeneration) {
-          return;
-        }
-        const current = this.ctrl.tests();
-        if (!current?.scenarios.length) {
-          return;
-        }
-        const signatures: readonly FormulaFunctionSignature[] = this.formulaFunctionsValue?.signatures() ?? [];
-        // The journey a scenario with no `given journey` runs, as coverage and the kernel pick it.
-        const whole = journeyId !== undefined ? this.logicDefinitionSource?.() : undefined;
-        const defaultJourneyId = whole !== undefined ? (findJourney(whole) ?? readJourneys(whole)[0])?.id : undefined;
-        const next =
-          kind === undefined
-            ? formulaReadsOnly
-              ? module.renameInTests(current, renamed.from, renamed.to, signatures, { formulaReadsOnly })
-              : module.renameInTests(current, renamed.from, renamed.to, signatures, pluckKeys.length > 0 ? { pluckKeys } : {})
-            : module.renameInTests(current, renamed.from, renamed.to, signatures, {
-                kind,
-                ...(journeyId !== undefined ? { journeyId } : {}),
-                ...(defaultJourneyId !== undefined ? { defaultJourneyId } : {})
-              });
-        if (next === undefined) {
-          return;
-        }
-        if (kind === undefined) {
-          // A component's rename: the scenarios join its entry of the history while it is still the last thing done.
-          this.followInStep(renamed, () => this.ctrl.setTests(next), () => this.queueTestsRename(renamed, undefined, undefined, formulaReadsOnly, pluckKeys));
-        } else {
-          this.ctrl.setTests(next);
-        }
-      } catch (cause) {
-        reportFailure(this, `${this.words.text("shell.load.failed.tests")} ${this.words.text("shell.load.check")}`, cause);
-      }
-    });
-  }
-
-  /**
-   * Writes a follow-up that landed a moment after its step (`write`: the scenarios rewritten once
-   * their chunk is in) into that step of the history, named by `key` (the rename's ids, or the
-   * first value path the edit moved). The controller drops a follow-up whose step was undone
-   * meanwhile, so the scenarios never name an id or a path the form no longer has and the Redo
-   * stays; the follow is kept to run again (`again`, against the scenarios as they are then) when
-   * that step is redone.
-   */
-  private followInStep(key: { from: string; to: string }, write: () => void, again: () => void): void {
-    let wrote = false;
-    const joined = this.ctrl.followRename(key, () => {
-      wrote = true;
-      write();
-    });
-    if (!joined && !wrote) {
-      this.droppedFollows.push({ key: { from: key.from, to: key.to }, again });
-    }
-  }
-
-  /** A Redo put a step back: the follow-ups dropped while it was undone run now, named by the ids or the first path it moves. */
-  private followRedone(event: { renameStepped?: { from: string; to: string } | undefined; dataMoved?: readonly ValuePathMove[] | undefined }): void {
-    const keys = [event.renameStepped, event.dataMoved?.[0]].filter((key): key is { from: string; to: string } => key !== undefined);
-    if (keys.length === 0 || this.droppedFollows.length === 0) {
-      return;
-    }
-    const redone = this.droppedFollows.filter((follow) => keys.some((key) => key.from === follow.key.from && key.to === follow.key.to));
-    this.droppedFollows = this.droppedFollows.filter((follow) => !redone.includes(follow));
-    for (const follow of redone) {
-      follow.again();
-    }
+    followJourneyChange(this, detail);
   }
 
   readonly lazyPanelNotes = new Map<LazyPanelId, HTMLElement>();
@@ -3326,7 +2823,7 @@ export class DatumBuilderElement
         if (event.reason === "init" || event.reason === "add" || event.reason === "move" || event.reason === "remove" || event.reason === "edit") {
           if (!event.live) {
             this.testsPinsStamp += 1;
-            this.feedTestsPins();
+            feedTestsPins(this);
           }
         }
         // The data-key problems the Data tab counts move with the form.
@@ -3337,7 +2834,7 @@ export class DatumBuilderElement
         if (event.reason === "init") {
           this.localeTargets = new Map();
         } else if (event.reason === "edit" && !event.live) {
-          this.followLocaleRenames();
+          followLocaleRenames(this);
         }
         // Modes naming the form's components in documents of their own follow a new id there
         // (a PDF layout's condition), right after the host hears of the form's change.
@@ -3346,7 +2843,7 @@ export class DatumBuilderElement
           for (const mode of [...this.modeMap.values()]) {
             mode.formRenamed?.(renamed);
           }
-          this.followRenameInTests(renamed, event.root);
+          followRenameInTests(this, renamed, event.root);
         }
         // An edit that moved where answers are stored (a data key) is followed the same way by
         // whatever reads answers by value path: each mode at once, the scenarios once their chunk is in.
@@ -3359,10 +2856,10 @@ export class DatumBuilderElement
           for (const mode of [...this.modeMap.values()]) {
             mode.formDataMoved?.(dataMoved);
           }
-          this.followDataMovedInTests(dataMoved, renamed);
+          followDataMovedInTests(this, dataMoved, renamed);
         }
         if (historyStep === "redo") {
-          this.followRedone(event);
+          followRedone(this, event);
         }
         // A dropped follow is only for its step's Redo: once nothing can be redone, it has no step to join.
         if (this.droppedFollows.length > 0 && !this.ctrl.canRedo()) {
@@ -3559,6 +3056,10 @@ export class DatumBuilderElement
 
   leaveLanguagesFor(then: () => void): void {
     leaveLanguagesFor(this, then);
+  }
+
+  enterOfferedWorkspace(id: BuilderWorkspace, options: { fromMode?: boolean } = {}): boolean {
+    return enterOfferedWorkspace(this, id, options);
   }
 
   enterWorkspace(id: BuilderWorkspace, options: { fromMode?: boolean } = {}): void {
@@ -3874,6 +3375,39 @@ export class DatumBuilderElement
 
   savePanels(): void {
     savePanels(this);
+  }
+
+  // shell/tests-wiring.ts
+  showScenarioOnCanvas(showing: CanvasScenarioShowing | undefined): void {
+    showScenarioOnCanvas(this, showing);
+  }
+
+  syncTestsPanelFeatures(panel: DatumBuilderTestsPanelElement | undefined = this.testsPanelEl): void {
+    syncTestsPanelFeatures(this, panel);
+  }
+
+  testsPanelRecording(): boolean {
+    return testsPanelRecording(this);
+  }
+
+  wireTestsPanelHost(): void {
+    wireTestsPanelHost(this);
+  }
+
+  applyTestsCount(): void {
+    applyTestsCount(this);
+  }
+
+  flushPendingRuleOpen(): void {
+    flushPendingRuleOpen(this);
+  }
+
+  withTestsPanel(call: (panel: { openEntry?(id: string): void; writeTestFor?(ruleId: string): void }) => void): Promise<void> {
+    return withTestsPanel(this, call);
+  }
+
+  feedTestsPins(): void {
+    feedTestsPins(this);
   }
 }
 
