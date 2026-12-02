@@ -1573,7 +1573,7 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
     name: "remove_components",
     title: "Remove components",
     description:
-      "Removes components and everything inside them in one undo step. Refused with a list when other components' rules, journey pages or PDF layouts still read them, unless removeReferences is true (then those references are cleared too, one undo step per component). Tests that mention removed ids are reported, never edited. Confirm with the person before removing more than one component or anything with dependents; a single leaf is recoverable with undo. Languages, journeys and PDF layouts are removed with remove_part.",
+      "Removes components and everything inside them in one undo step. Refused with a list when other components' rules, the print header or footer, journey pages or PDF layouts still read them, unless removeReferences is true (then those references are cleared too, one undo step per component). Tests that mention removed ids are reported, never edited. Confirm with the person before removing more than one component or anything with dependents; a single leaf is recoverable with undo. Languages, journeys and PDF layouts are removed with remove_part.",
     inputSchema: {
       type: "object",
       required: ["componentIds"],
