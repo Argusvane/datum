@@ -75,6 +75,7 @@ import {
   writeTranslation,
   writeTranslationEntry,
   writeTranslations,
+  sourceHash,
   type DroppedTranslations,
   type FormTranslations,
   type TranslationEdit,
@@ -133,7 +134,9 @@ import {
 } from "../tree-editor/tree-editor.js";
 import type { BuilderCommand } from "../history/command-history.js";
 import { RenameStep } from "../history/rename-step.js";
-import { mapRuleSourcePaths, renameIdInRuleSource, repointLeadingIds, renameRowKeysInRuleSource, rowKeyMoveOf, unparsedFormulaNaming, type ValuePathMove } from "../formula/rename.js";
+import { mapRuleSourcePaths, moveValuePath, renameIdInRuleSource, repointLeadingIds, renameRowKeysInRuleSource, rowKeyMoveOf, unparsedFormulaNaming, type ValuePathMove } from "../formula/rename.js";
+import { rewritePlaceholders } from "../../core/text/placeholders.js";
+import { printSlotReadsAnswer } from "../../render/print/slot-text.js";
 import { canAcceptInSlot, type ParentConstraintsResolver } from "../tree-editor/slot-constraints.js";
 import { buildNestedTreeView, type NestedTreeNodeLabeler, type NestedTreeNodeView } from "../tree-editor/nested-tree-view.js";
 import type { JourneyView } from "../../core/journey/journey-types.js";
@@ -7355,6 +7358,15 @@ export class BuilderController {
           }
         }
         const rowRules = this.followRowKeys(tree, keyMoves);
+        // The print header and footer read answers by value path: they follow every path the step moved.
+        const pathsAfter = buildDataPaths(tree.getRoot());
+        this.followPrintSlots(
+          tree,
+          [...pathsBefore].flatMap(([id, was]) => {
+            const now = pathsAfter.get(id === currentId ? nextId : id);
+            return now !== undefined && now !== was ? [{ from: was, to: now }] : [];
+          })
+        );
         const followedById = this.renameFollowsRulesOption === false ? { rules: [], unparsed: [] } : this.followRenameInRules(tree, currentId, nextId);
         const followed = { rules: [...new Set([...followedById.rules, ...rowRules])], unparsed: followedById.unparsed };
         this.renameNotesValue = followed.unparsed;
@@ -7410,9 +7422,57 @@ export class BuilderController {
     this.remember(step);
     step.join(() => {
       this.followRowKeys(tree, moves);
+      this.followPrintSlots(tree, moves);
       this.dataMovedToAnnounce = moves;
     });
     return step;
+  }
+
+  /**
+   * The print header and footer slots (`configuration.print.header.start` and the rest) read
+   * answers by value path, so their placeholders follow the paths one edit moved, as one map,
+   * and so do their translations: a translation as fresh as its default before stays fresh. Run
+   * inside the step that moved them, so its Undo takes them back.
+   */
+  private followPrintSlots(tree: ComponentTree, moves: readonly ValuePathMove[]): void {
+    const rootId = tree.rootId();
+    const configuration = tree.find(rootId)?.configuration;
+    const print = isPlainObject(configuration) && isPlainObject(configuration.print) ? configuration.print : undefined;
+    if (moves.length === 0 || !print) {
+      return;
+    }
+    const follow = (text: string): string => rewritePlaceholders(text, (path) => (printSlotReadsAnswer(path) ? moveValuePath(path, moves) : path));
+    let nextPrint: Record<string, unknown> | undefined;
+    let translations = this.translationsValue;
+    for (const band of ["header", "footer"] as const) {
+      const region = print[band];
+      for (const slot of ["start", "end"] as const) {
+        const text = isPlainObject(region) ? region[slot] : undefined;
+        if (typeof text !== "string") {
+          continue;
+        }
+        const followed = follow(text);
+        if (followed !== text) {
+          nextPrint ??= structuredClone(print);
+          (nextPrint[band] as Record<string, unknown>)[slot] = followed;
+        }
+        const address: TextAddress = { kind: "form", path: ["print", band, slot] };
+        for (const locale of Object.keys(translations ?? {})) {
+          const entry = readTranslation(translations, locale, address);
+          const worded = entry ? follow(entry.text) : undefined;
+          if (entry && worded !== undefined && (worded !== entry.text || followed !== text)) {
+            translations = writeTranslationEntry(translations, locale, address, { text: worded, source: isStale(entry, text) ? entry.source : sourceHash(followed) });
+          }
+        }
+      }
+    }
+    if (nextPrint) {
+      this.editor.execute(new SetPropertyCommand(tree, rootId, "print", nextPrint));
+    }
+    const translated = this.translationsCommand(this.translationsValue, translations);
+    if (translated) {
+      this.editor.execute(translated);
+    }
   }
 
   /**

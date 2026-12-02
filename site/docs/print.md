@@ -81,6 +81,7 @@ A placeholder is a path, not a formula. Only text and numbers print, and as plai
 - A placeholder with no value prints nothing.
 - A line whose placeholders all print nothing is left off the page, whatever words surround them: <code v-pre>Reference {{receipt.reference}}</code> prints nothing until a receipt exists.
 - A page number always counts as printed.
+- An answer's placeholder follows the field in the builder: rename it, or change where its answer is stored, and the lines and their translations read the new path. The title, date, page, receipt and host placeholders never change.
 
 Each line is translated with the rest of the form's text: the Languages workspace lists them under Print.
 
