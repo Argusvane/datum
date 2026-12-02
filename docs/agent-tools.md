@@ -569,8 +569,10 @@ On a builder:
 | Tried answers the person typed, a recording, a test scenario on show | The person's work | `tried-answers` unless `discardTriedAnswers: true`; `try-it-busy` |
 | Clearing the Stop latch | The person's decision | Only "Allow the assistant again" on the banner |
 
-Never in a builder result: the person's unsaved edit itself (only `hasUnsavedDraft`,
-`draftComponentId` and `committedValue` say one exists), a host listener's error text,
+Never in a builder result: the person's unsaved edit, with one exception: `get_component`'s
+`properties[].value` is the value the inspector shows, the person's unsaved edit applied, and
+`committedValue` beside it is the form's own value where the two differ (`hasUnsavedDraft` and
+`draftComponentId` say an edit exists). Nor a host listener's error text,
 `pdfSigner`, `signingProvider`, WASM options, server secrets, the DOM, a stack trace or a file
 path (`internal`'s `details.message` is the error's message only), kernel or template text
 (a PDF warning is its code and component id), a PDF's bytes, and the body of a site's reply to a
