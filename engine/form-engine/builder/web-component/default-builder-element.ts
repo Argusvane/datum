@@ -141,7 +141,6 @@ import {
   type FormWorkspace,
   isDesignerWorkspace,
   workspaceForMode,
-  type BuilderWorkspaceChangeDetail,
   isWorkspace
 } from "./shell/workspace-ids.js";
 import { wrapperStyles } from "./shell/shell-styles.js";
@@ -204,6 +203,22 @@ import {
   runPhoneDocumentAction,
   type ModesAndDocumentsHost
 } from "./shell/modes-and-documents.js";
+import {
+  workspaceLabel,
+  applyWorkspaceCounts,
+  modeExcluded,
+  formWorkspaceToReturn,
+  leaveRemovedWorkspace,
+  switchWorkspace,
+  openLanguagesFor,
+  deliverLanguagesFocus,
+  leaveLanguagesFor,
+  enterOfferedWorkspace,
+  enterWorkspace,
+  reflectWorkspace,
+  applyWorkspace,
+  type WorkspacesHost
+} from "./shell/workspaces.js";
 
 // The builder's `features` list is a pure model; a bundle's element reads it through
 // these, and a host can parse a list the way the builder will.
@@ -370,7 +385,8 @@ export class DatumBuilderElement
   extends HTMLElementBase
   implements
     FileActionsHost,
-    ModesAndDocumentsHost
+    ModesAndDocumentsHost,
+    WorkspacesHost
 {
   readonly rootNode: ShadowRoot;
   readonly ctrl = new BuilderController();
@@ -399,7 +415,7 @@ export class DatumBuilderElement
   canvasEl!: DatumBuilderCanvasElement;
   private serverChecksValue: TryItServerChecksSource | undefined;
   private tryPdfValue: TryItPdfSource | undefined;
-  private propertiesEl!: DatumBuilderPropertiesElement;
+  propertiesEl!: DatumBuilderPropertiesElement;
   /** The strip's Form panel: the inspector, fixed to the controller's root. */
   formSettingsEl!: DatumBuilderFormPanelElement;
   /**
@@ -408,7 +424,7 @@ export class DatumBuilderElement
    * until then {@link chromePanelHost} is the bare element in the markup, which only ever gets
    * attributes and inline style (hidden, the phone flags, the theme's tokens), never a property.
    */
-  private chromePanelEl: DatumBuilderChromePanelElement | undefined;
+  chromePanelEl: DatumBuilderChromePanelElement | undefined;
   private chromePanelHost: HTMLElement | undefined;
   /**
    * The Variables panel: what a rule or a PDF text may reference. Pointed at the
@@ -416,7 +432,7 @@ export class DatumBuilderElement
    * document is being edited — and told which syntax to list by the mode on the page. Lazy
    * like the Header & footer panel: {@link variablesPanelHost} until it is loaded.
    */
-  private variablesPanelEl: DatumBuilderVariablesPanelElement | undefined;
+  variablesPanelEl: DatumBuilderVariablesPanelElement | undefined;
   private variablesPanelHost: HTMLElement | undefined;
   /**
    * The Tests panel: the form's scenarios, run on the browser's runtime. Pointed at the
@@ -499,7 +515,7 @@ export class DatumBuilderElement
   /** The controller the panels and the bar are pointed at, so a re-point is only done on a change. */
   private pointedController: BuilderController | undefined;
   private barUnsub: Array<() => void> = [];
-  private activePanel: DatumBuilderPanel | undefined = INITIAL_PANEL;
+  activePanel: DatumBuilderPanel | undefined = INITIAL_PANEL;
   /**
    * Whether the Components palette's open or shut state is the shell's own doing: it
    * opens with an empty form to start on and stays shut on one with components, and a click on the
@@ -510,8 +526,8 @@ export class DatumBuilderElement
   private autoPalette = true;
   /** The workspace on the page, the last one that is not a designer's, and each one's open panel. */
   workspaceValue: BuilderWorkspace = "form";
-  private lastFormWorkspace: FormWorkspace = "form";
-  private readonly workspacePanels = new Map<BuilderWorkspace, DatumBuilderPanel | undefined>();
+  lastFormWorkspace: FormWorkspace = "form";
+  readonly workspacePanels = new Map<BuilderWorkspace, DatumBuilderPanel | undefined>();
   private hiddenWorkspacesValue: BuilderWorkspace[] = [];
   /**
    * The `features` list: `undefined` when none was given, where every part of the
@@ -524,7 +540,7 @@ export class DatumBuilderElement
   private managedSettingsValue: string[] = [];
   private workspaceRestored = false;
   /** Problem counts a host or the wrapper reports per workspace (journey diagnostics, layout rules); Data adds the form's own. */
-  private workspaceProblemsValue: Partial<Record<BuilderWorkspace, number>> = {};
+  workspaceProblemsValue: Partial<Record<BuilderWorkspace, number>> = {};
   /** The document whose name is being edited in place, in the dropdown's face. */
   renaming: { mode: BuilderMode; id: string } | undefined;
 
@@ -549,7 +565,7 @@ export class DatumBuilderElement
   /** The panels as they stood before the shell went narrow, restored when it widens again. */
   private wideState: { panel: DatumBuilderPanel | undefined; propsCollapsed: boolean } | undefined;
   /** Logic's surface, once its chunk has loaded. */
-  private logicEl: DatumBuilderLogicElement | undefined;
+  logicEl: DatumBuilderLogicElement | undefined;
   /** The plugin functions the host wired, listed with the built-ins everywhere a formula is written. */
   formulaFunctionsValue: FormulaFunctionsSource | undefined;
   private formulaReferenceHrefValue: string | undefined;
@@ -593,7 +609,7 @@ export class DatumBuilderElement
   /** Data's surface, once its chunk has loaded. */
   private dataEl: DatumBuilderDataElement | undefined;
   private dataLoading = false;
-  private languagesEl: DatumBuilderLanguagesElement | undefined;
+  languagesEl: DatumBuilderLanguagesElement | undefined;
   private languagesLoading = false;
   /** Print's surface, once its chunk has loaded. */
   printEl: DatumBuilderPrintElement | undefined;
@@ -681,11 +697,11 @@ export class DatumBuilderElement
     if (!this.workspaceRestored) {
       const wanted = this.getAttribute("workspace");
       if (isWorkspace(wanted) && this.availableWorkspaces().includes(wanted)) {
-        this.enterWorkspace(wanted, { fromMode: true });
+        enterWorkspace(this, wanted, { fromMode: true });
       }
     }
     this.applyWorkspace();
-    this.reflectWorkspace();
+    reflectWorkspace(this);
     this.syncFullWindow();
     this.schemeAnnounced = this.scheme;
     this.panelsReady = true;
@@ -766,7 +782,7 @@ export class DatumBuilderElement
     if (name === "workspace") {
       // Before connect: the workspace to open on (connectedCallback; a remembered one wins).
       if (this.wrapEl && isWorkspace(value) && value !== this.workspaceValue && !this.setWorkspace(value)) {
-        this.reflectWorkspace();
+        reflectWorkspace(this);
       }
       return;
     }
@@ -892,7 +908,7 @@ export class DatumBuilderElement
    */
   public newDocument(modeId: string, kind?: string): boolean {
     const mode = this.modeMap.get(modeId);
-    if (!mode?.documents?.add || this.hiddenModes.has(modeId) || this.modeExcluded(modeId)) {
+    if (!mode?.documents?.add || this.hiddenModes.has(modeId) || modeExcluded(this, modeId)) {
       return false;
     }
     addDocument(this, mode, kind);
@@ -949,7 +965,7 @@ export class DatumBuilderElement
     }
     const available = this.availableWorkspaces();
     if (!available.includes(this.workspaceValue) && available[0]) {
-      this.leaveRemovedWorkspace(available[0]);
+      leaveRemovedWorkspace(this, available[0]);
     }
     this.applyWorkspace();
   }
@@ -967,12 +983,7 @@ export class DatumBuilderElement
 
   public set workspaceProblems(value: Partial<Record<BuilderWorkspace, number>>) {
     this.workspaceProblemsValue = { ...(value ?? {}) };
-    this.applyWorkspaceCounts();
-  }
-
-  /** A workspace's name on the bar, in the builder's words. */
-  workspaceLabel(id: BuilderWorkspace): string {
-    return this.words.text(`shell.workspace.${id}`);
+    applyWorkspaceCounts(this);
   }
 
   /** A card the surface's host shows while its chunk loads or when it fails (Retry). */
@@ -998,32 +1009,6 @@ export class DatumBuilderElement
     return `<div class="logic-state" role="alert"><p><strong>${escapeHtml(this.words.text(key))}</strong></p><p>${escapeHtml(this.words.text("shell.load.check"))}</p><button type="button" class="btn" ${retryAttribute}>${escapeHtml(this.words.text("shell.load.retry"))}</button></div>`;
   }
 
-  /** The count drawn on each tab: the reported problems, and for Data the form's data-key clashes. */
-  private applyWorkspaceCounts(): void {
-    if (!this.wrapEl) {
-      return;
-    }
-    for (const tab of this.rootNode.querySelectorAll<HTMLElement>("[data-workspace-tab]")) {
-      const id = tab.dataset.workspaceTab as BuilderWorkspace;
-      const count = (this.workspaceProblemsValue[id] ?? 0) + (id === "data" ? this.ctrl.dataKeyProblems().length : 0);
-      let badge = tab.querySelector<HTMLElement>(".workspace-count");
-      if (count > 0) {
-        if (!badge) {
-          badge = document.createElement("span");
-          badge.className = "workspace-count";
-          badge.setAttribute("aria-hidden", "true");
-          tab.append(badge);
-        }
-        badge.textContent = String(count);
-        tab.setAttribute("aria-label", this.words.text("phoneMenu.row", { label: this.workspaceLabel(id), problems: this.words.plural("problems.count", count) }));
-      } else {
-        badge?.remove();
-        tab.removeAttribute("aria-label");
-      }
-    }
-    this.syncTopRow();
-  }
-
   /**
    * The workspaces the bar offers: those the `features` list allows (every one without a list),
    * not hidden by the host, and Journeys or PDF only while that mode is registered.
@@ -1035,28 +1020,6 @@ export class DatumBuilderElement
         !this.hiddenWorkspacesValue.includes(id) &&
         (!isDesignerWorkspace(id) || this.modeMap.has(DESIGNER_WORKSPACES[id]))
     );
-  }
-
-  /**
-   * Whether a mode belongs to a designer workspace the builder leaves out (`features`,
-   * `hidden-workspaces`): such a mode stays registered but is never put on the page, nor offered.
-   */
-  modeExcluded(modeId: string): boolean {
-    const workspace = workspaceForMode(modeId);
-    return workspace !== undefined && !this.availableWorkspaces().includes(workspace);
-  }
-
-  /**
-   * The form workspace to go back to when a designer's mode leaves the page: the last one the
-   * author was on, unless the `features` list has since taken it away (then the Form workspace),
-   * so an excluded workspace is never entered, and its chunk never fetched.
-   */
-  formWorkspaceToReturn(): BuilderWorkspace {
-    const available = this.availableWorkspaces();
-    if (available.includes(this.lastFormWorkspace)) {
-      return this.lastFormWorkspace;
-    }
-    return available.includes("form") ? "form" : (available.find((id) => !isDesignerWorkspace(id)) ?? "form");
   }
 
   // --- features ----------------------------------------------------
@@ -1268,7 +1231,7 @@ export class DatumBuilderElement
     }
     const available = this.availableWorkspaces();
     if (!available.includes(this.workspaceValue) && available[0]) {
-      this.leaveRemovedWorkspace(available[0]);
+      leaveRemovedWorkspace(this, available[0]);
     }
     // The way back from a designer must not lead to a workspace the list no longer allows.
     if (!available.includes(this.lastFormWorkspace)) {
@@ -1379,159 +1342,11 @@ export class DatumBuilderElement
     // A switch of the author's own is not for a filter an earlier "Open in Languages" left waiting
     // behind a prompt the author then stayed on.
     this.languagesFocus = undefined;
-    return this.switchWorkspace(id);
-  }
-
-  /**
-   * Leaves a workspace the host has just taken away (`features`, `hidden-workspaces`). The host
-   * decided, so the author is not asked: what the removed workspace holds unapplied is discarded
-   * through that surface's own discard (which clears its pending state and its guard), and the
-   * move is made at once. A Stay would leave the author inside a workspace the bar no longer
-   * offers. Nothing else is discarded: a draft in the inspector or a scenario in the Tests panel,
-   * which stay open beside the workspace the author lands on, are not the removed workspace's.
-   */
-  private leaveRemovedWorkspace(target: BuilderWorkspace): void {
-    this.languagesFocus = undefined;
-    if (this.workspaceValue === "languages") {
-      this.languagesEl?.discardPending();
-    } else if (this.workspaceValue === "logic") {
-      this.logicEl?.discardPending();
-    }
-    this.enterWorkspace(target);
-  }
-
-  private switchWorkspace(id: BuilderWorkspace): boolean {
-    if (!isWorkspace(id) || !this.availableWorkspaces().includes(id)) {
-      return false;
-    }
-    if (id === this.workspaceValue) {
-      return true;
-    }
-    return this.activeController.requestLeave(() => {
-      if (!this.enterOfferedWorkspace(id)) {
-        if (id === "languages") {
-          this.languagesFocus = undefined;
-        }
-        return;
-      }
-      // The leave guard may have held the switch behind its prompt: the run that follows the
-      // answer is what puts Languages on the page, so it is also what tells the surface (the
-      // surface's chunk, when it is not loaded yet, hears it when it arrives: see syncLanguages).
-      if (id === "languages") {
-        this.deliverLanguagesFocus();
-      }
-    });
-  }
-
-  /**
-   * Languages, past the guard, filtered to one component or one header or footer part:
-   * where a panel's "Open in Languages" line leads. The surface hears
-   * `builder-languages-goto` on itself and filters its texts to it. The focus is kept while the
-   * leave guard holds the switch behind its prompt, and while the surface's chunk is not on the
-   * page yet (see {@link syncLanguages}); it is dropped only when there is no Languages
-   * workspace to go to.
-   */
-  private openLanguagesFor(focus: BuilderLanguagesGotoDetail): void {
-    if (!this.availableWorkspaces().includes("languages")) {
-      this.languagesFocus = undefined;
-      return;
-    }
-    this.languagesFocus = focus;
-    this.switchWorkspace("languages");
-    // Already on the page (or the switch is a no-op): the surface is told now.
-    this.deliverLanguagesFocus();
+    return switchWorkspace(this, id);
   }
 
   /** What Languages was asked to show (a component, or a header or footer part), until the surface has heard of it. */
-  private languagesFocus: BuilderLanguagesGotoDetail | undefined;
-
-  private deliverLanguagesFocus(): void {
-    const detail = this.languagesFocus;
-    if (detail === undefined || this.languagesEl === undefined || this.workspaceValue !== "languages") {
-      return;
-    }
-    this.languagesFocus = undefined;
-    this.languagesEl.dispatchEvent(new CustomEvent<BuilderLanguagesGotoDetail>("builder-languages-goto", { detail }));
-  }
-
-  /** Form, past the guard, then `then` there: where Languages sends the author to change a thing. */
-  private leaveLanguagesFor(then: () => void): void {
-    if (!this.availableWorkspaces().includes("form")) {
-      return;
-    }
-    this.activeController.requestLeave(() => {
-      if (this.enterOfferedWorkspace("form")) {
-        then();
-      }
-    });
-  }
-
-  /**
-   * A switch the leave guard ran, perhaps after holding it behind its prompt: the host may have
-   * taken the workspace away while the prompt was up (`features`, `hidden-workspaces`, a mode
-   * removed), and an excluded workspace is never entered. Returns whether it is now on the page.
-   */
-  private enterOfferedWorkspace(id: BuilderWorkspace, options: { fromMode?: boolean } = {}): boolean {
-    if (!this.availableWorkspaces().includes(id)) {
-      return false;
-    }
-    this.enterWorkspace(id, options);
-    return true;
-  }
-
-  /**
-   * The switch itself, past the guard. From a mode change (`fromMode`) the mode is already right;
-   * otherwise the form comes back on the page: a form workspace edits it, and Journeys and PDF
-   * open on their overview, the form the page's mode until a card opens a designer.
-   */
-  enterWorkspace(id: BuilderWorkspace, options: { fromMode?: boolean } = {}): void {
-    const previous = this.workspaceValue;
-    if (id === previous) {
-      return;
-    }
-    // Try it belongs to the canvas it was started on: it never carries into another workspace.
-    this.endTrying();
-    // Read before the switch: applyWorkspace below takes the overview down.
-    const fromOverview = isDesignerWorkspace(previous) && this.overviewShown;
-    this.workspacePanels.set(previous, this.activePanel);
-    this.workspaceValue = id;
-    if (!isDesignerWorkspace(id)) {
-      this.lastFormWorkspace = id;
-    }
-    if (!options.fromMode) {
-      // The author's choice wins over a designer still activating (an overview card's Open whose chunk is coming).
-      supersedeActivation(this);
-    }
-    if (!options.fromMode && this.activeMode.id !== PRIMARY_BUILDER_MODE) {
-      // From a designer: the form back; into a designer's workspace (the other one's tab), on its overview.
-      this.bringFormBack(isDesignerWorkspace(id));
-    }
-    if (this.phone) {
-      // A phone opens every workspace with no sheet up: the Form's inspector, Try it and its results stay behind.
-      this.putPhoneSheetsAway();
-    }
-    this.applyWorkspace();
-    // The open panel stays when the new workspace offers it too (the palette from Form into a PDF
-    // layout); otherwise the workspace's own: the one last open there, else its default.
-    const open = this.activePanel;
-    const shellPanel = SHELL_PANELS.find((entry) => entry.id === open);
-    const offered = open !== undefined && (shellPanel ? shellPanel.workspaces.includes(id) : this.hostPanels().some((hosted) => hosted.dataset.panel === open));
-    // From an overview, whatever is opened opens bare: no panel is chosen for the author.
-    if ((isDesignerWorkspace(id) && this.activeMode.id === PRIMARY_BUILDER_MODE) || fromOverview || this.phone) {
-      // An overview has no drawer of its own; a phone opens every workspace on a clear canvas.
-      this.setPanel(undefined);
-    } else if (!offered) {
-      this.setPanel(this.workspacePanels.has(id) ? this.workspacePanels.get(id) : WORKSPACE_DEFAULT_PANEL[id]);
-    }
-    if (this.propertiesEl) {
-      this.propertiesEl.inspectorTab = id === "logic" ? "rules" : "properties";
-    }
-    this.reflectWorkspace();
-    this.savePanels();
-    this.dispatchEvent(
-      new CustomEvent<BuilderWorkspaceChangeDetail>("builder-workspace-change", { detail: { workspace: id, previous }, bubbles: true, composed: true })
-    );
-  }
+  languagesFocus: BuilderLanguagesGotoDetail | undefined;
 
   /** Draws the workspace on the bar and the strip: the current tab, the menu, the items it owns. */
   /**
@@ -1539,7 +1354,7 @@ export class DatumBuilderElement
    * card with Retry when the load fails. It gets the form's controller and the
    * whole definition (for the journeys' and layouts' rules it lists read-only).
    */
-  private syncLogic(): void {
+  syncLogic(): void {
     const host = this.rootNode?.querySelector<HTMLElement>("[data-logic-host]");
     if (!host) {
       return;
@@ -1684,9 +1499,9 @@ export class DatumBuilderElement
     for (const id of this.availableWorkspaces()) {
       commands.push({
         id: `workspace:${id}`,
-        label: this.words.text("shell.command.workspace", { workspace: this.workspaceLabel(id) }),
+        label: this.words.text("shell.command.workspace", { workspace: workspaceLabel(this, id) }),
         group: "workspaces",
-        keywords: [this.workspaceLabel(id)],
+        keywords: [workspaceLabel(this, id)],
         enabled: () => this.workspaceValue !== id,
         run: () => {
           this.setWorkspace(id);
@@ -1738,7 +1553,7 @@ export class DatumBuilderElement
     for (const mode of this.modeMap.values()) {
       const documents = mode.documents;
       // A hidden mode's documents and an excluded workspace's are not offered, as the bar leaves them out.
-      if (!documents || this.hiddenModes.has(mode.id) || this.modeExcluded(mode.id)) {
+      if (!documents || this.hiddenModes.has(mode.id) || modeExcluded(this, mode.id)) {
         continue;
       }
       for (const document of documents.list()) {
@@ -1839,7 +1654,7 @@ export class DatumBuilderElement
    * on its overview ("‹ Layouts", the other designer's tab); otherwise reflectMode takes the form's
    * last workspace.
    */
-  private bringFormBack(toOverview: boolean): void {
+  bringFormBack(toOverview: boolean): void {
     this.returningToOverview = toOverview;
     void activateMode(this, this.modeMap.get(PRIMARY_BUILDER_MODE)!).finally(() => {
       this.returningToOverview = false;
@@ -1927,7 +1742,7 @@ export class DatumBuilderElement
   }
 
   /** A phone's sheets go with a workspace switch: the drawer, More, Try it and its results, and the inspector. */
-  private putPhoneSheetsAway(): void {
+  putPhoneSheetsAway(): void {
     this.menuOpen = false;
     this.rootNode.querySelector<HTMLElement>("[data-menu-drawer]")?.toggleAttribute("hidden", true);
     this.moreOpen = false;
@@ -2008,7 +1823,7 @@ export class DatumBuilderElement
    * open, their chunk loaded the first time; a designer gets "‹ Journeys" or "‹ Layouts" back to
    * its overview on the canvas.
    */
-  private syncOverview(): void {
+  syncOverview(): void {
     const host = this.rootNode?.querySelector<HTMLElement>("[data-overview-host]");
     if (!host) {
       return;
@@ -2089,7 +1904,7 @@ export class DatumBuilderElement
    * Data's surface: shown while Data is on, its chunk loaded the first time, a card
    * with Retry when the load fails. It edits the form's controller through the selection's draft.
    */
-  private syncData(): void {
+  syncData(): void {
     const host = this.rootNode?.querySelector<HTMLElement>("[data-data-host]");
     if (!host) {
       return;
@@ -2147,7 +1962,7 @@ export class DatumBuilderElement
    * a card with Retry when the load fails. It edits the form's controller; the other modes' texts
    * (a journey's wording) are listed with it, read only, refreshed on every visit.
    */
-  private syncLanguages(): void {
+  syncLanguages(): void {
     const host = this.rootNode?.querySelector<HTMLElement>("[data-languages-host]");
     if (!host) {
       return;
@@ -2201,7 +2016,7 @@ export class DatumBuilderElement
           this.languagesEl = element;
           this.applyPanelTexts();
           element.toggleAttribute("data-phone", this.phone);
-          this.deliverLanguagesFocus();
+          deliverLanguagesFocus(this);
         } catch (cause) {
           this.languagesEl = undefined;
           this.surfaceFailed(host, "shell.load.failed.languages", "data-languages-retry", cause);
@@ -2221,7 +2036,7 @@ export class DatumBuilderElement
    * Print's surface: shown while Print is on, its chunk loaded the first time, a card with Retry
    * when the load fails. It edits the form's controller; its samples are its own, never the form's.
    */
-  private syncPrint(): void {
+  syncPrint(): void {
     const host = this.rootNode?.querySelector<HTMLElement>("[data-print-host]");
     if (!host) {
       return;
@@ -2516,7 +2331,7 @@ export class DatumBuilderElement
       this.syncBar();
       placeModeActions(this);
       // What the code (not a data-t key) writes: the tabs' problem names, the file menu, the full-window button, the document label, the drawer.
-      this.applyWorkspaceCounts();
+      applyWorkspaceCounts(this);
       syncFileActions(this);
       this.syncSaveCue();
       this.syncFullWindow();
@@ -2625,7 +2440,7 @@ export class DatumBuilderElement
    * types the form offers, in {@link RAIL_ORDER}, then All components. Form on the form only;
    * a PDF layout or a journey has its own palette.
    */
-  private renderAddRail(): void {
+  renderAddRail(): void {
     const rail = this.rootNode?.querySelector<HTMLElement>("[data-add-rail]");
     if (!rail) {
       return;
@@ -2717,69 +2532,6 @@ export class DatumBuilderElement
   private roveRail(stop: HTMLElement): void {
     for (const button of this.rootNode.querySelectorAll<HTMLElement>("[data-add-rail] button")) {
       button.setAttribute("tabindex", button === stop ? "0" : "-1");
-    }
-  }
-
-  applyWorkspace(): void {
-    if (!this.wrapEl) {
-      return;
-    }
-    const id = this.workspaceValue;
-    this.wrapEl.dataset.workspace = id;
-    const available = this.availableWorkspaces();
-    for (const tab of this.rootNode.querySelectorAll<HTMLElement>("[data-workspace-tab]")) {
-      const tabId = tab.dataset.workspaceTab as BuilderWorkspace;
-      // A workspace the host has taken away is never drawn as the one the author is in.
-      const current = tabId === id && available.includes(tabId);
-      tab.hidden = !available.includes(tabId);
-      tab.setAttribute("aria-selected", String(current));
-      tab.tabIndex = current ? 0 : -1;
-    }
-    const menu = this.rootNode.querySelector<HTMLSelectElement>("[data-workspace-menu]");
-    if (menu) {
-      for (const option of menu.options) {
-        option.hidden = !available.includes(option.value as BuilderWorkspace);
-        option.disabled = option.hidden;
-      }
-      menu.value = id;
-    }
-    // One workspace, or none to choose between: no switch at all.
-    const nav = this.rootNode.querySelector<HTMLElement>("[data-workspaces-nav]");
-    if (nav) {
-      nav.hidden = available.length < 2;
-    }
-    this.renderAddRail();
-    this.syncLogic();
-    this.syncData();
-    this.syncLanguages();
-    this.syncPrint();
-    this.syncOverview();
-    if (this.propertiesEl) {
-      // The surfaces in the canvas's place draw the inspector's prompt themselves.
-      this.propertiesEl.promptsElsewhere = id === "logic" || id === "data" || id === "languages" || id === "print" || this.onOverview();
-    }
-    for (const panel of [this.propertiesEl, this.formSettingsEl, this.chromePanelEl]) {
-      if (panel) {
-        panel.languagesWorkspace = available.includes("languages");
-      }
-    }
-    for (const item of [...this.rootNode.querySelectorAll<HTMLElement>("[data-strip] [data-panel]"), ...this.hostStripItems()]) {
-      const owners = (item.dataset.workspaces ?? item.dataset.workspace ?? "").split(/\s+/).filter(Boolean);
-      item.toggleAttribute("data-out-of-workspace", owners.length > 0 && !owners.includes(id));
-    }
-    this.applyWorkspaceCounts();
-    this.syncPhone();
-  }
-
-  private reflectWorkspace(): void {
-    if (this.getAttribute("workspace") !== this.workspaceValue) {
-      this.setAttribute("workspace", this.workspaceValue);
-    }
-    // The Variables panel lists what the workspace is about.
-    if (this.variablesPanelEl) {
-      this.variablesPanelEl.workspace = this.workspaceValue;
-      // Print's slots read placeholders, the form's other workspaces rules.
-      this.variablesPanelEl.syntax = this.workspaceValue === "print" ? "placeholders" : undefined;
     }
   }
 
@@ -2981,7 +2733,7 @@ export class DatumBuilderElement
     if (target) {
       this.activeController.requestLeave(() => {
         // Taken away while the prompt was up: the panel stays as it was, as after a Stay.
-        if (this.enterOfferedWorkspace(target, { fromMode: true })) {
+        if (enterOfferedWorkspace(this, target, { fromMode: true })) {
           open();
         }
       });
@@ -3389,7 +3141,7 @@ export class DatumBuilderElement
   }
 
   /** The host's own panels in the side column, each naming the strip item that opens it. */
-  private hostPanels(): HTMLElement[] {
+  hostPanels(): HTMLElement[] {
     const slot = this.rootNode?.querySelector<HTMLSlotElement>('slot[name="panel"]');
     // Flattened: a wrapper that forwards its own panel slot (datum-form-builder) hands on a slot, not the panels.
     return (slot?.assignedElements({ flatten: true }) ?? []).filter((el): el is HTMLElement => el instanceof HTMLElement);
@@ -3407,7 +3159,7 @@ export class DatumBuilderElement
     }
   }
 
-  private hostStripItems(): HTMLElement[] {
+  hostStripItems(): HTMLElement[] {
     const slot = this.rootNode?.querySelector<HTMLSlotElement>('[data-strip] slot[name="strip"]');
     return (slot?.assignedElements({ flatten: true }) ?? []).filter(
       (el): el is HTMLElement => el instanceof HTMLElement && el.dataset.panel !== undefined
@@ -3472,10 +3224,10 @@ export class DatumBuilderElement
           <!-- The workspaces: tabs on a wide bar, a menu on a narrow one (container query). -->
           <nav class="workspaces" part="workspaces" data-workspaces-nav aria-label="Workspace" data-t-attr="aria-label:shell.bar.workspace">
             <div class="workspace-tabs" role="tablist" aria-label="Workspace" data-t-attr="aria-label:shell.bar.workspace">${BUILDER_WORKSPACES.map(
-              (id) => `<button type="button" class="workspace-tab" role="tab" data-workspace-tab="${id}" aria-selected="${id === "form"}" tabindex="${id === "form" ? 0 : -1}"><span data-t="shell.workspace.${id}">${escapeHtml(this.workspaceLabel(id))}</span></button>`
+              (id) => `<button type="button" class="workspace-tab" role="tab" data-workspace-tab="${id}" aria-selected="${id === "form"}" tabindex="${id === "form" ? 0 : -1}"><span data-t="shell.workspace.${id}">${escapeHtml(workspaceLabel(this, id))}</span></button>`
             ).join("")}</div>
             <select class="workspace-menu" data-workspace-menu aria-label="Workspace" data-t-attr="aria-label:shell.bar.workspace">${BUILDER_WORKSPACES.map(
-              (id) => `<option value="${id}" data-t="shell.workspace.${id}">${escapeHtml(this.workspaceLabel(id))}</option>`
+              (id) => `<option value="${id}" data-t="shell.workspace.${id}">${escapeHtml(workspaceLabel(this, id))}</option>`
             ).join("")}</select>
           </nav>
           </div>
@@ -3897,7 +3649,7 @@ export class DatumBuilderElement
       const detail = (event as CustomEvent<BuilderLanguagesGotoDetail>).detail;
       if (detail?.kind === "chrome") {
         if (detail.partId) {
-          this.openLanguagesFor({ kind: "chrome", partId: detail.partId });
+          openLanguagesFor(this, { kind: "chrome", partId: detail.partId });
         }
         return;
       }
@@ -3906,9 +3658,9 @@ export class DatumBuilderElement
         return;
       }
       if (this.languagesEl !== undefined && event.composedPath().includes(this.languagesEl)) {
-        this.leaveLanguagesFor(() => this.activeMode.controller.select(id));
+        leaveLanguagesFor(this, () => this.activeMode.controller.select(id));
       } else {
-        this.openLanguagesFor({ componentId: id });
+        openLanguagesFor(this, { componentId: id });
       }
     });
     // A panel asks for a workspace by name.
@@ -4978,7 +4730,7 @@ export class DatumBuilderElement
     this.setPanel(panel);
   }
 
-  private setPanel(requested: DatumBuilderPanel | undefined): void {
+  setPanel(requested: DatumBuilderPanel | undefined): void {
     // A panel the `features` list or `hidden-panels` leaves off is never the open one, nor loaded:
     // the workspace's own opens in its place, a remembered one at connect included.
     const panel = this.usablePanel(requested);
@@ -5137,7 +4889,7 @@ export class DatumBuilderElement
       }
       let now = true;
       const ran = this.activeController.requestLeave(() => {
-        if (this.enterOfferedWorkspace("form") && now) {
+        if (enterOfferedWorkspace(this, "form") && now) {
           this.setPanel("tests");
           canvas?.showScenario?.(showing);
         }
@@ -5199,7 +4951,7 @@ export class DatumBuilderElement
       }
       let now = true;
       const ran = this.activeController.requestLeave(() => {
-        if (this.enterOfferedWorkspace("form") && now) {
+        if (enterOfferedWorkspace(this, "form") && now) {
           this.setPanel("tests");
         }
       });
@@ -6092,7 +5844,7 @@ export class DatumBuilderElement
       return;
     }
     const id = this.workspaceValue;
-    const label = this.workspaceLabel(id);
+    const label = workspaceLabel(this, id);
     const count = this.workspaceCount(id);
     const button = this.rootNode.querySelector<HTMLElement>("[data-menu-open]");
     const labelEl = this.rootNode.querySelector<HTMLElement>("[data-menu-open-label]");
@@ -7128,7 +6880,7 @@ export class DatumBuilderElement
         heading: this.words.text("shell.menu.workspaces"),
         rows: this.availableWorkspaces().map((id) => ({
           go: `workspace:${id}`,
-          label: this.workspaceLabel(id),
+          label: workspaceLabel(this, id),
           icon: PHONE_MENU_ICONS[id],
           current: id === workspace,
           count: this.workspaceCount(id)
@@ -7359,7 +7111,7 @@ export class DatumBuilderElement
   }
 
   /** Writes the panels as they stand under the key; a narrow shell writes nothing, its drawers being a passing state. */
-  private savePanels(): void {
+  savePanels(): void {
     if (!this.persistKey || !this.wrapEl || !this.panelsReady || this.narrow || this.restoring || this.passing || (this.medium && this.yieldedProps)) {
       return;
     }
@@ -7891,7 +7643,7 @@ export class DatumBuilderElement
     this.formSettingsEl.modeSettings = modeSettingsGroups(this);
     // What the Form panel calls what it edits: the form, or the mode's own word for a document.
     this.formSettingsEl.settingsLabel =
-      this.activeMode.inspector?.settingsLabel ?? (primary ? this.workspaceLabel("form") : modeLabel(this, this.activeMode));
+      this.activeMode.inspector?.settingsLabel ?? (primary ? workspaceLabel(this, "form") : modeLabel(this, this.activeMode));
     this.applyPanelIcons();
     if (this.pointedController !== controller) {
       this.pointedController = controller;
@@ -8052,7 +7804,7 @@ export class DatumBuilderElement
         }
         // The data-key problems the Data tab counts move with the form.
         if (event.reason !== "select" && event.reason !== "preview" && !event.live) {
-          this.applyWorkspaceCounts();
+          applyWorkspaceCounts(this);
         }
         // A language renamed in the Languages workspace (or put back by an undo) is followed in the scenarios that set it.
         if (event.reason === "init") {
@@ -8149,6 +7901,10 @@ export class DatumBuilderElement
   }
 
   // shell/modes-and-documents.ts
+  supersedeActivation(): void {
+    supersedeActivation(this);
+  }
+
   private runPhoneDocumentAction(action: string): void {
     runPhoneDocumentAction(this, action);
   }
@@ -8159,6 +7915,27 @@ export class DatumBuilderElement
 
   closeDocumentMenu(): void {
     closeDocumentMenu(this);
+  }
+
+  // shell/workspaces.ts
+  workspaceLabel(id: BuilderWorkspace): string {
+    return workspaceLabel(this, id);
+  }
+
+  modeExcluded(modeId: string): boolean {
+    return modeExcluded(this, modeId);
+  }
+
+  formWorkspaceToReturn(): BuilderWorkspace {
+    return formWorkspaceToReturn(this);
+  }
+
+  enterWorkspace(id: BuilderWorkspace, options: { fromMode?: boolean } = {}): void {
+    enterWorkspace(this, id, options);
+  }
+
+  applyWorkspace(): void {
+    applyWorkspace(this);
   }
 }
 

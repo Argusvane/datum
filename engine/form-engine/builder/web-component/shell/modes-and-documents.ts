@@ -67,6 +67,7 @@ export interface ModesAndDocumentsHost extends HTMLElement {
   setWorkspace(id: BuilderWorkspace): boolean;
   enterWorkspace(id: BuilderWorkspace, options?: { fromMode?: boolean }): void;
   onOverview(): boolean;
+  supersedeActivation(): void;
   endTrying(): void;
   shownDeep(element: Element | undefined): boolean;
   shownFocus(): HTMLElement | undefined;
@@ -177,7 +178,7 @@ export function removeMode(shell: ModesAndDocumentsHost, id: string): void {
   if (mode === shell.activeMode) {
     returnToForm(shell, mode);
   } else if (mode === shell.activating) {
-    supersedeActivation(shell);
+    shell.supersedeActivation();
   }
   shell.modeMap.delete(id);
   shell.surfaces.delete(mode);
@@ -263,7 +264,7 @@ export function setMode(shell: ModesAndDocumentsHost, id: string): boolean {
   }
   if (mode === shell.activeMode) {
     // The mode already on the page is the author's choice: a switch still activating gives way to it.
-    supersedeActivation(shell);
+    shell.supersedeActivation();
     return true;
   }
   // An excluded workspace is never entered, and its chunk never fetched.
@@ -295,7 +296,7 @@ export function selectDocument(shell: ModesAndDocumentsHost, modeId: string, doc
   }
   if (!mode.documents || mode.documents.selectedId() === documentId) {
     // The document already on the page, as setMode's mode: a switch still activating gives way to it.
-    supersedeActivation(shell);
+    shell.supersedeActivation();
     return true;
   }
   return mode.controller.requestLeave(() => {
