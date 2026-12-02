@@ -316,6 +316,9 @@ release across npm, Maven Central and PyPI. 0.1.0 is published to npm only. What
   remove references* takes the placeholder out of the slot and its translations (a slot left with no placeholder goes,
   as it would otherwise print its words where it printed nothing). The Header & footer card names a placeholder that
   reads an answer no field holds.
+- PDF builder: renaming a field, or moving its data, rewrites its `{{id}}` placeholders in the translations of a text
+  block, a signature caption and a template fill too, so a translated PDF no longer prints them blank; a translation as
+  fresh as its text stays fresh. *Also remove references* takes the placeholder out of those translations as well.
 
 ## [0.1.0] - 2026-11-26
 

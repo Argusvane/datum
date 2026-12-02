@@ -273,3 +273,54 @@ describe("the printed form's header and footer", () => {
     ]);
   });
 });
+
+describe("a PDF text's translations", () => {
+  const pdf = (): unknown =>
+    ({
+      layouts: [
+        { id: "letter", kind: "generated", name: "Letter", root: { id: "document", type: "pdf-document", configuration: {}, children: { body: [{ id: "hello", type: "pdf-text", configuration: { text: "Dear {{amount}} and {{other}}" } }] } } },
+        { id: "official", kind: "template", name: "Official", template: { kind: "inline", base64: "" }, fields: [{ pdfField: "Name", source: { kind: "template", text: "{{amount}}!" } }] }
+      ]
+    });
+  const translations = (): unknown => ({
+    fr: {
+      pdf: {
+        letter: { nodes: { hello: { text: { text: "Cher {{amount}} et {{other}}", source: sourceHash("Dear {{amount}} and {{other}}") } } } },
+        official: { fields: { Name: { text: { text: "{{ amount }} !", source: "stale" } } } }
+      }
+    }
+  });
+  const fr = (ctrl: BuilderController): unknown => (ctrl.translations() as { fr: { pdf: unknown } }).fr.pdf;
+
+  it("follows a rename, a fresh one staying fresh, and one Undo takes it back", () => {
+    const { ctrl } = harness(form(), { pdf: pdf() }, { translations: translations() });
+    ctrl.renameId("amount", "total");
+    expect(fr(ctrl)).toEqual({
+      letter: { nodes: { hello: { text: { text: "Cher {{total}} et {{other}}", source: sourceHash("Dear {{total}} and {{other}}") } } } },
+      official: { fields: { Name: { text: { text: "{{ total }} !", source: "stale" } } } }
+    });
+    ctrl.undo();
+    expect(fr(ctrl)).toEqual((translations() as { fr: { pdf: unknown } }).fr.pdf);
+    ctrl.redo();
+    expect((fr(ctrl) as { letter: { nodes: { hello: { text: { text: string } } } } }).letter.nodes.hello.text.text).toBe("Cher {{total}} et {{other}}");
+  });
+
+  it("follows a move of the field's data", () => {
+    const { ctrl } = harness(form(), { pdf: pdf() }, { translations: translations() });
+    ctrl.setProperty("amount", "dataKey", "amt");
+    expect((fr(ctrl) as { letter: { nodes: { hello: { text: { text: string; source: string } } } } }).letter.nodes.hello.text).toEqual({ text: "Cher {{amt}} et {{other}}", source: sourceHash("Dear {{amt}} and {{other}}") });
+    ctrl.undo();
+    expect(fr(ctrl)).toEqual((translations() as { fr: { pdf: unknown } }).fr.pdf);
+  });
+
+  it("loses the placeholder with the references, as its default does, and one Undo brings it back", () => {
+    const { ctrl } = harness(form(), { pdf: pdf() }, { translations: translations() });
+    ctrl.remove("amount", { removeReferences: true });
+    expect(fr(ctrl)).toEqual({
+      letter: { nodes: { hello: { text: { text: "Cher  et {{other}}", source: sourceHash("Dear  and {{other}}") } } } },
+      official: { fields: { Name: { text: { text: " !", source: "stale" } } } }
+    });
+    ctrl.undo();
+    expect(fr(ctrl)).toEqual((translations() as { fr: { pdf: unknown } }).fr.pdf);
+  });
+});

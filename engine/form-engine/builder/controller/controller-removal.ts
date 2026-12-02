@@ -13,7 +13,9 @@ import { outsideCommand } from "./controller-languages.js";
 import { slotMinReason } from "./controller-placement.js";
 import { collectIds } from "./controller-tree-shape.js";
 import { removalOf, rowKeysOf, rulesWithout, withoutDependents } from "./dependents.js";
-import { answerPathReads } from "../references/removal.js";
+import type { PdfConfiguration } from "../../core/schema/pdf-layout.js";
+import { answerPathReads, textWithout } from "../references/removal.js";
+import { rewritePdfTextTranslations } from "../references/rewrite-translation-texts.js";
 import { clearPrintSlotReferences } from "../references/rewrite-print.js";
 import { withoutReviewLabelTranslations } from "../references/rewrite-translations.js";
 
@@ -65,12 +67,15 @@ export function remove(controller: ControllerInternals, componentId: string, opt
   // puts the rules and blocks that name it back. Its translations go in the same entry, from
   // every language (delete prunes), and come back with it; with its references, so do the
   // translations of the Check answers wording of its row the journeys' block loses, and the
-  // header's and footer's placeholders that read its answer.
+  // placeholders that read it in the header's and footer's and the PDF texts' translations.
   const root = controller.editor.componentTree().getRoot();
+  const pdf = controller.outsideDocuments?.().find((document) => document.id === "pdf")?.read() as PdfConfiguration | undefined;
   const cleared =
     options.removeReferences && taken
-      ? (map: FormTranslations): FormTranslations =>
-          clearPrintSlotReferences(root, withoutReviewLabelTranslations(map, taken.ids), (path) => answerPathReads(path, taken)).translations ?? {}
+      ? (map: FormTranslations): FormTranslations => {
+          const printed = clearPrintSlotReferences(root, withoutReviewLabelTranslations(map, taken.ids), (path) => answerPathReads(path, taken)).translations;
+          return rewritePdfTextTranslations(printed, pdf, (text) => textWithout(text, taken.ids) as string) ?? {};
+        }
       : undefined;
   const prune = removed ? pruneOwnersCommand(controller, collectIds(removed), [], undefined, cleared) : undefined;
   // A rule an open draft holds would write the reference back at its Save, whether or not
