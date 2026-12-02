@@ -213,6 +213,25 @@ export function pathReads(path: unknown, ids: ReadonlySet<string>): boolean {
   return false;
 }
 
+/**
+ * Whether an expression tree (a text block's computed words) reads the subtree: a `path` node
+ * anywhere in it whose path names one of `ids` or their data paths ({@link pathReads}), as its
+ * rename follows the paths (`renameInExpressionTree`). Strings inside a tree are literals,
+ * operators and function names, never paths.
+ */
+export function expressionReads(tree: unknown, ids: ReadonlySet<string>): boolean {
+  if (Array.isArray(tree)) {
+    return tree.some((item) => expressionReads(item, ids));
+  }
+  if (!isRecord(tree)) {
+    return false;
+  }
+  if (tree.kind === "path" && typeof tree.path === "string") {
+    return pathReads(tree.path, ids);
+  }
+  return Object.values(tree).some((item) => expressionReads(item, ids));
+}
+
 /** Every text of a plain or localized value (the default and each translation). */
 export function textsOf(value: unknown): string[] {
   if (typeof value === "string") {
@@ -265,7 +284,7 @@ export function textWithout(value: unknown, ids: ReadonlySet<string>): unknown {
  * Whether `reference` reads what `removal` takes, as its kind reads ({@link referenceKind}): an
  * id by the subtree's ids, a binding or a path by their ids and data paths, a formula by its
  * paths (a rule of the form also by the keys of its row), a journey condition by its form-scoped
- * paths, a template text by its placeholders. A kind read in none of these ways (a worked-out
+ * paths, a template text by its placeholders, an expression tree by its `path` nodes. A kind read in none of these ways (a worked-out
  * value's formula over the page's own fields, a key of a map, a page, a language) reads nothing a
  * removal takes.
  */
@@ -287,6 +306,8 @@ export function referenceReadsRemoval(reference: Reference, removal: Removal): b
       return target.type === "condition" && conditionReads(target.source, removal.ids);
     case "template":
       return target.type === "template" && textReads(target.text, removal.ids);
+    case "expression":
+      return target.type === "expression" && expressionReads(target.tree, removal.ids);
     default:
       return false;
   }

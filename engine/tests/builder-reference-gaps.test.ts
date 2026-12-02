@@ -123,3 +123,32 @@ describe("journey conditions: one scoping rule, trees and formulas alike", () =>
     expect(dependentLines(ctrl.dependentsOf("other"))).toContain("Journey “Apply”, step “Start” works out a value into it");
   });
 });
+
+const generated = (body: unknown[]): unknown => ({ layouts: [{ id: "letter", kind: "generated", name: "Letter", root: { id: "document", type: "pdf-document", configuration: {}, children: { body } } }] });
+const bodyOf = (pdf: unknown): Array<{ id: string; configuration: Record<string, unknown> }> => (pdf as { layouts: Array<{ root: { children: { body: never[] } } }> }).layouts[0]!.root.children.body;
+
+describe("a PDF text block's computed words (its expression tree)", () => {
+  const pdf = (): unknown =>
+    generated([
+      { id: "sum", type: "pdf-text", configuration: { text: "Total", expression: { kind: "binary", operator: "add", left: { kind: "path", path: "amount" }, right: { kind: "literal", value: 1 } } } },
+      { id: "keep", type: "pdf-text", configuration: { text: "Other", expression: tree("other") } }
+    ]);
+
+  it("is listed among a delete's dependents, worded as a computed text", () => {
+    const { ctrl } = harness(form(), { pdf: pdf() });
+    const found = ctrl.dependentsOf("amount");
+    expect(found).toEqual([{ kind: "pdf", layoutId: "letter", layoutName: "Letter", where: "expression", detail: "sum" }]);
+    expect(dependentLines(found)).toEqual(["PDF layout “Letter”: the computed text of sum reads it, and will print blank"]);
+  });
+
+  it("is cleared with the references, so the block prints its own text again, and comes back with one Undo", () => {
+    const { ctrl, held } = harness(form(), { pdf: pdf() });
+    const before = JSON.stringify(held.pdf!.value);
+    ctrl.remove("amount", { removeReferences: true });
+    expect(bodyOf(held.pdf!.value).map((node) => node.configuration)).toEqual([{ text: "Total" }, { text: "Other", expression: tree("other") }]);
+    ctrl.undo();
+    expect(JSON.stringify(held.pdf!.value)).toBe(before);
+    ctrl.redo();
+    expect(bodyOf(held.pdf!.value)[0]!.configuration).toEqual({ text: "Total" });
+  });
+});

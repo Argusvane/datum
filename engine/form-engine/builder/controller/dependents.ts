@@ -12,8 +12,8 @@
  *
  * Both read the reference index (`../references/`): the references the tree, the journeys and the
  * layouts hold, and which of them read what the removal takes (`referenceReadsRemoval`). The kinds
- * looked at here are those a delete lists; the index knows more (a text block's expression tree,
- * a Check answers row's wording, the print header and footer), which a delete does not list.
+ * looked at here are those a delete lists; the index knows more (a Check answers row's wording,
+ * the print header and footer), which a delete does not list.
  *
  * Pure, static and free of work at import.
  */
@@ -71,9 +71,9 @@ export interface PdfDependent {
   kind: "pdf";
   layoutId: string;
   layoutName: string;
-  /** `when`: the layout's condition. `node`: a field, repeat or table of a generated layout. `field`: a template's field mapping (a `template` fill's `{{id}}` included). `area`: a template's drawn area (likewise). `text`: a text block or signature caption writes `{{id}}`. */
-  where: "when" | "node" | "field" | "area" | "text";
-  /** The node id, AcroForm field name or area label, for the three that have one. */
+  /** `when`: the layout's condition. `node`: a field, repeat or table of a generated layout. `field`: a template's field mapping (a `template` fill's `{{id}}` included). `area`: a template's drawn area (likewise). `text`: a text block or signature caption writes `{{id}}`. `expression`: a text block computes its words from an expression that reads it. */
+  where: "when" | "node" | "field" | "area" | "text" | "expression";
+  /** The node id, AcroForm field name or area label, for those that have one. */
   detail?: string;
 }
 
@@ -102,14 +102,15 @@ const JOURNEY_WHERE: Partial<Record<ReferenceKindId, JourneyDependent["where"]>>
 const PDF_WHERE: Partial<Record<ReferenceKindId, PdfDependent["where"]>> = {
   "pdf-when": "when",
   "pdf-binding": "node",
-  "pdf-text": "text"
+  "pdf-text": "text",
+  "pdf-expression": "expression"
 };
 
 /** The kinds of a template layout's sources: listed by the list they are in, for a layout whose kind is `template`. */
 const PDF_SOURCE_KINDS: ReadonlySet<ReferenceKindId> = new Set(["pdf-source-component", "pdf-source-path", "pdf-source-template", "pdf-source-expression"]);
 
-/** The order a layout's dependents are listed in: its condition, its tree's bound nodes, their texts, a template's fields, its areas. */
-const PDF_ORDER: readonly PdfDependent["where"][] = ["when", "node", "text", "field", "area"];
+/** The order a layout's dependents are listed in: its condition, its tree's bound nodes, their texts, their computed texts, a template's fields, its areas. */
+const PDF_ORDER: readonly PdfDependent["where"][] = ["when", "node", "text", "expression", "field", "area"];
 
 /** What the author reads a node as: its plain-text label, else its id. */
 function nameOfNode(node: ComponentNode): string {
@@ -181,7 +182,7 @@ export function dependentsOf(source: DependentsSource, componentId: string): Dep
         layouts.set(layoutSite.index, layout);
       }
       const where = PDF_WHERE[reference.kind] ?? (site.binding!.list === "fields" ? "field" : "area");
-      layout.found.push({ where, detail: where === "when" ? undefined : where === "node" || where === "text" ? site.nodeId : site.binding!.name });
+      layout.found.push({ where, detail: where === "when" ? undefined : where === "node" || where === "text" || where === "expression" ? site.nodeId : site.binding!.name });
     }
   }
   // The journeys' pages, in the order the journeys have them: each kind once per page, as first found.
@@ -212,7 +213,7 @@ export function dependentsOf(source: DependentsSource, componentId: string): Dep
  * `{{path}}` placeholder that reads it — in a text block, a signature caption or a template
  * fill — is taken out of the text, which keeps the rest of its words: the placeholder would
  * print blank, and the text around it is the author's (a template fill left with no words is
- * unmapped). Nothing else is touched: blocks and owners that read nothing come back as the same objects.
+ * unmapped). A text block's expression that reads it goes, and the block prints its own text. Nothing else is touched: blocks and owners that read nothing come back as the same objects.
  */
 export function withoutDependents(source: DependentsSource, componentId: string): WithoutDependents {
   const removal = removalOf(source.root, componentId);
@@ -263,7 +264,8 @@ function journeyClearing(reference: Reference): DocumentEdit {
 
 /**
  * How a layout drops a reference that reads the removal: its condition goes; a bound node of a
- * generated tree goes (the tree's root stays); a text loses the placeholders that read it; a
+ * generated tree goes (the tree's root stays); a text loses the placeholders that read it; a text
+ * block's expression that reads it goes, and the block prints its own text again; a
  * template mapping or area is unmapped, unless it is filled from a text that keeps words of its
  * own once those placeholders are out.
  */
@@ -275,6 +277,9 @@ function pdfClearing(reference: Reference, removal: Removal): DocumentEdit[] {
     case "pdf-binding":
       // A node inside a slot goes; the root of the tree is not in one.
       return typeof path[path.length - 3] === "number" ? [{ path: path.slice(0, -2), op: "drop" }] : [];
+    case "pdf-expression":
+      // The block prints its own text again, as it does with no expression.
+      return [{ path, op: "delete" }];
     case "pdf-text":
       return [{ path, op: "set", value: textWithout(reference.target.type === "template" ? reference.target.text : undefined, removal.ids) }];
     case "pdf-source-template": {

@@ -102,3 +102,32 @@ export function withoutJourneyConditionsDeleteReadsNow<T>(journeys: T): T {
   });
   return copy;
 }
+
+/** Each node of every generated layout's tree, with `visit` on it. */
+function eachPdfNode(pdf: unknown, visit: (node: Record<string, unknown>) => void): void {
+  const walk = (node: unknown): void => {
+    if (!isRecord(node)) {
+      return;
+    }
+    visit(node);
+    for (const group of isRecord(node.children) ? Object.values(node.children) : []) {
+      (Array.isArray(group) ? group : []).forEach(walk);
+    }
+  };
+  for (const layout of isRecord(pdf) && Array.isArray(pdf.layouts) ? pdf.layouts : []) {
+    if (isRecord(layout) && layout.kind === "generated") {
+      walk(layout.root);
+    }
+  }
+}
+
+/** For a delete: a text block's expression tree, which the legacy delete never read (it is now listed and cleared). */
+export function withoutPdfExpressions<T>(pdf: T): T {
+  const copy = structuredClone(pdf);
+  eachPdfNode(copy, (node) => {
+    if (isRecord(node.configuration)) {
+      delete node.configuration.expression;
+    }
+  });
+  return copy;
+}

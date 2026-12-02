@@ -307,6 +307,8 @@ release across npm, Maven Central and PyPI. 0.1.0 is published to npm only. What
 - Builder: renaming a field no longer rewrites a `row.` or `ancestor.` read in a journey condition written as a formula
   (a journey condition has no row or ancestor in scope, and a tree's was never rewritten), and deleting the field no
   longer counts such a read as using it.
+- PDF builder: deleting a field lists a text block whose computed words (its expression) read the field, and *Also
+  remove references* takes the expression out, so the block prints its own text instead of a blank.
 
 ## [0.1.0] - 2026-11-26
 
