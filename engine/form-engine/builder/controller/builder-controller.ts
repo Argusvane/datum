@@ -19,17 +19,14 @@ import { componentDrawingOf, isEmptyDrawing, type ComponentAdapterContext, type 
 import type { DataSourceResolver } from "../../render/core/component-options.js";
 import type { DataSourceResult, DataSourceSet } from "../../core/schema/contracts.js";
 import type { FormChromeConfiguration } from "../../core/schema/form-chrome.js";
-import { componentIdProblem, isValidComponentId } from "../../core/tree/component-id.js";
 import { ComponentTree } from "../../core/tree/component-tree.js";
-import { nestsPast } from "../../core/tree/nesting.js";
 import { assertSafePropertyPath, isPrototypeName } from "../../core/tree/prototype-names.js";
-import { DATA_GRID_COMPONENT_TYPE, normalizeDataGrids } from "../../core/schema/data-grid.js";
+import { DATA_GRID_COMPONENT_TYPE } from "../../core/schema/data-grid.js";
 import {
   DATA_KEY_PROPERTY,
   buildDataPaths,
   findDataKeyProblems,
   holdsData,
-  isDataScopeContainer,
   type DataKeyProblem
 } from "../../core/tree/data-scope.js";
 import { newRemoteLoadToken } from "../web-component/remote-images.js";
@@ -39,13 +36,9 @@ import {
   supportedLocaleOptions
 } from "../../core/localization/supported-locales.js";
 import {
-  copyTranslations,
   listTranslations,
-  pruneTranslations,
-  readFormTranslations,
   readFormTranslationsReport,
   writeTranslation,
-  writeTranslationEntry,
   type DroppedTranslations,
   type FormTranslations,
   type TextAddress,
@@ -53,7 +46,6 @@ import {
 } from "../../core/localization/translations.js";
 import { sameData, type OutsideDocument } from "../../core/localization/locale-documents.js";
 import {
-  addressKey,
   sweepConfigurationTexts,
   type RenamedTextId
 } from "./translation-rules.js";
@@ -73,7 +65,6 @@ import {
   gridColumnSlotIds
 } from "../../core/schema/grid.js";
 import {
-  AddComponentCommand,
   CompositeCommand,
   RegistryBackedTreeEditor,
   RemoveComponentCommand,
@@ -106,19 +97,19 @@ import { BuilderWords, type BuilderTextCatalog } from "../logic/builder-texts.js
 import { composePropertyEditor } from "../property-editor/editor-composer.js";
 import { normalizeTrySubmission, type TrySubmissionSettings, type TrySubmissionUpdate } from "./try-submission.js";
 import { dependentsOf, removalOf, rowKeysOf, rulesWithout, withoutDependents, type Dependent, type DependentsSource } from "./dependents.js";
-import { slotChildren } from "../../core/tree/slots.js";
-import { followCollectionPath, replaceScratchConfiguration, movesData, dataPlaceErrorFor, assertFitsAt, dataPathProblemAfter } from "./controller-data-paths.js";
+import { replaceScratchConfiguration, movesData, dataPlaceErrorFor, assertFitsAt, dataPathProblemAfter } from "./controller-data-paths.js";
 import { type ComponentDraft, ensureDraft, hasPendingChanges, setDraftProperty, commitDraft, keepDraftsInStep, draftRulesCommand, stepThroughHistory } from "./controller-drafts.js";
 import { normalizeFormIdentity, normalizeTestsConfiguration, normalizeLocalizationConfiguration } from "./controller-form-settings.js";
+import { addNode, beforeSeededSubmit, insertComponents, replaceContent, replaceComponent, pruneOwnersCommand, copyOf } from "./controller-inserts.js";
 import type { ControllerInternals } from "./controller-internals.js";
 import { outsideCommand, followLocales, translationsCommand, rewriteTranslations, setTranslations, reconcileTranslations, addLocale, relabelLocale, removeLocale, makeDefaultLocale, renameLocale, leaveLocaleIfGone, setLocalization } from "./controller-languages.js";
 import { typesOf, DEFAULT_TYPES } from "./controller-palette.js";
-import { addTarget, slotTakes, subtreeSlotProblem, fixedMoveReason, isFixedType, slotMinReason, moveTargetsIn, moveToResult, isOwnPlace, moveIndexAfterRemoval } from "./controller-placement.js";
+import { slotTakes, fixedMoveReason, isFixedType, slotMinReason, moveTargetsIn, moveToResult, isOwnPlace, moveIndexAfterRemoval } from "./controller-placement.js";
 import { identityLimitProblems, validateId, problemsOf, refuseReservedPageId, refuseRepeatedChromeId, notesOf } from "./controller-problems.js";
 import { canonicalJson, isPlainObject, writeRule, setNestedValue, getNestedValue } from "./controller-property-paths.js";
-import { repointRulePaths, renameWith, executeMovingData, followRename } from "./controller-renames.js";
+import { renameWith, executeMovingData, followRename } from "./controller-renames.js";
 import { textsOf } from "./controller-texts.js";
-import { defaultRoot, FORM_TOO_DEEP, assertOpenable, normalizeRoot, reusedNodes, collectIds, componentDepthProblem, collectNodes, isSeededSubmit } from "./controller-tree-shape.js";
+import { defaultRoot, assertOpenable, normalizeRoot, collectIds, componentDepthProblem, collectNodes } from "./controller-tree-shape.js";
 import type { TranslatableText, LocalizationActions, BuilderComponentType, BuilderTypeInfo, BuilderLocaleOption, BuilderBindingOption, BuilderBindingChoice, FormIdentity, BuilderControllerOptions, BuilderNote, BuilderIdRow, BuilderRootSetting, BuilderChangeReason, AddComponentInit, InsertComponentEntry, InsertComponentsOptions, BuilderProblem, CanvasRegionOwner, CanvasStepper, InsertComponentsResult, BuilderMoveTarget, BuilderMoveToResult, HeldActionKind, HeldRun, UnsavedChangesPrompt, UnsavedChangesDecision, LeaveGuard, BuilderRename, BuilderRenameStepped, BuilderRenameNote, LocaleChanges, BuilderChangeEvent, BuilderControllerEventMap, Listener } from "./controller-types.js";
 
 // What leans on a component: the delete confirmation lists it, and Remove can clear it in one step.
@@ -165,7 +156,6 @@ export { paletteEntriesOf } from "./controller-palette.js";
 export { normalizeFormIdentity, normalizeTestsConfiguration, normalizeLocalizationConfiguration } from "./controller-form-settings.js";
 import { bindingClassChoices, bindingClassVocabulary, clearCssClassGroup, toggleCssClass, validateComponentCssClasses, type CssClassChoice } from "../property-editor/css-classes.js";
 import { PANEL_LOOK_CLASSES } from "../../render/live/look-classes.js";
-
 
 /** Datum's own binding, when the builder holds no object for it: the classes `createDatumBinding()` declares by default. */
 const DATUM_OWN_CLASSES: Pick<LiveBinding, "cssClasses"> = { cssClasses: PANEL_LOOK_CLASSES };
@@ -400,6 +390,7 @@ export class BuilderController {
    * it ({@link ControllerInternals}): each member reaches this controller's own when it is used.
    */
   private readonly internals: ControllerInternals = ((controller: BuilderController): ControllerInternals => ({
+    allNodeIds: (...args) => controller.allNodeIds(...args),
     announceRenames: (...args) => controller.announceRenames(...args),
     builderWords: (...args) => controller.builderWords(...args),
     canvasRootId: (...args) => controller.canvasRootId(...args),
@@ -410,11 +401,18 @@ export class BuilderController {
     checkCssClassesFor: (...args) => controller.checkCssClassesFor(...args),
     chosenBindingObject: (...args) => controller.chosenBindingObject(...args),
     claimedIdError: (...args) => controller.claimedIdError(...args),
+    claimedIds: (...args) => controller.claimedIds(...args),
+    get claimedIdsHook() {
+      return controller.claimedIdsHook;
+    },
     componentEditorFor: (...args) => controller.componentEditorFor(...args),
     get componentRegistry() {
       return controller.componentRegistry;
     },
     composeInspectorModel: (...args) => controller.composeInspectorModel(...args),
+    get copiedHook() {
+      return controller.copiedHook;
+    },
     get cssClassError() {
       return controller.cssClassError;
     },
@@ -464,6 +462,12 @@ export class BuilderController {
     getProperty: (...args) => controller.getProperty(...args),
     gridColumnFoldFor: (...args) => controller.gridColumnFoldFor(...args),
     hasPendingChanges: (...args) => controller.hasPendingChanges(...args),
+    get heldAction() {
+      return controller.heldAction;
+    },
+    set heldAction(value: ControllerInternals["heldAction"]) {
+      controller.heldAction = value;
+    },
     get historyStepToAnnounce() {
       return controller.historyStepToAnnounce;
     },
@@ -515,6 +519,7 @@ export class BuilderController {
     },
     markLocalesSaved: (...args) => controller.markLocalesSaved(...args),
     move: (...args) => controller.move(...args),
+    newNodeForType: (...args) => controller.newNodeForType(...args),
     get nodeLabeler() {
       return controller.nodeLabeler;
     },
@@ -553,6 +558,7 @@ export class BuilderController {
     set redoneStep(value: ControllerInternals["redoneStep"]) {
       controller.redoneStep = value;
     },
+    refreshCssClassChecks: (...args) => controller.refreshCssClassChecks(...args),
     releaseHeldAction: (...args) => controller.releaseHeldAction(...args),
     get renamedIdsToAnnounce() {
       return controller.renamedIdsToAnnounce;
@@ -580,6 +586,9 @@ export class BuilderController {
     },
     set renameSteppedToAnnounce(value: ControllerInternals["renameSteppedToAnnounce"]) {
       controller.renameSteppedToAnnounce = value;
+    },
+    get reservedIdsHook() {
+      return controller.reservedIdsHook;
     },
     get resolver() {
       return controller.resolver;
@@ -3037,67 +3046,7 @@ export class BuilderController {
    * Submit button that closes a `content` slot, so Submit stays last (see {@link addNode}).
    */
   public add(type: string, parentId?: string, slotId?: string, init?: AddComponentInit): void {
-    this.addNode(type, parentId, slotId, undefined, init);
-  }
-
-  /** {@link add} at `index` in the slot (the end when `undefined`); the new id, or `undefined` when refused. */
-  private addNode(type: string, parentId: string | undefined, slotId: string | undefined, index: number | undefined, init?: AddComponentInit): string | undefined {
-    const created = this.newNodeForType(type);
-    const wantedId = init?.id?.trim();
-    const node: ComponentNode =
-      wantedId && !this.editor.componentTree().find(wantedId) && validateId(this.internals, "", wantedId) === undefined
-        ? { ...created, id: wantedId }
-        : created;
-    // A path seeded from the template's id (a data grid's) follows the id the author chose.
-    if (node !== created) {
-      followCollectionPath(node, created.id, wantedId!);
-    }
-    if (init?.configuration) {
-      node.configuration = { ...(isPlainObject(node.configuration) ? (node.configuration as Record<string, unknown>) : {}), ...structuredClone(init.configuration) };
-    }
-    const id = node.id;
-    const target = addTarget(this.internals, parentId, slotId, type);
-    // No position named: the end of the slot, except that a `content` slot closed by the Submit
-    // button File > New seeded, untouched (`isSeededSubmit`), takes the newcomer before it, so
-    // that Submit stays last as fields are added. A named index, a
-    // drop, a move, or a Submit the author changed or moved off the end places it where asked, or at the end.
-    const position = index ?? this.beforeSeededSubmit(target);
-    const clash = dataPathProblemAfter(this.internals, (tree) => tree.insert(node, target.parentId, target.slotId, position));
-    if (clash) {
-      this.dropError = clash;
-      this.emitChange("edit");
-      return undefined;
-    }
-    try {
-      this.editor.execute(
-        new AddComponentCommand(
-          this.editor.componentTree(),
-          node,
-          target.parentId,
-          target.slotId,
-          position,
-          this.resolver
-        )
-      );
-    } catch (error) {
-      this.dropError = error instanceof Error ? error.message : this.builderWords().text("controller.notAllowed");
-      this.emitChange("edit");
-      return undefined;
-    }
-    this.dropError = undefined;
-    this.selectedId = id;
-    this.emitChange("add");
-    return id;
-  }
-
-  /** The seeded Submit's index when it closes `target`'s `content` slot (see {@link addNode}); else `undefined`, the end. */
-  private beforeSeededSubmit(target: { parentId: string; slotId: string }): number | undefined {
-    if (target.slotId !== "content") {
-      return undefined;
-    }
-    const group = slotChildren(this.editor.componentTree().find(target.parentId), target.slotId) ?? [];
-    const last = group[group.length - 1];
-    return last && isSeededSubmit(last) ? group.length - 1 : undefined;
+    addNode(this.internals, type, parentId, slotId, undefined, init);
   }
 
   // --- whole subtrees at once ---------------------------------------------
@@ -3114,82 +3063,7 @@ export class BuilderController {
    * is. A refusal sets {@link dropError}, as a refused drop does.
    */
   public insertComponents(entries: readonly InsertComponentEntry[], options: InsertComponentsOptions = {}): InsertComponentsResult {
-    if (entries.length === 0) {
-      return { ok: true, ids: [] };
-    }
-    // Measured before the copy, whose recursion a node nested thousands of levels would exhaust;
-    // where each node lands is weighed after it, with the whole tree.
-    if (entries.some((entry) => nestsPast(entry.node))) {
-      return this.refuseInsert(FORM_TOO_DEEP);
-    }
-    const tree = this.editor.componentTree();
-    const claimed = new Set(this.claimedIds());
-    const placed = entries.map((entry) => {
-      // A grid arriving with no collection binding is bound at its id before its ids and slots
-      // are judged, as a load does (`normalizeRoot`).
-      const node = structuredClone(normalizeDataGrids(entry.node));
-      return { node, target: addTarget(this.internals, entry.parentId, entry.slotId, node.type), index: entry.index };
-    });
-    const taken = new Set<string>();
-    for (const { node } of placed) {
-      for (const id of collectIds(node)) {
-        if (!isValidComponentId(id)) {
-          return this.refuseInsert(componentIdProblem(id)!);
-        }
-        if (taken.has(id) || tree.find(id)) {
-          return this.refuseInsert(`The id "${id}" is already used.`);
-        }
-        if (claimed.has(id)) {
-          return this.refuseInsert(this.claimedIdError(id) as string);
-        }
-        taken.add(id);
-      }
-      const slotProblem = subtreeSlotProblem(this.internals, node);
-      if (slotProblem) {
-        return this.refuseInsert(slotProblem);
-      }
-    }
-    const clash = dataPathProblemAfter(this.internals, (scratch) => {
-      for (const { node, target, index } of placed) {
-        scratch.insert(node, target.parentId, target.slotId, index);
-      }
-    });
-    if (clash) {
-      return this.refuseInsert(clash);
-    }
-    const commands: BuilderCommand[] = placed.map(
-      ({ node, target, index }) => new AddComponentCommand(tree, node, target.parentId, target.slotId, index, this.resolver)
-    );
-    // A copy carries its translations under its new ids; a paste carries what the clipboard holds.
-    let translations = this.translationsValue ?? {};
-    for (const [copy, original] of Object.entries(options.copiedFrom ?? {})) {
-      translations = copyTranslations(translations, "components", original, copy);
-    }
-    entries.forEach((entry, index) => {
-      if (entry.translations) {
-        translations = this.withPastedTranslations(translations, placed[index]!.node, entry.translations);
-      }
-    });
-    const carried = translationsCommand(this.internals, this.translationsValue, translations);
-    if (carried) {
-      commands.push(carried);
-    }
-    try {
-      const [only] = commands;
-      this.editor.execute(commands.length === 1 && only ? only : new CompositeCommand("ADD_COMPONENT", commands));
-    } catch (error) {
-      return this.refuseInsert(error instanceof Error ? error.message : this.builderWords().text("controller.notAllowedMany"));
-    }
-    const ids = placed.map(({ node }) => node.id);
-    this.dropError = undefined;
-    if ((options.select ?? "first") === "first") {
-      this.selectedId = ids[0];
-      this.idError = undefined;
-      this.dataKeyError = undefined;
-      this.refreshCssClassChecks();
-    }
-    this.emitChange("add");
-    return { ok: true, ids };
+    return insertComponents(this.internals, entries, options);
   }
 
   /**
@@ -3218,88 +3092,7 @@ export class BuilderController {
    * holds the old component's settings); the selection is dropped if it went too.
    */
   public replaceContent(nodes: readonly ComponentNode[], options: { slotId?: string; keep?: readonly string[] } = {}): InsertComponentsResult {
-    const tree = this.editor.componentTree();
-    const root = tree.getRoot();
-    const slotId = options.slotId ?? "content";
-    const keep = new Set(options.keep ?? []);
-    // The tree's own nodes: what stays is the same node to the history, what is new is new
-    // whatever its id (`ReplaceChildrenCommand`), so a rename later follows the right one.
-    const live = tree.find(root.id)?.children ?? {};
-    const current = live[slotId] ?? [];
-    const kept = current.filter((child) => keep.has(child.id));
-    // Measured before the copy, as insertComponents does.
-    if (nodes.some((node) => nestsPast(node))) {
-      return this.refuseInsert(FORM_TOO_DEEP);
-    }
-    const fresh = nodes.map((node) => structuredClone(normalizeDataGrids(node)));
-    const nextChildren: Record<string, ComponentNode[]> = { ...live, [slotId]: [...fresh, ...kept] };
-
-    const remaining = new Set<string>([root.id]);
-    for (const [otherSlot, group] of Object.entries(root.children ?? {})) {
-      for (const child of otherSlot === slotId ? kept : group) {
-        for (const id of collectIds(child)) {
-          remaining.add(id);
-        }
-      }
-    }
-    const taken = new Set<string>();
-    const claimed = new Set(this.claimedIds());
-    for (const node of fresh) {
-      for (const id of collectIds(node)) {
-        if (!isValidComponentId(id)) {
-          return this.refuseInsert(componentIdProblem(id)!);
-        }
-        if (taken.has(id) || remaining.has(id)) {
-          return this.refuseInsert(`The id "${id}" is already used.`);
-        }
-        if (claimed.has(id)) {
-          return this.refuseInsert(this.claimedIdError(id) as string);
-        }
-        taken.add(id);
-      }
-    }
-    const top = nextChildren[slotId] ?? [];
-    for (let index = 0; index < top.length; index += 1) {
-      const acceptance = canAcceptInSlot(root, top[index]!, slotId, index, this.resolver);
-      if (!acceptance.ok) {
-        return this.refuseInsert(acceptance.reason ?? this.builderWords().text("controller.notAllowed"));
-      }
-    }
-    for (const node of fresh) {
-      const slotProblem = subtreeSlotProblem(this.internals, node);
-      if (slotProblem) {
-        return this.refuseInsert(slotProblem);
-      }
-    }
-    // Checked against an empty form, not the one being replaced: what goes may clash freely.
-    const clash = dataPathProblemAfter(this.internals, (scratch) => scratch.replaceChildren(root.id, nextChildren));
-    if (clash) {
-      return this.refuseInsert(clash);
-    }
-
-    const leaving = current.filter((child) => !keep.has(child.id));
-    const going = leaving.flatMap((child) => collectIds(child));
-    // What goes takes its translations with it, from every language and in the same undo entry; an id the new content reuses keeps them (a changed string flags them stale),
-    // but not those of an option, message or tab its new configuration no longer has.
-    const staying = new Set([...fresh, ...kept].flatMap((node) => collectIds(node)));
-    const renamedTexts: RenamedTextId[] = [];
-    const prune = this.pruneOwnersCommand(
-      going.filter((id) => !staying.has(id)),
-      leaving.flatMap((child) => reusedNodes(child, fresh)),
-      renamedTexts
-    );
-    const replacement = new ReplaceChildrenCommand(tree, root.id, nextChildren);
-    this.editor.execute(prune ? new CompositeCommand("REPLACE_CONTENT", [replacement, prune]) : replacement);
-    this.announceRenames(renamedTexts);
-    // A draft is of the node it was opened on, which is gone even when a new one reuses its id.
-    for (const id of going) {
-      this.drafts.delete(id);
-    }
-    this.heldAction = undefined;
-    this.dropError = undefined;
-    this.reconcileSelection();
-    this.emitChange("edit");
-    return { ok: true, ids: fresh.map((node) => node.id) };
+    return replaceContent(this.internals, nodes, options);
   }
 
   /** {@link replaceContent} through the unsaved-edits guard; see {@link requestInsertComponents}. */
@@ -3322,66 +3115,7 @@ export class BuilderController {
    * with it, and a selection inside it is put down.
    */
   public replaceComponent(componentId: string, node: ComponentNode): InsertComponentsResult {
-    const tree = this.editor.componentTree();
-    const location = tree.locate(componentId);
-    if (location?.parentId === undefined || location.slotId === undefined || location.index === undefined) {
-      return this.refuseInsert(`Component not found: ${componentId}`);
-    }
-    const { parentId, slotId, index } = location;
-    // Measured before the copy, as insertComponents does.
-    if (nestsPast(node)) {
-      return this.refuseInsert(FORM_TOO_DEEP);
-    }
-    const fresh = structuredClone(normalizeDataGrids(node));
-    const going = new Set(collectIds(location.node));
-    const claimed = new Set(this.claimedIds());
-    const taken = new Set<string>();
-    for (const id of collectIds(fresh)) {
-      if (!isValidComponentId(id)) {
-        return this.refuseInsert(componentIdProblem(id)!);
-      }
-      if (taken.has(id) || (tree.find(id) && !going.has(id))) {
-        return this.refuseInsert(`The id "${id}" is already used.`);
-      }
-      if (claimed.has(id)) {
-        return this.refuseInsert(this.claimedIdError(id) as string);
-      }
-      taken.add(id);
-    }
-    const commands: BuilderCommand[] = [new RemoveComponentCommand(tree, componentId), new AddComponentCommand(tree, fresh, parentId, slotId, index, this.resolver)];
-    const arriving = new Set(collectIds(fresh));
-    const renamedTexts: RenamedTextId[] = [];
-    const prune = this.pruneOwnersCommand(
-      [...going].filter((id) => !arriving.has(id)),
-      reusedNodes(location.node, [fresh]),
-      renamedTexts
-    );
-    if (prune) {
-      commands.push(prune);
-    }
-    const problem =
-      subtreeSlotProblem(this.internals, fresh) ??
-      dataPathProblemAfter(this.internals, (scratch) => {
-        scratch.remove(componentId);
-        scratch.insert(fresh, parentId, slotId, index);
-      });
-    if (problem) {
-      return this.refuseInsert(problem);
-    }
-    try {
-      this.editor.execute(new CompositeCommand("REPLACE_COMPONENT", commands));
-    } catch (error) {
-      return this.refuseInsert(error instanceof Error ? error.message : this.builderWords().text("controller.notAllowed"));
-    }
-    this.announceRenames(renamedTexts);
-    for (const id of going) {
-      this.drafts.delete(id);
-    }
-    this.heldAction = undefined;
-    this.dropError = undefined;
-    this.reconcileSelection();
-    this.emitChange("edit");
-    return { ok: true, ids: [fresh.id] };
+    return replaceComponent(this.internals, componentId, node);
   }
 
   /**
@@ -3397,61 +3131,6 @@ export class BuilderController {
       const planned = typeof node === "function" ? node() : node;
       options.onResult?.(planned ? this.replaceComponent(follow(componentId), planned) : { ok: false, ids: [] });
     });
-  }
-
-  /**
-   * `map` with the translations of another form's `fragment` for the subtree `node` written in
-   * (paste carries what the clipboard holds). Only languages this form declares and
-   * texts `node`'s subtree words are taken. Each entry is written as the clipboard held it
-   * (`writeTranslationEntry`): a current one stays current, and a stale one keeps its exact
-   * `source`, so it stays flagged "Source changed" against the text it answered.
-   */
-  private withPastedTranslations(map: FormTranslations, node: ComponentNode, fragment: FormTranslations): FormTranslations {
-    const wanted = readFormTranslations(fragment, supportedLocaleCodes(this.localizationValue));
-    if (!wanted) {
-      return map;
-    }
-    const defaults = new Map(textsOf(this.internals, node, false, {}).map((text) => [addressKey(text.address), text.default]));
-    const declared = new Set(supportedLocaleCodes(this.localizationValue));
-    let next = map;
-    for (const { locale, address, entry } of listTranslations(wanted)) {
-      const known = address.kind === "components" ? defaults.get(addressKey(address)) : undefined;
-      if (known === undefined || !declared.has(locale)) {
-        continue;
-      }
-      next = writeTranslationEntry(next, locale, address, entry);
-    }
-    return next;
-  }
-
-  /**
-   * The command that prunes everything under the component ids `ids` from every language (a delete prunes), or `undefined` when the map holds nothing for them. It rides the same
-   * undo entry as the removal, so an Undo brings the translations back with the components.
-   *
-   * `reused` are the components a replacement puts back under an id that was there: each keeps
-   * its words, swept against its new configuration as an edit of it is (the entries of an option,
-   * message or tab it no longer has pruned, an option's retyped value followed). The ids that
-   * sweep moves are pushed on `renamed`.
-   */
-  private pruneOwnersCommand(
-    ids: Iterable<string>,
-    reused: ReadonlyArray<{ before: ComponentNode; after: ComponentNode }> = [],
-    renamed?: RenamedTextId[]
-  ): BuilderCommand | undefined {
-    let next = this.translationsValue ?? {};
-    for (const id of ids) {
-      next = pruneTranslations(next, { kind: "components", owner: id });
-    }
-    for (const { before, after } of reused) {
-      next = sweepConfigurationTexts(next, after.id, false, before.configuration, after.configuration, renamed);
-    }
-    return translationsCommand(this.internals, this.translationsValue, next);
-  }
-
-  private refuseInsert(error: string): InsertComponentsResult {
-    this.dropError = error;
-    this.emitChange("edit");
-    return { ok: false, ids: [], error };
   }
 
   /** Whether the builder can draw and edit `type`: the registry has it (always, without a registry). */
@@ -3640,7 +3319,7 @@ export class BuilderController {
     // The references first and the removal last: an Undo puts the component back before it
     // puts the rules and blocks that name it back. Its translations go in the same entry, from
     // every language (delete prunes), and come back with it.
-    const prune = removed ? this.pruneOwnersCommand(collectIds(removed)) : undefined;
+    const prune = removed ? pruneOwnersCommand(this.internals, collectIds(removed)) : undefined;
     // A rule an open draft holds would write the reference back at its Save, whether or not
     // the committed tree had one to clear. Cleared in the same entry, an Undo gives it back.
     const drafted = options.removeReferences && removed && taken ? draftRulesCommand(this.internals, (id, rules) => rulesWithout(rules, taken.ids, rowKeysOf(taken, id))) : undefined;
@@ -3720,7 +3399,7 @@ export class BuilderController {
     this.heldAction = undefined;
     const gone = new Set(ids.flatMap((id) => collectIds(tree.find(id)!)));
     const commands: BuilderCommand[] = ids.map((id) => new RemoveComponentCommand(tree, id));
-    const prune = this.pruneOwnersCommand(gone);
+    const prune = pruneOwnersCommand(this.internals, gone);
     if (prune) {
       commands.push(prune);
     }
@@ -3954,7 +3633,7 @@ export class BuilderController {
     if (!place || !original || collectNodes(original).some((node) => isFixedType(this.internals, node.type))) {
       return undefined;
     }
-    const copied = this.copyOf(original);
+    const copied = copyOf(this.internals, original);
     if (!copied) {
       return undefined;
     }
@@ -3962,54 +3641,6 @@ export class BuilderController {
     const copiedFrom = Object.fromEntries([...copied.renames].map(([from, to]) => [to, from]));
     const result = this.insertComponents([{ node: copied.node, parentId: place.parentId, slotId: place.slotId, index: place.index + 1 }], { copiedFrom });
     return result.ok ? result.ids[0] : undefined;
-  }
-
-  /** {@link duplicate}'s copy of `original`: new ids, keys out of the original's place, rules re-pointed; with the old id → new id pairs. `undefined` when no id can be found. */
-  private copyOf(original: ComponentNode): { node: ComponentNode; renames: ReadonlyMap<string, string> } | undefined {
-    const taken = new Set([...this.allNodeIds(), ...(this.reservedIdsHook?.() ?? []), ...(this.claimedIdsHook?.() ?? [])]);
-    const renames = new Map<string, string>();
-    for (const node of collectNodes(original)) {
-      const match = /^(.*?)_(\d+)$/.exec(node.id);
-      const base = match?.[1] || node.id;
-      let n = match ? Number(match[2]) + 1 : 2;
-      while (taken.has(`${base}_${n}`)) {
-        n += 1;
-      }
-      const id = `${base}_${n}`;
-      if (!isValidComponentId(id)) {
-        return undefined;
-      }
-      taken.add(id);
-      renames.set(node.id, id);
-    }
-    const copy = structuredClone(original);
-    const visit = (node: ComponentNode, sameScope: boolean): void => {
-      node.id = renames.get(node.id) ?? node.id;
-      const configuration = isPlainObject(node.configuration) ? (node.configuration as Record<string, unknown>) : undefined;
-      if (sameScope && configuration && DATA_KEY_PROPERTY in configuration) {
-        delete configuration[DATA_KEY_PROPERTY];
-      }
-      if (node.collection) {
-        delete node.collection.collectionPath;
-        // The row's fields are named by id: the copied section's rows hold the copies.
-        if (node.collection.itemFields) {
-          node.collection.itemFields = node.collection.itemFields.map((id) => renames.get(id) ?? id);
-        }
-      }
-      if (node.rules) {
-        node.rules = repointRulePaths(node.rules, renames);
-      }
-      // Below a data-scoping container or a repeating section, places hang off its new one.
-      const childScope = sameScope && !isDataScopeContainer(node) && node.collection === undefined;
-      for (const group of Object.values(node.children ?? {})) {
-        for (const child of group) {
-          visit(child, childScope);
-        }
-      }
-    };
-    visit(copy, true);
-    this.copiedHook?.(copy, renames);
-    return { node: copy, renames };
   }
 
   /**
@@ -4025,10 +3656,10 @@ export class BuilderController {
     if (place && parent) {
       const fits = canAcceptInSlot(parent, { id: "probe", type, configuration: {} }, place.slotId, this.slotChildCount(place.parentId, place.slotId), this.resolver);
       if (fits.ok && slotTakes(this.internals, parent, place.slotId, type)) {
-        return this.addNode(type, place.parentId, place.slotId, place.index + 1, init);
+        return addNode(this.internals, type, place.parentId, place.slotId, place.index + 1, init);
       }
     }
-    return this.addNode(type, undefined, undefined, undefined, init);
+    return addNode(this.internals, type, undefined, undefined, undefined, init);
   }
 
   /** {@link move} through the unsaved-edits guard, as a drop goes through it. Whether it ran now. */
@@ -4440,7 +4071,7 @@ export class BuilderController {
     // A form that holds only the Submit button it started with shows its drop prompt under that
     // button, so the first component dropped there would land after it: it goes before, as an
     // add with no position does (see addNode). Any other drop places where it was dropped.
-    if (payload.kind === "template-component" && index > 0 && this.beforeSeededSubmit(target) === 0) {
+    if (payload.kind === "template-component" && index > 0 && beforeSeededSubmit(this.internals, target) === 0) {
       target.index = 0;
     }
 
