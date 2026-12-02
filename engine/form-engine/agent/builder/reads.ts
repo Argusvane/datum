@@ -40,6 +40,7 @@ import type {
   PropertyInfo,
   ToolFields
 } from "./types.js";
+import { isRecord, stableJsonOrEmpty } from "../../core/util/values.js";
 
 type Input = Record<string, unknown>;
 type Tool = AgentTool<Input, BuilderToolHost>;
@@ -83,10 +84,6 @@ const TYPE_RULES = {
   slots:
     "Containers hold children by slot id; most have one slot named content. tabs: one slot per entry of configuration.tabs (its id). grid: column_1..column_N. steps takes only step children; button-group only button; data-grid only leaf fields."
 };
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 function intOf(value: unknown, fallback: number): number {
   return typeof value === "number" && Number.isFinite(value) ? Math.floor(value) : fallback;
@@ -243,31 +240,6 @@ function featureOff(feature: string): ToolRefusal {
 
 // ---- who typed the tried answers ---------------------------------------------------------------
 
-/** JSON with object keys sorted, so two reads of one answer compare equal (the try body's `memory.tried` values). */
-function canonicalJson(value: unknown): string {
-  const sort = (input: unknown): unknown => {
-    if (Array.isArray(input)) {
-      return input.map(sort);
-    }
-    if (typeof input !== "object" || input === null) {
-      return input;
-    }
-    const out: Record<string, unknown> = {};
-    for (const key of Object.keys(input as Record<string, unknown>).sort()) {
-      const inner = (input as Record<string, unknown>)[key];
-      if (inner !== undefined) {
-        out[key] = sort(inner);
-      }
-    }
-    return out;
-  };
-  try {
-    return JSON.stringify(sort(value) ?? null);
-  } catch {
-    return "";
-  }
-}
-
 /** An answer someone gave: not empty, not a record of unticked choices (the try body's rule, `try-fields.ts` `nonEmpty`). */
 function answered(value: unknown): boolean {
   if (value === undefined || value === null || value === "") {
@@ -317,7 +289,7 @@ export function triedSplit(shared: BuilderToolsShared): { byPerson: number; byAs
       continue;
     }
     const wrote = tried.get(key);
-    if (wrote !== undefined && wrote === canonicalJson(value)) {
+    if (wrote !== undefined && wrote === stableJsonOrEmpty(value)) {
       byAssistant += 1;
     } else if (dirty(key)) {
       byPerson += 1;

@@ -44,6 +44,7 @@ import { journeyOwn } from "../../core/journey/journey-shared.js";
 import { TABS_COMPONENT_TYPE, readTabDescriptors, tabSlotIds } from "../../render/core/tab-slots.js";
 import { trailingButtonIds } from "../data-model/generate.js";
 import { slotChildren } from "../../core/tree/slots.js";
+import { isRecord } from "../../core/util/values.js";
 
 /** How a journey made from the form divides it into pages. */
 export type JourneyShape = "sections" | "questions" | "one-page" | "questions-one-page";
@@ -77,10 +78,6 @@ export interface JourneyFromFormOptions extends JourneyPagesFromFormOptions {
   /** The journey's id: the catalog's to make unique (`uniqueJourneyId`). */
   id: string;
   name?: string | undefined;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 /** A caption as written, unless it is blank or not a text at all (a definition text is a string). */

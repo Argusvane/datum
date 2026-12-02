@@ -49,6 +49,7 @@ import { followBindingProperty, followStringProperty, writeTreeRename, type Tree
 import { bindableComponents } from "./pdf-designer.js";
 import { clampAreaRect } from "./template-mode.js";
 import { slotChildren } from "../../core/tree/slots.js";
+import { isRecord } from "../../core/util/values.js";
 
 export interface PdfTemplateDesignerOptions {
   layout: PdfTemplateLayout;
@@ -116,10 +117,6 @@ export interface PdfTemplateDesigner {
 }
 
 type Record_ = Record<string, unknown>;
-
-function isRecord(value: unknown): value is Record_ {
-  return !!value && typeof value === "object" && !Array.isArray(value);
-}
 
 function readConfig(node: ComponentNode): Record_ {
   return isRecord(node.configuration) ? node.configuration : {};

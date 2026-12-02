@@ -90,6 +90,7 @@ import {
 } from "./print-settings-model.js";
 import { readPastedAnswers, readReceiptData, readSampleSourceValue, sampleSourceValue, type PastedReading, type PrintSampleSource } from "./print-samples.js";
 import { PRINT_PAPERS, PrintPreview, measurePrintDocument, type PrintMeasurer, type PrintPaper, type PrintShown } from "./print-preview.js";
+import { isRecord } from "../../core/util/values.js";
 
 /** The zoom's minus and plus, the strokes the canvas bar draws its own with. */
 const zoomIcon = (path: string): string =>
@@ -137,8 +138,6 @@ interface FocusMark {
   start: number | null;
   end: number | null;
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
 
 /** `value` made safe inside a double-quoted attribute selector. */
 const cssString = (value: string): string => value.replace(/["\\]/g, "\\$&");

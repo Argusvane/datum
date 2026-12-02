@@ -15,6 +15,7 @@
 import type { LocalizationConfiguration } from "../schema/types.js";
 import { supportedLocaleEntries } from "./supported-locales.js";
 import type { TextAddress } from "./translations.js";
+import { isRecord } from "../util/values.js";
 
 /** One text a document holds: where its translations live, and its string in the default language. */
 export interface OutsideText {
@@ -42,10 +43,6 @@ export interface OutsideDocument {
   setDefaults(value: unknown, edits: readonly OutsideDefaultEdit[]): unknown;
 }
 
-function isPlain(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === "object" && !Array.isArray(value);
-}
-
 /** Structural equality of plain data (JSON-shaped), identical references short-circuited. */
 export function sameData(a: unknown, b: unknown): boolean {
   if (a === b) {
@@ -54,7 +51,7 @@ export function sameData(a: unknown, b: unknown): boolean {
   if (Array.isArray(a)) {
     return Array.isArray(b) && a.length === b.length && a.every((entry, index) => sameData(entry, b[index]));
   }
-  if (isPlain(a) && isPlain(b)) {
+  if (isRecord(a) && isRecord(b)) {
     const keys = Object.keys(a);
     return keys.length === Object.keys(b).length && keys.every((key) => Object.hasOwn(b, key) && sameData(a[key], b[key]));
   }
@@ -65,7 +62,7 @@ export function sameData(a: unknown, b: unknown): boolean {
 function identified(list: readonly unknown[]): list is Array<Record<string, unknown>> {
   const seen = new Set<unknown>();
   return list.every((entry) => {
-    if (!isPlain(entry) || typeof entry.id !== "string" || seen.has(entry.id)) {
+    if (!isRecord(entry) || typeof entry.id !== "string" || seen.has(entry.id)) {
       return false;
     }
     seen.add(entry.id);
@@ -104,7 +101,7 @@ export function carryChange(current: unknown, from: unknown, to: unknown): unkno
     }
     return current;
   }
-  if (isPlain(current) && isPlain(from) && isPlain(to)) {
+  if (isRecord(current) && isRecord(from) && isRecord(to)) {
     const next: Record<string, unknown> = { ...current };
     let touched = false;
     for (const key of new Set([...Object.keys(from), ...Object.keys(to)])) {
@@ -216,7 +213,7 @@ export function setPathValue(target: Record<string, unknown>, path: string, valu
   let cursor: Record<string, unknown> | unknown[] = target;
   for (const part of parts) {
     const slot = cursor as Record<string, unknown>;
-    if (!isPlain(slot[part]) && !Array.isArray(slot[part])) {
+    if (!isRecord(slot[part]) && !Array.isArray(slot[part])) {
       slot[part] = {};
     }
     cursor = slot[part] as Record<string, unknown> | unknown[];

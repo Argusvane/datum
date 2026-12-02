@@ -20,6 +20,7 @@
  */
 import type { Expression, IfExpression } from "../../core/expressions/expression.js";
 import { feelName, isBareFormulaName } from "./feel-functions.js";
+import { isRecord } from "../../core/util/values.js";
 
 export interface PrintFormulaOptions {
   /** A field's name in place of its id; `undefined` keeps the id (backticked when the grammar needs it). */
@@ -63,10 +64,6 @@ export function printFormulaTokens(expression: Expression, options: PrintFormula
 }
 
 // --- recoveries ----------------------------------------------------------------------------------
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 /** Structural equality of two trees (key order ignored, so a hand-written clone matches a parsed one). */
 export function sameExpression(a: unknown, b: unknown): boolean {

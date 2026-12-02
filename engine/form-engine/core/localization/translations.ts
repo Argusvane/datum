@@ -1,5 +1,6 @@
 import type { ComponentNode } from "../schema/types.js";
 import { normalizeLocaleTag, primaryLocaleSubtag } from "./localized-text.js";
+import { isRecord } from "../util/values.js";
 
 /**
  * A form's translations: every text a definition authors is a plain string in the
@@ -1237,6 +1238,3 @@ export function readTranslationCatalog(value: unknown): TranslationCatalog | und
   return readLocales(value, ctx) as TranslationCatalog | undefined;
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}

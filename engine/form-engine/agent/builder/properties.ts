@@ -22,6 +22,8 @@ import type { InspectorControl } from "../../builder/property-editor/inspector-m
 import { ToolRefusal } from "../tool-types.js";
 import { RULE_KEYS } from "./formulas.js";
 import type { RuleKey } from "./types.js";
+import { isRecord } from "../../core/util/values.js";
+export { isRecord } from "../../core/util/values.js";
 
 /** A property path's caps. */
 export const PROPERTY_PATH_CHARS = 512;
@@ -48,10 +50,6 @@ export function tooLarge(key: string, limit: number, got: number): ToolRefusal {
     got,
     key
   });
-}
-
-export function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 export { isPrototypeName };

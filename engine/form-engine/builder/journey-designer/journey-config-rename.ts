@@ -20,10 +20,7 @@ import {
 } from "../../core/schema/journey.js";
 import { journeyLeadingSegment } from "../../core/journey/journey-shared.js";
 import { renamePathsInFormula } from "../formula/rename.js";
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
+import { isRecord } from "../../core/util/values.js";
 
 /** A path read from outside the form's answers: an entry's, an ancestor's, the host's or the component's own. */
 export function isScopedPath(path: string): boolean {

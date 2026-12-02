@@ -23,12 +23,9 @@ import { formulaErrorText, type BuilderTextKey } from "../logic/builder-texts.js
 import type { TestsEntryModel, TestsEntryStatus, TestsNaming, TestsWords, TestsWordsOptions } from "./tests-model.js";
 import { testsLiteral, testsStringLiteral } from "./tests-accept.js";
 import { builderPlural, builderText, formatListText } from "./tests-texts-en.js";
+import { isRecord } from "../../core/util/values.js";
 
 type Params = Record<string, string | number>;
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 function has(record: object, key: string): boolean {
   return Object.prototype.hasOwnProperty.call(record, key);

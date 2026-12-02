@@ -31,6 +31,7 @@ import type { JourneyOwnership, JourneyTrace } from "../../core/journey/journey-
 import { readInlineOptions } from "../../core/schema/inline-options.js";
 import { collectionPathOf, createValuePathResolver, holdsData } from "../../core/tree/data-scope.js";
 import { printFormula } from "../formula/feel-print.js";
+import { isRecord } from "../../core/util/values.js";
 
 /** The slot of the step's drawn root that holds the form, which the review lists from and never draws. */
 export const REVIEW_ANSWERS_SLOT = "review-answers";
@@ -38,10 +39,6 @@ export const REVIEW_ANSWERS_SLOT = "review-answers";
 /** The text a row's answer shows while the step is edited: a number, a date and a tick read as themselves. */
 const PLACEHOLDER_DATE = "2026-01-15";
 const PLACEHOLDER_NUMBER = 123;
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 /** Whether an own node of a step places a form field: the engine drops such an entry whole on a Check answers step. */
 export function reviewDropsEntry(node: ComponentNode): boolean {

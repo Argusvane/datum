@@ -2,6 +2,7 @@ import type { LocalizedText } from "../schema/contracts.js";
 import type { FormError } from "../errors/form-error.js";
 import { resolveLocalizedText } from "./localized-text.js";
 import { addressOf, engineWord, resolveText, type EngineWordSources, type TextSources } from "./translations.js";
+import { isRecord } from "../util/values.js";
 
 /**
  * Display text per error `code`, layered over the raw error. A catalog comes from two
@@ -172,10 +173,6 @@ const PARAMETERLESS_WORDING: Readonly<Record<string, string>> = {
 };
 
 const ENGINE_CODE_SET: ReadonlySet<string> = new Set(ENGINE_VALIDATION_CODES.map((entry) => entry.code));
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === "object" && !Array.isArray(value);
-}
 
 /** A host's text: a string, or an object with a string `default` and a word per locale. */
 function isLocalizedText(value: unknown): value is LocalizedText {

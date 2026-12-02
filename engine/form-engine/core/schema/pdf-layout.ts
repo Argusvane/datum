@@ -54,6 +54,7 @@ import {
   isRect
 } from "./pdf-layout-read.js";
 import { PDF_TABLE_COMPONENT_TYPE, readPdfTableSpec, pdfTableSlotId, pdfTableSlotIds } from "./pdf-layout-table.js";
+import { isRecord } from "../util/values.js";
 
 // The layout reader and the table grid live in their own modules so a bundle that only
 // lists a form's layouts does not carry the resolvers below; everything stays importable from here.
@@ -123,10 +124,6 @@ export type {
   PdfLayoutSelection
 } from "./pdf-layout-read.js";
 export * from "./pdf-layout-table.js";
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === "object" && !Array.isArray(value);
-}
 
 /**
  * A binding's `values` as the fill reads it: the entries whose key and value are both

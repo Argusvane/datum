@@ -4,6 +4,7 @@ import {
   assertAcyclicComponentTree,
   chromePartIdProblems,
   definitionSizeProblem,
+  isRecord,
   kernelStructureCheck,
   kernelStructureLimits,
   kernelStructureLocaleMax,
@@ -161,10 +162,6 @@ export const DEFAULT_FORM_IDENTITY = {
 /** An empty form root, for a builder started without a definition. */
 export function emptyFormRoot(): ComponentNode {
   return { id: "root", type: "form", configuration: {}, children: { content: [] } };
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function isComponentNode(value: unknown): value is ComponentNode {

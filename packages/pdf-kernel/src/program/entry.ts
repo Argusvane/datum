@@ -29,7 +29,7 @@ import {
   type PdfWarning
 } from "@argusvane/datum-engine/render";
 import { PdfRenditionRegistry } from "@argusvane/datum-engine/registry";
-import { FORMULA_FUNCTION_NAMES, findPdfLayout, kernelStableStringify } from "@argusvane/datum-engine";
+import { FORMULA_FUNCTION_NAMES, findPdfLayout, isRecord, kernelStableStringify } from "@argusvane/datum-engine";
 import { buildFromInputs } from "../model/build-document.js";
 import { layoutOnly, renderDocument } from "../kernel/render.js";
 import { completeSignature, prepareSignature, timestampRequestFor } from "../kernel/signature/sign.js";
@@ -115,10 +115,6 @@ export function registerPdfProgramModule(module: unknown): number {
   }
   resolver = undefined;
   return registered + list.length;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === "object" && !Array.isArray(value);
 }
 
 function validate(request: unknown): PdfKernelRequest {

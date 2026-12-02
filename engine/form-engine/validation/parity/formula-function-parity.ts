@@ -1,4 +1,5 @@
 import type { FormulaFunctionContribution } from "../../core/schema/contracts.js";
+import { canonicalJson } from "../../core/util/values.js";
 
 export interface FormulaFunctionVector {
   args: unknown[];
@@ -25,17 +26,6 @@ export interface FormulaFunctionParityReport {
  */
 export type FormulaFunctionSandboxRunner = (name: string, args: unknown[]) => unknown | Promise<unknown>;
 
-/** Values compare as the ABI sees them: canonical JSON, `undefined` as absent. */
-function canonical(value: unknown): string {
-  return JSON.stringify(value === undefined ? null : value, (_key, inner: unknown) => {
-    if (inner && typeof inner === "object" && !Array.isArray(inner)) {
-      const record = inner as Record<string, unknown>;
-      return Object.fromEntries(Object.keys(record).sort().map((key) => [key, record[key]]));
-    }
-    return inner;
-  });
-}
-
 /**
  * Checks that a plugin formula function answers each vector the same in process and in the
  * sandbox, and answers what the vector expects. A mismatch lists both results.
@@ -49,8 +39,8 @@ export async function formulaFunctionParity(
   for (const [index, vector] of vectors.entries()) {
     const inProcess = contribution.evaluate(structuredClone(vector.args));
     const sandbox = await runSandbox(contribution.name, structuredClone(vector.args));
-    const want = canonical(vector.expected);
-    if (canonical(inProcess) !== want || canonical(sandbox) !== want) {
+    const want = canonicalJson(vector.expected);
+    if (canonicalJson(inProcess) !== want || canonicalJson(sandbox) !== want) {
       mismatches.push({ index, args: vector.args, expected: vector.expected, inProcess, sandbox });
     }
   }

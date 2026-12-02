@@ -2,6 +2,7 @@ import type { LocalizedText } from "./contracts.js";
 import { resolveLocalizedText } from "../localization/localized-text.js";
 import { addressOf, isSafeSegment, resolveText, type TextSources } from "../localization/translations.js";
 import { kernelMaxComponentDepth } from "../expressions/compile.js";
+import { isRecord } from "../util/values.js";
 
 /**
  * Form chrome: the pieces drawn *with* the form, above and below its fields — a logo, the
@@ -308,10 +309,6 @@ export function resolveFrame(host: FormChromeConfiguration | undefined, form: Au
 
 const ALIGNS: ReadonlySet<string> = new Set(["start", "center", "end"]);
 const JUSTIFIES: ReadonlySet<string> = new Set(["start", "center", "end", "space-between"]);
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 /** An authored text: a string in the form's default language. */
 function readAuthoredText(value: unknown): string | undefined {

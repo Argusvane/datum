@@ -1,6 +1,7 @@
 import { negotiateLocale } from "../../core/localization/supported-locales.js";
 import type { FormValues } from "../../core/state/form-state.js";
 import { DraftError, readDraftJourney, type FormDraft, type FormDraftJourney } from "../../persistence/core/draft-store.js";
+import { isRecord } from "../../core/util/values.js";
 
 /** A draft as {@link readDraft} hands it to `FormRuntime.hydrateFromDraft`: every member of the type it says it is. */
 export interface ReadDraft {
@@ -13,10 +14,6 @@ export interface ReadDraft {
   visitedSteps: string[];
   completedSteps: string[];
   journey: FormDraftJourney | undefined;
-}
-
-function isPlainRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function strings(value: unknown): string[] | undefined {
@@ -39,10 +36,10 @@ function strings(value: unknown): string[] | undefined {
  */
 export function readDraft(draft: FormDraft, supported: readonly string[], current: string): ReadDraft {
   const raw = draft as unknown as Record<string, unknown>;
-  if (!isPlainRecord(raw.values) || !isPlainRecord(raw.state)) {
+  if (!isRecord(raw.values) || !isRecord(raw.state)) {
     throw new DraftError(
       "draft.malformed",
-      `Draft is malformed: ${!isPlainRecord(raw.values) ? "its values are not a record" : "it has no state"}`
+      `Draft is malformed: ${!isRecord(raw.values) ? "its values are not a record" : "it has no state"}`
     );
   }
   const state = raw.state;

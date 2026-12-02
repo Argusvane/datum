@@ -50,6 +50,7 @@ import {
   type ToolContext,
   type ToolData
 } from "./tool-types.js";
+import { isRecord } from "../core/util/values.js";
 
 export type { BindingState, BindingFailure } from "./model-context-binding.js";
 
@@ -305,10 +306,6 @@ interface Refusal {
 
 const NEVER_ABORTED = (): AbortSignal => new AbortController().signal;
 
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 function refusalOf(code: string, message: string, hint: string, details?: Record<string, unknown>): Refusal {
   const refusal: Refusal = { code, message, hint };
   if (details !== undefined) {
@@ -415,7 +412,7 @@ function echoInput(value: unknown, ancestors: Set<object> = new Set()): unknown 
   if (typeof value === "string") {
     return cutString(value, EVENT_STRING_CAP);
   }
-  if (Array.isArray(value) || isPlainObject(value)) {
+  if (Array.isArray(value) || isRecord(value)) {
     if (ancestors.has(value)) {
       return { omitted: "cycle" };
     }
@@ -1339,7 +1336,7 @@ class Registrar implements AgentRegistrar {
         value = undefined;
       }
     }
-    if (!isPlainObject(value)) {
+    if (!isRecord(value)) {
       return {
         refusal: refusalOf(
           "bad-input",
@@ -1605,7 +1602,7 @@ class Registrar implements AgentRegistrar {
     if (own !== undefined) {
       try {
         const details: unknown = own.call(target.catalogue, target.revision, expected);
-        if (isPlainObject(details)) {
+        if (isRecord(details)) {
           return details;
         }
         console.error("[datum-agent] catalogue.staleDetails answered no object; the default details are used");
@@ -1937,7 +1934,7 @@ class Registrar implements AgentRegistrar {
     if (kind === "builder" && result.ok) {
       // The history entries an ok builder write pushed, from its own `undo.steps`.
       const undo = (result as unknown as { undo?: unknown }).undo;
-      const steps = isPlainObject(undo) ? undo.steps : undefined;
+      const steps = isRecord(undo) ? undo.steps : undefined;
       if (typeof steps === "number") {
         detail.undoSteps = steps;
       }

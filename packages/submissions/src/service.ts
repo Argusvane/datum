@@ -15,6 +15,7 @@ import {
   kernelNormalizePath,
   kernelParseFormula,
   publicDefinition,
+  isRecord,
   resolveLocalizedText,
   runInspect,
   submissionEnvelopeOf,
@@ -693,14 +694,13 @@ function checkDelivered(document: unknown): void {
     }
     envelope = record.payload;
   }
-  const object = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
   // The envelope itself: the service reads versionContext.form and submission.values.
-  const form = object(envelope) && object(envelope.versionContext) ? envelope.versionContext.form : undefined;
-  if (!object(form) || typeof form.id !== "string" || typeof form.version !== "string") {
+  const form = isRecord(envelope) && isRecord(envelope.versionContext) ? envelope.versionContext.form : undefined;
+  if (!isRecord(form) || typeof form.id !== "string" || typeof form.version !== "string") {
     throw new SubmissionServiceError("bad_document", "A submission names its form: versionContext.form.id and version.");
   }
   const submission = (envelope as { submission?: unknown }).submission;
-  if (!object(submission) || !object(submission.values)) {
+  if (!isRecord(submission) || !isRecord(submission.values)) {
     throw new SubmissionServiceError("bad_document", "A submission holds its answers as submission.values.");
   }
   const locale = submission !== null && typeof submission === "object" ? (submission as { locale?: unknown }).locale : undefined;

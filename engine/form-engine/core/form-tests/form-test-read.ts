@@ -1,8 +1,5 @@
 import type { FormTestScenarioEntry } from "./form-test-types.js";
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
+import { isRecord } from "../util/values.js";
 
 /**
  * The definition's form tests, read tolerantly as `readJourneys` reads

@@ -22,6 +22,7 @@ import {
   type DataModelNode,
   type DataModelOption
 } from "./data-model.js";
+import { asRecord } from "../../core/util/values.js";
 
 /**
  * How a component takes part in the data: a `value` of some kind, a `scope` (a data-scoping
@@ -172,10 +173,6 @@ function skippableComponents(root: ComponentNode, journeys: readonly Journey[]):
   return skippable;
 }
 
-function record(value: unknown): Record<string, unknown> {
-  return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
-}
-
 /** A definition text as the data model names things by: the string in the form's default language. */
 function text(value: unknown): string | undefined {
   return typeof value === "string" && value !== "" ? value : undefined;
@@ -207,7 +204,7 @@ export function dataModelFromForm(root: ComponentNode, options: DataModelFromFor
     (node.children && Object.keys(node.children).length > 0 ? { role: "group" } : { role: "value", kind: "unknown" });
 
   const model: DataModel = { source: "form", root: emptyDataModelRoot(), notes: [] };
-  const title = text(record(root.configuration).title);
+  const title = text(asRecord(root.configuration).title);
   if (title) {
     model.title = title;
   }
@@ -233,7 +230,7 @@ export function dataModelFromForm(root: ComponentNode, options: DataModelFromFor
   };
 
   const labelled = (node: ComponentNode, out: DataModelNode): void => {
-    const configuration = record(node.configuration);
+    const configuration = asRecord(node.configuration);
     const label = text(configuration.label) ?? text(configuration.title);
     if (label) {
       out.label = label;
@@ -280,7 +277,7 @@ export function dataModelFromForm(root: ComponentNode, options: DataModelFromFor
     path: string,
     hidden: boolean
   ): DataModelNode => {
-    const configuration = record(node.configuration);
+    const configuration = asRecord(node.configuration);
     const out: DataModelNode = { key, path, kind: classification.kind, componentId: node.id, componentType: node.type };
     if (classification.format) {
       out.format = classification.format;
@@ -360,7 +357,7 @@ export function dataModelFromForm(root: ComponentNode, options: DataModelFromFor
 
   const place = (node: ComponentNode, holder: DataModelNode, inEntry: boolean, hiddenAbove: boolean): void => {
     // Hidden as the server reads it: by a `visibleWhen` of its own or of anything above it, or outright.
-    const hidden = hiddenAbove || Boolean(node.rules?.visibleWhen) || record(node.configuration).hidden === true;
+    const hidden = hiddenAbove || Boolean(node.rules?.visibleWhen) || asRecord(node.configuration).hidden === true;
     const collection = collectionPathOf(node);
     if (collection !== undefined) {
       const list = placeList(node, collection, holder, inEntry);
@@ -411,7 +408,7 @@ export function dataModelFromForm(root: ComponentNode, options: DataModelFromFor
     }
   };
 
-  visit(root, model.root, false, Boolean(root.rules?.visibleWhen) || record(root.configuration).hidden === true);
+  visit(root, model.root, false, Boolean(root.rules?.visibleWhen) || asRecord(root.configuration).hidden === true);
 
   for (const problem of findDataKeyProblems(root)) {
     for (const id of problem.componentIds) {

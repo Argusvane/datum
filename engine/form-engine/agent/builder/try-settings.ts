@@ -24,6 +24,7 @@ import { SENTINEL_TOOLS, type BuilderCallScope } from "./context.js";
 import type { SimulatedItems } from "./outside-journal.js";
 import { badInput, tooLarge } from "./try-fields.js";
 import type { ReverseCall, TryItResult } from "./types.js";
+import { isRecord } from "../../core/util/values.js";
 
 /** At most this many data sources per call. */
 export const SOURCES_CAP = 20;
@@ -91,10 +92,6 @@ export function sourcesState(controller: BuilderController): NonNullable<TryItRe
       }
       return entry;
     });
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 /**

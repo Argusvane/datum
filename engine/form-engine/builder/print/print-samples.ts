@@ -1,3 +1,5 @@
+import { isRecord } from "../../core/util/values.js";
+
 /**
  * The Print workspace's sample answers and sample receipt: what the preview is
  * drawn with for this session only. Nothing here is written into the definition or the history.
@@ -35,8 +37,6 @@ export function readSampleSourceValue(value: string): PrintSampleSource {
 
 /** What a pasted box holds: nothing yet, a value read from it, or why it could not be read. */
 export type PastedReading<T> = { empty: true } | { value: T } | { error: "json" | "shape" };
-
-const isRecord = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
 
 /** The `submission.values` of an envelope, or of a signed wrapper's payload. */
 function envelopeValues(value: unknown): Record<string, unknown> | undefined {

@@ -42,6 +42,7 @@ import {
 import { journeyTreeOwnIds } from "./journey-references.js";
 import { journeyReviewListing } from "./step-review.js";
 import { emptyJourneyTree, journeyNodeTemplate } from "./journey-tree.js";
+import { isRecord } from "../../core/util/values.js";
 
 export { JOURNEY_PALETTE_GROUP };
 
@@ -105,10 +106,6 @@ export interface JourneyFacesContext {
    */
   ownLabel?(node: ComponentNode): string | undefined;
   ownIdRow?(node: ComponentNode): BuilderIdRow | undefined;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function configurationOf(node: ComponentNode): Record<string, unknown> {

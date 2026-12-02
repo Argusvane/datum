@@ -34,6 +34,7 @@ import {
   journeyLeadingSegment,
   journeyOwn
 } from "./journey-shared.js";
+import { isRecord } from "../util/values.js";
 
 /**
  * What is wrong with a journey as written, for the builder to show beside it and
@@ -307,10 +308,6 @@ function ruleOf(source: unknown): Expression | undefined {
  */
 function hasText(value: unknown): boolean {
   return typeof value === "string" && value.trim().length > 0;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function labelOf(node: { configuration?: unknown } | undefined): unknown {

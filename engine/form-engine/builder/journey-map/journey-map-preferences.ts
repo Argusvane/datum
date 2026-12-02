@@ -12,6 +12,7 @@
  */
 import { panelMemoryStore, type PanelMemoryStore } from "../web-component/panel-memory.js";
 import type { FlowDirection } from "./journey-map-layout.js";
+import { isRecord } from "../../core/util/values.js";
 
 /** How the map is drawn: down or right. Remembered per viewer. */
 export interface JourneyMapLayout {
@@ -20,10 +21,6 @@ export interface JourneyMapLayout {
 
 export const JOURNEY_MAP_PREFERENCES_PREFIX = "datum-builder:journey-map:";
 export const JOURNEY_MAP_PREFERENCES_VERSION = 1;
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 /** The layout a stored or given value asks for, anything unknown read as the default (down). */
 export function normalizeJourneyMapLayout(value: unknown): JourneyMapLayout {

@@ -6,20 +6,9 @@
 import { defaultHiddenValueBehaviorFor } from "../../core/state/effective-state.js";
 import { assertListSegment } from "../../core/tree/component-tree.js";
 import { assertSafePropertyPath, isPrototypeName } from "../../core/tree/prototype-names.js";
-
-/**
- * A value as JSON with every object's keys sorted and `undefined` members left out, so two
- * values that mean the same configuration compare equal whatever order their keys were written in.
- */
-export function canonicalJson(value: unknown): string {
-  return JSON.stringify(value ?? null, (_key, entry: unknown) =>
-    isPlainObject(entry) ? Object.fromEntries(Object.keys(entry).sort().filter((key) => entry[key] !== undefined).map((key) => [key, entry[key]])) : entry
-  );
-}
-
-export function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
+import { isRecord } from "../../core/util/values.js";
+export { canonicalJson } from "../../core/util/values.js";
+export { isRecord as isPlainObject } from "../../core/util/values.js";
 
 /** A path segment that indexes a list: `0` in `chrome.header.0.text`. */
 export function listIndexOf(container: unknown, segment: string): number | undefined {
@@ -73,7 +62,7 @@ export function removeNestedValue(target: Record<string, unknown>, path: string)
   const chain: Array<Record<string, unknown>> = [target];
   for (const part of parts.slice(0, -1)) {
     const next = chain[chain.length - 1]![part];
-    if (!isPlainObject(next)) {
+    if (!isRecord(next)) {
       return;
     }
     chain.push(next);
@@ -101,7 +90,7 @@ export function setNestedValue(target: Record<string, unknown>, path: string, va
     }
     const index = listIndexOf(cursor, part);
     const current = index !== undefined ? (cursor as unknown[])[index] : (cursor as Record<string, unknown>)[part];
-    if (!isPlainObject(current) && !Array.isArray(current)) {
+    if (!isRecord(current) && !Array.isArray(current)) {
       if (index !== undefined) {
         (cursor as unknown[])[index] = {};
       } else {
@@ -131,7 +120,7 @@ export function getNestedValue(target: unknown, path: string): unknown {
       cursor = (cursor as unknown[])[index];
       continue;
     }
-    if (!isPlainObject(cursor)) {
+    if (!isRecord(cursor)) {
       return undefined;
     }
     // Own keys only: `constructor` and `__proto__` are inherited, not part of the configuration.

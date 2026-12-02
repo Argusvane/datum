@@ -45,6 +45,8 @@ import { cutString } from "../result-caps.js";
 import { ToolRefusal } from "../tool-types.js";
 import type { TriedRuntime } from "./host.js";
 import type { ItemRefusal, TriedField, TryProblem } from "./types.js";
+import { stableJsonOrEmpty } from "../../core/util/values.js";
+export { stableJsonOrEmpty as canonicalJson } from "../../core/util/values.js";
 
 /** The runtime's own path grammar (the form's value paths), at most 256 characters. */
 export const TRY_PATH_PATTERN = /^@?[A-Za-z0-9_-]+(\[\d+\])?(\.[A-Za-z0-9_-]+(\[\d+\])?)*$/u;
@@ -191,31 +193,6 @@ export function tooLarge(key: string, limit: number, got: number): ToolRefusal {
 
 // ---- values ---------------------------------------------------------------------------------
 
-/** JSON with object keys sorted: two reads of the same answer compare equal (`memory.tried`). */
-export function canonicalJson(value: unknown): string {
-  const sort = (input: unknown): unknown => {
-    if (Array.isArray(input)) {
-      return input.map(sort);
-    }
-    if (typeof input !== "object" || input === null) {
-      return input;
-    }
-    const out: Record<string, unknown> = {};
-    for (const key of Object.keys(input as Record<string, unknown>).sort()) {
-      const inner = (input as Record<string, unknown>)[key];
-      if (inner !== undefined) {
-        out[key] = sort(inner);
-      }
-    }
-    return out;
-  };
-  try {
-    return JSON.stringify(sort(value) ?? null);
-  } catch {
-    return "";
-  }
-}
-
 /** An answer the person or the agent gave: not empty, not a record of unticked choices. */
 export function nonEmpty(value: unknown): boolean {
   if (value === undefined || value === null || value === "") {
@@ -251,7 +228,7 @@ export function typedCounts(typed: TypedAnswers, tried: ReadonlyMap<string, stri
     if (!nonEmpty(value)) {
       continue;
     }
-    if (tried.get(key) === canonicalJson(value)) {
+    if (tried.get(key) === stableJsonOrEmpty(value)) {
       byAssistant += 1;
       continue;
     }
@@ -276,7 +253,7 @@ export function typedByOf(key: string, value: unknown, typed: TypedAnswers, trie
   if (!nonEmpty(value)) {
     return undefined;
   }
-  if (tried.get(key) === canonicalJson(value)) {
+  if (tried.get(key) === stableJsonOrEmpty(value)) {
     return "assistant";
   }
   return typedByPerson(key, typed.dirty) ? "person" : undefined;

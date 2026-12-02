@@ -133,6 +133,7 @@ import {
 } from "./standard-renditions.js";
 import { evaluateTemplateExpression, pdfRegexCache, renderTemplateText, templateSegmentsToRuns } from "./template-text.js";
 import { slotChildren } from "../../core/tree/slots.js";
+import { isRecord } from "../../core/util/values.js";
 
 export interface PdfRenderModelOptions {
   /** The layout to render, as authored. Wins over `pdf` + `layoutId`, and no condition is tried. */
@@ -311,10 +312,6 @@ interface RowScope {
   rowCount: number;
   rowValues: Record<string, unknown>;
   ancestorValues: Record<string, unknown>;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === "object" && !Array.isArray(value);
 }
 
 function readConfig(node: ComponentNode): Record<string, unknown> {

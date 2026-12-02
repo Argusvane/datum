@@ -42,6 +42,7 @@ import type {
   RuntimeOrchestrator,
   SemanticResolutionContext
 } from "./runtime-orchestrator.js";
+import { stableJson } from "../../core/util/values.js";
 
 /**
  * The seam between the form runtime and the journey machinery.
@@ -473,30 +474,6 @@ function missing(): never {
 }
 
 /**
- * Sorted-key JSON, the same text the eager engine's `journeyStableJson` gives. The runtime
- * compares held server errors with it on every form (`setErrors`), so the Noop engine cannot
- * leave it missing; it is spelt here because the real one sits in the journey-only server
- * check module, which the lazy split keeps out of the form entry. A test pins the two equal.
- */
-function noopStableJson(value: unknown): string {
-  const sort = (input: unknown): unknown => {
-    if (Array.isArray(input)) {
-      return input.map(sort);
-    }
-    if (typeof input === "object" && input !== null) {
-      const record = input as Record<string, unknown>;
-      const out: Record<string, unknown> = {};
-      for (const key of Object.keys(record).sort()) {
-        out[key] = sort(record[key]);
-      }
-      return out;
-    }
-    return input;
-  };
-  return JSON.stringify(sort(value)) ?? "";
-}
-
-/**
  * The moves of a runtime with no journey engine: the answers a runtime gives when no journey is
  * configured. Nothing ever starts a journey here (no journeys, no default, a draft's journey is
  * never restored), so the state never holds one, and what only a running journey reaches says so.
@@ -585,7 +562,7 @@ export const NoopJourneyEngine: JourneyEngine = {
   describe: () => undefined,
   serverCheck: {
     key: missing,
-    stableJson: noopStableJson,
+    stableJson,
     classifyFailure: missing,
     normalizeReply: missing,
     scopeToPage: missing,

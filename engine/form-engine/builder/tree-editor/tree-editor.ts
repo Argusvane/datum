@@ -9,18 +9,9 @@ import {
   createParentConstraintsResolverFromRegistry,
   type ParentConstraintsResolver
 } from "./slot-constraints.js";
+import { isRecord, canonicalJson } from "../../core/util/values.js";
 
 const isObject = (value: unknown): boolean => typeof value === "object" && value !== null;
-
-/**
- * A value as JSON with every object's keys sorted and `undefined` members left out, so two values
- * that hold the same settings compare equal whatever order their keys were written in.
- */
-function canonicalJson(value: unknown): string {
-  return JSON.stringify(value ?? null, (_key, entry: unknown) =>
-    isKeyedObject(entry) ? Object.fromEntries(Object.keys(entry).sort().filter((key) => entry[key] !== undefined).map((key) => [key, entry[key]])) : entry
-  );
-}
 
 /**
  * What a step that took `from` to `to` leaves when it is made over `current`: `to` itself when
@@ -39,7 +30,7 @@ function stepOver(current: unknown, from: unknown, to: unknown): unknown {
   }
   const was = from ?? {};
   const now = to ?? {};
-  if (!isKeyedObject(current) || !isKeyedObject(was) || !isKeyedObject(now)) {
+  if (!isRecord(current) || !isRecord(was) || !isRecord(now)) {
     return structuredClone(to);
   }
   const keys = [...Object.keys(now), ...Object.keys(current).filter((key) => !Object.prototype.hasOwnProperty.call(now, key))];
@@ -312,7 +303,7 @@ export class RemovePropertyCommand extends ComponentCommand implements BuilderCo
     this.previousValue = structuredClone(live);
     this.existed = live !== undefined;
     const parent = this.tree.getConfigurationValue(this.componentId, parentPathOf(this.propertyPath));
-    this.siblingKeys = isKeyedObject(parent) ? Object.keys(parent) : undefined;
+    this.siblingKeys = isRecord(parent) ? Object.keys(parent) : undefined;
     this.tree.removeConfigurationValue(this.componentId, this.propertyPath);
   }
 
@@ -324,14 +315,12 @@ export class RemovePropertyCommand extends ComponentCommand implements BuilderCo
     this.tree.setConfigurationValue(this.componentId, this.propertyPath, structuredClone(this.previousValue));
     if (this.siblingKeys) {
       const parent = this.tree.getConfigurationValue(this.componentId, parentPathOf(this.propertyPath));
-      if (isKeyedObject(parent)) {
+      if (isRecord(parent)) {
         restoreKeyOrder(parent, this.siblingKeys);
       }
     }
   }
 }
-
-const isKeyedObject = (value: unknown): value is Record<string, unknown> => isObject(value) && !Array.isArray(value);
 
 /** The path of the object `path` sits in (`""`: the configuration itself). */
 function parentPathOf(path: string): string {

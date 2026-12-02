@@ -16,10 +16,7 @@ import { setPathValue, type OutsideDefaultEdit } from "../../core/localization/l
 import type { FormTranslations } from "../../core/localization/translations.js";
 import { PRESENTATION_REFERENCE_TYPE, type Journey, type JourneyConfiguration } from "../../core/schema/journey.js";
 import { JOURNEY_TEXT_FIELDS } from "./journey-catalog.js";
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === "object" && !Array.isArray(value);
-}
+import { isRecord } from "../../core/util/values.js";
 
 /** The own node `id` among a page's components, however deeply it sits in the layouts the nodes hold. */
 function findOwnNode(entries: unknown, id: string): Record<string, unknown> | undefined {

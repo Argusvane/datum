@@ -54,6 +54,7 @@ import {
   writtenPageId
 } from "./journey-mode-model.js";
 import { journeyFromTree, type JourneyFromTreeOptions } from "./journey-tree.js";
+import { isRecord } from "../../core/util/values.js";
 
 /** One finding as the canvas draws it. */
 export interface JourneyFinding {
@@ -170,10 +171,6 @@ export interface CheckJourneyTreeOptions {
 
 /** The key a page or route of the copy carries its node id under. Not a journey key; stripped before the journey is handed on. */
 const NODE_MARK = "__datumJourneyNode";
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 function configurationOf(node: ComponentNode): Record<string, unknown> {
   return isRecord(node.configuration) ? node.configuration : {};

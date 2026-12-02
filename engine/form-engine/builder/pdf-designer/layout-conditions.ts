@@ -49,6 +49,7 @@ import type { RuleDescriptor } from "../property-editor/rules-model.js";
 import { buildNestedTreeView, type NestedTreeNodeView } from "../tree-editor/nested-tree-view.js";
 import { builderText, type BuilderTextCatalog, type BuilderTextKey, type BuilderTextOptions } from "../logic/builder-texts.js";
 import { effectivePdfDefaultLayoutId, pdfLayoutLabel, pdfLayoutsOf } from "./layout-catalog.js";
+import { isRecord } from "../../core/util/values.js";
 
 /** A layout's condition on its root's Rules tab: stored as the root's `when`, lifted to the layout's top level by the designers. */
 function conditionRules(text?: BuilderTextOptions): readonly RuleDescriptor[] {
@@ -108,10 +109,6 @@ function wordsOf(context: PdfLayoutConditionContext): BuilderTextOptions {
 /** The sources a name is translated from: the definition's map and the host's catalog. */
 function sourcesOf(context: PdfLayoutConditionContext): TextSources {
   return { translations: context.translations, catalog: context.catalog };
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 /** A component's label in the builder's locale (its translation at `components › id › label`, else the string); `undefined` without one. */

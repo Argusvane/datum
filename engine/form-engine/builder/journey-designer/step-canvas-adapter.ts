@@ -67,6 +67,7 @@ import {
   reviewRowComponent,
   reviewRowIdPrefix
 } from "./step-review.js";
+import { isRecord } from "../../core/util/values.js";
 
 /** The `type` of a worked-out value (`PRESENTATION_VALUE_TYPE`), spelled here to import nothing of the schema's values. */
 const WORKED_OUT_TYPE = "journey-value";
@@ -196,10 +197,6 @@ export interface StepCanvas {
    * step that is not a Check answers step).
    */
   reviewRow(journeyTree: ComponentNode, elementId: string): string | undefined;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function configurationOf(node: ComponentNode): Record<string, unknown> {

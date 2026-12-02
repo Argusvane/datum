@@ -11,6 +11,7 @@ import {
   type DataModelNote,
   type DataModelOption
 } from "./data-model.js";
+import { isRecord } from "../../core/util/values.js";
 
 /**
  * Reading a JSON Schema — the subset of draft-07 and 2020-12 a form can use: the
@@ -97,10 +98,6 @@ interface ReadContext {
   words: BuilderWords;
   /** Each choice value's key (see `valueKey`), by the object or string it was made from. */
   keys: { objects: WeakMap<object, string>; strings: Map<string, string> };
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === "object" && !Array.isArray(value);
 }
 
 const TYPE_KINDS: Record<string, DataModelKind> = {

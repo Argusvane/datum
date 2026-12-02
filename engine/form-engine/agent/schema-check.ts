@@ -1,3 +1,5 @@
+import { isRecord } from "../core/util/values.js";
+
 /**
  * The registrar's schema-subset check. Chrome validates nothing
  * against a tool's inputSchema, so the registrar enforces the small keyword
@@ -36,18 +38,14 @@ const TYPE_WORDS: Record<string, string> = {
   array: "an array"
 };
 
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 function schemaOf(value: unknown): Schema | undefined {
-  return isPlainObject(value) ? value : undefined;
+  return isRecord(value) ? value : undefined;
 }
 
 function matchesType(type: string, value: unknown): boolean {
   switch (type) {
     case "object":
-      return isPlainObject(value);
+      return isRecord(value);
     case "string":
       return typeof value === "string";
     case "integer":
@@ -104,7 +102,7 @@ function checkValue(schema: Schema, value: unknown, key: string, problems: Schem
     }
     return;
   }
-  if (isPlainObject(value)) {
+  if (isRecord(value)) {
     const properties = schemaOf(schema.properties);
     if (properties === undefined) {
       // An open object: the catalogue coerces what is inside.
@@ -144,7 +142,7 @@ function checkObject(
  * keyed `""`. Returns the input the tool may see plus every problem found.
  */
 export function checkInput(schema: Record<string, unknown>, input: unknown): CheckedInput {
-  if (!isPlainObject(input)) {
+  if (!isRecord(input)) {
     return { input: {}, problems: [{ key: "", expected: "a JSON object" }], ignoredKeys: [] };
   }
   const problems: SchemaProblem[] = [];

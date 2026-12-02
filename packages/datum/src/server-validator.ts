@@ -6,6 +6,7 @@ import type {
   JourneyValidationRequest,
   JourneyValidationResponse
 } from "@argusvane/datum-engine";
+import { isRecord } from "@argusvane/datum-engine";
 
 import { JourneyValidationHttpError } from "./server-validator-error.js";
 
@@ -30,10 +31,6 @@ export interface FetchJourneyValidatorOptions {
 }
 
 const SEVERITIES: readonly ErrorSeverity[] = ["error", "warning", "info"];
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 /**
  * One error as a server words it, as the form stores it. The field is `componentId`, or
