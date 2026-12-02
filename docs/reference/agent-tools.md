@@ -2845,6 +2845,9 @@ edit that changes nothing is written as nothing: `ok: true`, `written: []`, `und
 A write to a tab set's `tabs` (the list, or `tabs.0.id`) that leaves a tab without an id of the
 id grammar, with a name every object has (`constructor`, `toString`) or with an id another tab
 has, or no list at all, is refused `bad-input` at the last edit that touched it.
+A write to one option (`options.2`, `options.0.value`) leaves a list that must already be the
+options the runtime reads, each `{ value, label }` with a text value; a bare text, a number or an
+entry with no value is `bad-input` (write the whole list at `options` to give options as text).
 
 With `target: "identity"` on the root, `propertyPath` is `id`, `version` or `schemaVersion` of the
 form itself (non-empty strings; the id at most 128 characters, the others 64). That change is

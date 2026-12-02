@@ -55,7 +55,7 @@ import { isRootPrintPath, rootPrintControl, rootPrintValueProblem } from "./prin
 import { planFromData, usesFromData, type FromDataPlan } from "./from-data.js";
 import type { BuilderToolHost } from "./host.js";
 import { dataPathsOf, labelsOf } from "./outline.js";
-import { TAB_LIST_EXPECTED, badInput, isRecord, isUsableTabList, kindValue, type KindedValue, parsePropertyPath, pathKind, type ParsedPath, prototypeKeyIn, prototypeRefusal, readPath, sameValue, tooLarge, writePath } from "./properties.js";
+import { TAB_LIST_EXPECTED, badInput, isRecord, isUsableTabList, kindValue, normaliseOptions, type KindedValue, parsePropertyPath, pathKind, type ParsedPath, prototypeKeyIn, prototypeRefusal, readPath, sameValue, tooLarge, writePath } from "./properties.js";
 import { builderHandleProperty } from "./reads.js";
 import type {
   AddComponentsResult,
@@ -1135,6 +1135,25 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
         }
         const last = candidates.filter((candidate) => candidate.componentId === id && candidate.target === "configuration" && (candidate.path === "tabs" || candidate.path.startsWith("tabs."))).at(-1);
         throw badInput([{ key: `${last?.key ?? "edits"}.value`, expected: TAB_LIST_EXPECTED }]);
+      }
+      // A write to one option (`options.2`, `options.0.value`) leaves a list the whole-list write
+      // would have normalised: judged as that list, it must already be the options the runtime
+      // reads, since a text entry would need a value derived for it.
+      for (const [id, node] of wouldBe) {
+        const last = candidates.filter((candidate) => candidate.componentId === id && candidate.target === "configuration" && candidate.path.startsWith("options.")).at(-1);
+        if (last === undefined) {
+          continue;
+        }
+        const refusal = badInput([{ key: `${last.key}.value`, expected: 'an option written as { "value": "...", "label": "..." } (or a text value or label inside one); write the whole list at options to give options as text' }]);
+        let normalised;
+        try {
+          normalised = normaliseOptions(readPath(node.configuration, "options"), `${last.key}.value`);
+        } catch {
+          throw refusal;
+        }
+        if (normalised.derived.length > 0) {
+          throw refusal;
+        }
       }
       const failures: ToolRefusal[] = [];
       if (formulaProblems.length > 0) {
