@@ -1349,3 +1349,27 @@ describe("the layout on the page started over while its field previews refresh",
     await untilTrue(() => mode.ready && mode.designer !== undefined);
   });
 });
+
+describe("an executor the host assigns while the last one still loads", () => {
+  afterEach(() => {
+    document.body.innerHTML = "";
+  });
+
+  it("is the one every later preview renders with", async () => {
+    const first = modeProvider();
+    const second = modeProvider();
+    let arrive!: () => void;
+    const loader = () => new Promise<{ provider: PdfRenderProvider }>((resolve) => (arrive = () => resolve({ provider: first })));
+    const { mode } = await modeOnPage({ pdf: { layouts: [modeLayout("a", "Summary")] }, support: loader });
+    await untilTrue(() => mode.ready);
+    const waiting = mode.previewPdf();
+    await untilTrue(() => arrive !== undefined);
+    mode.support = { provider: second };
+    arrive();
+    await waiting;
+    const before = first.requests.length;
+    await mode.previewPdf();
+    expect(second.requests.length).toBeGreaterThan(0);
+    expect(first.requests.length).toBe(before);
+  });
+});

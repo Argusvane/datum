@@ -358,6 +358,9 @@ release across npm, Maven Central and PyPI. 0.1.0 is published to npm only. What
 - PDF builder: replacing the layout on the page (`replaceLayout`, an assistant's catalog change) while its field
   previews refresh over new answers no longer throws when the refresh finishes, which refused the PDF workspace's
   activation with `builder-mode-error` or left an unhandled rejection.
+- PDF builder: a PDF executor the host assigns (`pdfSupport`, a new `pdf` or `pdf-pages` address) while the previous one
+  is still loading is the one later previews use; the previous one no longer replaces it when it arrives, nor reports
+  its own failure to load.
 
 ## [0.1.0] - 2026-11-26
 

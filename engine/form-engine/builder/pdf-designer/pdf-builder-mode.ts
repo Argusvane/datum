@@ -861,15 +861,22 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
     if (!loader) {
       return Promise.reject(new Error("No PDF executor: assign the mode's support"));
     }
+    // The host may assign another executor while this one loads: the newer one is kept, and a
+    // failure of this one is no longer the mode's to report.
+    const ticket = hold(() => this.supportLoader);
     this.supportPromise ??= loader().then(
       (support) => {
-        this.supportValue = support;
-        this.syncControls();
+        if (ticket()) {
+          this.supportValue = support;
+          this.syncControls();
+        }
         return support;
       },
       (error: unknown) => {
-        this.supportPromise = undefined;
-        this.options.onError?.("The PDF executor could not load", error);
+        if (ticket()) {
+          this.supportPromise = undefined;
+          this.options.onError?.("The PDF executor could not load", error);
+        }
         throw error;
       }
     );
