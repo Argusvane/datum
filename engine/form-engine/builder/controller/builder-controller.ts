@@ -37,6 +37,7 @@ import {
   buildDataPaths,
   buildRowCollections,
   dataKeyProblemOf,
+  dataMoveCheck,
   findDataKeyProblems,
   holdsData,
   isDataScopeContainer,
@@ -1129,6 +1130,16 @@ function componentDepth(root: ComponentNode): { deepest: number; past: number } 
 }
 
 /**
+ * Why an edit that turns `before` into `after` nests the form past what is read, in words, or
+ * `undefined`: components past the depth the server reads (such a form would save and download,
+ * then be refused on Open), else what the components hold (a rule tree, settings) past the
+ * NESTING_MAX levels hosts read.
+ */
+function structureProblem(before: ComponentNode, after: ComponentNode): string | undefined {
+  return componentDepthProblem(before, after) ?? (nestsPast(after) && !nestsPast(before) ? FORM_TOO_DEEP : undefined);
+}
+
+/**
  * Why an edit that turns `before` into `after` nests components past the depth the server reads,
  * in words, or `undefined`. A tree the kernel accepts is never refused. A form that was already
  * too deep is not exempt: the edit is refused when it puts another component past the limit or
@@ -1146,6 +1157,26 @@ function componentDepthProblem(before: ComponentNode, after: ComponentNode): str
   }
   const limit = kernelMaxComponentDepth();
   return `Components nest more than ${limit} levels deep: the validator reads at most ${limit}.`;
+}
+
+/**
+ * How deep each component sits, the root at 1: the first component of each id, as the tree's own
+ * lookups find it.
+ */
+function componentLevels(root: ComponentNode): Map<string, number> {
+  const levels = new Map<string, number>();
+  const walk = (node: ComponentNode, level: number): void => {
+    if (!levels.has(node.id)) {
+      levels.set(node.id, level);
+    }
+    for (const group of Object.values(node.children ?? {})) {
+      for (const child of group) {
+        walk(child, level + 1);
+      }
+    }
+  };
+  walk(root, 1);
+  return levels;
 }
 
 /** Every node in a subtree, in document order. */
@@ -5076,26 +5107,27 @@ export class BuilderController {
     const committed = this.editor.snapshot();
     const keyOf = (problem: DataKeyProblem): string => `${problem.code}:${problem.path}`;
     const before = new Set(findDataKeyProblems(committed).map(keyOf));
+    const after = this.scratchAfter(committed, mutate);
+    if (!after) {
+      return undefined;
+    }
+    return (
+      structureProblem(committed, after) ??
+      findDataKeyProblems(after).find(
+        (problem) => problem.code !== "invalid-key" && !before.has(keyOf(problem))
+      )?.message
+    );
+  }
+
+  /** The committed tree with `mutate` made on a scratch copy; `undefined` when the edit itself is refused, and the real attempt reports why. */
+  private scratchAfter(committed: ComponentNode, mutate: (tree: ComponentTree) => void): ComponentNode | undefined {
     const scratch = scratchTreeOf(committed);
     try {
       mutate(scratch);
     } catch {
-      // The edit itself is refused, and the real attempt reports why.
       return undefined;
     }
-    const after = scratch.getRoot();
-    // Past the depth the server reads: such a form would save and download, then be refused on Open.
-    const deep = componentDepthProblem(committed, after);
-    if (deep) {
-      return deep;
-    }
-    // The same for what the components hold (a rule tree, settings): hosts read at most NESTING_MAX levels.
-    if (nestsPast(after) && !nestsPast(committed)) {
-      return FORM_TOO_DEEP;
-    }
-    return findDataKeyProblems(after).find(
-      (problem) => problem.code !== "invalid-key" && !before.has(keyOf(problem))
-    )?.message;
+    return scratch.getRoot();
   }
 
   /**
@@ -6653,19 +6685,25 @@ export class BuilderController {
    * the data. Empty for the root, a fixed node or an id not in the tree.
    */
   public moveTargets(componentId: string): BuilderMoveTarget[] {
+    return this.moveTargetsIn(componentId);
+  }
+
+  /** {@link moveTargets}, only the slots of `parentId` when it is given: what one move asks about its own target. */
+  private moveTargetsIn(componentId: string, parentId?: string): BuilderMoveTarget[] {
     const root = this.editor.snapshot();
     const place = this.parentOf(componentId);
     if (!place || this.isFixedNode(componentId)) {
       return [];
     }
     const view = buildNestedTreeView(root, this.resolver, this.locale, this.nodeLabeler, this.labelSources());
+    const allowed = this.moveAllowance(root, componentId);
     const targets: BuilderMoveTarget[] = [];
     const visit = (container: NestedTreeNodeView): void => {
       if (container.id === componentId) {
         // Nothing inside the moving component is a place for it.
         return;
       }
-      const open = container.slots.filter((slot) => this.moveAllowed(root, componentId, container.id, slot.slotId));
+      const open = parentId === undefined || container.id === parentId ? container.slots.filter((slot) => allowed(container.id, slot.slotId)) : [];
       const tabs = container.type === TABS_COMPONENT_TYPE ? readTabDescriptors(container.node) : [];
       for (const slot of open) {
         const own = place.parentId === container.id && place.slotId === slot.slotId;
@@ -6692,17 +6730,50 @@ export class BuilderController {
     return targets;
   }
 
-  /** Whether `componentId` may move into `parentId`'s `slotId`: a drop's rules, then the data places. */
-  private moveAllowed(root: ComponentNode, componentId: string, parentId: string, slotId: string): boolean {
-    if (moveRefusal(root, componentId, parentId, slotId, this.resolver, this.isFixedComponent)) {
-      return false;
-    }
+  /**
+   * Whether `componentId` may move into a parent's slot: a drop's rules, then the data places and
+   * the depth, as a drop there is refused for them. Made once for a list of places: the data
+   * places are judged from one reading of the form (`dataMoveCheck`), and the depth, which only
+   * the parent's own depth changes, once per depth: plainly within both limits where the form
+   * and the component fit there, else tried on a copy.
+   */
+  private moveAllowance(root: ComponentNode, componentId: string): (parentId: string, slotId: string) => boolean {
     const own = this.parentOf(componentId);
-    if (own?.parentId === parentId) {
-      // The same parent keeps the same data place.
-      return true;
-    }
-    return this.dataPathProblemAfter((tree) => tree.move(componentId, parentId, slotId, 0)) === undefined;
+    const data = dataMoveCheck(root, componentId);
+    const levels = componentLevels(root);
+    const moving = this.editor.componentTree().find(componentId);
+    // The form within both limits, the component's own height: what tells a depth that plainly fits.
+    const fits = componentDepth(root).deepest <= kernelMaxComponentDepth() && !nestsPast(root);
+    const height = moving !== undefined ? componentDepth(moving).deepest : Number.POSITIVE_INFINITY;
+    const tooDeep = new Map<number, boolean>();
+    return (parentId, slotId) => {
+      if (moveRefusal(root, componentId, parentId, slotId, this.resolver, this.isFixedComponent)) {
+        return false;
+      }
+      if (own?.parentId === parentId) {
+        // The same parent keeps the same data place.
+        return true;
+      }
+      const move = (tree: ComponentTree): void => tree.move(componentId, parentId, slotId, 0);
+      const prefix = data?.prefixIn(parentId);
+      const level = levels.get(parentId);
+      if (data === undefined || prefix === undefined || level === undefined) {
+        return this.dataPathProblemAfter(move) === undefined;
+      }
+      let deep = tooDeep.get(level);
+      if (deep === undefined) {
+        // Under a parent at `level` the component's records start 3 * level + 1 levels down
+        // (each component's sits under its parent's `children` and the slot's list).
+        if (fits && moving !== undefined && level + height <= kernelMaxComponentDepth() && !nestsPast(moving, NESTING_MAX - 3 * level)) {
+          deep = false;
+        } else {
+          const after = this.scratchAfter(root, move);
+          deep = after !== undefined && structureProblem(root, after) !== undefined;
+        }
+        tooDeep.set(level, deep);
+      }
+      return !deep && !data.addsProblem(prefix);
+    };
   }
 
   /**
@@ -6728,7 +6799,7 @@ export class BuilderController {
    */
   public moveToResult(componentId: string, container: string, index: number, slotId?: string): BuilderMoveToResult {
     const parentId = this.moveContainerId(container);
-    const targets = this.moveTargets(componentId).filter((target) => target.parentId === parentId && (slotId === undefined || target.slotId === slotId));
+    const targets = this.moveTargetsIn(componentId, parentId).filter((target) => target.parentId === parentId && (slotId === undefined || target.slotId === slotId));
     const target = targets[0];
     if (!target || !Number.isInteger(index) || index < 0 || index > target.siblings.length || target.current === index) {
       return { moved: false, leftEmpty: [] };

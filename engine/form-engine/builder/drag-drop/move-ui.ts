@@ -222,18 +222,22 @@ export class CanvasMove {
     const controller = this.host.controller();
     this.closeDialog();
     if (state && target && controller && Number.isInteger(index)) {
-      this.commit(controller, state.componentId, target, index);
+      this.commit(controller, state.componentId, state.targets, target, index);
     }
   }
 
-  /** One move, through the unsaved-edits guard, said in the live region once it has landed. */
-  private commit(controller: BuilderController, componentId: string, target: BuilderMoveTarget, index: number): void {
+  /**
+   * One move, through the unsaved-edits guard, said in the live region once it has landed.
+   * `targets` are the places the dialog or the mode listed, read once when it opened: asking for
+   * them again costs a reading of the whole form.
+   */
+  private commit(controller: BuilderController, componentId: string, targets: readonly BuilderMoveTarget[], target: BuilderMoveTarget, index: number): void {
     if (target.current === index) {
       this.host.announce(this.text("move.unchanged"));
       return;
     }
     // Read before the move: afterwards the component is no longer in the place it left.
-    const emptied = this.leavesEmpty(controller, controller.moveTargets(componentId), target);
+    const emptied = this.leavesEmpty(controller, targets, target);
     // Said from the move itself: held behind the unsaved-edits prompt, it lands after Save or Apply.
     controller.requestMoveTo(componentId, target.parentId, index, target.slotId, (moved) => {
       const place = controller.parentOf(componentId);
@@ -366,7 +370,7 @@ export class CanvasMove {
         const controller = this.host.controller();
         this.end(false);
         if (controller) {
-          this.commit(controller, moving.componentId, stop.target, stop.index);
+          this.commit(controller, moving.componentId, moving.stops.map((entry) => entry.target), stop.target, stop.index);
         }
         return;
       }
