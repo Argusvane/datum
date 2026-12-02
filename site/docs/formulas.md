@@ -71,7 +71,7 @@ startDate in [@"2026-01-01"..@"2026-12-31"]
 
 ## Naming fields, rows and variables
 
-A bare name reads a field by its id or data key: `quantity`, `applicant.email`. A name that is not a plain identifier goes in backticks: `` `first name` ``. A hyphen inside a name belongs to it, so write `price - discount` with spaces to subtract.
+A bare name reads a field by its id: `quantity`, or `address.city` for a part of an address field's answer. A data key changes only where the answer is stored, so a field with the id `billing_street` stored at `billing.street` is still `billing_street` in a formula. A name that is not a plain identifier goes in backticks: `` `first name` ``. A hyphen inside a name belongs to it, so write `price - discount` with spaces to subtract.
 
 Inside a data grid row, three prefixes reach beyond the field itself:
 

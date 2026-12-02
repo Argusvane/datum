@@ -125,7 +125,10 @@ field's own message for the code `rule` (ADR 0120):
 
 ## Fields and paths
 
-A bare name reads a field's answer by its id or data key: `quantity`, `address.city`.
+A bare name reads a field's answer by its component id, as every rule names a component: `quantity`, or
+`address.city` for a part of the `address` field's answer. A data key changes only where the answer is
+stored, never the name a formula reads it by: a field with the id `billing_street` stored at
+`billing.street` is `billing_street` in a formula.
 Components in a repeating section (a data grid's rows are one, ADR 0153) are read through scope prefixes:
 
 | Prefix | Reads |

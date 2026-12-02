@@ -36,7 +36,7 @@ The id is what rules, errors and the builder's selection use, and it is unique a
 - A data key uses letters, digits, `_` and `-`, and cannot be digits alone.
 - The inspector's Data section sets it, and a "Saved as" line shows the path whenever it is not simply the id.
 - The builder refuses a key, a rename or a move that would put two answers in one place.
-- A formula reads an answer by the path it is stored under.
+- A formula reads an answer by its component's id, as every rule does, never by the path it is stored under.
 
 ## Containers as data scopes
 

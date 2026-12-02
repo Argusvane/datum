@@ -33,8 +33,9 @@ components store under the same name in two different objects, which ids alone c
 `street` and `billing_street`.
 
 A rule written as a formula (`country = "CA" and age(dateOfBirth) >= 18`, see
-[formulas.md](formulas.md)) names a component by the same path an answer is stored under, so a
-formula reads `applicant.email` where the form stores it there. A repeating section's entries
+[formulas.md](formulas.md)) names a component by its id, as every other rule does, and never by
+the path its answer is stored under: a formula reads `billing_street` for the answer stored at
+`billing.street`. A repeating section's entries
 are read with the `row.` prefix from inside the entry, and a whole column with
 `pluck(items, "amount")`. The Data workspace and the JSON Schema it exports are unaffected by
 how a rule is stored: a rule is a string, a tree or `{ formula, run }`, and none of them changes
