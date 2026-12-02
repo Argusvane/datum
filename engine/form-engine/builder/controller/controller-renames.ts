@@ -22,7 +22,8 @@ import { DraftRenameCommand, renameNodeCommand } from "./controller-commands.js"
 import { scratchTreeOf, dataPlacesOf, renameDataProblem } from "./controller-data-paths.js";
 import type { ControllerInternals } from "./controller-internals.js";
 import { collectNodes } from "./controller-tree-shape.js";
-import type { BuilderRenameNote, BuilderChangeEvent } from "./controller-types.js";
+import type { BuilderRenameNote } from "./controller-types.js";
+import { draftRulesCommand } from "./controller-drafts.js";
 
 /** `rules` with each rule's reads of a renamed node led by its new id ({@link repointLeadingIds}). */
 export function repointRulePaths(rules: ComponentRules, renames: ReadonlyMap<string, string>): ComponentRules {
@@ -371,7 +372,7 @@ export function followRowKeys(controller: ControllerInternals, tree: ComponentTr
       }
     }
     // The drafts' rules follow as a part of the step too, so its Undo takes them back.
-    const drafted = controller.draftRulesCommand((id, rules) => follow(id, rules));
+    const drafted = draftRulesCommand(controller, (id, rules) => follow(id, rules));
     if (drafted) {
       controller.editor.execute(drafted);
     }

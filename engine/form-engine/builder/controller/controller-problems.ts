@@ -7,7 +7,7 @@ import type { ComponentNode } from "../../core/schema/types.js";
 import { kernelStructureLimitsInverted, kernelStructureMessage, kernelStructureNameMax, kernelStructureVersionMax } from "../../core/expressions/definition-structure.js";
 import { isPrototypeName } from "../../core/tree/prototype-names.js";
 import { isPlainObject, canonicalJson, getNestedValue } from "./controller-property-paths.js";
-import type { FormIdentity, BuilderNote, BuilderControllerOptions, BuilderProblem } from "./controller-types.js";
+import type { FormIdentity, BuilderNote, BuilderProblem } from "./controller-types.js";
 import { validationCodesRaisedBy } from "../../validation/core/field-constraints.js";
 import { ENGINE_VALIDATION_CODES } from "../../core/localization/validation-messages.js";
 import { paperOnlyApplies, readComponentPrintSettings } from "../../render/core/print-options.js";

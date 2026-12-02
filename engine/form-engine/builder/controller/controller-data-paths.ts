@@ -10,7 +10,7 @@ import { sameData } from "../../core/localization/locale-documents.js";
 import { isPlainObject } from "./controller-property-paths.js";
 import { isValidComponentId } from "../../core/tree/component-id.js";
 import { NESTING_MAX, nestsPast } from "../../core/tree/nesting.js";
-import { structureProblem, componentDepthProblem } from "./controller-tree-shape.js";
+import { structureProblem } from "./controller-tree-shape.js";
 import type { ControllerInternals } from "./controller-internals.js";
 
 /** A container's switch between holding its children's answers in a record of its own and leaving them where it sits. */
