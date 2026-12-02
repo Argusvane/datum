@@ -5,12 +5,12 @@
  */
 import { BuilderController, type BuilderChangeEvent, type BuilderChangeReason, type CanvasRegionOwner } from "../../controller/builder-controller.js";
 import type { CanvasMoveHost } from "../../drag-drop/move-ui.js";
-import type { BuilderMode, BuilderTrySession, CanvasSurfaceOptions } from "../builder-modes.js";
+import type { BuilderMode, CanvasSurfaceOptions } from "../builder-modes.js";
 import type { PdfConfiguration } from "../../../core/schema/pdf-layout.js";
 import { BuilderWords, type BuilderTextCatalog, type BuilderTextKey, type BuilderTextOptions } from "../../logic/builder-texts.js";
 import { SEAMLESS_FRAME_ID, readFormChromeConfiguration, resolveFrame, type FormChromeConfiguration } from "../../../core/schema/form-chrome.js";
 import { writeDragPayload } from "../../drag-drop/html5-drag-drop.js";
-import { adoptRootStyles, rootStyleMarkup, setRootStyles } from "../../../render/web-component/root-styles.js";
+import { adoptRootStyles, rootStyleMarkup } from "../../../render/web-component/root-styles.js";
 import {
   DATUM_FORM_RENDERER_TAG,
   DatumFormRendererElement,
@@ -29,18 +29,15 @@ import { buildCanvasHooks, CANVAS_HOOK_STYLES } from "../canvas-hooks.js";
 import { BuilderPreviewRuntime } from "../../preview/builder-preview-runtime.js";
 import type { NestedTreeNodeView } from "../../tree-editor/nested-tree-view.js";
 // A type only: a value import from under form-tests/ would put the Tests chunk in the entry.
-import type { CanvasScenarioShowing, TestsAssertSnapshot, TestsCanvasRecording, TestsRecordListener, TestsShowingGivens } from "../../form-tests/tests-model.js";
-import type { ComponentNode } from "../../../core/schema/types.js";
+import type { CanvasScenarioShowing, TestsAssertSnapshot, TestsCanvasRecording, TestsRecordListener } from "../../form-tests/tests-model.js";
 import type { BuilderDrawingSource } from "../../property-editor/inspector-model.js";
 import { formulaSignatures } from "../../formula/feel-functions.js";
 import { BUILDER_DRAG_MIME_TYPE } from "../../drag-drop/html5-drag-drop.js";
 import { FormEventType } from "../../../core/events/event-types.js";
 import type {
   TryCheckOutcome,
-  TryItController,
   TryItPdfSource,
   TryItServerChecksSource,
-  TryShowingGiven,
   TrySubmitOutcome
 } from "../try-it-types.js";
 import {
@@ -60,12 +57,12 @@ import {
 import { isStarterSubmitButton } from "../starter-submit.js";
 import { rovingToolbar } from "../toolbar-roving.js";
 import { kernelJsonAnswers } from "../../../core/state/submittable-fold.js";
-import { buildValuePaths } from "../../../core/tree/data-scope.js";
 import { guardRemoteImages, isRemoteContentConfirmed, newRemoteLoadToken, remoteImageCreationScope } from "../remote-images.js";
 import { showBuilderModal } from "../modal-place.js";
 import { describeDelete, removesReferences, DATUM_BUILDER_PROPERTIES_TAG, type FormulaFunctionsSource } from "./panel-shared.js";
 import { BuilderPanelElement } from "./panel-element.js";
 import type { DatumBuilderPropertiesElement } from "./inspector-element.js";
+import { CanvasTry, type CanvasTryHost } from "./canvas-try.js";
 
 /**
  * The id of the row of a Check answers step's list a press on the step's heading region landed
@@ -93,60 +90,6 @@ function pressedReviewRow(region: HTMLElement, path: readonly HTMLElement[], eve
     }
   }
   return best?.id;
-}
-
-/** The calendar day of `date` where the author sits, as `YYYY-MM-DD` (the day Try it lends a preview that has none). */
-function authorCalendarDay(date: Date): string {
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${date.getFullYear()}-${month}-${day}`;
-}
-
-/**
- * Value path -> the data source id its component's options come from (`configuration.data.sourceId`),
- * for every component naming one: where a scenario's `given options for <path>` lands on the
- * canvas, as the test runner finds it.
- */
-function showingSourceIds(root: ComponentNode): Map<string, string> {
-  const paths = buildValuePaths(root);
-  const sources = new Map<string, string>();
-  const visit = (node: ComponentNode): void => {
-    const data = (node.configuration as { data?: { sourceId?: unknown } } | undefined)?.data;
-    const sourceId = data !== null && typeof data === "object" ? data.sourceId : undefined;
-    const path = paths.get(node.id);
-    if (typeof sourceId === "string" && sourceId !== "" && path !== undefined) {
-      sources.set(path, sourceId);
-    }
-    for (const children of Object.values(node.children ?? {})) {
-      for (const child of children ?? []) {
-        visit(child);
-      }
-    }
-  };
-  visit(root);
-  return sources;
-}
-
-/**
- * The Try it chunk: the panel's markup and checks and the logic behind it, fetched the
- * first time the author tries the form. A rejected load is forgotten (the `retryingLoad` rule of
- * the journey designer), never kept with `??=`, so Try again asks the network again.
- */
-type TryItModule = typeof import("../try-it.js");
-
-let tryItLoad: Promise<TryItModule> | undefined;
-
-function loadTryIt(): Promise<TryItModule> {
-  if (!tryItLoad) {
-    const next = import("../try-it.js");
-    next.catch(() => {
-      if (tryItLoad === next) {
-        tryItLoad = undefined;
-      }
-    });
-    tryItLoad = next;
-  }
-  return tryItLoad;
 }
 
 /**
@@ -424,34 +367,10 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
   private previewingValue = false;
   /** Which optional parts of the canvas exist (the builder's `features`); all of them unless the shell says otherwise. */
   private canvasFeaturesValue = { tryIt: true, logic: true };
-  /** How the Try it panel shows the form; the panel's other state lives in the chunk. */
-  private tryMode: "interactive" | "readonly" = "interactive";
-  private serverChecksValue: TryItServerChecksSource | undefined;
-  private tryPdfValue: TryItPdfSource | undefined;
-  /** The Try it chunk's controller once the chunk is in, the load in flight, and whether the last load failed. */
-  private tryIt: TryItController | undefined;
-  private tryLoading: Promise<TryItController | undefined> | undefined;
-  private tryLoadFailed = false;
-  /** The chunk's CSS, kept so a rebuilt shadow root gets it again (see {@link ensureTryStyles}). */
-  private tryCss: string | undefined;
-  /** A Try again was pressed: focus moves to the panel's first control when the chunk arrives. */
-  private tryRetried = false;
+  /** Try it's panel and chunk, a mode's session, Show me and a recording (canvas-try.ts). */
+  private readonly trial = new CanvasTry(this.tryHost());
   /** The plugin formula functions the host wired; see {@link formulaFunctions}. */
   private formulaFunctionsValue: FormulaFunctionsSource | undefined;
-  private trySettingsControllerValue: BuilderController | undefined;
-  /** Try it in a mode's workspace: what the shell says is tried there; see {@link tryForm}. */
-  private tryFormValue: CanvasTryForm | undefined;
-  /** The mode's session while Try it runs one (`BuilderModeTryIt.session`). */
-  private trySession: BuilderTrySession | undefined;
-  /** Whether the renderer was handed the form's data sources for a session's runtime, so they come off after. */
-  private sessionSources = false;
-  /** The session's runtime whose changes the Try panel follows, and the way to stop following. */
-  private sessionWatch: { runtime: BuilderTrySession["runtime"]; stop: () => void } | undefined;
-  /** The mode whose session would not start this Try it: said once, the shared preview tried instead. */
-  private sessionFailedFor: BuilderMode | undefined;
-  private tryPdfModeValue: (() => BuilderMode | undefined) | undefined;
-  /** The zoom of a self-zooming surface (a template's page viewer) as Try it started over it, put back after. */
-  private trySurfaceZoom: number | undefined;
   private pdfConfigurationValue: (() => PdfConfiguration | undefined) | undefined;
   /** The host chrome last handed to the renderer, so an unchanged one is not handed again (every assignment repaints). */
   private appliedChrome: FormChromeConfiguration | undefined;
@@ -503,6 +422,37 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
   constructor() {
     super();
     defineDatumFormRendererElement();
+  }
+
+  /** What {@link trial} reads of this canvas, read when it is needed. */
+  private tryHost(): CanvasTryHost {
+    const canvas = this;
+    return {
+      canvas,
+      get root() {
+        return canvas.root;
+      },
+      get ctrl() {
+        return canvas.ctrl;
+      },
+      get preview() {
+        return canvas.preview;
+      },
+      get previewingValue() {
+        return canvas.previewingValue;
+      },
+      get canvasFeaturesValue() {
+        return canvas.canvasFeaturesValue;
+      },
+      get rendererEl() {
+        return canvas.rendererEl;
+      },
+      get words() {
+        return canvas.words;
+      },
+      sheetController: () => canvas.sheetController(),
+      syncCanvasChrome: (controller) => canvas.syncCanvasChrome(controller)
+    };
   }
 
   public override set controller(controller: BuilderController | undefined) {
@@ -581,7 +531,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
     this.watchedRoot = undefined;
     this.endPan();
     // A mode's session goes with the canvas: its answers kept, its runtime disposed.
-    this.endTrySession();
+    this.trial.endTrySession();
   }
 
   /** How far the sheet is moved from its centred place, in screen pixels. */
@@ -909,157 +859,6 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
     }
   }
 
-  /**
-   * Makes the Try it controller once the chunk is in: the first Try it loads it, a
-   * failed load is reported in the panel with Try again. Resolves to `undefined` when the load failed.
-   */
-  private startTry(): Promise<TryItController | undefined> {
-    if (this.tryIt) {
-      return Promise.resolve(this.tryIt);
-    }
-    if (!this.tryLoading) {
-      const loading: Promise<TryItController | undefined> = loadTryIt().then(
-        (module) => {
-          if (this.tryLoading === loading) {
-            this.tryLoading = undefined;
-          }
-          this.tryLoadFailed = false;
-          try {
-            this.tryIt ??= module.createTryIt({
-              canvas: this,
-              root: () => this.root,
-              // The canvas's own, whose locale the bar and the chrome's switcher drive.
-              controller: () => this.ctrl,
-              preview: () => this.preview,
-              builderMode: () => this.tryingForm()?.mode,
-              workspace: () => this.tryingForm()?.workspace ?? "form",
-              session: () => this.trySession,
-              words: () => this.words,
-              pdfMode: () => this.tryPdfModeValue?.(),
-              renderer: () => this.rendererEl,
-              trySettings: () => this.trySettingsSource(),
-              serverChecks: () => this.serverChecksValue,
-              pdf: () => this.tryPdfValue,
-              mode: () => this.tryMode,
-              showing: () => this.showingValue,
-              stopShowing: () => this.endShowing(),
-              showingUnapplied: () => this.showingGivens?.unapplied,
-              recording: () => this.recordingListener,
-              stopRecording: () => this.endRecording(),
-              setMode: (mode) => {
-                this.tryMode = mode;
-                if (this.ctrl) {
-                  this.syncCanvasChrome(this.ctrl);
-                }
-              }
-            });
-            this.tryCss = module.TRY_PANEL_STYLES;
-            this.renderTryPanel();
-            if (this.tryRetried) {
-              this.tryRetried = false;
-              this.focusTryPanel();
-            }
-            return this.tryIt;
-          } catch (cause) {
-            this.tryIt = undefined;
-            return this.tryLoadFailedWith(loading, cause);
-          }
-        },
-        (cause: unknown) => this.tryLoadFailedWith(loading, cause)
-      );
-      this.tryLoading = loading;
-    }
-    return this.tryLoading;
-  }
-
-  /** The Try it chunk did not load (or could not be made): the panel says so with Try again, and the host hears it. */
-  private tryLoadFailedWith(loading: Promise<TryItController | undefined>, cause: unknown): undefined {
-    if (this.tryLoading === loading) {
-      this.tryLoading = undefined;
-    }
-    this.tryLoadFailed = true;
-    this.renderTryPanel();
-    this.dispatchEvent(new CustomEvent("datum-error", { bubbles: true, composed: true, detail: { code: "file.unavailable", message: this.words.text("canvas.tryLoadFailed"), cause } }));
-    return undefined;
-  }
-
-  /** The results sheet's grabber in step with the shell: its height and words ride on attributes of this element. */
-  private syncTryGrab(panel: HTMLElement): void {
-    const grab = panel.querySelector<HTMLElement>("[data-try-grab]");
-    if (!grab) {
-      return;
-    }
-    const tall = this.hasAttribute("data-results-tall");
-    grab.setAttribute("aria-expanded", String(tall));
-    const label = this.getAttribute(tall ? "data-grab-label-tall" : "data-grab-label");
-    if (label) {
-      grab.setAttribute("aria-label", label);
-    }
-  }
-
-  /** The chunk's styles, appended to the shadow root once (the canvas's own sheet carries only the panel's place). */
-  private ensureTryStyles(): void {
-    if (this.tryCss !== undefined) {
-      setRootStyles(this.root, "try", this.tryCss);
-    }
-  }
-
-  /** After Try again, focus follows the panel: the sheet's title on a phone, else the first control. */
-  private focusTryPanel(): void {
-    const panel = this.root.querySelector<HTMLElement>("[data-try-panel]");
-    if (!panel || panel.hidden) {
-      return;
-    }
-    const target = this.hasAttribute("data-phone")
-      ? panel.querySelector<HTMLElement>("[data-try-sheet-title]")
-      : panel.querySelector<HTMLElement>("[data-try-mode], [data-try-print]");
-    target?.focus();
-  }
-
-  /**
-   * Draws the Try it panel: the chunk's cards once it is in; until then a note ("Starting Try
-   * it…", the journey map's shape), or after a failed load the failure with Try again.
-   */
-  private renderTryPanel(): void {
-    const panel = this.root?.querySelector<HTMLElement>("[data-try-panel]");
-    if (!panel || panel.hidden) {
-      return;
-    }
-    if (this.tryIt) {
-      this.ensureTryStyles();
-      this.tryIt.render();
-      return;
-    }
-    // A phone's Results sheet has its head (title, close) from the first draw, as the chunk draws it.
-    const head = `<div class="try-sheet-head"><h2 class="try-sheet-title" tabindex="-1" data-try-sheet-title>${esc(this.words.text("canvas.tryIt"))}</h2><button type="button" class="try-grab" data-try-grab aria-expanded="false" aria-label="${esc(this.words.text("shell.sheet.grab"))}"></button><button type="button" class="try-close" data-try-close aria-label="${esc(this.words.text("canvas.tryClose"))}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>`;
-    if (this.tryLoadFailed) {
-      panel.innerHTML = `${head}<div class="try-load" data-try-load="failed" role="alert"><p class="try-load-text">${esc(this.words.text("canvas.tryLoadFailed"))}</p><button type="button" class="btn" data-try-load-retry>${esc(this.words.text("canvas.tryAgain"))}</button></div>`;
-      this.syncTryGrab(panel);
-      return;
-    }
-    if (!panel.querySelector("[data-try-load=\"loading\"]")) {
-      panel.innerHTML = `${head}<p class="try-load" data-try-load="loading" role="status" tabindex="-1">${esc(this.words.text("canvas.tryStarting"))}</p>`;
-      this.syncTryGrab(panel);
-    }
-    void this.startTry();
-  }
-
-  /** The controller whose Submitting in Try it settings apply: the form's, else the canvas's own. */
-  private trySettingsSource(): BuilderController | undefined {
-    return this.trySettingsControllerValue ?? this.ctrl;
-  }
-
-  private onTryClick(path: HTMLElement[]): void {
-    if (path.some((el) => el?.dataset?.tryLoadRetry !== undefined)) {
-      this.tryLoadFailed = false;
-      this.tryRetried = true;
-      this.renderTryPanel();
-      this.root.querySelector<HTMLElement>('[data-try-load="loading"]')?.focus();
-      return;
-    }
-    this.tryIt?.click(path);
-  }
-
   /** Says a change in the canvas's live region (the zoom's level, where the selection landed). */
   private announce(text: string): void {
     const region = this.root.querySelector<HTMLElement>("[data-canvas-announce]");
@@ -1188,10 +987,10 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
     this.previewingValue = value;
     if (!value) {
       // Back to editing ends a recording, what it held back sent first.
-      this.endRecording();
-      this.tryIt?.clearSubmit();
+      this.trial.endRecording();
+      this.trial.tryIt?.clearSubmit();
       // Back to editing ends a test's step on show, the panel told once.
-      this.endShowing();
+      this.trial.endShowing();
     }
     this.dispatchEvent(new CustomEvent<{ previewing: boolean }>("canvas-preview-change", { detail: { previewing: value }, bubbles: true, composed: true }));
     this.paint();
@@ -1223,19 +1022,19 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
    * the panel says the page provides none and checks in the browser alone.
    */
   public get serverChecks(): TryItServerChecksSource | undefined {
-    return this.serverChecksValue;
+    return this.trial.serverChecksValue;
   }
 
   public set serverChecks(value: TryItServerChecksSource | undefined) {
-    if (value === this.serverChecksValue) {
+    if (value === this.trial.serverChecksValue) {
       return;
     }
-    this.serverChecksValue = value;
+    this.trial.serverChecksValue = value;
     // The validator's state is the chunk's: a controller already made starts over, one not yet made reads the value when it is.
-    if (this.tryIt) {
-      this.tryIt.serverChecksChanged();
+    if (this.trial.tryIt) {
+      this.trial.tryIt.serverChecksChanged();
     } else {
-      this.renderTryPanel();
+      this.trial.renderTryPanel();
     }
   }
 
@@ -1244,11 +1043,11 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
    * the form's own); unset, the canvas's.
    */
   public get trySettingsController(): BuilderController | undefined {
-    return this.trySettingsControllerValue;
+    return this.trial.trySettingsControllerValue;
   }
 
   public set trySettingsController(value: BuilderController | undefined) {
-    this.trySettingsControllerValue = value;
+    this.trial.trySettingsControllerValue = value;
   }
 
   /**
@@ -1258,11 +1057,11 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
    * setter's paint draws the form in the mode's tree's place, and the mode's tree again after.
    */
   public get tryForm(): CanvasTryForm | undefined {
-    return this.tryFormValue;
+    return this.trial.tryFormValue;
   }
 
   public set tryForm(value: CanvasTryForm | undefined) {
-    this.tryFormValue = value;
+    this.trial.tryFormValue = value;
   }
 
   /**
@@ -1281,11 +1080,11 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
 
   /** The mode lending `tryIt.pdf` (the PDF designer), read on every Preview PDF: it prints from every workspace. Set by the shell. */
   public set tryPdfMode(value: (() => BuilderMode | undefined) | undefined) {
-    this.tryPdfModeValue = value;
+    this.trial.tryPdfModeValue = value;
   }
 
   public get tryPdfMode(): (() => BuilderMode | undefined) | undefined {
-    return this.tryPdfModeValue;
+    return this.trial.tryPdfModeValue;
   }
 
   /**
@@ -1293,18 +1092,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
    * Try panel is drawn again, and the renderer takes the session's runtime when it is a new one.
    */
   public tryRefresh(): void {
-    const session = this.trySession;
-    if (session && this.rendererEl && this.tryingForm() && this.rendererEl.runtime !== session.runtime) {
-      this.rendererEl.runtime = session.runtime;
-    }
-    if (session) {
-      this.watchSession(session);
-    }
-    // A recording follows the runtime tried (a journey's arriving over the preview), whether or not the panel is on show.
-    if (this.recordingListener) {
-      this.tryIt?.recordingChanged();
-    }
-    this.renderTryPanel();
+    this.trial.tryRefresh();
   }
 
   /**
@@ -1312,13 +1100,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
    * panel's own when its chunk is in, else the shared store emptied and a session started over.
    */
   public clearTriedAnswers(): void {
-    if (this.tryIt) {
-      this.tryIt.clearAnswers();
-      return;
-    }
-    this.endRecording();
-    this.preview?.clearValues();
-    this.trySession?.restart();
+    this.trial.clearTriedAnswers();
   }
 
   // --- An agent's way into Try it ------------------------------------------
@@ -1332,7 +1114,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
    * @internal
    */
   public triedRuntime(): RenderHostRuntime | undefined {
-    return this.previewingValue ? (this.trySession?.runtime ?? this.preview) : undefined;
+    return this.previewingValue ? (this.trial.trySession?.runtime ?? this.preview) : undefined;
   }
 
   /**
@@ -1342,7 +1124,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
    * @internal
    */
   public async tryReady(): Promise<void> {
-    await this.trySession?.ready?.();
+    await this.trial.trySession?.ready?.();
     await this.rendererEl?.painted();
   }
 
@@ -1353,7 +1135,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
    * @internal
    */
   public tryPageIdOf(nodeId: string): string | undefined {
-    return this.trySession?.pageIdOf?.(nodeId);
+    return this.trial.trySession?.pageIdOf?.(nodeId);
   }
 
   /**
@@ -1363,7 +1145,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
    * @internal
    */
   public tryNodeIdOf(pageId: string): string | undefined {
-    return this.trySession?.nodeIdOf?.(pageId);
+    return this.trial.trySession?.nodeIdOf?.(pageId);
   }
 
   /**
@@ -1374,7 +1156,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
    * @internal
    */
   public async agentTryCheck(): Promise<TryCheckOutcome> {
-    const tryIt = await this.agentTryIt("check");
+    const tryIt = await this.trial.agentTryIt("check");
     return tryIt.check();
   }
 
@@ -1387,31 +1169,8 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
    * @internal
    */
   public async agentTrySubmit(): Promise<TrySubmitOutcome | { state: "busy" }> {
-    const tryIt = await this.agentTryIt("Submit");
+    const tryIt = await this.trial.agentTryIt("Submit");
     return tryIt.submitForAgent();
-  }
-
-  /**
-   * The Try it controller for an agent's check or Submit: never with the `try-it` feature off (the
-   * host left the chunk out), and only while the Try panel is on show once the chunk is
-   * in, the rule the person's Submit queued on the load follows (`datum-form-action`): the person
-   * may press Back to editing while it comes, and nothing then runs against the editing canvas.
-   *
-   * @internal
-   */
-  private async agentTryIt(what: "check" | "Submit"): Promise<TryItController> {
-    if (!this.canvasFeaturesValue.tryIt) {
-      throw new Error("Try it is off on this builder.");
-    }
-    const tryIt = await this.startTry();
-    if (!tryIt) {
-      throw new Error("The Try it panel could not be loaded.");
-    }
-    const panel = this.root?.querySelector<HTMLElement>("[data-try-panel]");
-    if (!this.previewingValue || !panel || panel.hidden) {
-      throw new Error(`Try it is not on, or ended before the ${what} ran.`);
-    }
-    return tryIt;
   }
 
   /**
@@ -1457,7 +1216,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
    * @internal
    */
   public tryRecording(): boolean {
-    return this.recordingListener !== undefined;
+    return this.trial.recordingListener !== undefined;
   }
 
   /**
@@ -1466,7 +1225,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
    * @internal
    */
   public tryShowing(): boolean {
-    return this.showingValue !== undefined;
+    return this.trial.showingValue !== undefined;
   }
 
   /**
@@ -1475,7 +1234,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
    * @internal
    */
   public tryServerChecks(): "off" | "on" {
-    return this.tryIt?.serverChecksOn() === true ? "on" : "off";
+    return this.trial.tryIt?.serverChecksOn() === true ? "on" : "off";
   }
 
   /**
@@ -1501,28 +1260,12 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
    * @internal
    */
   public tryChunkState(): "ready" | "loading" | "failed" | "off" {
-    if (!this.canvasFeaturesValue.tryIt) {
-      return "off";
-    }
-    if (this.tryIt) {
-      return "ready";
-    }
-    if (this.tryLoading) {
-      return "loading";
-    }
-    return this.tryLoadFailed ? "failed" : "ready";
+    return this.trial.tryChunkState();
   }
-
-  // --- Show me ----------------------------------------------------------
-
-  /** The test's step on show, handed by the Tests panel; see {@link showScenario}. */
-  private showingValue: CanvasScenarioShowing | undefined;
-  /** The tree the showing was set on: an edit replaces it, and the state shown is then not what the test saw. */
-  private showingRoot: ComponentNode | undefined;
 
   /** The test's step on show on the canvas, if any (Show me). */
   public get scenarioShowing(): CanvasScenarioShowing | undefined {
-    return this.showingValue;
+    return this.trial.showingValue;
   }
 
   /**
@@ -1534,323 +1277,12 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
    * its `onStop`, on Back to editing and on an edit of the form under it.
    */
   public showScenario(showing: CanvasScenarioShowing | undefined): void {
-    if (showing === undefined) {
-      this.showingValue = undefined;
-      this.showingRoot = undefined;
-      this.restoreShowingGivens();
-      this.tryIt?.showingChanged();
-      return;
-    }
-    // Held before Try it starts, so the shell's canvas-preview-change handler can read why it starts.
-    this.showingValue = showing;
-    this.showingRoot = undefined;
-    if (!this.previewingValue) {
-      this.previewing = true;
-    }
-    if (this.showingValue !== showing) {
-      // Ended while Try it started (a listener of canvas-preview-change stopped it): nothing to show.
-      return;
-    }
-    // Clear answers' own seam, so the checks, the last submit and a session go as they do there.
-    this.clearTriedAnswers();
-    // The scenario's givens the canvas has a seam for, for as long as it is shown.
-    this.applyShowingGivens(showing.givens);
-    const preview = this.preview;
-    if (preview) {
-      // A mode's session (a journey) runs the form its own way: the answers go where it reads them.
-      const target = this.trySession?.runtime ?? preview;
-      this.seedShowingRows(target, showing.rows);
-      const settable = this.showingKeys(target.formRoot());
-      for (const [key, value] of Object.entries(showing.values)) {
-        if (!settable(key)) {
-          continue;
-        }
-        try {
-          target.setValue(key, value);
-        } catch {
-          // A key the path grammar refuses is nothing the canvas can show.
-        }
-      }
-      this.showingRoot = preview.formRoot();
-      // The journeys canvas goes to the page the step is on; the Form canvas names it in the bar.
-      const pageId = (showing as CanvasScenarioShowing & { pageId?: unknown }).pageId;
-      const page = typeof pageId === "string" && pageId !== "" ? pageId : showing.page;
-      if (page !== undefined && this.trySession?.showPage) {
-        try {
-          this.trySession.showPage(page);
-        } catch (error) {
-          console.warn("datum-builder: the journey could not go to the page shown.", error);
-        }
-      }
-    }
-    this.tryIt?.answersChanged();
-    this.tryRefresh();
-    // The bar follows even where the panel is not on show (renderTryPanel draws nothing then).
-    this.tryIt?.showingChanged();
+    this.trial.showScenario(showing);
   }
-
-  /**
-   * Gives each collection as many rows as the scenario had at the step, before the answers go in:
-   * a row added with nothing typed has no key in the values, and would not be drawn otherwise
-   *. Rows past the count (the form's starting rows) are left; a collection the preview
-   * cannot add to (no Add, at its maximum, not a collection here) keeps what it has.
-   */
-  private seedShowingRows(preview: BuilderPreviewRuntime | BuilderTrySession["runtime"], rows: Record<string, number> | undefined): void {
-    const add = (preview as { addRow?: (path: string) => number }).addRow;
-    const remove = (preview as { removeRow?: (path: string, index: number) => void }).removeRow;
-    if (rows === undefined || typeof add !== "function") {
-      return;
-    }
-    for (const [path, count] of Object.entries(rows)) {
-      for (let guard = 0; guard < count; guard += 1) {
-        let index: number;
-        try {
-          index = add.call(preview, path);
-        } catch {
-          break;
-        }
-        if (index + 1 > count) {
-          // The starting rows were already enough: the one just added goes again.
-          try {
-            remove?.call(preview, path, index);
-          } catch {
-            /* nothing more to undo */
-          }
-          break;
-        }
-        if (index + 1 === count) {
-          break;
-        }
-      }
-    }
-  }
-
-  /**
-   * Which of a replay's keys the canvas sets: those whose last segment names a component of the
-   * tree, by id or data key, and not a calculation's (the rules work its value out
-   * from the others, and a value written to it would count as a typed answer). The runtime's own
-   * "@" keys are a journey's, not answers.
-   */
-  private showingKeys(root: ComponentNode): (key: string) => boolean {
-    const known = new Map<string, boolean>();
-    const visit = (node: ComponentNode): void => {
-      const calculated = node.rules?.value !== undefined;
-      known.set(node.id, calculated);
-      const dataKey = (node.configuration as { dataKey?: unknown } | undefined)?.dataKey;
-      if (typeof dataKey === "string" && dataKey !== "") {
-        known.set(dataKey, calculated);
-      }
-      for (const children of Object.values(node.children ?? {})) {
-        for (const child of children) {
-          visit(child);
-        }
-      }
-    };
-    visit(root);
-    return (key) => {
-      if (key.startsWith("@")) {
-        return false;
-      }
-      const leaf = key.slice(key.lastIndexOf(".") + 1).replace(/\[\d+\]$/, "");
-      return known.get(leaf) === false;
-    };
-  }
-
-  /** Ends the showing and tells the panel once; a re-entrant `showScenario(undefined)` from its `onStop` finds nothing left to end. */
-  private endShowing(): void {
-    const showing = this.showingValue;
-    if (!showing) {
-      return;
-    }
-    this.showingValue = undefined;
-    this.showingRoot = undefined;
-    this.restoreShowingGivens();
-    this.tryIt?.showingChanged();
-    try {
-      showing.onStop();
-    } catch (error) {
-      // The panel's to fix; the canvas's paint must not stop for it.
-      console.warn("datum-builder: the Tests panel's onStop failed.", error);
-    }
-  }
-
-  /**
-   * After the preview took the tree a paint draws: an edit of the form ends the showing,
-   * a tree swapped in whole (Try it over a designer's tree) is where the showing now sits.
-   */
-  private followShowingRoot(otherTree: boolean): void {
-    const preview = this.preview;
-    if (!this.showingValue || !preview) {
-      return;
-    }
-    const root = preview.formRoot();
-    if (this.showingRoot === undefined || otherTree) {
-      this.showingRoot = root;
-      return;
-    }
-    if (root !== this.showingRoot) {
-      // Inside a paint: the givens go back once it is done, since putting a list back paints again.
-      this.givensLater = true;
-      try {
-        this.endShowing();
-      } finally {
-        this.givensLater = false;
-      }
-    }
-  }
-
-  /**
-   * Gives the runtimes drawn the host values of Try it's Settings: the canvas's preview, and a
-   * mode's session runtime when it takes them (`FormRuntime.setHostContext`; one that does not is
-   * left as it is). Each only when its own values differ, so a paint that moved nothing computes
-   * nothing again.
-   */
-  private applyTryHostContext(preview: BuilderPreviewRuntime): void {
-    // A showing's own `given host` stands in for Try it's values while it is shown.
-    const context = this.showingGivens?.hostContext ?? this.trySettingsSource()?.tryHostContext();
-    preview.setHostContext(context);
-    const runtime = this.trySession?.runtime as { setHostContext?(context: Record<string, unknown> | undefined): void; hostContext?(): Record<string, unknown> | undefined } | undefined;
-    if (runtime?.setHostContext && JSON.stringify(runtime.hostContext?.() ?? null) !== JSON.stringify(context ?? null)) {
-      runtime.setHostContext(context);
-    }
-  }
-
-  /** Set while a paint ends a showing, so {@link restoreShowingGivens} waits for the paint to finish. */
-  private givensLater = false;
-
-  /**
-   * The givens of the showing on the canvas, as applied: what put them there is undone in
-   * reverse when the showing goes, and what the canvas has no seam for is named in the bar.
-   */
-  private showingGivens: { key: string; unapplied: TryShowingGiven[]; locale?: string | undefined; hostContext?: Record<string, unknown> | undefined; restores: Array<() => void> } | undefined;
-
-  /**
-   * Applies a showing's givens where the canvas has a seam: `given options
-   * for` as the controller's simulated list for the field's data source, `given locale` as the
-   * preview's language, `given today` as the preview's day, `given host` as the host values the
-   * rules read (the preview's and a mode's session runtime's, in place of Try it's Settings'
-   * while it is shown); each put back when the showing goes. A day or a language has no seam in a
-   * mode's session, which runs its own runtime (named in the bar). A step of the same scenario
-   * keeps them as applied.
-   */
-  private applyShowingGivens(givens: TestsShowingGivens | undefined): void {
-    const key = JSON.stringify(givens ?? null);
-    if (this.showingGivens?.key === key) {
-      return;
-    }
-    this.restoreShowingGivens();
-    if (givens === undefined) {
-      return;
-    }
-    const applied: NonNullable<typeof this.showingGivens> = { key, unapplied: [], restores: [] };
-    // Held first: a list's change paints at once, and that paint reads the language to show.
-    this.showingGivens = applied;
-    const preview = this.preview;
-    const session = this.trySession;
-    if (givens.host !== undefined && Object.keys(givens.host).length > 0) {
-      // Dotted names nest, as the test runner's drivers give them: `host.org.unit` reads `{ org: { unit } }`.
-      const context: Record<string, unknown> = {};
-      for (const [name, value] of Object.entries(givens.host)) {
-        const parts = name.split(".");
-        let cursor = context;
-        for (const part of parts.slice(0, -1)) {
-          const next = Object.prototype.hasOwnProperty.call(cursor, part) ? cursor[part] : undefined;
-          if (next === null || typeof next !== "object" || Array.isArray(next)) {
-            cursor[part] = Object.create(null) as Record<string, unknown>;
-          }
-          cursor = cursor[part] as Record<string, unknown>;
-        }
-        cursor[parts[parts.length - 1] as string] = value;
-      }
-      applied.hostContext = context;
-      if (preview) {
-        this.applyTryHostContext(preview);
-      }
-      // Put back by the same seam once the showing is no longer held: Try it's own values return.
-      applied.restores.push(() => {
-        const current = this.preview;
-        if (current) {
-          this.applyTryHostContext(current);
-        }
-      });
-    }
-    const lists = Object.entries(givens.options ?? {});
-    if (lists.length > 0) {
-      const controller = this.sheetController();
-      const sources = controller ? showingSourceIds(controller.snapshot()) : new Map<string, string>();
-      let missed = false;
-      for (const [path, items] of lists) {
-        const sourceId = sources.get(path);
-        if (!controller || sourceId === undefined) {
-          missed = true;
-          continue;
-        }
-        const prior = controller.simulatedDataSources().get(sourceId);
-        applied.restores.push(() => controller.setSimulatedDataSource(sourceId, prior ? prior.map((item) => ({ ...item })) : undefined));
-        // Each value its own label, as the test runner gives them (`given options for`).
-        controller.setSimulatedDataSource(
-          sourceId,
-          items.map((item) => {
-            const value = typeof item === "string" ? item : JSON.stringify(item);
-            return { value, label: value };
-          })
-        );
-      }
-      if (missed) {
-        applied.unapplied.push("options");
-      }
-    }
-    if (givens.locale !== undefined) {
-      if (session || !preview) {
-        applied.unapplied.push("locale");
-      } else {
-        applied.locale = givens.locale;
-        preview.setLocale(givens.locale);
-        applied.restores.push(() => this.preview?.setLocale(this.ctrl?.currentLocale() ?? givens.locale!));
-      }
-    }
-    if (givens.today !== undefined) {
-      if (session || !preview) {
-        applied.unapplied.push("today");
-      } else {
-        const prior = preview.today();
-        preview.setToday(givens.today);
-        applied.restores.push(() => preview.setToday(prior === "" ? undefined : prior));
-      }
-    }
-  }
-
-  /** Puts back what a showing's givens changed, last first. */
-  private restoreShowingGivens(): void {
-    const applied = this.showingGivens;
-    if (!applied) {
-      return;
-    }
-    this.showingGivens = undefined;
-    const restore = (): void => {
-      for (const undo of applied.restores.reverse()) {
-        try {
-          undo();
-        } catch (error) {
-          console.warn("datum-builder: a scenario's given could not be put back.", error);
-        }
-      }
-    };
-    if (this.givensLater) {
-      queueMicrotask(restore);
-    } else {
-      restore();
-    }
-  }
-
-  // --- Record -----------------------------------------------------------
-
-  /** The Tests panel's listener while the canvas records what is done in Try it. */
-  private recordingListener: TestsRecordListener | undefined;
 
   /** Whether the canvas records for the Tests panel (Record). */
   public get recording(): boolean {
-    return this.recordingListener !== undefined;
+    return this.trial.recordingListener !== undefined;
   }
 
   /**
@@ -1862,39 +1294,12 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
    * recording replaces the first.
    */
   public recordTry(listener: TestsRecordListener): () => void {
-    this.endRecording();
-    this.recordingListener = listener;
-    if (!this.previewingValue) {
-      this.previewing = true;
-    }
-    if (this.recordingListener !== listener) {
-      // Ended while Try it started.
-      return () => undefined;
-    }
-    if (this.tryIt) {
-      this.tryIt.recordingChanged();
-    } else if (this.canvasFeaturesValue.tryIt) {
-      // The chunk turns events into lines: it is fetched now even where the panel is not on show.
-      // Its arrival is said (`ready`), so the panel takes the form as it was before the first
-      // step, and Assert this can tell what that step moved.
-      void this.startTry().then((tryIt) => {
-        tryIt?.recordingChanged();
-        if (tryIt && this.recordingListener === listener) {
-          this.dispatchEvent(new CustomEvent<{ recording: boolean; ready: boolean }>("canvas-record-change", { detail: { recording: true, ready: true }, bubbles: true, composed: true }));
-        }
-      });
-    }
-    this.dispatchEvent(new CustomEvent<{ recording: boolean }>("canvas-record-change", { detail: { recording: true }, bubbles: true, composed: true }));
-    return () => {
-      if (this.recordingListener === listener) {
-        this.endRecording();
-      }
-    };
+    return this.trial.recordTry(listener);
   }
 
   /** Assert this: the tried runtime's fields, page and last Submit now; `undefined` while Try it is off. */
   public assertSnapshot(): TestsAssertSnapshot | undefined {
-    return this.previewingValue ? this.tryIt?.assertSnapshot() : undefined;
+    return this.previewingValue ? this.trial.tryIt?.assertSnapshot() : undefined;
   }
 
   /**
@@ -1902,113 +1307,22 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
    * asks on every paint whether to offer Assert this, and a snapshot is every field's state.
    */
   public get assertReady(): boolean {
-    return this.previewingValue && this.tryIt !== undefined && (this.trySession?.runtime ?? this.preview) !== undefined;
-  }
-
-  /** Ends the recording, what the chunk held back sent to its listener first, and says so. */
-  private endRecording(): void {
-    if (!this.recordingListener) {
-      return;
-    }
-    this.recordingListener = undefined;
-    this.tryIt?.recordingChanged();
-    this.dispatchEvent(new CustomEvent<{ recording: boolean }>("canvas-record-change", { detail: { recording: false }, bubbles: true, composed: true }));
-  }
-
-  /** Puts back the preview's day after Try it lent it one; see {@link syncTryDay}. */
-  private tryDayUndo: (() => void) | undefined;
-
-  /**
-   * Try it runs on the author's calendar day, as the form's runtime takes the local day when its
-   * host gives none: the canvas's preview has no day of its own, so a rule reading `today()` or
-   * `age()` would be tried with none and decide otherwise than the form, and a test recorded
-   * from it could only end `scenario.clockUnset`. With the day lent, the rules on screen read
-   * the day a recording's snapshot carries, and the panel writes it as the test's `given today`
-   * line. Lent as Try it starts and taken back as it ends, so editing reads no clock. A preview
-   * that already has a day (a showing's `given today`) keeps it; a mode's session runs a runtime
-   * of its own and is left alone. Only the day lent is taken back: one set since is its own.
-   */
-  private syncTryDay(preview: BuilderPreviewRuntime): void {
-    if (this.previewingValue && !this.trySession) {
-      if (this.tryDayUndo === undefined && preview.today() === "") {
-        const day = authorCalendarDay(new Date());
-        preview.setToday(day);
-        this.tryDayUndo = () => {
-          if (preview.today() === day) {
-            preview.setToday(undefined);
-          }
-        };
-      }
-      return;
-    }
-    const giveBack = this.tryDayUndo;
-    this.tryDayUndo = undefined;
-    giveBack?.();
-  }
-
-  /** The Try panel follows the answers typed into a session's runtime, as it does the preview's. */
-  private watchSession(session: BuilderTrySession): void {
-    if (this.sessionWatch?.runtime === session.runtime) {
-      return;
-    }
-    this.sessionWatch?.stop();
-    const stop = session.runtime.events().subscribe(FormEventType.COMPONENT_CHANGED, () => this.tryIt?.answersChanged());
-    this.sessionWatch = { runtime: session.runtime, stop };
-  }
-
-  /**
-   * Ends a mode's session: its form answers, raw as its store holds them
-   * (the journey's own "@" keys aside), replace the canvas's, so Form and PDF see what was tried
-   * and an answer cleared there stays cleared; then it is disposed.
-   */
-  private endTrySession(): void {
-    const session = this.trySession;
-    this.sessionWatch?.stop();
-    this.sessionWatch = undefined;
-    if (!session) {
-      return;
-    }
-    this.trySession = undefined;
-    const preview = this.preview;
-    if (preview) {
-      try {
-        const state = session.runtime.state();
-        // The JSON reading drops a key holding `undefined`, and an empty drawn grid row is
-        // exactly such keys (`items[1].sku: undefined`). They go back in, so the grid reopens
-        // with every row the person saw, a trailing empty one included.
-        const raw = state.values as Record<string, unknown>;
-        const answers = kernelJsonAnswers(raw);
-        for (const key of Object.keys(raw)) {
-          if (raw[key] === undefined && !key.startsWith("@")) {
-            answers[key] = undefined;
-          }
-        }
-        preview.replaceValues(answers, state.dirty);
-      } catch (error) {
-        console.warn("datum-builder: the answers tried could not be kept.", error);
-      }
-    }
-    session.dispose();
-  }
-
-  /** What is tried while a mode's tree is on the canvas; `undefined` outside Try it or on the form's own canvas. */
-  private tryingForm(): CanvasTryForm | undefined {
-    return this.previewingValue ? this.tryFormValue : undefined;
+    return this.previewingValue && this.trial.tryIt !== undefined && (this.trial.trySession?.runtime ?? this.preview) !== undefined;
   }
 
   /** The controller whose tree the sheet draws: the form's while a mode's workspace is tried, else the canvas's. */
   private sheetController(): BuilderController | undefined {
-    return this.tryingForm()?.controller ?? this.ctrl;
+    return this.trial.tryingForm()?.controller ?? this.ctrl;
   }
 
   /** The surface in the sheet's place, as the bar's tools see it: none while the form is tried over a mode's. */
   private shownSurface(): typeof this.surfaceShown {
-    return this.tryingForm() ? undefined : this.surfaceShown;
+    return this.trial.tryingForm() ? undefined : this.surfaceShown;
   }
 
   /** What the Try it panel's Preview PDF renders with; unset, the panel offers no PDF. */
   public get tryPdf(): TryItPdfSource | undefined {
-    return this.tryPdfValue;
+    return this.trial.tryPdfValue;
   }
 
   /**
@@ -2065,13 +1379,13 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
   }
 
   public set tryPdf(value: TryItPdfSource | undefined) {
-    this.tryPdfValue = value;
+    this.trial.tryPdfValue = value;
     if (this.rendererEl) {
       // Support in hand goes to the renderer now; a loader, on the first Preview PDF.
       this.rendererEl.pdfProvider = typeof value === "object" ? value.provider : undefined;
       this.rendererEl.pdfFonts = typeof value === "object" ? value.fonts : undefined;
     }
-    this.renderTryPanel();
+    this.trial.renderTryPanel();
   }
 
   /** Component ids the preview is currently hiding, for the properties panel's Tree tab. */
@@ -2093,7 +1407,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       this.rendererEl = undefined;
       this.watchRenderer();
       this.preview = undefined;
-      this.endTrySession();
+      this.trial.endTrySession();
       return;
     }
     /*
@@ -2102,7 +1416,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
      * from the one painted last is what takes the renderer off its runtime below, so the form
      * arrives whole, and the mode's tree comes back whole after.
      */
-    const trying = this.tryingForm();
+    const trying = this.trial.tryingForm();
     const controller = trying?.controller ?? this.ctrl;
     /*
      * Another kind of tree on the sheet — another mode's controller (the form's, a PDF
@@ -2142,18 +1456,18 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       const ownZoom = this.surfaceShown?.zoom;
       if (otherTree && !trying && !ownZoom) {
         // Try it ended with no such viewer left to give its zoom back to.
-        this.trySurfaceZoom = undefined;
+        this.trial.trySurfaceZoom = undefined;
       }
-      if (otherTree && trying && ownZoom && this.trySurfaceZoom === undefined) {
+      if (otherTree && trying && ownZoom && this.trial.trySurfaceZoom === undefined) {
         // Try it over a page viewer that zooms itself: its zoom is kept for after, and
         // the form drawn at as near it as the sheet's own zoom goes.
-        this.trySurfaceZoom = this.zoomValue;
+        this.trial.trySurfaceZoom = this.zoomValue;
         this.zoomValue = Math.min(this.zoomValue, CANVAS_ZOOM_MAX);
         this.applyZoom();
-      } else if (otherTree && !trying && ownZoom && this.trySurfaceZoom !== undefined) {
+      } else if (otherTree && !trying && ownZoom && this.trial.trySurfaceZoom !== undefined) {
         // Back to editing: the viewer and the readout agree on the zoom it had.
-        this.zoomValue = this.trySurfaceZoom;
-        this.trySurfaceZoom = undefined;
+        this.zoomValue = this.trial.trySurfaceZoom;
+        this.trial.trySurfaceZoom = undefined;
         this.applyZoom();
         ownZoom(this.zoomValue);
       } else if (otherTree && this.zoomValue !== 1) {
@@ -2257,12 +1571,12 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       });
       this.rendererEl.runtime = this.preview;
       // Try it's Preview PDF renders through the host's provider.
-      if (typeof this.tryPdfValue === "object") {
-        this.rendererEl.pdfProvider = this.tryPdfValue.provider;
-        this.rendererEl.pdfFonts = this.tryPdfValue.fonts;
+      if (typeof this.trial.tryPdfValue === "object") {
+        this.rendererEl.pdfProvider = this.trial.tryPdfValue.provider;
+        this.rendererEl.pdfFonts = this.trial.tryPdfValue.fonts;
       }
       // The Try it panel follows the answers as they are typed.
-      this.preview.events().subscribe(FormEventType.COMPONENT_CHANGED, () => this.tryIt?.answersChanged());
+      this.preview.events().subscribe(FormEventType.COMPONENT_CHANGED, () => this.trial.tryIt?.answersChanged());
       this.bind();
     }
     this.watchRenderer();
@@ -2279,8 +1593,8 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
     // A mode's session runs the form its own way while it is tried, ended as Try it
     // ends: its answers land while the store still holds the form's tree, before the designer's.
     if (!trying) {
-      this.endTrySession();
-      this.sessionFailedFor = undefined;
+      this.trial.endTrySession();
+      this.trial.sessionFailedFor = undefined;
     }
     if (preview) {
       // Keeps the design-time values the author typed; only the tree and locale change. The
@@ -2288,32 +1602,32 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       // The journey page the tree is drawn as, from the controller drawn (never a tried form's
       // mode's): taken with the tree, so a change of either is drawn once.
       preview.setFormRoot(previewRoot, { journeyView });
-      this.followShowingRoot(otherTree);
+      this.trial.followShowingRoot(otherTree);
       // A test shown with its own `given locale` keeps that language while it is shown.
-      preview.setLocale(this.showingGivens?.locale ?? this.ctrl.currentLocale());
+      preview.setLocale(this.trial.showingGivens?.locale ?? this.ctrl.currentLocale());
       preview.setDataSourceResolver(controller.dataSourceResolver());
       preview.setDataSources(controller.dataSources());
       // A Languages Apply or a wording edit replaces the map: the canvas follows without a tree reset.
       preview.setTranslations(controller.translations());
       preview.setTranslationCatalog(controller.translationCatalog());
       // The host values Try it's Settings gave (preview state, never in the form): what `host.` rules read.
-      this.applyTryHostContext(preview);
+      this.trial.applyTryHostContext(preview);
     }
     // Made as Try it starts, seeded from the one set of answers. One that will not start is said
     // once, and the shared preview is tried instead.
-    if (trying && !this.trySession && preview && this.sessionFailedFor !== trying.mode && trying.mode.tryIt?.session) {
+    if (trying && !this.trial.trySession && preview && this.trial.sessionFailedFor !== trying.mode && trying.mode.tryIt?.session) {
       try {
         const seed = preview.state();
-        this.trySession = trying.mode.tryIt.session(kernelJsonAnswers(seed.values as Record<string, unknown>), seed.dirty);
-        this.watchSession(this.trySession);
-        this.applyTryHostContext(preview);
+        this.trial.trySession = trying.mode.tryIt.session(kernelJsonAnswers(seed.values as Record<string, unknown>), seed.dirty);
+        this.trial.watchSession(this.trial.trySession);
+        this.trial.applyTryHostContext(preview);
       } catch (error) {
-        this.sessionFailedFor = trying.mode;
+        this.trial.sessionFailedFor = trying.mode;
         console.warn(`datum-builder: the "${trying.mode.id}" mode's Try it did not start; the form is tried on the canvas's preview.`, error);
       }
     }
     if (preview) {
-      this.syncTryDay(preview);
+      this.trial.syncTryDay(preview);
     }
     // Each of the renderer's inputs only when it changed: every assignment draws again (a binding
     // or its files mount the form again), and a commit whose draft the canvas already previewed
@@ -2368,14 +1682,14 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
     }
     // A session's runtime knows no data sources of the builder's: the form's go on the renderer
     // (as the journey preview's did), and come off again with the session.
-    const sessionSources = this.trySession !== undefined ? controller.dataSources() : undefined;
-    if (this.trySession !== undefined || this.sessionSources) {
+    const sessionSources = this.trial.trySession !== undefined ? controller.dataSources() : undefined;
+    if (this.trial.trySession !== undefined || this.trial.sessionSources) {
       if (renderer.dataSources !== sessionSources) {
         renderer.dataSources = sessionSources;
       }
-      this.sessionSources = this.trySession !== undefined;
+      this.trial.sessionSources = this.trial.trySession !== undefined;
     }
-    const runtime = this.trySession?.runtime ?? preview;
+    const runtime = this.trial.trySession?.runtime ?? preview;
     if (runtime && (detaching || renderer.runtime !== runtime)) {
       this.rendererEl.runtime = runtime;
     }
@@ -2533,13 +1847,13 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       tryPanel.hidden = !showTry;
       canvasPane?.toggleAttribute("data-try-shown", showTry);
       if (!showTry) {
-        this.tryIt?.clearSubmit();
+        this.trial.tryIt?.clearSubmit();
       }
-      this.renderTryPanel();
+      this.trial.renderTryPanel();
     }
     // The column's width follows the workspace tried (the Journeys one draws the map in its card).
-    canvasPane?.toggleAttribute("data-try-journeys", showTry && this.tryingForm()?.workspace === "journeys");
-    const mode = showTry ? this.tryMode : "interactive";
+    canvasPane?.toggleAttribute("data-try-journeys", showTry && this.trial.tryingForm()?.workspace === "journeys");
+    const mode = showTry ? this.trial.tryMode : "interactive";
     if (this.rendererEl && this.rendererEl.mode !== mode) {
       this.rendererEl.mode = mode;
     }
@@ -3242,7 +2556,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       return;
     }
     const surface = this.surfaceEl;
-    if (surface && this.tryingForm()) {
+    if (surface && this.trial.tryingForm()) {
       // The form is tried in the surface's place: the surface stays put, out of sight, to come back as it was.
       host.hidden = true;
       page.toggleAttribute("data-surface", false);
@@ -3568,7 +2882,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       if (this.previewingValue && detail?.action === "submit" && panel && !panel.hidden) {
         // Pressed before the chunk is in (a click straight after Try it): it runs once it is.
         // Not if the author left Try it meanwhile: a Submit queued on the load dies with the panel.
-        void this.startTry().then((tryIt) => {
+        void this.trial.startTry().then((tryIt) => {
           const shown = this.root.querySelector<HTMLElement>("[data-try-panel]");
           if (tryIt && this.previewingValue && shown && !shown.hidden) {
             void tryIt.submit();
@@ -3583,7 +2897,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       event.stopPropagation();
       const locale = (event as CustomEvent<{ locale: string }>).detail?.locale;
       // Not while the form is tried over a designer: the switch is the tried form's own.
-      if (locale && !this.tryingForm() && locale !== this.ctrl?.currentLocale()) {
+      if (locale && !this.trial.tryingForm() && locale !== this.ctrl?.currentLocale()) {
         this.ctrl?.setOptions({ locale });
       }
     });
@@ -3626,7 +2940,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
         return;
       }
       if (path.some((el) => el?.dataset?.tryPanel !== undefined)) {
-        this.onTryClick(path);
+        this.trial.onTryClick(path);
         return;
       }
       const zoomGo = path.find((el) => el?.dataset?.canvasZoomGo !== undefined);
