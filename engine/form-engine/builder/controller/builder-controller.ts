@@ -162,6 +162,7 @@ import { composePropertyEditor } from "../property-editor/editor-composer.js";
 import { normalizeTrySubmission, type TrySubmissionSettings, type TrySubmissionUpdate } from "./try-submission.js";
 import { dependentsOf, removalOf, rowKeysOf, rulesWithout, withoutDependents, type Dependent, type DependentsSource } from "./dependents.js";
 import { slotChildren } from "../../core/tree/slots.js";
+import { DraftRulesCommand, DraftRenameCommand, renameNodeCommand } from "./controller-commands.js";
 import { SCOPE_DATA_PROPERTY, scratchTreeOf, followCollectionPath, dataPlacesOf, replaceScratchConfiguration, movesData, rowBoundOf } from "./controller-data-paths.js";
 import { type ComponentDraft, restoreTouchedPaths } from "./controller-drafts.js";
 import { normalizeFormIdentity, normalizeTestsConfiguration, normalizeLocalizationConfiguration } from "./controller-form-settings.js";
@@ -218,123 +219,10 @@ import { bindingClassChoices, bindingClassVocabulary, clearCssClassGroup, toggle
 import { PANEL_LOOK_CLASSES } from "../../render/live/look-classes.js";
 
 /**
- * Open drafts' rules as a step rewrote them (a removal's references cleared from them, a moved
- * row key followed into them), as a part of that step: Undo puts each draft's rules back as
- * they were and Redo rewrites them again, so a draft never keeps reading an id the form no
- * longer has. A draft whose rules the author has changed since, or one gone (saved,
- * discarded), is left as it is. A rename follows its id instead ({@link DraftRenameCommand}).
- */
-class DraftRulesCommand implements BuilderCommand {
-  public readonly id = "DRAFT_RULES";
-
-  constructor(
-    private readonly drafts: ReadonlyMap<string, ComponentDraft>,
-    private readonly changes: ReadonlyArray<{ id: string; before: ComponentRules | undefined; after: ComponentRules | undefined }>
-  ) {}
-
-  public execute(): void {
-    this.set("before", "after");
-  }
-
-  public undo(): void {
-    this.set("after", "before");
-  }
-
-  private set(from: "before" | "after", to: "before" | "after"): void {
-    for (const change of this.changes) {
-      const draft = this.drafts.get(change.id);
-      if (draft && canonicalJson(draft.rules ?? null) === canonicalJson(change[from] ?? null)) {
-        draft.rules = structuredClone(change[to]);
-      }
-    }
-  }
-}
-
-/**
- * A rename's id followed into the open drafts' rules, as a part of the rename's step: every read
- * of `from` reads `to`, and Undo follows `to` back to `from`, Redo forward again. Each time it is
- * the drafts open then that follow, a draft opened since the rename too, so none is left reading
- * an id the form no longer has; only the reads of the id change, and the rest of what the author
- * typed stays as it is.
- */
-class DraftRenameCommand implements BuilderCommand {
-  public readonly id = "DRAFT_RULES";
-
-  constructor(
-    private readonly drafts: ReadonlyMap<string, ComponentDraft>,
-    private readonly from: string,
-    private readonly to: string
-  ) {}
-
-  public execute(): void {
-    this.follow(this.from, this.to);
-  }
-
-  public undo(): void {
-    this.follow(this.to, this.from);
-  }
-
-  private follow(from: string, to: string): void {
-    for (const draft of this.drafts.values()) {
-      if (isPlainObject(draft.rules)) {
-        draft.rules = renameRules(draft.rules, from, to).rules;
-      }
-    }
-  }
-}
-
-/**
  * How many of the latest renames and moves of data a late follow-up may name. A follow-up lands
  * a moment after its step (a chunk's load), so a few dozen steps back is far more than enough.
  */
 const RECENT_STEPS_KEPT = 32;
-
-/**
- * A component re-seated from `from` to `to` in place, as a command of the history: its
- * collection path follows when it was the old id ({@link followCollectionPath}), and a repeating
- * section that lists it among its row fields lists the new id. Undo puts each back as it was.
- */
-function renameNodeCommand(tree: ComponentTree, from: string, to: string): BuilderCommand {
-  let pathFollowed = false;
-  let holders: string[] = [];
-  const holdersOf = (id: string): ComponentNode[] => {
-    const root = tree.find(tree.rootId());
-    return [...(root ? [root] : []), ...tree.descendantsOf(tree.rootId())].filter((node) => node.collection?.itemFields?.includes(id));
-  };
-  return {
-    id: "RENAME_NODE",
-    execute: () => {
-      const node = tree.find(from);
-      if (!node) {
-        throw new Error(`Component not found: ${from}`);
-      }
-      node.id = to;
-      pathFollowed = node.collection?.collectionPath === from;
-      followCollectionPath(node, from, to);
-      holders = [];
-      for (const holder of holdersOf(from)) {
-        holder.collection!.itemFields = holder.collection!.itemFields!.map((id) => (id === from ? to : id));
-        holders.push(holder.id);
-      }
-    },
-    undo: () => {
-      for (const id of holders) {
-        const holder = tree.find(id);
-        if (holder?.collection?.itemFields) {
-          holder.collection.itemFields = holder.collection.itemFields.map((field) => (field === to ? from : field));
-        }
-      }
-      const node = tree.find(to);
-      if (!node) {
-        throw new Error(`Component not found: ${to}`);
-      }
-      node.id = from;
-      if (pathFollowed && node.collection) {
-        node.collection.collectionPath = from;
-      }
-    }
-  };
-}
 
 /**
  * Where the text a component's editor declares at `propertyPath` is translated: the module's own
