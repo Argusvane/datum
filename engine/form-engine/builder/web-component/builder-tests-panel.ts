@@ -2002,6 +2002,8 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
     this.working = undefined;
     this.addOpen = false;
     this.closeAsked = false;
+    // An entry asked for behind the Close prompt goes with the prompt: a later Close never opens it.
+    this.pendingOpen = undefined;
     this.regions.clear();
     this.dropGuard();
   }

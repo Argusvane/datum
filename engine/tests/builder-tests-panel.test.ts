@@ -1709,3 +1709,22 @@ describe("a run in flight when another form loads", () => {
     expect(el.runsStarted).toBe(1);
   });
 });
+
+describe("an entry asked for behind the Close prompt when another form loads", () => {
+  it("is not opened by a later Discard on the form loaded since", () => {
+    const { el, ctrl, shadow, definition } = mount();
+    click(shadow, '[data-tests-entry="main-1"]');
+    type(shadow, `${textarea(shadow).value}\n  check`);
+    // Asked for while the edit is unapplied: the prompt goes up, the entry waits on it.
+    el.openEntry("main-2");
+    expect(shadow.querySelector("[data-unsaved-prompt]")).not.toBeNull();
+    ctrl.setOptions({ initialRoot: structuredClone(definition.root) });
+    expect(q(shadow, "[data-tests-view]").getAttribute("data-tests-view")).toBe("list");
+    // Later, on the new form: an edit, Close, Discard goes back to the list and opens nothing.
+    click(shadow, '[data-tests-entry="main-3"]');
+    type(shadow, `${textarea(shadow).value}\n  check`);
+    click(shadow, "[data-tests-close]");
+    click(shadow, "[data-unsaved-discard]");
+    expect(q(shadow, "[data-tests-view]").getAttribute("data-tests-view")).toBe("list");
+  });
+});

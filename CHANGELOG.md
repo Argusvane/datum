@@ -347,6 +347,8 @@ release across npm, Maven Central and PyPI. 0.1.0 is published to npm only. What
   component by places and positions the form no longer has.
 - Builder: a Tests run still going when the host loads another form is stopped, so its results no longer land on the new
   form's tests of the same ids, its summary and the strip's failing count no longer describe the last form.
+- Builder: a test asked for in the Tests panel while another held an unapplied edit no longer opens by itself after a
+  later Close and Discard, once the editor was closed by another form loading or the panel going.
 
 ## [0.1.0] - 2026-11-26
 
