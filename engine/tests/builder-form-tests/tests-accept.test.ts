@@ -180,6 +180,22 @@ describe("what the rewrite keeps", () => {
     expect((await runSource((outcome as { source: string }).source)).status).toBe("passed");
   });
 
+  it("keeps the backticks on a field stored at a word an expect line starts with", async () => {
+    // Bare, `expect page = 6` is a check of the journey's page, not of the field called page.
+    const definition: FormDefinition = {
+      id: "words",
+      version: "1.0.0",
+      schemaVersion: "1.0.0",
+      root: { id: "form", type: "form", configuration: { label: "Words" }, children: { content: [{ id: "page", type: "number", configuration: { label: "Page" } }] } }
+    };
+    const source = sourceOf(["set page = 6", "expect `page` = 5"]);
+    const run = async (text: string) => (await runFormTestsOnRuntime(definition, makeRuntime, [text])).results[0]!;
+    const step = (await run(source)).steps.find((entry) => entry.status === "failed")!;
+    const outcome = acceptNewBehaviour(source, kernelParseFormTests(source, []).scenarios[0]!, step);
+    expect(outcome).toMatchObject({ text: "  expect `page` = 6" });
+    expect((await run((outcome as { source: string }).source)).status).toBe("passed");
+  });
+
   it("rewrites the second block's line by its line in the entry's source", async () => {
     const done = await accepted([NONE, "expect pet_name visible", "expect pet_name visible"]);
     // The first failing step ends the story the author fixes first; later lines stay as they were.

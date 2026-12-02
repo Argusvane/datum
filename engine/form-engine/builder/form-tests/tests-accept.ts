@@ -14,6 +14,7 @@
 import { kernelFormTestContentEnd, kernelFormTestIsId, kernelFormTestIsIsoDay, kernelFormTestIsPath, kernelFormTestIsSpace } from "../../core/form-tests/form-test-parse.js";
 import type { FormTestExpectation, FormTestScenario, FormTestState, FormTestStatement, FormTestStepResult } from "../../core/form-tests/form-test-types.js";
 import type { TestsAcceptOutcome } from "./tests-model.js";
+import { testsValueCheckPath } from "./tests-names.js";
 
 /** A string as the language writes it: straight quotes, the escapes the parser resolves, one line. */
 export function testsStringLiteral(value: string): string {
@@ -152,8 +153,9 @@ function rewriteExpectation(statement: FormTestExpectation, step: FormTestStepRe
         return noActual();
       }
       const literal = literalOr(actual);
-      // A failed `!=` found the value it said the answer was not: accepting is saying it is.
-      return said(literal === undefined ? undefined : `${statement.path} = ${literal}`);
+      // A failed `!=` found the value it said the answer was not: accepting is saying it is. A
+      // path that was backticked keeps its ticks, or `expect page = 6` would check the page.
+      return said(literal === undefined ? undefined : `${testsValueCheckPath(statement.path)} = ${literal}`);
     }
     case "expectError": {
       if (code !== "expect.error") {
