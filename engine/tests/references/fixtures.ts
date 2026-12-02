@@ -11,6 +11,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { sourceHash } from "../../form-engine/core/localization/translations.js";
 import type { ComponentNode, FormDefinition } from "../../form-engine/core/schema/types.js";
 
 /** A small LCG: the same seed gives the same numbers. */
@@ -384,7 +385,10 @@ function makeTranslations(r: Rng, made: Made, definition: FormDefinition): unkno
   if (labelled.length > 0) {
     fr.journeys = Object.fromEntries(labelled.map(([journeyId, pageId, keys]) => [journeyId, { pages: { [pageId]: { review: { labels: Object.fromEntries(keys.map((key) => [key, entry(`R ${key}`)])) } } } }]));
   }
-  fr.form = { print: { header: { start: entry(placeholders(r, made)) }, footer: { end: entry(placeholders(r, made)) } } };
+  // A print slot's translation, as fresh as its default (its fingerprint is the default's) or stale.
+  const print = (definition.root.configuration as { print?: { header?: { start?: string }; footer?: { end?: string } } }).print;
+  const slot = (text: string | undefined): unknown => ({ text: placeholders(r, made), source: text !== undefined && r.chance(0.5) ? sourceHash(text) : "h" });
+  fr.form = { print: { header: { start: slot(print?.header?.start) }, footer: { end: slot(print?.footer?.end) } } };
   const layouts = ((definition.pdf as { layouts?: Array<Record<string, unknown>> } | undefined)?.layouts ?? []).filter((layout) => layout.kind === "generated");
   if (layouts.length > 0) {
     fr.pdf = Object.fromEntries(

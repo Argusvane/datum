@@ -6,17 +6,16 @@
  * language. Kept apart from the controller, which holds the steps these make.
  */
 import type { ComponentRules } from "../../core/schema/types.js";
-import { repointLeadingIds, moveValuePath, pluckKeyMovesOf, rowKeyMoveOf, type ValuePathMove } from "../formula/rename.js";
+import { repointLeadingIds, pluckKeyMovesOf, rowKeyMoveOf, type ValuePathMove } from "../formula/rename.js";
+import { movePrintSlotReferences } from "../references/rewrite-print.js";
 import { moveRowKeysInRules, renameRules, ruleHolders } from "../references/rewrite-rules.js";
 import { assertValidComponentId } from "../../core/tree/component-id.js";
 import { ComponentTree } from "../../core/tree/component-tree.js";
 import { buildDataPaths, buildRowCollections, holdsData } from "../../core/tree/data-scope.js";
-import { isSafeSegment, isStale, moveTranslations, readTranslation, writeTranslationEntry, sourceHash, type TextAddress } from "../../core/localization/translations.js";
+import { isSafeSegment, moveTranslations } from "../../core/localization/translations.js";
 import { CompositeCommand, SetPropertyCommand, SetRulesCommand } from "../tree-editor/tree-editor.js";
 import type { BuilderCommand } from "../history/command-history.js";
 import { RenameStep } from "../history/rename-step.js";
-import { rewritePlaceholders } from "../../core/text/placeholders.js";
-import { printSlotReadsAnswer } from "../../render/print/slot-text.js";
 import { DraftRenameCommand, renameNodeCommand } from "./controller-commands.js";
 import { scratchTreeOf, dataPlacesOf, renameDataProblem } from "./controller-data-paths.js";
 import { draftRulesCommand } from "./controller-drafts.js";
@@ -269,41 +268,11 @@ export function executeMovingData(controller: ControllerInternals, command: Buil
  * inside the step that moved them, so its Undo takes them back.
  */
 export function followPrintSlots(controller: ControllerInternals, tree: ComponentTree, moves: readonly ValuePathMove[]): void {
-  const rootId = tree.rootId();
-  const configuration = tree.find(rootId)?.configuration;
-  const print = isPlainObject(configuration) && isPlainObject(configuration.print) ? configuration.print : undefined;
-  if (moves.length === 0 || !print) {
-    return;
+  const followed = movePrintSlotReferences(tree.getRoot(), controller.translationsValue, moves);
+  if (followed.print) {
+    controller.editor.execute(new SetPropertyCommand(tree, tree.rootId(), "print", followed.print));
   }
-  const follow = (text: string): string => rewritePlaceholders(text, (path) => (printSlotReadsAnswer(path) ? moveValuePath(path, moves) : path));
-  let nextPrint: Record<string, unknown> | undefined;
-  let translations = controller.translationsValue;
-  for (const band of ["header", "footer"] as const) {
-    const region = print[band];
-    for (const slot of ["start", "end"] as const) {
-      const text = isPlainObject(region) ? region[slot] : undefined;
-      if (typeof text !== "string") {
-        continue;
-      }
-      const followed = follow(text);
-      if (followed !== text) {
-        nextPrint ??= structuredClone(print);
-        (nextPrint[band] as Record<string, unknown>)[slot] = followed;
-      }
-      const address: TextAddress = { kind: "form", path: ["print", band, slot] };
-      for (const locale of Object.keys(translations ?? {})) {
-        const entry = readTranslation(translations, locale, address);
-        const worded = entry ? follow(entry.text) : undefined;
-        if (entry && worded !== undefined && (worded !== entry.text || followed !== text)) {
-          translations = writeTranslationEntry(translations, locale, address, { text: worded, source: isStale(entry, text) ? entry.source : sourceHash(followed) });
-        }
-      }
-    }
-  }
-  if (nextPrint) {
-    controller.editor.execute(new SetPropertyCommand(tree, rootId, "print", nextPrint));
-  }
-  const translated = translationsCommand(controller, controller.translationsValue, translations);
+  const translated = translationsCommand(controller, controller.translationsValue, followed.translations);
   if (translated) {
     controller.editor.execute(translated);
   }
