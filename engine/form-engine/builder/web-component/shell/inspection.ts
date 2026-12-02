@@ -16,6 +16,7 @@ import { modeSettingsGroups, modeLabel } from "./modes-and-documents.js";
 import { workspaceLabel } from "./workspaces.js";
 import { applyPanelIcons } from "./words-and-glyphs.js";
 import { renderAddRail } from "./shell-dom.js";
+import { hold, whileHeld } from "./held-facts.js";
 
 /**
  * The leave guard's id for a component the inspector edits on another controller than the mode's
@@ -200,7 +201,9 @@ export function holdInspected(shell: ShellInternals, run: () => void, stay: () =
   if (held.controller.selectedComponentId() !== held.componentId) {
     held.controller.select(held.componentId);
   }
-  shell.inspectHold = { held: { controller: held.controller, componentId: held.componentId }, next: run, stay };
+  // Asked for the mode on the page: one the host removes (or that gives the page back) while the
+  // prompt is up takes the move with it, and the answer then settles only the draft.
+  shell.inspectHold = { held: { controller: held.controller, componentId: held.componentId }, next: whileHeld(hold(() => shell.activeMode), run), stay };
   // The controller's own prompt: a move away from its selection, which holds for its draft.
   held.controller.requestSelect(undefined);
   return false;

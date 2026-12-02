@@ -407,6 +407,10 @@ release across npm, Maven Central and PyPI. 0.1.0 is published to npm only. What
 - Builder: a Data import held behind the unsaved-edits prompt is dropped when the host moves the builder in the page
   (which builds its markup again), as after Stay: the draft stays, and the import no longer builds the form later while
   its notice and `builder-data-model-apply` went to the Data surface no longer on the page.
+- Builder: in a mode whose inspector edits a form component (a journey's step), a canvas Delete or a mode's own action
+  held behind that component's unsaved-edits prompt is dropped when the host removes the mode while the prompt is up;
+  answering the prompt then settles only the draft, instead of also removing from, or acting on, the removed mode's
+  tree.
 
 ## [0.1.0] - 2026-11-26
 
