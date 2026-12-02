@@ -847,7 +847,10 @@ sentence rather than code.
   `when`, worked-out values, and a PDF layout's `when` and field or area expressions) in one undo
   step, keeping the author's formatting. A formula that does not parse but spells the old id is
   left as written and reported beside the rule that holds it. A PDF layout's `component` and `path`
-  bindings follow the rename too (ADR 0044).
+  bindings follow the rename too (ADR 0044). A field inside a section is read by its row key
+  (`row.amount`, and the key of `pluck(items, "amount")` anywhere in the form or in a test's
+  `expect`), so those follow when a rename or a data key moves the key, and the rename names the
+  rules it rewrote. Removing the field lists the rules that pluck its key among what depends on it.
 - **Elsewhere in the builder.** Form settings has a Formulas section that sets `formulaErrors`
   (Fail, the default, or Warn; choosing Fail over a form that sets nothing writes nothing). The
   Variables panel lists the functions by group with signatures, and copies a call with blanks or a

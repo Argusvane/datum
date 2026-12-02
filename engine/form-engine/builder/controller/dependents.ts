@@ -10,8 +10,8 @@
  * one history entry together with the removal itself (`BuilderController.remove`), so the
  * component and its references come back with one Undo.
  *
- * What counts as a reference is what a rename already follows (`renameIdInRuleSource` and
- * `renameRowKeysInRuleSource`, the journeys' `journey-config-rename.ts`, the PDF `renamePdfLayoutConditions`), so the three
+ * What counts as a reference is what a rename already follows (`renameIdInRuleSource`,
+ * `renameRowKeysInRuleSource` and `renamePluckKeysInRuleSource`, the journeys' `journey-config-rename.ts`, the PDF `renamePdfLayoutConditions`), so the three
  * agree on what "names a component" means. The constants of the PDF node types are spelt out
  * rather than imported: the PDF schema's resolvers stay out of the controller, and
  * a test pins the spelling to the schema's.
@@ -22,8 +22,17 @@ import type { ComponentNode, ComponentRules } from "../../core/schema/types.js";
 import type { JourneyConfiguration } from "../../core/schema/journey.js";
 import type { PdfConfiguration } from "../../core/schema/pdf-layout.js";
 import { rewritePlaceholders, scanPlaceholders } from "../../core/text/placeholders.js";
-import { buildDataPaths, buildRowCollections, buildRowKeys } from "../../core/tree/data-scope.js";
-import { formulaMentionsField, pathNamesField, renameFormulaPath, renameIdInRuleSource, renameRowKeysInRuleSource, unparsedFormulaNaming } from "../formula/rename.js";
+import { buildDataPaths, buildRowCollections, buildRowKeys, collectionPathOf } from "../../core/tree/data-scope.js";
+import {
+  formulaMentionsField,
+  pathNamesField,
+  pluckKeyEdits,
+  renameFormulaPath,
+  renameIdInRuleSource,
+  renameRowKeysInRuleSource,
+  unparsedFormulaNaming,
+  type PluckKeyMove
+} from "../formula/rename.js";
 import { builderPlural, builderText, type BuilderTextOptions } from "../logic/builder-texts.js";
 
 /** What the dependents are read from: the form's tree, and the blocks the modes hold. */
@@ -110,6 +119,13 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  */
 const DATA_PATHS = new WeakMap<ReadonlySet<string>, ReadonlySet<string>>();
 
+/**
+ * The row keys of a subtree's fields, by the id set {@link subtreeIds} returned, each with the
+ * sections whose entries hold it: a rule anywhere reads a column of a section by key
+ * (`pluck(items, "<key>")`), never by id. Read as moves to a key no one has, as the probe reads.
+ */
+const PLUCK_KEYS = new WeakMap<ReadonlySet<string>, readonly PluckKeyMove[]>();
+
 /** `id` and every id inside it. */
 function subtreeIds(root: ComponentNode, id: string): Set<string> {
   const result = subtreeIdsOnly(root, id);
@@ -122,6 +138,31 @@ function subtreeIds(root: ComponentNode, id: string): Set<string> {
     }
   }
   DATA_PATHS.set(result, pathSet);
+  const keyOf = buildRowKeys(root);
+  const rows = buildRowCollections(root);
+  const sections = new Map<string, string[]>();
+  const visit = (node: ComponentNode): void => {
+    for (const group of Object.values(node.children ?? {})) {
+      for (const child of group) {
+        const collection = collectionPathOf(child);
+        if (collection !== undefined) {
+          sections.set(collection, [...(sections.get(collection) ?? []), child.id]);
+        }
+        visit(child);
+      }
+    }
+  };
+  visit(root);
+  const plucked: PluckKeyMove[] = [];
+  for (const member of result) {
+    const key = keyOf.get(member);
+    const row = rows.get(member);
+    const holders = row === undefined ? undefined : sections.get(row);
+    if (key !== undefined && holders !== undefined) {
+      plucked.push({ sections: holders, from: key, to: key + PROBE });
+    }
+  }
+  PLUCK_KEYS.set(result, plucked);
   return result;
 }
 
@@ -154,6 +195,7 @@ function formulaTexts(rule: unknown): string[] {
  * Whether a stored rule (formula or object form) reads any of `ids`, or spells one in a
  * formula that does not parse. `rowKeys` are the keys, in the row the rule sits in, of the
  * fields among `ids`: a rule reads a field of its row as `row.<key>`, never as `row.<id>`. A
+ * rule anywhere reads one as a column of its section, `pluck(items, "<key>")`. A
  * formula is looked at lexically first, once per id and without parsing, and only the ids it
  * spells are probed with a rename (a parse each), so a rule is not parsed once per id of a
  * large subtree.
@@ -162,7 +204,12 @@ function ruleReads(rule: unknown, ids: ReadonlySet<string>, rowKeys: readonly st
   if (rule === undefined || rule === null) {
     return false;
   }
+  const plucked = PLUCK_KEYS.get(ids) ?? [];
   for (const text of formulaTexts(rule)) {
+    const spelt = plucked.filter((key) => text.includes(key.from) && key.sections.some((section) => formulaMentionsField(text, section)));
+    if (spelt.length > 0 && text.includes("pluck") && pluckKeyEdits(text, spelt).length > 0) {
+      return true;
+    }
     for (const id of ids) {
       if (formulaMentionsField(text, id) && (renameIdInRuleSource(text, id, id + PROBE) !== text || unparsedFormulaNaming(text, id) !== undefined)) {
         return true;

@@ -30,6 +30,9 @@
  *   keeps its value path (`formulaReadsOnly`), and never follows a move of the data;
  * - a formula read keeps the backticks round it: the parser's span is the name inside them, and
  *   a backticked name that is the whole old id is replaced whole, spaces and dots included;
+ * - the key of `pluck(items, "amount")` inside `expect <formula>` is a row key of the section
+ *   the call names, not a read: it follows the row key's move (`pluckKeys`, worked out from the
+ *   form by `pluckKeyMovesOf`), as the form's own rules follow it;
  * - the new id is written so the language reads it back as that component (`tests-names.ts`): a
  *   bare formula read is backticked where the id would read as something else (`True`, `and`,
  *   `page` opening the line), and a value check `expect <path> =` whose path becomes `page`,
@@ -53,7 +56,7 @@ import { kernelFormTestIsId, kernelParseFormTests } from "../../core/form-tests/
 import { readFormTests } from "../../core/form-tests/form-test-read.js";
 import type { FormTestConfiguration, FormTestRef, FormTestScenario } from "../../core/form-tests/form-test-types.js";
 import { formulaFunctionSignatures } from "../../core/expressions/function-table.js";
-import { moveValuePath, rowKeyMoveOf, type ValuePathMove } from "../formula/rename.js";
+import { moveValuePath, pluckKeyEdits, rowKeyMoveOf, type PluckKeyMove, type ValuePathMove } from "../formula/rename.js";
 import { testsFormulaName, testsValuePathIsWord } from "./tests-names.js";
 
 /** The ref kinds that name a component's value path (or a key inside one). */
@@ -117,6 +120,42 @@ function pathEndLines(scenario: FormTestScenario): ReadonlySet<number> {
   return lines;
 }
 
+/**
+ * The edits that make each `pluck(<section>, "<key>")` in the scenario's `expect <formula>` steps
+ * read the key it moved to (`pluckKeyEdits`), as spans of `source`. The formula is found on its
+ * own line, where the parser read it.
+ */
+function pluckEditsIn(
+  source: string,
+  scenario: FormTestScenario,
+  moves: readonly PluckKeyMove[],
+  signatures: readonly FormulaFunctionSignature[]
+): Array<{ start: number; end: number; text: string }> {
+  const edits: Array<{ start: number; end: number; text: string }> = [];
+  if (moves.length === 0) {
+    return edits;
+  }
+  for (const step of scenario.steps) {
+    if (step.kind !== "expectFormula") {
+      continue;
+    }
+    let lineStart = 0;
+    for (let line = 1; line < step.line && lineStart >= 0; line += 1) {
+      lineStart = source.indexOf("\n", lineStart);
+      lineStart = lineStart < 0 ? -1 : lineStart + 1;
+    }
+    const lineEnd = lineStart < 0 ? -1 : source.indexOf("\n", lineStart);
+    const at = lineStart < 0 ? -1 : source.indexOf(step.formula, lineStart);
+    if (at < 0 || (lineEnd >= 0 && at + step.formula.length > lineEnd)) {
+      continue;
+    }
+    for (const edit of pluckKeyEdits(step.formula, moves, signatures)) {
+      edits.push({ start: at + edit.start, end: at + edit.end, text: edit.text });
+    }
+  }
+  return edits;
+}
+
 /** The lines of the scenario's `expect <formula>` steps: the paths read there are component ids, not value paths. */
 function formulaLines(scenario: FormTestScenario): ReadonlySet<number> {
   const lines = new Set<number>();
@@ -175,6 +214,11 @@ export interface TestsRenameOptions {
    * only the reads inside `expect <formula>`, which name it by id, follow; every value path stays.
    */
   formulaReadsOnly?: boolean;
+  /**
+   * For `kind: "path"`: the row keys the rename moved (`pluckKeyMovesOf`), which a
+   * `pluck(<section>, "<key>")` inside `expect <formula>` follows.
+   */
+  pluckKeys?: readonly PluckKeyMove[];
   /**
    * For `kind: "page"`: the journey whose page was renamed. Page ids are per journey (two
    * journeys may each have a `details` page), so only the scenarios that run this journey
@@ -251,6 +295,11 @@ function renameInSource(
         edits.set(start, { start, end, text: next });
       }
     }
+    if (kind === "path" && options.pluckKeys !== undefined) {
+      for (const edit of pluckEditsIn(source, scenario, options.pluckKeys, signatures)) {
+        edits.set(edit.start, edit);
+      }
+    }
   }
   if (edits.size === 0) {
     return undefined;
@@ -303,13 +352,16 @@ export function renameInTests(
  * stays. Any other `path` or `collection` ref follows by the move of the data (`moveValuePath`: an entry index in
  * the ref stands for `[]` and is kept); a `rowKey` ref (the `sku` of `add row to items with
  * sku = 1`) follows when its statement's collection, as written, is the one whose row key moved
- * (the grid's own key may have moved in the same edit, `items` to `lines`). A source
+ * (the grid's own key may have moved in the same edit, `items` to `lines`), and so does the key
+ * of a `pluck(<section>, "<key>")` inside `expect <formula>` (`pluckKeys`, the same moves read
+ * against the form by `pluckKeyMovesOf`). A source
  * that does not parse is left as it is, as {@link renameInTests} leaves one.
  */
 export function moveValuePathsInTests(
   tests: FormTestConfiguration | undefined,
   moves: readonly ValuePathMove[],
-  signatures: readonly FormulaFunctionSignature[]
+  signatures: readonly FormulaFunctionSignature[],
+  pluckKeys: readonly PluckKeyMove[] = []
 ): FormTestConfiguration | undefined {
   const real = moves.filter((move) => move.from !== "" && move.from !== move.to);
   if (tests === undefined || real.length === 0) {
@@ -318,7 +370,7 @@ export function moveValuePathsInTests(
   const known = [...formulaFunctionSignatures(), ...signatures];
   let changed = false;
   const scenarios = readFormTests({ tests }).map((entry) => {
-    const source = moveInSource(entry.source, real, known);
+    const source = moveInSource(entry.source, real, known, pluckKeys);
     if (source === undefined) {
       return entry;
     }
@@ -329,7 +381,12 @@ export function moveValuePathsInTests(
 }
 
 /** One source with `moves` followed, or `undefined` when it does not parse or reads none of them. */
-function moveInSource(source: string, moves: readonly ValuePathMove[], signatures: readonly FormulaFunctionSignature[]): string | undefined {
+function moveInSource(
+  source: string,
+  moves: readonly ValuePathMove[],
+  signatures: readonly FormulaFunctionSignature[],
+  pluckKeys: readonly PluckKeyMove[]
+): string | undefined {
   const parsed = kernelParseFormTests(source, signatures);
   if (parsed.problems.length > 0) {
     return undefined;
@@ -366,6 +423,9 @@ function moveInSource(source: string, moves: readonly ValuePathMove[], signature
         const edit = ref.kind === "path" && valueChecks.has(ref.span.line) ? valueCheckPathEdit(source, ref.span.start, ref.span.end, next) : { start: ref.span.start, end: ref.span.end, text: next };
         edits.set(edit.start, edit);
       }
+    }
+    for (const edit of pluckEditsIn(source, scenario, pluckKeys, signatures)) {
+      edits.set(edit.start, edit);
     }
   }
   if (edits.size === 0) {

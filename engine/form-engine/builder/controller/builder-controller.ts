@@ -135,7 +135,18 @@ import {
 } from "../tree-editor/tree-editor.js";
 import type { BuilderCommand } from "../history/command-history.js";
 import { RenameStep } from "../history/rename-step.js";
-import { mapRuleSourcePaths, moveValuePath, renameIdInRuleSource, repointLeadingIds, renameRowKeysInRuleSource, rowKeyMoveOf, unparsedFormulaNaming, type ValuePathMove } from "../formula/rename.js";
+import {
+  mapRuleSourcePaths,
+  moveValuePath,
+  pluckKeyMovesOf,
+  renameIdInRuleSource,
+  renamePluckKeysInRuleSource,
+  repointLeadingIds,
+  renameRowKeysInRuleSource,
+  rowKeyMoveOf,
+  unparsedFormulaNaming,
+  type ValuePathMove
+} from "../formula/rename.js";
 import { rewritePlaceholders } from "../../core/text/placeholders.js";
 import { printSlotReadsAnswer } from "../../render/print/slot-text.js";
 import { canAcceptInSlot, canLeaveSlot, type ParentConstraintsResolver } from "../tree-editor/slot-constraints.js";
@@ -1409,7 +1420,8 @@ export interface BuilderRename {
   to: string;
   /**
    * The ids of the components whose rules were rewritten to read the new id (the renamed one among
-   * them when its own rules read it), or, inside a grid's row, the row key the rename moved.
+   * them when its own rules read it), or the row key the rename moved: inside a grid's row
+   * (`row.<key>`), or anywhere as a column of the section (`pluck(items, "<key>")`).
    */
   rules?: string[];
   /** Formulas that spell the old id but do not parse, left as written: the Logic diagnostics show them (see {@link BuilderController.renameNotes}). */
@@ -7615,7 +7627,8 @@ export class BuilderController {
   /**
    * The rules inside a grid row read its fields by key (`row.<key>`), so they follow the keys
    * that moved in that row's collection, in the tree and in the open drafts: all of one edit's
-   * keys as one map, so a swap stays a swap. Run inside the step that moved them. The ids of the
+   * keys as one map, so a swap stays a swap. So does a rule anywhere that reads a column of the
+   * section by key (`pluck(items, "<key>")`). Run inside the step that moved them. The ids of the
    * components whose rules in the tree it rewrote.
    */
   private followRowKeys(tree: ComponentTree, moves: readonly ValuePathMove[]): string[] {
@@ -7631,27 +7644,29 @@ export class BuilderController {
     if (keysByCollection.size > 0) {
       // A component's row is the innermost collection it sits in; a grid nested in a row reads that row.
       const rows = buildRowCollections(tree.getRoot());
-      for (const [id, collection] of rows) {
-        const keys = keysByCollection.get(collection);
-        const node = keys ? tree.find(id) : undefined;
-        if (!keys || !node) {
-          continue;
+      const plucked = pluckKeyMovesOf(tree.getRoot(), moves);
+      const follow = (id: string, current: ComponentRules): ComponentRules => {
+        const collection = rows.get(id);
+        const keys = collection === undefined ? undefined : keysByCollection.get(collection);
+        if (!keys && plucked.length === 0) {
+          return current;
         }
+        return Object.fromEntries(
+          Object.entries(current).map(([key, rule]) => [key, renamePluckKeysInRuleSource(keys ? renameRowKeysInRuleSource(rule, keys) : rule, plucked)])
+        ) as ComponentRules;
+      };
+      for (const node of collectNodes(tree.getRoot())) {
         if (isPlainObject(node.rules)) {
           const current = node.rules as ComponentRules;
-          const next = Object.fromEntries(Object.entries(current).map(([key, rule]) => [key, renameRowKeysInRuleSource(rule, keys)])) as ComponentRules;
+          const next = follow(node.id, current);
           if (Object.entries(next).some(([key, rule]) => rule !== (current as Record<string, unknown>)[key])) {
-            commands.push(new SetRulesCommand(tree, id, next));
-            rewritten.push(id);
+            commands.push(new SetRulesCommand(tree, node.id, next));
+            rewritten.push(node.id);
           }
         }
       }
       // The drafts' rules follow as a part of the step too, so its Undo takes them back.
-      const drafted = this.draftRulesCommand((id, rules) => {
-        const collection = rows.get(id);
-        const keys = collection === undefined ? undefined : keysByCollection.get(collection);
-        return keys ? (Object.fromEntries(Object.entries(rules).map(([key, rule]) => [key, renameRowKeysInRuleSource(rule, keys)])) as ComponentRules) : rules;
-      });
+      const drafted = this.draftRulesCommand((id, rules) => follow(id, rules));
       if (drafted) {
         this.editor.execute(drafted);
       }

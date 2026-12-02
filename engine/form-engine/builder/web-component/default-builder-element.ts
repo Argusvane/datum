@@ -8,7 +8,7 @@ import { kernelJsonAnswers } from "../../core/state/submittable-fold.js";
 import type { DefinitionBudget } from "../definition-budget.js";
 import { BuilderWords, type BuilderTextCatalog, type BuilderTextKey, type BuilderTextOptions } from "../logic/builder-texts.js";
 import type { OutsideDocument } from "../../core/localization/locale-documents.js";
-import type { ValuePathMove } from "../formula/rename.js";
+import { pluckKeyMovesOf, type PluckKeyMove, type ValuePathMove } from "../formula/rename.js";
 import { definitionSizeProblem } from "./definition-size.js";
 import { formulaFunctionRows, formulaSignatures, formulaSignaturesKey } from "../formula/feel-functions.js";
 import type { FormulaFunctionsSource } from "./builder-panels.js";
@@ -7543,7 +7543,7 @@ export class DatumBuilderElement extends HTMLElementBase {
    * opened); a failed load is the host's datum-error and the scenarios stay as they were. Each
    * rename waits for the one before it, so two quick renames both land.
    */
-  private followRenameInTests(renamed: { from: string; to: string }, root: ComponentNode): void {
+  private followRenameInTests(renamed: { from: string; to: string; dataPath?: ValuePathMove | undefined }, root: ComponentNode): void {
     // No Tests panel on this page, no chunk to fetch: an absent-code host would answer each rename with a datum-error.
     if (this.panelOff("tests") || !this.ctrl.tests()?.scenarios.length) {
       return;
@@ -7552,7 +7552,9 @@ export class DatumBuilderElement extends HTMLElementBase {
     // paths stay, and only an `expect <formula>`, which reads the component by id, follows.
     const node = findNodeById(root, renamed.to);
     const dataKey = (node?.configuration as { dataKey?: unknown } | undefined)?.dataKey;
-    this.queueTestsRename(renamed, undefined, undefined, typeof dataKey === "string" && dataKey !== "");
+    // A row field's key moved with its id: a `pluck(<section>, "<key>")` follows it, read against the form now.
+    const pluckKeys = renamed.dataPath !== undefined ? pluckKeyMovesOf(root, [renamed.dataPath]) : [];
+    this.queueTestsRename({ from: renamed.from, to: renamed.to }, undefined, undefined, typeof dataKey === "string" && dataKey !== "", pluckKeys);
   }
 
   /**
@@ -7571,6 +7573,8 @@ export class DatumBuilderElement extends HTMLElementBase {
     if (!key) {
       return;
     }
+    // The row keys among the moves, with the sections that hold them as the form stands now.
+    const pluckKeys = pluckKeyMovesOf(this.ctrl.snapshot(), moves);
     const generation = this.testsGeneration;
     this.testsRenameChain = this.testsRenameChain.then(async () => {
       try {
@@ -7579,7 +7583,7 @@ export class DatumBuilderElement extends HTMLElementBase {
           return;
         }
         const signatures: readonly FormulaFunctionSignature[] = this.formulaFunctionsValue?.signatures() ?? [];
-        const next = module.moveValuePathsInTests(this.ctrl.tests(), moves, signatures);
+        const next = module.moveValuePathsInTests(this.ctrl.tests(), moves, signatures, pluckKeys);
         if (next !== undefined) {
           this.followInStep(key, () => this.ctrl.setTests(next), () => this.followDataMovedInTests(moves, renamed));
         }
@@ -7679,7 +7683,13 @@ export class DatumBuilderElement extends HTMLElementBase {
    * rewrite back, {@link followInStep}), and is a step of its own after other edits; a page's or
    * a journey's is always a step of its own.
    */
-  private queueTestsRename(renamed: { from: string; to: string }, kind: "page" | "journey" | undefined, journeyId?: string, formulaReadsOnly = false): void {
+  private queueTestsRename(
+    renamed: { from: string; to: string },
+    kind: "page" | "journey" | undefined,
+    journeyId?: string,
+    formulaReadsOnly = false,
+    pluckKeys: readonly PluckKeyMove[] = []
+  ): void {
     const generation = this.testsGeneration;
     this.testsRenameChain = this.testsRenameChain.then(async () => {
       try {
@@ -7700,7 +7710,7 @@ export class DatumBuilderElement extends HTMLElementBase {
           kind === undefined
             ? formulaReadsOnly
               ? module.renameInTests(current, renamed.from, renamed.to, signatures, { formulaReadsOnly })
-              : module.renameInTests(current, renamed.from, renamed.to, signatures)
+              : module.renameInTests(current, renamed.from, renamed.to, signatures, pluckKeys.length > 0 ? { pluckKeys } : {})
             : module.renameInTests(current, renamed.from, renamed.to, signatures, {
                 kind,
                 ...(journeyId !== undefined ? { journeyId } : {}),
@@ -7711,7 +7721,7 @@ export class DatumBuilderElement extends HTMLElementBase {
         }
         if (kind === undefined) {
           // A component's rename: the scenarios join its entry of the history while it is still the last thing done.
-          this.followInStep(renamed, () => this.ctrl.setTests(next), () => this.queueTestsRename(renamed, undefined, undefined, formulaReadsOnly));
+          this.followInStep(renamed, () => this.ctrl.setTests(next), () => this.queueTestsRename(renamed, undefined, undefined, formulaReadsOnly, pluckKeys));
         } else {
           this.ctrl.setTests(next);
         }
