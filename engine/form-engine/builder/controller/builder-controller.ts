@@ -6835,10 +6835,24 @@ export class BuilderController {
     after?: (moved: boolean, result: BuilderMoveToResult) => void
   ): boolean {
     // `after` runs when the move does, now or once the prompt's Save or Apply lets it through.
-    return this.holdUnlessClean("drop", (follow) => {
+    return this.holdMoveUnlessClean(componentId, (follow) => {
       const result = this.moveToResult(follow(componentId), follow(container), index, slotId);
       after?.(result.moved, result);
     });
+  }
+
+  /**
+   * A move through the unsaved-edits guard, as a drop goes through it: moving the very component
+   * whose edits are pending leaves nothing behind (it stays selected, its edits in the inspector),
+   * so it runs at once, as a drag of it does; a move that lands another component takes the
+   * selection away from those edits and waits on the prompt.
+   */
+  private holdMoveUnlessClean(componentId: string, run: HeldRun): boolean {
+    if (componentId === this.selectedId) {
+      run((id) => id);
+      return true;
+    }
+    return this.holdUnlessClean("drop", run);
   }
 
   /** A container named by its component id, else by a journey page's `pageId` naming exactly one node. */
@@ -6958,12 +6972,12 @@ export class BuilderController {
 
   /** {@link move} through the unsaved-edits guard, as a drop goes through it. Whether it ran now. */
   public requestMove(componentId: string, target: { parentId: string; slotId: string; index: number }): boolean {
-    return this.holdUnlessClean("drop", (follow) => this.move(follow(componentId), { ...target, parentId: follow(target.parentId) }));
+    return this.holdMoveUnlessClean(componentId, (follow) => this.move(follow(componentId), { ...target, parentId: follow(target.parentId) }));
   }
 
-  /** {@link moveBy} through the unsaved-edits guard. Whether it ran now. */
+  /** {@link moveBy} through the unsaved-edits guard, as a drop goes through it. Whether it ran now. */
   public requestMoveBy(componentId: string, delta: -1 | 1): boolean {
-    return this.holdUnlessClean("drop", (follow) => this.moveBy(follow(componentId), delta));
+    return this.holdMoveUnlessClean(componentId, (follow) => this.moveBy(follow(componentId), delta));
   }
 
   /** {@link duplicate} through the unsaved-edits guard: the copy takes the selection, as an add does. Whether it ran now. */
@@ -7957,13 +7971,13 @@ export class BuilderController {
 
     // The dropped component takes the selection with it. Moving the very component whose
     // edits are pending leaves nothing behind, so only a drop that lands the selection
-    // somewhere else waits on the unsaved-changes prompt.
+    // somewhere else waits on the unsaved-changes prompt (`holdMoveUnlessClean`).
     const run: HeldRun = (follow) => {
       const target = { ...intent.target, parentId: follow(intent.target.parentId) };
       this.performDrop(intent.kind === "move-existing" ? { ...intent, componentId: follow(intent.componentId), target } : { ...intent, target });
     };
-    if (intent.kind === "move-existing" && intent.componentId === this.selectedId) {
-      run((id) => id);
+    if (intent.kind === "move-existing") {
+      this.holdMoveUnlessClean(intent.componentId, run);
     } else {
       this.holdUnlessClean("drop", run);
     }

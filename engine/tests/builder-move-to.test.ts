@@ -242,16 +242,26 @@ describe("BuilderController.moveTo", () => {
     expect(ids(ctrl, "tabbed", "first")).toEqual(["n"]);
   });
 
-  it("asks about the selection's unsaved edits first through requestMoveTo", () => {
-    const ctrl = controller([node("a"), node("box", "panel", {}, { children: { content: [] } })]);
+  it("asks about the selection's unsaved edits first through requestMoveTo, when it moves another component", () => {
+    const ctrl = controller([node("a"), node("b"), node("box", "panel", {}, { children: { content: [] } })]);
     ctrl.select("a");
     ctrl.setDraftProperty("a", "label", "Edited");
-    expect(ctrl.requestMoveTo("a", "box", 0)).toBe(false);
+    expect(ctrl.requestMoveTo("b", "box", 0)).toBe(false);
     expect(ctrl.unsavedChangesPrompt()?.action).toBe("drop");
     expect(ids(ctrl, "box")).toEqual([]);
     ctrl.answerUnsavedChangesPrompt("save");
-    expect(ids(ctrl, "box")).toEqual(["a"]);
+    expect(ids(ctrl, "box")).toEqual(["b"]);
     expect(findIn(ctrl.snapshot(), "a")?.configuration).toMatchObject({ label: "Edited" });
+  });
+
+  it("moves the selection itself at once, its unsaved edits kept, as a drag of it does", () => {
+    const ctrl = controller([node("a"), node("box", "panel", {}, { children: { content: [] } })]);
+    ctrl.select("a");
+    ctrl.setDraftProperty("a", "label", "Edited");
+    expect(ctrl.requestMoveTo("a", "box", 0)).toBe(true);
+    expect(ctrl.unsavedChangesPrompt()).toBeUndefined();
+    expect(ids(ctrl, "box")).toEqual(["a"]);
+    expect(ctrl.hasPendingChanges("a")).toBe(true);
   });
 });
 

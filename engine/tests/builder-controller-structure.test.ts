@@ -393,14 +393,27 @@ describe("the structural requests and the unsaved-draft guard", () => {
     expect(ctrl.selectedComponentId()).toBe("c");
   });
 
-  it("holds a one-step move, and makes it once the draft is saved", () => {
+  it("holds a one-step move of another component, and makes it once the draft is saved", () => {
     const ctrl = withDraft();
-    expect(ctrl.requestMoveBy("a", 1)).toBe(false);
+    expect(ctrl.requestMoveBy("b", 1)).toBe(false);
     expect(ctrl.unsavedChangesPrompt()).toEqual({ componentId: "a", action: "drop" });
     expect(ids(ctrl)).toEqual(["a", "b", "c"]);
     ctrl.answerUnsavedChangesPrompt("save");
-    expect(ids(ctrl)).toEqual(["b", "a", "c"]);
+    expect(ids(ctrl)).toEqual(["a", "c", "b"]);
     expect(findIn(ctrl.snapshot(), "a")!.configuration).toEqual({ label: "In progress" });
+  });
+
+  it("moves the selection itself at once, its draft kept, as a drag of it does", () => {
+    const ctrl = withDraft();
+    expect(ctrl.requestMoveBy("a", 1)).toBe(true);
+    expect(ctrl.unsavedChangesPrompt()).toBeUndefined();
+    expect(ids(ctrl)).toEqual(["b", "a", "c"]);
+    expect(ctrl.requestMove("a", { parentId: "root", slotId: "content", index: 3 })).toBe(true);
+    expect(ctrl.requestMoveTo("a", "root", 0)).toBe(true);
+    expect(ids(ctrl)).toEqual(["a", "b", "c"]);
+    expect(ctrl.unsavedChangesPrompt()).toBeUndefined();
+    expect(ctrl.selectedComponentId()).toBe("a");
+    expect(ctrl.hasPendingChanges("a")).toBe(true);
   });
 
   it("holds a duplicate, which copies the saved draft once it runs", () => {
