@@ -472,3 +472,43 @@ describe("a PDF field's and a template source's component id, as the renderer re
     expect((held.pdf!.value as { layouts: Array<{ fields?: Array<{ source: { componentId: string } }> }> }).layouts[1]!.fields!.map((field) => field.source.componentId)).toEqual(["amount.first", "total"]);
   });
 });
+
+describe("a repeating section's row fields", () => {
+  const section = (): ComponentNode => ({
+    id: "root",
+    type: "form",
+    configuration: {},
+    children: {
+      content: [
+        {
+          id: "items",
+          type: "repeatingSection",
+          configuration: { label: "Items" },
+          collection: { itemFields: ["sku", "qty", "note"] },
+          children: { content: [{ id: "sku", type: "text", configuration: {} }, { id: "qty", type: "text", configuration: {} }, { id: "note", type: "text", configuration: {} }] }
+        }
+      ]
+    }
+  });
+  const fieldsOf = (ctrl: BuilderController): unknown => ctrl.snapshot().children!.content![0]!.collection!.itemFields;
+
+  it("lose a field the delete takes, with or without its references, and get it back with one Undo", () => {
+    for (const removeReferences of [false, true]) {
+      const { ctrl } = harness(section(), {});
+      ctrl.remove("qty", { removeReferences });
+      expect(fieldsOf(ctrl)).toEqual(["sku", "note"]);
+      ctrl.undo();
+      expect(fieldsOf(ctrl)).toEqual(["sku", "qty", "note"]);
+      ctrl.redo();
+      expect(fieldsOf(ctrl)).toEqual(["sku", "note"]);
+    }
+  });
+
+  it("lose every field a removal of several takes, as one edit", () => {
+    const { ctrl } = harness(section(), {});
+    expect(ctrl.removeComponents(["sku", "note"])).toEqual(["sku", "note"]);
+    expect(fieldsOf(ctrl)).toEqual(["qty"]);
+    ctrl.undo();
+    expect(fieldsOf(ctrl)).toEqual(["sku", "qty", "note"]);
+  });
+});

@@ -330,6 +330,8 @@ release across npm, Maven Central and PyPI. 0.1.0 is published to npm only. What
   one that names no component or value path (`field.part`) is no longer listed when that field is deleted.
 - PDF builder: an open template layout's field mapped from a component follows a rename only when it names the
   component's whole id, as the saved layout always did and as the PDF fills it.
+- Builder: deleting a field of a repeating section or data grid takes it out of the section's row fields
+  (`collection.itemFields`), so new rows no longer carry a key for a field the form no longer has; Undo puts it back.
 
 ## [0.1.0] - 2026-11-26
 

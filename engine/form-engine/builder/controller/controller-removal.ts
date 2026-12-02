@@ -6,6 +6,7 @@
 import type { FormTranslations } from "../../core/localization/translations.js";
 import { CompositeCommand, RemoveComponentCommand, SetPropertyCommand, SetRulesCommand } from "../tree-editor/tree-editor.js";
 import type { BuilderCommand } from "../history/command-history.js";
+import { rowFieldsCommand } from "./controller-commands.js";
 import { draftRulesCommand } from "./controller-drafts.js";
 import { pruneOwnersCommand } from "./controller-inserts.js";
 import type { ControllerInternals } from "./controller-internals.js";
@@ -81,7 +82,9 @@ export function remove(controller: ControllerInternals, componentId: string, opt
   // A rule an open draft holds would write the reference back at its Save, whether or not
   // the committed tree had one to clear. Cleared in the same entry, an Undo gives it back.
   const drafted = options.removeReferences && removed && taken ? draftRulesCommand(controller, (id, rules) => rulesWithout(rules, taken.ids, rowKeysOf(taken, id))) : undefined;
-  const steps = [...(drafted ? [drafted] : []), ...references, ...(prune ? [prune] : []), removal];
+  // A section outside the subtree that lists one of its fields among its row fields lists it no more, references or not.
+  const rowFields = removed ? rowFieldsCommand(controller.editor.componentTree(), new Set(collectIds(removed))) : undefined;
+  const steps = [...(drafted ? [drafted] : []), ...references, ...(prune ? [prune] : []), ...(rowFields ? [rowFields] : []), removal];
   controller.editor.execute(steps.length > 1 ? new CompositeCommand("REMOVE_COMPONENT", steps) : removal);
   // A draft for a component that no longer exists would be committed onto nothing, so it
   // goes with the subtree it belonged to.
@@ -156,7 +159,8 @@ export function removeComponents(controller: ControllerInternals, componentIds: 
   }
   controller.heldAction = undefined;
   const gone = new Set(ids.flatMap((id) => collectIds(tree.find(id)!)));
-  const commands: BuilderCommand[] = ids.map((id) => new RemoveComponentCommand(tree, id));
+  const rowFields = rowFieldsCommand(tree, gone);
+  const commands: BuilderCommand[] = [...(rowFields ? [rowFields] : []), ...ids.map((id) => new RemoveComponentCommand(tree, id))];
   const prune = pruneOwnersCommand(controller, gone);
   if (prune) {
     commands.push(prune);
