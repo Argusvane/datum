@@ -8,7 +8,7 @@ import { DATUM_DARK_BUILDER_THEME, STUDIO_DARK_TOKENS } from "../form-engine/bui
 import { PUBLIC_STUDIO_TOKENS, STUDIO_TOKENS, studioTokenDeclarations, studioTokenRules } from "../form-engine/builder/web-component/studio-tokens.js";
 
 /** The builder's own styles: the panels' tokens and rules, the shell, the JSON viewer, the outline panel. */
-const BUILDER_SOURCES = ["builder-shared.ts", "default-builder-element.ts", "json-viewer.ts", "builder-outline.ts", "builder-chrome-panel.ts", "builder-variables-panel.ts", "phone-styles.ts"].map((name) =>
+const BUILDER_SOURCES = ["builder-shared.ts", "shell/shell-styles.ts", "json-viewer.ts", "builder-outline.ts", "builder-chrome-panel.ts", "builder-variables-panel.ts", "phone-styles.ts"].map((name) =>
   fileURLToPath(new URL(`../form-engine/builder/web-component/${name}`, import.meta.url))
 );
 /**

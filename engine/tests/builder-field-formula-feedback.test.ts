@@ -108,7 +108,8 @@ describe("the Rules tab's own notes on a rule calling a plugin function", () => 
     panel.formulaFunctions = { table: () => [], signatures: () => [{ name: "isPrime", min: 1, max: 1 }] } as never;
     panel.controller = controller;
     document.body.append(panel);
-    const notes = (panel as unknown as { ruleNotes(controller: BuilderController, nodeId: string): Map<string, Array<{ message: string }>> }).ruleNotes(controller, "intro");
+    // The Logic tab's notes are the inspector's rules helper's (inspector-rules.ts).
+    const notes = (panel as unknown as { rulesTab: { ruleNotes(controller: BuilderController, nodeId: string): Map<string, Array<{ message: string }>> } }).rulesTab.ruleNotes(controller, "intro");
     expect(notes.get("value")?.map((note) => note.message)).toEqual([expect.stringContaining("Never worked out")]);
   });
 });

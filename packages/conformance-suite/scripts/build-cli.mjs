@@ -26,7 +26,10 @@ const dist = join(root, "dist");
 
 // The bundle carries the whole engine entry, QuickJS's inlined WASM, the golden file and the binding tester's live
 // renderer; the budget is held a little above what it weighs, so growth is a decision, not an accident.
-const SIZE_BUDGET_BYTES = 3_500_000;
+// Raised from 3,500,000 when the builder's three largest files were split into modules: the bundle
+// keeps each module's opening comment and the functions the moved code goes through (+15,746 bytes
+// against main on one machine).
+const SIZE_BUDGET_BYTES = 3_525_000;
 
 // Built beside the final files and renamed over them (a rename replaces atomically), so a test or a
 // pack running at the same moment never finds dist/index.mjs missing.

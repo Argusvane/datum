@@ -18,7 +18,12 @@ const SHELL = "web-component/default-builder-element.ts";
 /** Each module that prints the tokens, and the shell fields whose elements it draws (themeTargets() reads them). */
 const MODULE_FIELDS: Record<string, string[]> = {
   [SHELL]: ["this"],
-  "web-component/builder-panels.ts": ["toolbarEl", "canvasEl", "propertiesEl", "formSettingsEl"],
+  // The shell's stylesheet, which the shell itself adopts.
+  "web-component/shell/shell-styles.ts": ["this"],
+  "web-component/panels/toolbar-element.ts": ["toolbarEl"],
+  "web-component/panels/canvas-element.ts": ["canvasEl"],
+  // The Form panel extends the inspector and prints the tokens through its render.
+  "web-component/panels/inspector-element.ts": ["propertiesEl", "formSettingsEl"],
   "web-component/builder-outline.ts": ["outlineEl"],
   "web-component/builder-form-fields-panel.ts": ["fieldsEl"],
   "web-component/builder-chrome-panel.ts": ["chromePanelHost"],
@@ -71,11 +76,15 @@ describe("the hosts that print the builder's token defaults", () => {
   });
 
   it("have every lazy host painted where it is created, not only on the next theme change", () => {
-    const shell = readFileSync(join(BUILDER_DIR, SHELL), "utf8");
+    // The shell and the modules under shell/ that make its surfaces and its palette, which reach
+    // the element as `shell`.
+    const shell = [SHELL, ...readdirSync(join(BUILDER_DIR, "web-component/shell")).map((name) => `web-component/shell/${name}`)]
+      .map((path) => readFileSync(join(BUILDER_DIR, path), "utf8"))
+      .join("\n");
     // A surface or the palette made after the theme was applied has no vars until paintThemeVars runs.
     for (const field of ["paletteEl"]) {
-      expect(shell, field).toMatch(new RegExp(`paintThemeVars\\(this\\.${field}\\)`));
+      expect(shell, field).toMatch(new RegExp(`paintThemeVars\\((this|shell)\\.${field}\\)`));
     }
-    expect(shell.match(/this\.paintThemeVars\(element\)/g)?.length ?? 0).toBeGreaterThanOrEqual(4);
+    expect(shell.match(/(this|shell)\.paintThemeVars\(element\)/g)?.length ?? 0).toBeGreaterThanOrEqual(4);
   });
 });
