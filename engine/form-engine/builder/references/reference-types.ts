@@ -141,13 +141,16 @@ export interface Reference {
  *   collection path (a repeat's), which the dependents read as a path either way;
  * - `path`: a value path, by its leading name or the data path it reaches;
  * - `formula`: a stored rule, a formula or its object form, by the paths the parser reads;
- * - `condition`: a journey condition, a formula or an expression tree, by its paths;
+ * - `condition`: a journey condition, a formula or an expression tree, by its form-scoped paths
+ *   (a journey condition has no entry, ancestor or host in scope);
+ * - `own-formula`: a worked-out value's formula, which reads the journey's own fields on its page
+ *   and nothing of the form;
  * - `expression`: an expression tree, by its `path` nodes;
  * - `template`: a text (or a localized text) by its `{{path}}` placeholders;
  * - `key`: a key of a map that is a component id (a Check answers row, a translation's owner);
  * - `row-key`, `page`, `journey`, `locale`: those names, in their own namespaces.
  */
-export type ReferenceReads = "id" | "bound-id" | "path" | "formula" | "condition" | "expression" | "template" | "key" | "row-key" | "page" | "journey" | "locale";
+export type ReferenceReads = "id" | "bound-id" | "path" | "formula" | "condition" | "own-formula" | "expression" | "template" | "key" | "row-key" | "page" | "journey" | "locale";
 
 /** One kind of reference in the registry: the document it lives in, and how a reader reads it. */
 export interface ReferenceKind {

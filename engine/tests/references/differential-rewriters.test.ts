@@ -20,6 +20,7 @@ import {
   renameLocaleInTests as legacyRenameLocaleInTests,
   testsNamingLocale as legacyTestsNamingLocale
 } from "./legacy/tests-rename-legacy.js";
+import { withoutScopedJourneyConditions } from "./fixed-kinds.js";
 import { nextOp } from "./rewrite-ops.js";
 
 /**
@@ -75,8 +76,10 @@ describe("the rewriters on the reference index rewrite as before", () => {
       }
       const r = rng(at + 7);
       const root = structuredClone(definition.root);
-      let current = definition.journey;
-      let legacy = definition.journey;
+      // A condition's scoped read is no longer followed in a formula (fixed-kinds.ts): out of the comparison.
+      const journeys = withoutScopedJourneyConditions(definition.journey);
+      let current = journeys;
+      let legacy = journeys;
       for (let step = 0; step < STEPS; step += 1) {
         const op = nextOp(root, r);
         if (!op) {

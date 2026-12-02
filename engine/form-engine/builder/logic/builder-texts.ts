@@ -670,7 +670,7 @@ const EN = {
   "confirm.delete.dependents.rule": "Rule “{rule}” of {name}",
   "confirm.delete.dependents.journey.question": "Journey “{journey}”, step “{page}” lists it",
   "confirm.delete.dependents.journey.fills": "Journey “{journey}”, step “{page}” has a field filled from it",
-  "confirm.delete.dependents.journey.value": "Journey “{journey}”, step “{page}” works out a value from or into it",
+  "confirm.delete.dependents.journey.value": "Journey “{journey}”, step “{page}” works out a value into it",
   "confirm.delete.dependents.journey.rule": "Journey “{journey}”, step “{page}” has a field with a rule that reads it",
   "confirm.delete.dependents.journey.route": "Journey “{journey}”, a route from step “{page}” reads it",
   "confirm.delete.dependents.pdf.when": "PDF layout “{layout}”: its condition reads it",

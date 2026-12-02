@@ -60,7 +60,7 @@ export interface JourneyDependent {
   pageName: string;
   /**
    * `question`: the page lists it. `fills`: a field the page owns is filled from it. `value`: a
-   * worked-out value writes to it or reads it. `rule`: a field the page owns has a rule that
+   * worked-out value writes to it (its formula reads the page's own fields, never the form). `rule`: a field the page owns has a rule that
    * reads it. `route`: a route's condition.
    */
   where: "question" | "fills" | "value" | "rule" | "route";
@@ -94,7 +94,6 @@ const JOURNEY_WHERE: Partial<Record<ReferenceKindId, JourneyDependent["where"]>>
   "journey-question": "question",
   "journey-fills": "fills",
   "journey-value-to": "value",
-  "journey-value-formula": "value",
   "journey-own-rule": "rule",
   "journey-route-when": "route"
 };
@@ -241,7 +240,7 @@ export function withoutDependents(source: DependentsSource, componentId: string)
 
 /**
  * How a page drops a reference that reads the removal: a question (an id, or a question node), a
- * field filled from it and a worked-out value that writes to it or reads it go whole; a condition of
+ * field filled from it and a worked-out value that writes to it go whole; a condition of
  * a node the journey owns goes from its rules (the rules themselves when none is left); a route
  * whose condition reads it goes.
  */
@@ -253,7 +252,6 @@ function journeyClearing(reference: Reference): DocumentEdit {
       return { path: typeof path[path.length - 1] === "number" ? path : path.slice(0, -2), op: "drop" };
     case "journey-fills":
     case "journey-value-to":
-    case "journey-value-formula":
       return { path: path.slice(0, -2), op: "drop" };
     case "journey-own-rule":
       return { path: path.slice(0, -2), op: "drop-rule", key: reference.site.property! };

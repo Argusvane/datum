@@ -1,0 +1,125 @@
+import { describe, expect, it } from "vitest";
+
+import { BuilderController, dependentLines } from "../form-engine/builder/controller/builder-controller.js";
+import { renameReferencesInConfiguration } from "../form-engine/builder/journey-designer/journey-config-rename.js";
+import type { OutsideDocument } from "../form-engine/core/localization/locale-documents.js";
+import type { ComponentDefinition } from "../form-engine/core/schema/contracts.js";
+import type { ComponentNode } from "../form-engine/core/schema/types.js";
+
+/**
+ * The places one reader of a reference followed and another missed, held together through the
+ * paths an author takes: the controller's rename, its remove with and without "Also remove
+ * references", the delete prompt's lines, and Undo and Redo of each.
+ */
+
+const def = (type: string, extra: Partial<ComponentDefinition> = {}): ComponentDefinition =>
+  ({ type, version: "1.0.0", capabilities: [], ...extra }) as unknown as ComponentDefinition;
+
+const DEFINITIONS = [
+  def("form", { children: { slots: [{ id: "content", multiple: true }] } }),
+  def("group", { children: { slots: [{ id: "content", multiple: true }] } }),
+  def("container", { children: { slots: [{ id: "content", multiple: true }] } }),
+  def("repeatingSection", { children: { slots: [{ id: "content", multiple: true }] } }),
+  def("text")
+];
+
+/** A controller over `root`, with the modes' blocks lent as outside documents; `held` is what each block holds now. */
+export function harness(root: ComponentNode, blocks: { journeys?: unknown; pdf?: unknown }, options: { translations?: unknown } = {}) {
+  const ctrl = new BuilderController({
+    initialRoot: root,
+    componentTypes: [{ type: "text", label: "Text" }],
+    componentDefinitions: DEFINITIONS,
+    localization: { defaultLocale: "en", supportedLocales: [{ code: "en" }, { code: "fr" }] },
+    ...(options.translations !== undefined ? { translations: options.translations as never } : {})
+  });
+  const held: Record<string, { value: unknown }> = { journeys: { value: blocks.journeys }, pdf: { value: blocks.pdf } };
+  const documents: OutsideDocument[] = Object.entries(held).map(([id, slot]) => ({
+    id,
+    read: () => slot.value,
+    write: (value) => {
+      slot.value = value;
+    },
+    texts: () => [],
+    setDefaults: (value) => value
+  }));
+  ctrl.setOutsideDocuments(() => documents);
+  // The modes follow a rename into their blocks as the shell has them follow it.
+  ctrl.on("change", (event) => {
+    const rename = event.renamed ?? event.renameStepped;
+    if (rename && rename.from !== rename.to && held.journeys!.value !== undefined) {
+      held.journeys!.value = renameReferencesInConfiguration(held.journeys!.value as never, rename.from, rename.to);
+    }
+  });
+  return { ctrl, held };
+}
+
+const form = (): ComponentNode => ({
+  id: "root",
+  type: "form",
+  configuration: {},
+  children: {
+    content: [
+      { id: "amount", type: "text", configuration: { label: "Amount" } },
+      { id: "other", type: "text", configuration: { label: "Other" } }
+    ]
+  }
+});
+
+const tree = (path: string): unknown => ({ kind: "binary", operator: "gt", left: { kind: "path", path }, right: { kind: "literal", value: 1 } });
+
+describe("journey conditions: one scoping rule, trees and formulas alike", () => {
+  const journeys = (): unknown => ({
+    journeys: [
+      {
+        id: "apply",
+        name: "Apply",
+        pages: [
+          {
+            id: "one",
+            title: "Start",
+            components: [
+              { id: "kept", type: "text", configuration: { label: "Kept" }, rules: { visibleWhen: tree("amount"), requiredWhen: "row.amount = 1" } },
+              { id: "sum", type: "journey-value", configuration: { to: "other", value: "amount + 1" } }
+            ],
+            routes: [{ when: tree("amount"), to: "two" }, { when: "ancestor.amount > 1", to: "two" }, { to: "two" }]
+          },
+          { id: "two", components: ["other"] }
+        ]
+      }
+    ]
+  });
+
+  it("lists a condition stored as an expression tree among a delete's dependents, and clears it with one Undo", () => {
+    const { ctrl, held } = harness(form(), { journeys: journeys() });
+    const before = JSON.stringify(held.journeys!.value);
+    const listed = ctrl.dependentsOf("amount").map((entry) => entry.kind === "journey" && `${entry.pageId}:${entry.where}`);
+    expect(listed).toEqual(["one:rule", "one:route"]);
+    ctrl.remove("amount", { removeReferences: true });
+    const page = (held.journeys!.value as { journeys: Array<{ pages: Array<{ components: unknown[]; routes?: unknown[] }> }> }).journeys[0]!.pages[0]!;
+    // The tree's condition goes; the scoped text, which reads no answer, stays.
+    expect((page.components[0] as { rules?: unknown }).rules).toEqual({ requiredWhen: "row.amount = 1" });
+    expect(page.routes).toEqual([{ when: "ancestor.amount > 1", to: "two" }, { to: "two" }]);
+    ctrl.undo();
+    expect(JSON.stringify(held.journeys!.value)).toBe(before);
+    ctrl.redo();
+    expect(page.routes).toEqual([{ when: "ancestor.amount > 1", to: "two" }, { to: "two" }]);
+  });
+
+  it("renames neither a `row.` nor an `ancestor.` read in a condition's formula, as it never did in a tree", () => {
+    const { ctrl, held } = harness(form(), { journeys: journeys() });
+    ctrl.renameId("amount", "total");
+    const page = (held.journeys!.value as { journeys: Array<{ pages: Array<{ components: Array<{ rules?: unknown }>; routes: unknown[] }> }> }).journeys[0]!.pages[0]!;
+    expect(page.components[0]!.rules).toEqual({ visibleWhen: tree("total"), requiredWhen: "row.amount = 1" });
+    expect(page.routes).toEqual([{ when: tree("total"), to: "two" }, { when: "ancestor.amount > 1", to: "two" }, { to: "two" }]);
+  });
+
+  it("keeps a worked-out value whose formula spells a form component: it reads the page's own fields, so a delete neither lists nor drops it", () => {
+    const { ctrl, held } = harness(form(), { journeys: journeys() });
+    expect(ctrl.dependentsOf("amount").some((entry) => entry.kind === "journey" && entry.where === "value")).toBe(false);
+    ctrl.remove("amount", { removeReferences: true });
+    const components = (held.journeys!.value as { journeys: Array<{ pages: Array<{ components: Array<{ id: string }> }> }> }).journeys[0]!.pages[0]!.components;
+    expect(components.map((entry) => entry.id)).toEqual(["kept", "sum"]);
+    // Its target still lists it, worded as what it is.
+    expect(dependentLines(ctrl.dependentsOf("other"))).toContain("Journey “Apply”, step “Start” works out a value into it");
+  });
+});

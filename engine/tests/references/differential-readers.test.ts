@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { dependentsOf, withoutDependents } from "../../form-engine/builder/controller/dependents.js";
 import { missingLayoutBindings } from "../../form-engine/builder/pdf-designer/layout-bindings.js";
 import type { ComponentNode, FormDefinition } from "../../form-engine/core/schema/types.js";
+import { withoutJourneyConditionsDeleteReadsNow } from "./fixed-kinds.js";
 import { generatedDefinition, idsOf, repositoryDefinitions } from "./fixtures.js";
 import { dependentsOf as legacyDependentsOf, withoutDependents as legacyWithoutDependents } from "./legacy/dependents-legacy.js";
 import { missingLayoutBindings as legacyMissingLayoutBindings } from "./legacy/layout-bindings-legacy.js";
@@ -45,7 +46,8 @@ describe("the readers on the reference index read as before", () => {
 
   it("dependentsOf and withoutDependents, for every component of every fixture", () => {
     for (const { name, definition } of all) {
-      const source = { root: definition.root, journey: definition.journey, pdf: definition.pdf };
+      // The journey conditions a delete now reads as the journeys do are out of the comparison (fixed-kinds.ts).
+      const source = { root: definition.root, journey: withoutJourneyConditionsDeleteReadsNow(definition.journey), pdf: definition.pdf };
       for (const id of idsOf(definition.root)) {
         operations += 1;
         expect(dependentsOf(source, id), `${name}: ${id}`).toEqual(legacyDependentsOf(source, id));

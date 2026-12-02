@@ -1,0 +1,104 @@
+/**
+ * The references the frozen legacy oracles read wrongly, and the code under test now reads as
+ * their consumers do. A differential that compares a reader or a rewriter whose answer changed
+ * for one of them takes the matching mask: each takes exactly that kind out of a copy of what it
+ * compares (or the journey, layout or text that holds it), so everything else is still held to
+ * the oracle byte for byte. Each mask names the behaviour that changed.
+ */
+import { isRecord } from "../../form-engine/core/util/values.js";
+
+/** Whether a journey condition is an expression tree (or the object form's `expression`), not a formula. */
+function isConditionTree(condition: unknown): boolean {
+  return isRecord(condition) && (typeof condition.kind === "string" || isRecord(condition.expression));
+}
+
+/** Whether a journey condition's text spells a scoped read (`row.`, `ancestor.`). */
+function spellsScopedRead(condition: unknown): boolean {
+  const text = typeof condition === "string" ? condition : isRecord(condition) && typeof condition.formula === "string" ? condition.formula : undefined;
+  return text !== undefined && /(^|[^A-Za-z0-9_.])(row|ancestor)\./.test(text);
+}
+
+/** The journeys of a journeys' block, or the one journey given. */
+function journeysOf(value: unknown): unknown[] {
+  if (isRecord(value) && Array.isArray(value.pages)) {
+    return [value];
+  }
+  return isRecord(value) && Array.isArray(value.journeys) ? value.journeys : [];
+}
+
+/** Each node a journey page holds, and what it holds, with `visit` on it. */
+function eachOwnNode(journeys: unknown, visit: (node: Record<string, unknown>) => void): void {
+  const walk = (node: unknown): void => {
+    if (!isRecord(node)) {
+      return;
+    }
+    visit(node);
+    for (const group of isRecord(node.children) ? Object.values(node.children) : []) {
+      (Array.isArray(group) ? group : []).forEach(walk);
+    }
+  };
+  for (const journey of journeysOf(journeys)) {
+    for (const page of isRecord(journey) && Array.isArray(journey.pages) ? journey.pages : []) {
+      (isRecord(page) && Array.isArray(page.components) ? page.components : []).forEach(walk);
+    }
+  }
+}
+
+/** Each route of every journey page, with `visit` on it. */
+function eachRoute(journeys: unknown, visit: (route: Record<string, unknown>) => void): void {
+  for (const journey of journeysOf(journeys)) {
+    for (const page of isRecord(journey) && Array.isArray(journey.pages) ? journey.pages : []) {
+      for (const route of isRecord(page) && Array.isArray(page.routes) ? page.routes : []) {
+        if (isRecord(route)) {
+          visit(route);
+        }
+      }
+    }
+  }
+}
+
+/** A journey condition held where `drop` says: a node's rule taken out, a route's condition taken out (the route stays). */
+function dropConditions(journeys: unknown, drop: (condition: unknown) => boolean): void {
+  eachOwnNode(journeys, (node) => {
+    if (isRecord(node.rules)) {
+      for (const [key, rule] of Object.entries(node.rules)) {
+        if (drop(rule)) {
+          delete node.rules[key];
+        }
+      }
+    }
+  });
+  eachRoute(journeys, (route) => {
+    if (route.when !== undefined && drop(route.when)) {
+      delete route.when;
+    }
+  });
+}
+
+/**
+ * A journey condition whose text reads `row.` or `ancestor.`: a journey condition has no entry
+ * or ancestor in scope, so such a read names no field, and a rename now leaves it in a formula as
+ * it always left it in a tree (the legacy rename followed it in a formula).
+ */
+export function withoutScopedJourneyConditions<T>(journeys: T): T {
+  const copy = structuredClone(journeys);
+  dropConditions(copy, spellsScopedRead);
+  return copy;
+}
+
+/**
+ * For a delete: a journey condition stored as an expression tree (the legacy delete never read
+ * one), one whose text reads `row.` or `ancestor.` (the legacy delete read an `ancestor.` read as
+ * the field's), and a worked-out value's formula (it reads the page's own fields, and the legacy
+ * delete dropped a value whose formula spelt a form component).
+ */
+export function withoutJourneyConditionsDeleteReadsNow<T>(journeys: T): T {
+  const copy = structuredClone(journeys);
+  dropConditions(copy, (condition) => isConditionTree(condition) || spellsScopedRead(condition));
+  eachOwnNode(copy, (node) => {
+    if (node.type === "journey-value" && isRecord(node.configuration)) {
+      delete node.configuration.value;
+    }
+  });
+  return copy;
+}

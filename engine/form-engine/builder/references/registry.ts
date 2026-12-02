@@ -24,8 +24,8 @@ export const REFERENCE_KINDS: readonly ReferenceKind[] = [
   { id: "journey-fills", document: "journeys", reads: "id" },
   /** A worked-out value's target component, by id. */
   { id: "journey-value-to", document: "journeys", reads: "id" },
-  /** A worked-out value's formula, which reads the page's own fields. */
-  { id: "journey-value-formula", document: "journeys", reads: "condition" },
+  /** A worked-out value's formula, which reads the page's own fields and nothing of the form. */
+  { id: "journey-value-formula", document: "journeys", reads: "own-formula" },
   /** The four conditions of a node the journey owns (`visibleWhen`, `enabledWhen`, `readonlyWhen`, `requiredWhen`): a formula or an expression tree. */
   { id: "journey-own-rule", document: "journeys", reads: "condition" },
   /** A route's condition: a formula or an expression tree reading answers by component id. */

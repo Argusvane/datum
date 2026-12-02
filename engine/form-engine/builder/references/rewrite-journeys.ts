@@ -4,13 +4,13 @@
  * follow when they are the old id exactly; a route's condition and the conditions of a node the
  * journey owns follow path by path ({@link renameConditionPaths}); a Check answers step's row
  * wording moves to the new id's key, in its place. A worked-out value's formula reads the page's
- * own fields, so it is left as written. Only the journeys the journeys' reader accepts are
+ * own fields (the overlay works it out from those alone), so it is left as written. Only the journeys the journeys' reader accepts are
  * followed; the rest are kept as they are.
  */
 import type { JourneyConfiguration } from "../../core/schema/journey.js";
 import { journeyLeadingSegment } from "../../core/journey/journey-shared.js";
 import { isRecord } from "../../core/util/values.js";
-import { renamePathsInFormula } from "../formula/rename.js";
+import { mapRuleSourcePaths } from "../formula/rename.js";
 import { collectJourneyReferences } from "./collect-journeys.js";
 import { applyDocumentEdits, type DocumentEdit } from "./document-edits.js";
 import type { PathSegment, Reference } from "./reference-types.js";
@@ -35,17 +35,22 @@ export function renamePathSegment(path: string, from: string, to: string): strin
 }
 
 /**
- * A condition with every form-scoped `path` node that leads with `from` renamed to lead with
- * `to`, all the way down, whatever the expression's shape; the condition itself when none does.
+ * A condition with every form-scoped path that leads with `from` renamed to lead with `to`, all
+ * the way down, whatever the expression's shape: a tree's `path` nodes and a formula's paths
+ * alike. A journey condition reads the form's answers by component id and has no entry, ancestor
+ * or host in scope (the journeys' diagnostics refuse those reads), so a scoped path
+ * ({@link isScopedPath}) names no field in a tree or in a formula. The condition itself when
+ * none does.
  */
 export function renameConditionPaths<T>(condition: T, from: string, to: string): T {
   if (from === "" || from === to) {
     return condition;
   }
+  const formula = (text: string): string => mapRuleSourcePaths(text, (path) => renamePathSegment(path, from, to));
   const visit = (value: unknown): unknown => {
     if (typeof value === "string") {
       // A formula string: a condition on its own, or the object form's `formula` (see below).
-      return renamePathsInFormula(value, from, to);
+      return formula(value);
     }
     if (Array.isArray(value)) {
       let changed = false;
@@ -75,7 +80,7 @@ export function renameConditionPaths<T>(condition: T, from: string, to: string):
     // Defined, not assigned: a key such as `__proto__` stays a key of the copy, as written.
     return changed ? Object.fromEntries(entries) : value;
   };
-  return typeof condition === "string" ? (renamePathsInFormula(condition, from, to) as T) : (visit(condition) as T);
+  return typeof condition === "string" ? (formula(condition) as T) : (visit(condition) as T);
 }
 
 /** `labels` with the key `from` renamed `to`, in its place; the same object when it has no such key. A Check answers step words its rows by component id. */

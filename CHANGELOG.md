@@ -299,6 +299,14 @@ release across npm, Maven Central and PyPI. 0.1.0 is published to npm only. What
   `structure-limit` instead of writing it or answering `internal`; a tool that fails after its change landed says so
   (`details.changed`, the components or paths it touched) and that it must not be retried.
 - Builder: the agent reads no longer return the site's translation catalog wording in component labels.
+- Builder: deleting a field lists a journey page's condition or route that reads it as an expression tree, and *Also
+  remove references* clears it, as it already did for one written as a formula.
+- Builder: deleting a field no longer lists or drops a journey's worked-out value whose formula spells the field: that
+  formula reads only the journey's own fields on its page. The delete prompt words the value that writes into the field
+  as "works out a value into it".
+- Builder: renaming a field no longer rewrites a `row.` or `ancestor.` read in a journey condition written as a formula
+  (a journey condition has no row or ancestor in scope, and a tree's was never rewritten), and deleting the field no
+  longer counts such a read as using it.
 
 ## [0.1.0] - 2026-11-26
 

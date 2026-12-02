@@ -14,6 +14,7 @@ import {
   journeyRenameEdits as legacyJourneyRenameEdits,
   journeyTreeRenames as legacyJourneyTreeRenames
 } from "./legacy/designer-trees-legacy.js";
+import { withoutScopedJourneyConditions } from "./fixed-kinds.js";
 import { nextOp } from "./rewrite-ops.js";
 
 /**
@@ -203,7 +204,8 @@ describe("the open designers' followers on the reference index follow as before"
         }
         const r = rng(at * 37 + index + 3);
         const root = structuredClone(definition.root);
-        const tree = treeFromJourney(journey, { formIds: idsOf(root) });
+        // A condition's scoped read is no longer followed in a formula (fixed-kinds.ts): out of the comparison.
+        const tree = treeFromJourney(withoutScopedJourneyConditions(journey), { formIds: idsOf(root) });
         // Now and then two nodes of the journey's own under one id: the edits then rebuild the root's slots.
         if (r.chance(0.2)) {
           const own = idsOf(tree).filter((id) => /^own_/.test(id));
