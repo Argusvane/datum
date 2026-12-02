@@ -3,45 +3,12 @@
  * matched along the event's path and handed to what it names. Functions over the builder
  * element, which listens and calls them.
  */
-import type { BuilderController } from "../../controller/builder-controller.js";
 import { composingKey } from "../builder-shared.js";
-import type { BuilderMode } from "../builder-modes.js";
-import type { DatumBuilderPanel } from "./element-types.js";
-import { type BuilderWorkspace, isWorkspace } from "./workspace-ids.js";
+import { isWorkspace } from "./workspace-ids.js";
 import { STRIP_PANEL_IDS } from "./strip-panels.js";
-import type { PhoneSheet } from "./phone-tier.js";
+import type { ShellInternals } from "./shell-internals.js";
 
-/** What the shell's clicks, changes and keys read and drive on the builder element. */
-export interface ShellEventsHost {
-  readonly rootNode: ShadowRoot;
-  readonly ctrl: BuilderController;
-  activeMode: BuilderMode;
-  activePanel: DatumBuilderPanel | undefined;
-  renaming: { mode: BuilderMode; id: string } | undefined;
-  phone: boolean;
-  sheetKind: PhoneSheet | undefined;
-  setWorkspace(id: BuilderWorkspace): boolean;
-  historyStep(direction: "undo" | "redo", controller?: BuilderController, options?: { own?: boolean }): void;
-  hostPanels(): HTMLElement[];
-  hostStripItems(): HTMLElement[];
-  readPreviewChrome(): void;
-  readTrySubmission(target: HTMLElement): void;
-  readHostValues(box: HTMLTextAreaElement): void;
-  runSourceAction(button: HTMLElement): void;
-  pickBinding(controller: BuilderController, id: string | undefined): void;
-  switchPanel(panel: DatumBuilderPanel | undefined): void;
-  closeSheet(): void;
-  onPhoneClick(has: (key: string) => HTMLElement | undefined): boolean;
-  renderDocuments(): void;
-  documentMenuEl(): HTMLElement;
-  toggleDocumentMenu(): void;
-  closeDocumentMenu(): void;
-  runDocumentAction(button: HTMLElement): void;
-  focusDocumentLabel(): void;
-  commitRename(value: string): void;
-}
-
-export function onChange(shell: ShellEventsHost, event: Event): void {
+export function onChange(shell: ShellInternals, event: Event): void {
   const target = event.target as HTMLSelectElement;
   const controller = shell.activeMode.controller;
   if (target?.closest?.("[data-preview-chrome]")) {
@@ -75,7 +42,7 @@ export function onChange(shell: ShellEventsHost, event: Event): void {
   }
 }
 
-export function onClick(shell: ShellEventsHost, event: Event): void {
+export function onClick(shell: ShellInternals, event: Event): void {
   const path = event.composedPath() as HTMLElement[];
   const has = (key: string): HTMLElement | undefined => path.find((el) => el?.dataset?.[key] !== undefined);
   // A phone's own controls: the Menu button, the drawer, the sheets, the bottom bar's extras.
@@ -146,7 +113,7 @@ export function onClick(shell: ShellEventsHost, event: Event): void {
   }
 }
 
-export function onKeyDown(shell: ShellEventsHost, event: KeyboardEvent): void {
+export function onKeyDown(shell: ShellInternals, event: KeyboardEvent): void {
   // An input method's own Enter and Escape: the rename box keeps the half-typed name, and a
   // phone's sheet stays up over the box being typed in.
   if (composingKey(event)) {
@@ -217,7 +184,7 @@ export function onKeyDown(shell: ShellEventsHost, event: KeyboardEvent): void {
   }
 }
 
-export function onFocusOut(shell: ShellEventsHost, event: FocusEvent): void {
+export function onFocusOut(shell: ShellInternals, event: FocusEvent): void {
   const target = event.target as HTMLElement;
   if (target?.dataset?.documentRename !== undefined && shell.renaming) {
     // Leaving the box commits what was typed, like a spreadsheet cell.

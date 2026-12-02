@@ -2,64 +2,16 @@
  * The phone's menu drawer: opening and closing it, the sections it lists for the page as it
  * stands (drawn by phone-menu.ts) and what each row runs. Functions over the builder element.
  */
-import type { BuilderWords, BuilderTextKey } from "../../logic/builder-texts.js";
-import { PRIMARY_BUILDER_MODE, type BuilderDocument, type BuilderMode } from "../builder-modes.js";
-import type { DatumBuilderCanvasElement } from "../builder-panels.js";
-import type { BuilderScheme } from "../panel-memory.js";
+import { PRIMARY_BUILDER_MODE } from "../builder-modes.js";
 import { PHONE_MENU_ICONS, phoneMenuSectionsHtml, type PhoneMenuRow, type PhoneMenuSection } from "../phone-menu.js";
-import type { BuilderFeature } from "../builder-features.js";
-import type { DatumBuilderPanel, BuilderFileActionDetail } from "./element-types.js";
-import { type BuilderWorkspace, DESIGNER_WORKSPACES, isDesignerWorkspace, isWorkspace } from "./workspace-ids.js";
+import type { DatumBuilderPanel } from "./element-types.js";
+import { DESIGNER_WORKSPACES, isDesignerWorkspace, isWorkspace } from "./workspace-ids.js";
 import { isApplePlatform } from "./glyphs-and-keys.js";
 import { documentNoun } from "./document-words.js";
 import { STRIP_PANEL_IDS } from "./strip-panels.js";
+import type { ShellInternals } from "./shell-internals.js";
 
-/** What the phone's menu drawer reads and runs on the builder element. */
-export interface PhoneMenuDrawerHost extends HTMLElement {
-  readonly rootNode: ShadowRoot;
-  canvasEl: DatumBuilderCanvasElement;
-  readonly modeMap: Map<string, BuilderMode>;
-  activeMode: BuilderMode;
-  workspaceValue: BuilderWorkspace;
-  readonly words: BuilderWords;
-  phone: boolean;
-  menuOpen: boolean;
-  saveStateValue: "saved" | "unsaved" | undefined;
-  selectDocument(modeId: string, documentId: string): boolean;
-  workspaceLabel(id: BuilderWorkspace): string;
-  availableWorkspaces(): BuilderWorkspace[];
-  featureEnabled(feature: BuilderFeature): boolean;
-  textKey(key: BuilderTextKey): BuilderTextKey;
-  setWorkspace(id: BuilderWorkspace): boolean;
-  openPalette(): Promise<void>;
-  backToOverview(): void;
-  canvasTryable(): boolean;
-  fullWindow: boolean;
-  scheme: BuilderScheme;
-  schemeToggleOffered(): boolean;
-  toggleScheme(): void;
-  suppliedFileActions(): Record<BuilderFileActionDetail["action"], boolean>;
-  fileSave(): void;
-  fileNew(opener: HTMLElement): void;
-  fileOpen(): void;
-  fileDownload(): void;
-  switchPanel(panel: DatumBuilderPanel | undefined): void;
-  syncMenuHostSection(): void;
-  workspaceCount(id: BuilderWorkspace): number;
-  syncPhone(): void;
-  toggleTryIt(): void;
-  closeMore(): void;
-  closeMenu(): void;
-  renderMenu(): void;
-  runPhoneDocumentAction(action: string): void;
-  coarsePointer: boolean;
-  documentTabs(): Array<{ mode: BuilderMode; document?: BuilderDocument }>;
-  modeTabLabel(mode: BuilderMode): string;
-  isTabSelected(tab: { mode: BuilderMode; document?: BuilderDocument }): boolean;
-  removeNoteHtml(mode: BuilderMode, document: BuilderDocument, deleteAttribute: string, keepAttribute: string): string;
-}
-
-export function openMenu(shell: PhoneMenuDrawerHost): void {
+export function openMenu(shell: ShellInternals): void {
   const drawer = shell.rootNode.querySelector<HTMLElement>("[data-menu-drawer]");
   if (!drawer || !shell.phone) {
     return;
@@ -71,7 +23,7 @@ export function openMenu(shell: PhoneMenuDrawerHost): void {
   shell.syncPhone();
 }
 
-export function closeMenu(shell: PhoneMenuDrawerHost): void {
+export function closeMenu(shell: ShellInternals): void {
   if (!shell.menuOpen) {
     return;
   }
@@ -81,7 +33,7 @@ export function closeMenu(shell: PhoneMenuDrawerHost): void {
 }
 
 /** Draws the drawer's head and sections from the shell as it stands. */
-export function renderMenu(shell: PhoneMenuDrawerHost): void {
+export function renderMenu(shell: ShellInternals): void {
   const title = shell.rootNode.querySelector<HTMLElement>("[data-menu-title]");
   const state = shell.rootNode.querySelector<HTMLElement>("[data-menu-state]");
   const sections = shell.rootNode.querySelector<HTMLElement>("[data-menu-sections]");
@@ -97,7 +49,7 @@ export function renderMenu(shell: PhoneMenuDrawerHost): void {
 }
 
 /** What the drawer lists (spec 3.6): workspaces, the designer's documents, the canvas, files, tools. */
-export function phoneMenuSections(shell: PhoneMenuDrawerHost): PhoneMenuSection[] {
+export function phoneMenuSections(shell: ShellInternals): PhoneMenuSection[] {
   const workspace = shell.workspaceValue;
   const controller = shell.activeMode.controller;
   const sections: PhoneMenuSection[] = [
@@ -199,7 +151,7 @@ export function phoneMenuSections(shell: PhoneMenuDrawerHost): PhoneMenuSection[
 }
 
 /** A drawer row: a switch and a first Delete keep the drawer up; everything else puts it away, then runs. */
-export function onMenuGo(shell: PhoneMenuDrawerHost, row: HTMLElement): void {
+export function onMenuGo(shell: ShellInternals, row: HTMLElement): void {
   const go = row.dataset.menuGo ?? "";
   const at = go.indexOf(":");
   const verb = at < 0 ? go : go.slice(0, at);

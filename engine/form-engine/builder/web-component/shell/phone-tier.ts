@@ -3,27 +3,15 @@
  * for the drawers (one at a time, with their handle and gestures) and Try it's results sheet.
  * Functions over the builder element, which keeps which sheet is up.
  */
-import type { BuilderWords, BuilderTextKey } from "../../logic/builder-texts.js";
-import type { BuilderController } from "../../controller/builder-controller.js";
 import { escapeHtml } from "../../../render/core/escape-html.js";
-import { PRIMARY_BUILDER_MODE, type BuilderDocument, type BuilderMode } from "../builder-modes.js";
-import type { DatumBuilderCanvasElement, DatumBuilderFormPanelElement, DatumBuilderPropertiesElement, DatumBuilderToolbarElement } from "../builder-panels.js";
-import type { DatumBuilderOutlineElement } from "../builder-outline.js";
-import type { DatumBuilderFormFieldsElement } from "../builder-form-fields-panel.js";
+import { PRIMARY_BUILDER_MODE } from "../builder-modes.js";
 import { PHONE_BOTTOM_BAR_MAX, PHONE_BOTTOM_ORDER, RESULTS_SHEET_STYLES } from "../phone-styles.js";
 import { attachSheetGestures, sheetBodyScrolled } from "../sheet-gestures.js";
 import { phoneMenuButtonName } from "../phone-menu.js";
-import type { BuilderFeature } from "../builder-features.js";
-import type { DatumBuilderPaletteElement } from "../../palette/command-palette.js";
-import type { DatumBuilderOverviewElement } from "../../overview/overview-surface.js";
-import type { DatumBuilderDataElement } from "../../data/data-surface.js";
-import type { DatumBuilderLanguagesElement } from "../../languages/languages-surface.js";
-import type { DatumBuilderPrintElement } from "../../print/print-surface.js";
-import type { DatumBuilderLogicElement } from "../../logic/logic-surface.js";
-import type { DatumBuilderPanel } from "./element-types.js";
 import { type BuilderWorkspace, isDesignerWorkspace } from "./workspace-ids.js";
 import { documentKind } from "./document-words.js";
 import { SHELL_PANELS, panelLabel } from "./strip-panels.js";
+import type { ShellInternals } from "./shell-internals.js";
 
 /** The sheet up on a phone: one at a time. */
 export type PhoneSheet = "menu" | "more" | "results" | "surface" | "side" | "props";
@@ -31,85 +19,8 @@ export type PhoneSheet = "menu" | "more" | "results" | "surface" | "side" | "pro
 /** The host's bar slots, which a phone moves into its menu drawer (spec 3.6). */
 export const PHONE_HOST_SLOTS: readonly string[] = ["canvas-actions", "toolbar", "history", "comments", "publish", "account"];
 
-/** What the phone tier reads and drives on the builder element. */
-export interface PhoneTierHost extends HTMLElement {
-  readonly rootNode: ShadowRoot;
-  readonly ctrl: BuilderController;
-  toolbarEl: DatumBuilderToolbarElement;
-  outlineEl: DatumBuilderOutlineElement;
-  fieldsEl: DatumBuilderFormFieldsElement;
-  canvasEl: DatumBuilderCanvasElement;
-  propertiesEl: DatumBuilderPropertiesElement;
-  formSettingsEl: DatumBuilderFormPanelElement;
-  chromePanelHost: HTMLElement | undefined;
-  variablesPanelHost: HTMLElement | undefined;
-  testsPanelHost: HTMLElement | undefined;
-  wrapEl: HTMLDivElement;
-  modeActionsEl: HTMLElement;
-  activeMode: BuilderMode;
-  activePanel: DatumBuilderPanel | undefined;
-  workspaceValue: BuilderWorkspace;
-  workspaceProblemsValue: Partial<Record<BuilderWorkspace, number>>;
-  logicEl: DatumBuilderLogicElement | undefined;
-  readonly words: BuilderWords;
-  paletteEl: DatumBuilderPaletteElement | undefined;
-  overviewEl: DatumBuilderOverviewElement | undefined;
-  dataEl: DatumBuilderDataElement | undefined;
-  languagesEl: DatumBuilderLanguagesElement | undefined;
-  printEl: DatumBuilderPrintElement | undefined;
-  phone: boolean;
-  phoneTouched: boolean;
-  menuOpen: boolean;
-  moreOpen: boolean;
-  resultsOpen: boolean;
-  readonly surfaceSheets: Set<Element>;
-  sheetKind: PhoneSheet | undefined;
-  sheetOpener: HTMLElement | undefined;
-  readonly tallSheets: Set<string>;
-  readonly shortSheets: Set<string>;
-  smallPhone: boolean;
-  sheetGestureKind: PhoneSheet | undefined;
-  sheetGestureOff: Array<() => void>;
-  resultsSheetStyles: CSSStyleSheet | undefined;
-  resultsTall: boolean;
-  moreItems: HTMLElement[];
-  hostSlotHomes: Array<{ part: HTMLElement; marker: Comment }>;
-  saveStateValue: "saved" | "unsaved" | undefined;
-  workspaceLabel(id: BuilderWorkspace): string;
-  modeLabel(mode: BuilderMode): string;
-  featureEnabled(feature: BuilderFeature): boolean;
-  textKey(key: BuilderTextKey): BuilderTextKey;
-  backToOverview(): void;
-  canvasTryable(): boolean;
-  shownDeep(element: Element | undefined): boolean;
-  syncDocumentLock(): void;
-  hostPanels(): HTMLElement[];
-  hostStripItems(): HTMLElement[];
-  switchPanel(panel: DatumBuilderPanel | undefined): void;
-  setPanel(requested: DatumBuilderPanel | undefined): void;
-  foldInspector(collapsed: boolean): void;
-  syncMenuHostSection(): void;
-  workspaceCount(id: BuilderWorkspace): number;
-  syncPhone(): void;
-  syncTopRow(): void;
-  syncSheets(): void;
-  disposeSheetGestures(): void;
-  deepActiveElement(): HTMLElement | undefined;
-  closeSheet(): void;
-  toggleTryIt(): void;
-  setResults(open: boolean): void;
-  fitDesignerSoon(): void;
-  closeMore(): void;
-  openMenu(): void;
-  closeMenu(): void;
-  onMenuGo(row: HTMLElement): void;
-  documentTabs(): Array<{ mode: BuilderMode; document?: BuilderDocument }>;
-  isTabSelected(tab: { mode: BuilderMode; document?: BuilderDocument }): boolean;
-  placeModeActions(mode?: BuilderMode | undefined): void;
-}
-
 /** A phone's sheets go with a workspace switch: the drawer, More, Try it and its results, and the inspector. */
-export function putPhoneSheetsAway(shell: PhoneTierHost): void {
+export function putPhoneSheetsAway(shell: ShellInternals): void {
   shell.menuOpen = false;
   shell.rootNode.querySelector<HTMLElement>("[data-menu-drawer]")?.toggleAttribute("hidden", true);
   shell.moreOpen = false;
@@ -132,7 +43,7 @@ export function putPhoneSheetsAway(shell: PhoneTierHost): void {
  * the host's `history` slot stays the page's own (a phone's drawer lists that slot's items under
  * "From the page"). Shown only while the state is `"unsaved"`.
  */
-export function syncSaveCue(shell: PhoneTierHost): void {
+export function syncSaveCue(shell: ShellInternals): void {
   const cue = shell.rootNode?.querySelector<HTMLElement>("[data-save-cue]");
   if (!cue) {
     return;
@@ -148,7 +59,7 @@ export function syncSaveCue(shell: PhoneTierHost): void {
 }
 
 /** Turns the phone tier on or off: the parts are told, the host's bar slots move, the sheets put away. */
-export function setPhone(shell: PhoneTierHost, on: boolean): void {
+export function setPhone(shell: ShellInternals, on: boolean): void {
   if (on === shell.phone || !shell.wrapEl) {
     return;
   }
@@ -179,7 +90,7 @@ export function setPhone(shell: PhoneTierHost, on: boolean): void {
 }
 
 /** Every part with a look of its own reads the tier from its own attribute (its shadow root cannot see the shell's). */
-export function applyPhoneToParts(shell: PhoneTierHost): void {
+export function applyPhoneToParts(shell: ShellInternals): void {
   const on = shell.phone;
   for (const part of [
     shell.canvasEl,
@@ -211,7 +122,7 @@ export function applyPhoneToParts(shell: PhoneTierHost): void {
  * drawer on a phone, a marker left where each stood, and back again when the shell widens.
  * The slots move, not what is slotted: the host's elements stay where the host put them.
  */
-export function moveHostSlots(shell: PhoneTierHost, on: boolean): void {
+export function moveHostSlots(shell: ShellInternals, on: boolean): void {
   const host = shell.rootNode.querySelector<HTMLElement>("[data-menu-host]");
   if (!host) {
     return;
@@ -237,7 +148,7 @@ export function moveHostSlots(shell: PhoneTierHost, on: boolean): void {
 }
 
 /** The drawer's "From the page" section shows only when the host put something in one of its slots. */
-export function syncMenuHostSection(shell: PhoneTierHost): void {
+export function syncMenuHostSection(shell: ShellInternals): void {
   const section = shell.rootNode.querySelector<HTMLElement>("[data-menu-host-section]");
   const host = shell.rootNode.querySelector<HTMLElement>("[data-menu-host]");
   if (!section || !host) {
@@ -250,12 +161,12 @@ export function syncMenuHostSection(shell: PhoneTierHost): void {
 }
 
 /** The count a workspace shows: the reported problems, and for Data the form's data-key clashes. */
-export function workspaceCount(shell: PhoneTierHost, id: BuilderWorkspace): number {
+export function workspaceCount(shell: ShellInternals, id: BuilderWorkspace): number {
   return (shell.workspaceProblemsValue[id] ?? 0) + (id === "data" ? shell.ctrl.dataKeyProblems().length : 0);
 }
 
 /** Brings the phone's parts up to date: the top row, the bottom bar, the sheet that is up. */
-export function syncPhone(shell: PhoneTierHost): void {
+export function syncPhone(shell: ShellInternals): void {
   if (!shell.wrapEl || (!shell.phone && !shell.phoneTouched)) {
     return;
   }
@@ -268,7 +179,7 @@ export function syncPhone(shell: PhoneTierHost): void {
 }
 
 /** The top row (spec 3.1): Menu named by the workspace and its problems, or a designer's back title. */
-export function syncTopRow(shell: PhoneTierHost): void {
+export function syncTopRow(shell: ShellInternals): void {
   if (!shell.phone || !shell.wrapEl) {
     return;
   }
@@ -310,7 +221,7 @@ export function syncTopRow(shell: PhoneTierHost): void {
 }
 
 /** What the bottom bar can hold, in the DOM's order: the rail's Add, the strip's items, the host's, Try it. */
-export function bottomBarItems(shell: PhoneTierHost): HTMLElement[] {
+export function bottomBarItems(shell: ShellInternals): HTMLElement[] {
   const one = (selector: string): HTMLElement[] => {
     const found = shell.rootNode.querySelector<HTMLElement>(selector);
     return found ? [found] : [];
@@ -318,7 +229,7 @@ export function bottomBarItems(shell: PhoneTierHost): HTMLElement[] {
   return [...one("[data-rail-more]"), ...shell.rootNode.querySelectorAll<HTMLElement>("[data-strip] [data-panel]"), ...shell.hostStripItems(), ...one("[data-bottom-try]")];
 }
 
-export function bottomKey(shell: PhoneTierHost, item: HTMLElement): string {
+export function bottomKey(shell: ShellInternals, item: HTMLElement): string {
   if (item.dataset.railMore !== undefined) {
     return "add";
   }
@@ -336,7 +247,7 @@ export function bottomKey(shell: PhoneTierHost, item: HTMLElement): string {
  * behind More. While trying the form, Results takes More's place. Script places them (an inline
  * order) and marks the overflow; everything else is the phone's CSS.
  */
-export function syncBottomBar(shell: PhoneTierHost): void {
+export function syncBottomBar(shell: ShellInternals): void {
   const items = bottomBarItems(shell);
   const tryButton = shell.rootNode.querySelector<HTMLElement>("[data-bottom-try]");
   const results = shell.rootNode.querySelector<HTMLElement>("[data-bottom-results]");
@@ -409,7 +320,7 @@ export function syncBottomBar(shell: PhoneTierHost): void {
 }
 
 /** The sheet up on a phone, if any; one at a time, in this order of precedence. */
-export function currentSheet(shell: PhoneTierHost): PhoneSheet | undefined {
+export function currentSheet(shell: ShellInternals): PhoneSheet | undefined {
   if (!shell.phone || !shell.wrapEl) {
     return undefined;
   }
@@ -442,12 +353,12 @@ export function currentSheet(shell: PhoneTierHost): PhoneSheet | undefined {
 }
 
 /** Whether a framed sheet is at full height: the author raised it, or a small phone opens it so. */
-export function sheetIsTall(shell: PhoneTierHost, key: string): boolean {
+export function sheetIsTall(shell: ShellInternals, key: string): boolean {
   return shell.tallSheets.has(key) || (shell.smallPhone && !shell.shortSheets.has(key));
 }
 
 /** Raises or lowers the sheet that is up, remembered for this page. */
-export function setSheetTall(shell: PhoneTierHost, tall: boolean): void {
+export function setSheetTall(shell: ShellInternals, tall: boolean): void {
   const key = sheetKey(shell, shell.sheetKind);
   if (tall) {
     shell.shortSheets.delete(key);
@@ -460,7 +371,7 @@ export function setSheetTall(shell: PhoneTierHost, tall: boolean): void {
 }
 
 /** The key a sheet's height is remembered under, for this page only. */
-export function sheetKey(shell: PhoneTierHost, kind: PhoneSheet | undefined): string {
+export function sheetKey(shell: ShellInternals, kind: PhoneSheet | undefined): string {
   return kind === "side" ? `side:${shell.activePanel ?? ""}` : (kind ?? "");
 }
 
@@ -468,7 +379,7 @@ export function sheetKey(shell: PhoneTierHost, kind: PhoneSheet | undefined): st
  * Draws the sheet that is up (spec 3.5): the scrim, the handle row, its height, its dialog
  * semantics, everything behind it inert, and focus into it and back to what opened it.
  */
-export function syncSheets(shell: PhoneTierHost): void {
+export function syncSheets(shell: ShellInternals): void {
   const wrap = shell.wrapEl;
   if (!wrap) {
     return;
@@ -565,7 +476,7 @@ export function syncSheets(shell: PhoneTierHost): void {
  * the tier having left the phone, or gone) to the nearest control the shell still draws,
  * so focus never falls to the page.
  */
-export function returnFocus(shell: PhoneTierHost, opener: HTMLElement | undefined): void {
+export function returnFocus(shell: ShellInternals, opener: HTMLElement | undefined): void {
   const fallbacks = [
     shell.phone ? "[data-menu-open]" : "[data-workspace-menu]",
     "[data-workspace-tab][aria-selected=true]",
@@ -583,12 +494,12 @@ export function returnFocus(shell: PhoneTierHost, opener: HTMLElement | undefine
 }
 
 /** The Try it results sheet's own panel, in the canvas's shadow root (it is redrawn there, so asked for each time). */
-export function resultsPanel(shell: PhoneTierHost): HTMLElement | undefined {
+export function resultsPanel(shell: ShellInternals): HTMLElement | undefined {
   return shell.canvasEl?.shadowRoot?.querySelector<HTMLElement>("[data-try-panel]") ?? undefined;
 }
 
 /** Moves focus into the results sheet, to its title (the same place Try again sends it). */
-export function focusResultsSheet(shell: PhoneTierHost): void {
+export function focusResultsSheet(shell: ShellInternals): void {
   const focus = (): boolean => {
     const title = resultsPanel(shell)?.querySelector<HTMLElement>("[data-try-sheet-title]");
     title?.focus({ preventScroll: true });
@@ -609,7 +520,7 @@ export function focusResultsSheet(shell: PhoneTierHost): void {
  * title for a name (the catalog's words if the panel has no title yet), and its look adopted
  * into the canvas's shadow root, which the shell cannot style from outside.
  */
-export function syncResultsSheet(shell: PhoneTierHost, on: boolean): void {
+export function syncResultsSheet(shell: ShellInternals, on: boolean): void {
   const canvas = shell.canvasEl;
   if (canvas) {
     // The grabber is drawn by the canvas, from these (it redraws the panel): height and words.
@@ -659,7 +570,7 @@ export function syncResultsSheet(shell: PhoneTierHost, on: boolean): void {
 }
 
 /** Takes the gestures off the sheet they were on. */
-export function disposeSheetGestures(shell: PhoneTierHost): void {
+export function disposeSheetGestures(shell: ShellInternals): void {
   for (const off of shell.sheetGestureOff) {
     off();
   }
@@ -673,7 +584,7 @@ export function disposeSheetGestures(shell: PhoneTierHost): void {
  * scrolled to its top follows a swipe down by touch events. Both end in the sheet's own
  * close path, so unapplied edits are asked about as they are for its Close button.
  */
-export function syncSheetGestures(shell: PhoneTierHost, kind: PhoneSheet | undefined): void {
+export function syncSheetGestures(shell: ShellInternals, kind: PhoneSheet | undefined): void {
   if (kind === shell.sheetGestureKind) {
     return;
   }
@@ -760,7 +671,7 @@ export function syncSheetGestures(shell: PhoneTierHost, kind: PhoneSheet | undef
 }
 
 /** The open side panel's name, for its sheet's dialog and close button. */
-export function sheetLabel(shell: PhoneTierHost): string {
+export function sheetLabel(shell: ShellInternals): string {
   const panel = SHELL_PANELS.find((entry) => entry.id === shell.activePanel);
   if (panel) {
     return panelLabel(panel, shell.words);
@@ -770,7 +681,7 @@ export function sheetLabel(shell: PhoneTierHost): string {
 }
 
 /** The element with focus, through every shadow root on the way down; the host's own light DOM too. */
-export function deepActiveElement(shell: PhoneTierHost): HTMLElement | undefined {
+export function deepActiveElement(shell: ShellInternals): HTMLElement | undefined {
   let element: Element | null = shell.rootNode.activeElement;
   if (!element) {
     const outside = document.activeElement;
@@ -783,7 +694,7 @@ export function deepActiveElement(shell: PhoneTierHost): HTMLElement | undefined
 }
 
 /** Puts away the sheet that is up, as its close button would: a panel or the inspector asks about unapplied edits first. */
-export function closeSheet(shell: PhoneTierHost): void {
+export function closeSheet(shell: ShellInternals): void {
   switch (shell.sheetKind) {
     case "menu":
       shell.closeMenu();
@@ -806,7 +717,7 @@ export function closeSheet(shell: PhoneTierHost): void {
 }
 
 /** The phone's own controls; answers whether the click was one of theirs. */
-export function onPhoneClick(shell: PhoneTierHost, has: (key: string) => HTMLElement | undefined): boolean {
+export function onPhoneClick(shell: ShellInternals, has: (key: string) => HTMLElement | undefined): boolean {
   if (has("menuOpen")) {
     if (shell.menuOpen) {
       shell.closeMenu();
@@ -880,7 +791,7 @@ export function onPhoneClick(shell: PhoneTierHost, has: (key: string) => HTMLEle
 }
 
 /** Try it's results as a sheet over the live form (spec 4.7). */
-export function setResults(shell: PhoneTierHost, open: boolean): void {
+export function setResults(shell: ShellInternals, open: boolean): void {
   const next = open && shell.phone && shell.featureEnabled("try-it");
   if (next === shell.resultsOpen) {
     return;
@@ -891,7 +802,7 @@ export function setResults(shell: PhoneTierHost, open: boolean): void {
 }
 
 /** A PDF page drawn to fit a phone's width: after the designer has drawn it. */
-export function fitDesignerSoon(shell: PhoneTierHost): void {
+export function fitDesignerSoon(shell: ShellInternals): void {
   setTimeout(() => {
     if (shell.phone && shell.activeMode.id !== PRIMARY_BUILDER_MODE) {
       // The canvas fits a fixed sheet wider than itself on its own; this is the
@@ -901,7 +812,7 @@ export function fitDesignerSoon(shell: PhoneTierHost): void {
   }, 0);
 }
 
-export function openMore(shell: PhoneTierHost): void {
+export function openMore(shell: ShellInternals): void {
   const list = shell.rootNode.querySelector<HTMLElement>("[data-more-list]");
   const sheet = shell.rootNode.querySelector<HTMLElement>("[data-more-sheet]");
   if (!list || !sheet || !shell.phone) {
@@ -922,7 +833,7 @@ export function openMore(shell: PhoneTierHost): void {
   shell.syncPhone();
 }
 
-export function closeMore(shell: PhoneTierHost): void {
+export function closeMore(shell: ShellInternals): void {
   if (!shell.moreOpen) {
     return;
   }

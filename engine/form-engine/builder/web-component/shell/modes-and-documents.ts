@@ -5,9 +5,7 @@
  * actions a phone's menu runs on a document. Functions over the builder element; the element
  * keeps the state and the token every switch is checked against.
  */
-import type { BuilderWords, BuilderTextCatalog } from "../../logic/builder-texts.js";
-import type { FormulaFunctionsSource, DatumBuilderCanvasElement, DatumBuilderFormPanelElement, FormPanelModeSettings } from "../builder-panels.js";
-import type { BuilderController } from "../../controller/builder-controller.js";
+import type { FormPanelModeSettings } from "../builder-panels.js";
 import { escapeHtml } from "../../../render/core/escape-html.js";
 import { setRootStyles } from "../../../render/web-component/root-styles.js";
 import {
@@ -17,88 +15,14 @@ import {
   type BuilderMode,
   type BuilderModeChangeDetail,
   type BuilderModeContext,
-  type CanvasSurfaceOptions,
   type BuilderModeErrorDetail
 } from "../builder-modes.js";
 import { addressOf, resolveText } from "../../../core/localization/translations.js";
-import type { DatumBuilderOverviewElement } from "../../overview/overview-surface.js";
-import { type BuilderWorkspace, isDesignerWorkspace, workspaceForMode } from "./workspace-ids.js";
+import { isDesignerWorkspace, workspaceForMode } from "./workspace-ids.js";
 import { documentNoun, documentKind, capitalized } from "./document-words.js";
+import type { ShellInternals } from "./shell-internals.js";
 
-/** What the modes and their documents read and drive on the builder element. */
-export interface ModesAndDocumentsHost extends HTMLElement {
-  readonly rootNode: ShadowRoot;
-  canvasEl: DatumBuilderCanvasElement;
-  formSettingsEl: DatumBuilderFormPanelElement;
-  documentsSignature: string | undefined;
-  wrapEl: HTMLDivElement;
-  documentsEl: HTMLDivElement;
-  modeActionsEl: HTMLElement;
-  readonly modeMap: Map<string, BuilderMode>;
-  activeMode: BuilderMode;
-  modeToken: number;
-  showModeSwitchValue: boolean;
-  readonly hiddenModes: Set<string>;
-  readonly surfaces: Map<BuilderMode, HTMLElement | undefined>;
-  readonly surfaceOptions: Map<BuilderMode, CanvasSurfaceOptions | undefined>;
-  readonly documentUnsubs: Map<BuilderMode, () => void>;
-  readonly documentCounts: Map<BuilderMode, number>;
-  readonly formSettingsUnsubs: Map<BuilderMode, () => void>;
-  documentMenuOpener: "menu" | undefined;
-  workspaceValue: BuilderWorkspace;
-  renaming: { mode: BuilderMode; id: string } | undefined;
-  formulaFunctionsValue: FormulaFunctionsSource | undefined;
-  textLocaleValue: string | undefined;
-  textCatalogValue: BuilderTextCatalog | undefined;
-  readonly words: BuilderWords;
-  overviewEl: DatumBuilderOverviewElement | undefined;
-  overviewShown: boolean;
-  returningToOverview: boolean;
-  overviewAddDown: (() => void) | undefined;
-  activating: BuilderMode | undefined;
-  reflectingMode: boolean;
-  shellWidth: number;
-  phone: boolean;
-  modeSettingsGroups(): FormPanelModeSettings[];
-  setMode(id: string): boolean;
-  addFromOverview(mode: BuilderMode, anchor: HTMLElement | undefined, kind?: string): Promise<void>;
-  workspaceLabel(id: BuilderWorkspace): string;
-  modeLabel(mode: BuilderMode): string;
-  availableWorkspaces(): BuilderWorkspace[];
-  modeExcluded(modeId: string): boolean;
-  formWorkspaceToReturn(): BuilderWorkspace;
-  setWorkspace(id: BuilderWorkspace): boolean;
-  enterWorkspace(id: BuilderWorkspace, options?: { fromMode?: boolean }): void;
-  onOverview(): boolean;
-  supersedeActivation(): void;
-  endTrying(): void;
-  shownDeep(element: Element | undefined): boolean;
-  shownFocus(): HTMLElement | undefined;
-  rescueFocus(left: { modeId: string; documentId: string | undefined } | undefined): void;
-  applyWorkspace(): void;
-  readonly activeController: BuilderController;
-  closeFileMenu(focusToggle?: boolean): void;
-  syncPhone(): void;
-  syncTopRow(): void;
-  deepActiveElement(): HTMLElement | undefined;
-  fitDesignerSoon(): void;
-  documentTabs(): Array<{ mode: BuilderMode; document?: BuilderDocument }>;
-  modeTabLabel(mode: BuilderMode): string;
-  isTabSelected(tab: { mode: BuilderMode; document?: BuilderDocument }): boolean;
-  renderDocuments(): void;
-  documentMenuEl(): HTMLElement;
-  toggleDocumentMenu(): void;
-  closeDocumentMenu(): void;
-  readonly onWindowClick: (event: MouseEvent) => void;
-  removeNoteHtml(mode: BuilderMode, document: BuilderDocument, deleteAttribute: string, keepAttribute: string): string;
-  activateMode(mode: BuilderMode, documentId?: string): Promise<void>;
-  placeModeActions(mode?: BuilderMode | undefined): void;
-  applyShellWidth(): void;
-  applyPanelControllers(): void;
-  holdInspected(run: () => void, stay?: () => void): boolean;
-}
-
-export function addMode(shell: ModesAndDocumentsHost, mode: BuilderMode, options: { before?: string | undefined } = {}): void {
+export function addMode(shell: ShellInternals, mode: BuilderMode, options: { before?: string | undefined } = {}): void {
   if (mode.id === PRIMARY_BUILDER_MODE) {
     throw new Error(`"${PRIMARY_BUILDER_MODE}" is the builder's own mode`);
   }
@@ -178,7 +102,7 @@ export function addMode(shell: ModesAndDocumentsHost, mode: BuilderMode, options
   }
 }
 
-export function removeMode(shell: ModesAndDocumentsHost, id: string): void {
+export function removeMode(shell: ShellInternals, id: string): void {
   if (id === PRIMARY_BUILDER_MODE) {
     throw new Error(`"${PRIMARY_BUILDER_MODE}" is the builder's own mode`);
   }
@@ -219,7 +143,7 @@ export function removeMode(shell: ModesAndDocumentsHost, id: string): void {
  * unsaved-edits guard: the host removed the mode, or the mode's last document went (and
  * with it anything drafted on it).
  */
-export function returnToForm(shell: ModesAndDocumentsHost, mode: BuilderMode): void {
+export function returnToForm(shell: ShellInternals, mode: BuilderMode): void {
   shell.endTrying();
   shell.modeToken += 1;
   const superseded = shell.activating;
@@ -245,7 +169,7 @@ export function returnToForm(shell: ModesAndDocumentsHost, mode: BuilderMode): v
 }
 
 /** Every mode's rows for the Form panel, in the bar's order. */
-export function modeSettingsGroups(shell: ModesAndDocumentsHost): FormPanelModeSettings[] {
+export function modeSettingsGroups(shell: ShellInternals): FormPanelModeSettings[] {
   const groups: FormPanelModeSettings[] = [];
   for (const mode of shell.modeMap.values()) {
     if (mode.id !== PRIMARY_BUILDER_MODE && mode.formSettings) {
@@ -262,13 +186,13 @@ export function modeSettingsGroups(shell: ModesAndDocumentsHost): FormPanelModeS
 }
 
 /** Hands the Form panel the modes' rows as they stand; it draws them on the form's own tab. */
-export function applyModeSettings(shell: ModesAndDocumentsHost): void {
+export function applyModeSettings(shell: ShellInternals): void {
   if (shell.formSettingsEl) {
     shell.formSettingsEl.modeSettings = shell.modeSettingsGroups();
   }
 }
 
-export function setMode(shell: ModesAndDocumentsHost, id: string): boolean {
+export function setMode(shell: ShellInternals, id: string): boolean {
   const mode = shell.modeMap.get(id);
   if (!mode) {
     throw new Error(`No builder mode has the id "${id}"`);
@@ -292,7 +216,7 @@ export function setMode(shell: ModesAndDocumentsHost, id: string): boolean {
   });
 }
 
-export function selectDocument(shell: ModesAndDocumentsHost, modeId: string, documentId: string): boolean {
+export function selectDocument(shell: ShellInternals, modeId: string, documentId: string): boolean {
   const mode = shell.modeMap.get(modeId);
   if (!mode) {
     throw new Error(`No builder mode has the id "${modeId}"`);
@@ -323,7 +247,7 @@ export function selectDocument(shell: ModesAndDocumentsHost, modeId: string, doc
  * page to it first, its chrome being up only while it is active; the label is looked up when
  * the flow starts, since the switch redraws it.
  */
-export function addDocument(shell: ModesAndDocumentsHost, mode: BuilderMode, kind?: string): void {
+export function addDocument(shell: ShellInternals, mode: BuilderMode, kind?: string): void {
   const add = mode.documents?.add;
   if (!add || shell.modeExcluded(mode.id)) {
     return;
@@ -364,7 +288,7 @@ export function addDocument(shell: ModesAndDocumentsHost, mode: BuilderMode, kin
  * page's mode. Only the mode's overlays and styles go up for it. The designer opens on the
  * document made; a flow left with nothing made leaves the overview as it was.
  */
-export async function addFromOverview(shell: ModesAndDocumentsHost, mode: BuilderMode, anchor: HTMLElement | undefined, kind?: string): Promise<void> {
+export async function addFromOverview(shell: ShellInternals, mode: BuilderMode, anchor: HTMLElement | undefined, kind?: string): Promise<void> {
   const documents = mode.documents;
   if (!documents?.add) {
     return;
@@ -433,12 +357,12 @@ export async function addFromOverview(shell: ModesAndDocumentsHost, mode: Builde
 }
 
 /** Where a new document's popover opens: under the document label, the bar's centre, at every width. */
-export function addAnchor(shell: ModesAndDocumentsHost): HTMLElement | undefined {
+export function addAnchor(shell: ShellInternals): HTMLElement | undefined {
   return shell.rootNode.querySelector<HTMLElement>("[data-document-face]") ?? undefined;
 }
 
 /** A mode's name: its workspace's words for the form and the designers, else the mode's own label. */
-export function modeLabel(shell: ModesAndDocumentsHost, mode: BuilderMode): string {
+export function modeLabel(shell: ShellInternals, mode: BuilderMode): string {
   if (mode.id === PRIMARY_BUILDER_MODE) {
     return shell.workspaceLabel("form");
   }
@@ -450,7 +374,7 @@ export function modeLabel(shell: ModesAndDocumentsHost, mode: BuilderMode): stri
  * A switch still activating gives way to a choice made since: it lands nothing when its turn
  * comes, and its mode is taken down ({@link takeDownSuperseded}).
  */
-export function supersedeActivation(shell: ModesAndDocumentsHost): void {
+export function supersedeActivation(shell: ShellInternals): void {
   const superseded = shell.activating;
   if (superseded === undefined) {
     return;
@@ -468,7 +392,7 @@ export function supersedeActivation(shell: ModesAndDocumentsHost): void {
  * again once its `activate` settles, for what it set up after that. The mode on the page, and
  * one a newer switch is activating again, are left as they are.
  */
-export function takeDownSuperseded(shell: ModesAndDocumentsHost, mode: BuilderMode | undefined): void {
+export function takeDownSuperseded(shell: ShellInternals, mode: BuilderMode | undefined): void {
   if (mode !== undefined && mode !== shell.activeMode && mode !== shell.activating) {
     mode.deactivate?.();
   }
@@ -478,14 +402,14 @@ export function takeDownSuperseded(shell: ModesAndDocumentsHost, mode: BuilderMo
  * Runs a document action held behind the unsaved-edits prompt, when the author answers it, only
  * while its mode is still registered: the host may have removed (and disposed) the mode meanwhile.
  */
-export function whileRegistered(shell: ModesAndDocumentsHost, mode: BuilderMode, run: () => void): void {
+export function whileRegistered(shell: ShellInternals, mode: BuilderMode, run: () => void): void {
   if (shell.modeMap.get(mode.id) === mode) {
     run();
   }
 }
 
 /** The drawer's options for the document on the page: the bar's document menu, on a phone. */
-export function runPhoneDocumentAction(shell: ModesAndDocumentsHost, action: string): void {
+export function runPhoneDocumentAction(shell: ShellInternals, action: string): void {
   const active = shell.documentTabs().find((tab) => shell.isTabSelected(tab));
   const documents = active?.document ? active.mode.documents : undefined;
   if (!active?.document || !documents) {
@@ -521,7 +445,7 @@ export function runPhoneDocumentAction(shell: ModesAndDocumentsHost, action: str
  * The tabs the bar shows, in order: each mode's documents, or the mode itself. Hidden modes,
  * and the modes of an excluded workspace, are left out.
  */
-export function documentTabs(shell: ModesAndDocumentsHost): Array<{ mode: BuilderMode; document?: BuilderDocument }> {
+export function documentTabs(shell: ShellInternals): Array<{ mode: BuilderMode; document?: BuilderDocument }> {
   const tabs: Array<{ mode: BuilderMode; document?: BuilderDocument }> = [];
   for (const mode of shell.modeMap.values()) {
     if (shell.hiddenModes.has(mode.id) || shell.modeExcluded(mode.id)) {
@@ -548,7 +472,7 @@ export function documentTabs(shell: ModesAndDocumentsHost): Array<{ mode: Builde
  * typed the way the canvas does, and falls back to the mode's label while the form has no
  * title yet. Another mode's tab keeps its own label.
  */
-export function modeTabLabel(shell: ModesAndDocumentsHost, mode: BuilderMode): string {
+export function modeTabLabel(shell: ShellInternals, mode: BuilderMode): string {
   if (mode.id !== PRIMARY_BUILDER_MODE) {
     return shell.modeLabel(mode);
   }
@@ -562,14 +486,14 @@ export function modeTabLabel(shell: ModesAndDocumentsHost, mode: BuilderMode): s
   return title.trim().length > 0 ? title.trim() : shell.modeLabel(mode);
 }
 
-export function isTabSelected(shell: ModesAndDocumentsHost, tab: { mode: BuilderMode; document?: BuilderDocument }): boolean {
+export function isTabSelected(shell: ShellInternals, tab: { mode: BuilderMode; document?: BuilderDocument }): boolean {
   if (tab.mode !== shell.activeMode) {
     return false;
   }
   return tab.document === undefined || tab.document.id === tab.mode.documents?.selectedId();
 }
 
-export function renderDocuments(shell: ModesAndDocumentsHost): void {
+export function renderDocuments(shell: ShellInternals): void {
   const container = shell.documentsEl;
   if (!container) {
     return;
@@ -638,7 +562,7 @@ export function renderDocuments(shell: ModesAndDocumentsHost): void {
 }
 
 /** Marks the label busy while a switch is under way; the repaint that follows a success clears it. */
-export function setDocumentFaceBusy(shell: ModesAndDocumentsHost, busy: boolean): void {
+export function setDocumentFaceBusy(shell: ShellInternals, busy: boolean): void {
   const face = shell.rootNode?.querySelector<HTMLElement>("[data-document-face]");
   if (busy) {
     face?.setAttribute("aria-busy", "true");
@@ -647,11 +571,11 @@ export function setDocumentFaceBusy(shell: ModesAndDocumentsHost, busy: boolean)
   }
 }
 
-export function documentMenuEl(shell: ModesAndDocumentsHost): HTMLElement {
+export function documentMenuEl(shell: ShellInternals): HTMLElement {
   return shell.documentsEl.querySelector<HTMLElement>("[data-document-menu-popover]")!;
 }
 
-export function toggleDocumentMenu(shell: ModesAndDocumentsHost): void {
+export function toggleDocumentMenu(shell: ShellInternals): void {
   const menu = shell.documentMenuEl();
   if (!menu.hidden) {
     shell.closeDocumentMenu();
@@ -692,7 +616,7 @@ export function toggleDocumentMenu(shell: ModesAndDocumentsHost): void {
   window.addEventListener("click", shell.onWindowClick);
 }
 
-export function closeDocumentMenu(shell: ModesAndDocumentsHost): void {
+export function closeDocumentMenu(shell: ShellInternals): void {
   const menu = shell.documentMenuEl();
   if (!menu || menu.hidden) {
     return;
@@ -704,7 +628,7 @@ export function closeDocumentMenu(shell: ModesAndDocumentsHost): void {
   window.removeEventListener("click", shell.onWindowClick);
 }
 
-export function runDocumentAction(shell: ModesAndDocumentsHost, button: HTMLElement): void {
+export function runDocumentAction(shell: ShellInternals, button: HTMLElement): void {
   const active = shell.documentTabs().find((tab) => shell.isTabSelected(tab));
   const documents = active?.document ? active.mode.documents : undefined;
   if (!active?.document || !documents) {
@@ -766,7 +690,7 @@ export function runDocumentAction(shell: ModesAndDocumentsHost, button: HTMLElem
 }
 
 /** The inline confirmation of a document's removal: what goes, then Cancel and Delete (the second carries `data-confirm`). */
-export function removeNoteHtml(shell: ModesAndDocumentsHost, mode: BuilderMode, document: BuilderDocument, deleteAttribute: string, keepAttribute: string): string {
+export function removeNoteHtml(shell: ShellInternals, mode: BuilderMode, document: BuilderDocument, deleteAttribute: string, keepAttribute: string): string {
   const title = escapeHtml(shell.words.text("shell.doc.deleteNamed", { name: document.label }));
   return `<div class="note confirm" data-tone="warning" role="group" aria-label="${title}" aria-describedby="doc-remove-why" data-remove-note>
         <p><strong>${title}</strong></p>
@@ -782,7 +706,7 @@ export function removeNoteHtml(shell: ModesAndDocumentsHost, mode: BuilderMode, 
  * Focus after a rename box goes (Enter, Escape): the document's label it stood in for, or on a
  * phone, where the label is not drawn, the back title (else Menu).
  */
-export function focusDocumentLabel(shell: ModesAndDocumentsHost): void {
+export function focusDocumentLabel(shell: ShellInternals): void {
   const target = shell.phone
     ? [shell.rootNode.querySelector<HTMLElement>("[data-document-back]"), shell.rootNode.querySelector<HTMLElement>("[data-menu-open]")].find(
         (candidate): candidate is HTMLElement => !!candidate && shell.shownDeep(candidate)
@@ -791,7 +715,7 @@ export function focusDocumentLabel(shell: ModesAndDocumentsHost): void {
   target?.focus({ preventScroll: true });
 }
 
-export function commitRename(shell: ModesAndDocumentsHost, value: string): void {
+export function commitRename(shell: ShellInternals, value: string): void {
   const renaming = shell.renaming;
   if (!renaming) {
     return;
@@ -806,7 +730,7 @@ export function commitRename(shell: ModesAndDocumentsHost, value: string): void 
 }
 
 /** Mirrors the mode on the page onto the `mode` attribute. */
-export function reflectMode(shell: ModesAndDocumentsHost): void {
+export function reflectMode(shell: ShellInternals): void {
   if (shell.getAttribute("mode") !== shell.activeMode.id) {
     shell.reflectingMode = true;
     try {
@@ -833,7 +757,7 @@ export function reflectMode(shell: ModesAndDocumentsHost): void {
   }
 }
 
-export function modeContext(shell: ModesAndDocumentsHost, mode: BuilderMode): BuilderModeContext {
+export function modeContext(shell: ShellInternals, mode: BuilderMode): BuilderModeContext {
   return {
     host: shell,
     root: shell.rootNode,
@@ -858,7 +782,7 @@ export function modeContext(shell: ModesAndDocumentsHost, mode: BuilderMode): Bu
  * supersedes one still activating; a mode whose switch is superseded or fails is deactivated
  * again, so it is never left active off the page.
  */
-export async function activateMode(shell: ModesAndDocumentsHost, mode: BuilderMode, documentId?: string): Promise<void> {
+export async function activateMode(shell: ShellInternals, mode: BuilderMode, documentId?: string): Promise<void> {
   // A switch held behind the unsaved-edits prompt runs when it is answered: the host may have
   // removed (and disposed) the mode meanwhile, and a removed mode is never put on the page.
   // Nor is the mode of a workspace left out (`features`, `hidden-workspaces`), even since.
@@ -927,7 +851,7 @@ export async function activateMode(shell: ModesAndDocumentsHost, mode: BuilderMo
 }
 
 /** Moves the active mode to another of its documents; the tab shows busy meanwhile. */
-export async function moveToDocument(shell: ModesAndDocumentsHost, mode: BuilderMode, documentId: string): Promise<void> {
+export async function moveToDocument(shell: ShellInternals, mode: BuilderMode, documentId: string): Promise<void> {
   // As activateMode: a move held behind the prompt opens nothing in a mode removed meanwhile.
   if (shell.modeMap.get(mode.id) !== mode) {
     return;
@@ -961,7 +885,7 @@ export async function moveToDocument(shell: ModesAndDocumentsHost, mode: Builder
   emitDocumentChange(shell);
 }
 
-export function emitDocumentChange(shell: ModesAndDocumentsHost): void {
+export function emitDocumentChange(shell: ShellInternals): void {
   shell.dispatchEvent(
     new CustomEvent<BuilderDocumentChangeDetail>("builder-document-change", {
       detail: { mode: shell.activeMode.id, document: shell.activeMode.documents?.selectedId() },
@@ -977,7 +901,7 @@ export function emitDocumentChange(shell: ModesAndDocumentsHost): void {
  * canvas's toolbar. On a phone, whose canvas has no toolbar, every one stays in the bar's
  * group, which the menu drawer takes.
  */
-export function placeModeActions(shell: ModesAndDocumentsHost, mode: BuilderMode | undefined = shell.activeMode): void {
+export function placeModeActions(shell: ShellInternals, mode: BuilderMode | undefined = shell.activeMode): void {
   const host = shell.modeActionsEl;
   if (!host || !mode) {
     return;
@@ -1006,14 +930,14 @@ export function placeModeActions(shell: ModesAndDocumentsHost, mode: BuilderMode
 }
 
 /** Puts the mode's controls away again, from the bar and the canvas's toolbar. */
-export function detachModeActions(shell: ModesAndDocumentsHost, mode: BuilderMode): void {
+export function detachModeActions(shell: ShellInternals, mode: BuilderMode): void {
   shell.canvasEl?.setModeActions([]);
   for (const control of mode.barActions ?? []) {
     control.remove();
   }
 }
 
-export function attachModeChrome(shell: ModesAndDocumentsHost, mode: BuilderMode): void {
+export function attachModeChrome(shell: ShellInternals, mode: BuilderMode): void {
   shell.placeModeActions(mode);
   for (const overlay of mode.overlays ?? []) {
     shell.rootNode.append(overlay);
@@ -1024,7 +948,7 @@ export function attachModeChrome(shell: ModesAndDocumentsHost, mode: BuilderMode
   }
 }
 
-export function detachModeChrome(shell: ModesAndDocumentsHost, mode: BuilderMode): void {
+export function detachModeChrome(shell: ShellInternals, mode: BuilderMode): void {
   detachModeActions(shell, mode);
   for (const overlay of mode.overlays ?? []) {
     overlay.remove();
@@ -1033,7 +957,7 @@ export function detachModeChrome(shell: ModesAndDocumentsHost, mode: BuilderMode
 }
 
 /** Shows a mode's surface on the canvas in the sheet's place, or the sheet again. */
-export function applySurface(shell: ModesAndDocumentsHost, surface: HTMLElement | undefined): void {
+export function applySurface(shell: ShellInternals, surface: HTMLElement | undefined): void {
   if (!shell.canvasEl) {
     return;
   }

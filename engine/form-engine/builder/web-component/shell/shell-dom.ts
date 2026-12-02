@@ -4,17 +4,12 @@
  * and the host's own strip items and panels. Functions over the builder element, which keeps
  * the parts this draws and the generation each build stamps.
  */
-import type { PdfConfiguration } from "../../../core/schema/pdf-layout.js";
-import type { BuilderWords, BuilderTextCatalog } from "../../logic/builder-texts.js";
-import type { TryItPdfSource, TryItServerChecksSource } from "../try-it-types.js";
-import type { BuilderController } from "../../controller/builder-controller.js";
 import { BUILDER_DRAG_MIME_TYPE, writeDragPayload } from "../../drag-drop/html5-drag-drop.js";
 import { paletteIconHtml } from "../builder-shared.js";
 import { escapeHtml } from "../../../render/core/escape-html.js";
-import type { IconSet } from "../../../render/icons/icon-set.js";
 import { DATUM_LOCALE_SELECT_TAG } from "../../../render/web-component/locale-select-element.js";
 import { adoptRootStyles, rootStyleMarkup } from "../../../render/web-component/root-styles.js";
-import { PRIMARY_BUILDER_MODE, type BuilderMode, type BuilderModeFormFields, type BuilderOpenModeDetail } from "../builder-modes.js";
+import { PRIMARY_BUILDER_MODE, type BuilderOpenModeDetail } from "../builder-modes.js";
 import {
   DATUM_BUILDER_CANVAS_TAG,
   DATUM_BUILDER_FORM_PANEL_TAG,
@@ -28,28 +23,19 @@ import {
 } from "../builder-panels.js";
 import { DATUM_BUILDER_OUTLINE_TAG, type DatumBuilderOutlineElement } from "../builder-outline.js";
 import { DATUM_BUILDER_FORM_FIELDS_TAG, type DatumBuilderFormFieldsElement } from "../builder-form-fields-panel.js";
-import type { DatumBuilderChromePanelElement } from "../builder-chrome-panel.js";
-import type { DatumBuilderVariablesPanelElement } from "../builder-variables-panel.js";
-import type { DatumBuilderTestsPanelElement } from "../builder-tests-panel.js";
-import type { BuilderLogicOpenTestDetail, BuilderLogicWriteTestDetail, CanvasScenarioShowing } from "../../form-tests/tests-model.js";
+import type { BuilderLogicOpenTestDetail, BuilderLogicWriteTestDetail } from "../../form-tests/tests-model.js";
 import { CHROME_PANEL_TAG as DATUM_BUILDER_CHROME_PANEL_TAG } from "../chrome-panel-loader.js";
 import { VARIABLES_PANEL_TAG as DATUM_BUILDER_VARIABLES_PANEL_TAG } from "../variables-panel-loader.js";
 import { TESTS_PANEL_TAG as DATUM_BUILDER_TESTS_PANEL_TAG } from "../tests-panel-loader.js";
 import { PHONE_MENU_ICONS } from "../phone-menu.js";
-import type { BuilderFeature } from "../builder-features.js";
-import type { DatumBuilderPaletteElement } from "../../palette/command-palette.js";
-import type { DatumBuilderOverviewElement, OverviewAddDetail, OverviewOpenDetail } from "../../overview/overview-surface.js";
-import type { DatumBuilderDataElement } from "../../data/data-surface.js";
-import type { BuilderLanguagesGotoDetail, DatumBuilderLanguagesElement } from "../../languages/languages-surface.js";
-import type { DatumBuilderPrintElement } from "../../print/print-surface.js";
-import type { PrintTheme } from "../../../render/print/theme.js";
-import type { DatumBuilderLogicElement, LogicOpenDocumentDetail } from "../../logic/logic-surface.js";
-import type { DatumBuilderPanel, TranslationsCatalogSource, BuilderFileActions, BuilderFileActionDetail } from "./element-types.js";
-import { type BuilderWorkspace, BUILDER_WORKSPACES, DESIGNER_WORKSPACES, isDesignerWorkspace, isWorkspace } from "./workspace-ids.js";
+import type { OverviewAddDetail, OverviewOpenDetail } from "../../overview/overview-surface.js";
+import type { BuilderLanguagesGotoDetail } from "../../languages/languages-surface.js";
+import type { LogicOpenDocumentDetail } from "../../logic/logic-surface.js";
+import { BUILDER_WORKSPACES, DESIGNER_WORKSPACES, isDesignerWorkspace, isWorkspace } from "./workspace-ids.js";
 import { wrapperStyles } from "./shell-styles.js";
 import { glyphSlot, saveGlyph, fullWindowGlyph } from "./glyphs-and-keys.js";
-import { type LazyPanelId, panelLoader, stripItems } from "./strip-panels.js";
-import type { PhoneSheet } from "./phone-tier.js";
+import { panelLoader, stripItems } from "./strip-panels.js";
+import type { ShellInternals } from "./shell-internals.js";
 
 /**
  * Widths the bar offers, named for the devices they stand for, so "does this form work on a
@@ -79,151 +65,12 @@ export const RAIL_ORDER: readonly string[] = ["text", "textarea", "number", "dat
 /** How many types the rail shows before All components. */
 export const RAIL_SIZE = 9;
 
-/** What building the shell's DOM reads and sets on the builder element. */
-export interface ShellDomHost extends HTMLElement {
-  readonly rootNode: ShadowRoot;
-  readonly ctrl: BuilderController;
-  translationsSourceValue: (() => TranslationsCatalogSource) | undefined;
-  fileActionsValue: BuilderFileActions | undefined;
-  toolbarEl: DatumBuilderToolbarElement;
-  outlineEl: DatumBuilderOutlineElement;
-  fieldsEl: DatumBuilderFormFieldsElement;
-  fieldsSource: BuilderModeFormFields | undefined;
-  canvasEl: DatumBuilderCanvasElement;
-  serverChecksValue: TryItServerChecksSource | undefined;
-  tryPdfValue: TryItPdfSource | undefined;
-  propertiesEl: DatumBuilderPropertiesElement;
-  formSettingsEl: DatumBuilderFormPanelElement;
-  chromePanelEl: DatumBuilderChromePanelElement | undefined;
-  chromePanelHost: HTMLElement | undefined;
-  variablesPanelEl: DatumBuilderVariablesPanelElement | undefined;
-  variablesPanelHost: HTMLElement | undefined;
-  testsPanelEl: DatumBuilderTestsPanelElement | undefined;
-  testsPanelHost: HTMLElement | undefined;
-  enteringTry: boolean;
-  lazyPanelLoads: Map<LazyPanelId, { host: HTMLElement; promise: Promise<void>; }>;
-  domGeneration: number;
-  shellListeners: AbortController | undefined;
-  viewPanelEl: HTMLElement;
-  settingsPanelEl: HTMLElement;
-  sourcesSignature: string | undefined;
-  hostValuesProblem: string | undefined;
-  hostReadsSignature: string | undefined;
-  documentsSignature: string | undefined;
-  wrapEl: HTMLDivElement;
-  documentsEl: HTMLDivElement;
-  modeActionsEl: HTMLElement;
-  readonly modeMap: Map<string, BuilderMode>;
-  activeMode: BuilderMode;
-  pointedController: BuilderController | undefined;
-  activePanel: DatumBuilderPanel | undefined;
-  workspaceValue: BuilderWorkspace;
-  drag: { kind: "side" | "props"; startX: number; startW: number } | undefined;
-  narrow: boolean;
-  medium: boolean;
-  yieldedProps: boolean;
-  quietPanel: boolean;
-  logicEl: DatumBuilderLogicElement | undefined;
-  formulaReferenceHrefValue: string | undefined;
-  textLocaleValue: string | undefined;
-  textCatalogValue: BuilderTextCatalog | undefined;
-  readonly words: BuilderWords;
-  logicLoading: boolean;
-  paletteEl: DatumBuilderPaletteElement | undefined;
-  overviewEl: DatumBuilderOverviewElement | undefined;
-  overviewLoading: boolean;
-  dataEl: DatumBuilderDataElement | undefined;
-  dataLoading: boolean;
-  languagesEl: DatumBuilderLanguagesElement | undefined;
-  languagesLoading: boolean;
-  printEl: DatumBuilderPrintElement | undefined;
-  printLoading: boolean;
-  printThemeValue: PrintTheme | undefined;
-  phone: boolean;
-  phoneTouched: boolean;
-  menuOpen: boolean;
-  moreOpen: boolean;
-  resultsOpen: boolean;
-  readonly surfaceSheets: Set<Element>;
-  sheetKind: PhoneSheet | undefined;
-  hostSlotHomes: Array<{ part: HTMLElement; marker: Comment }>;
-  triedAnswers(): Record<string, unknown>;
-  setMode(id: string): boolean;
-  selectDocument(modeId: string, documentId: string): boolean;
-  addFromOverview(mode: BuilderMode, anchor: HTMLElement | undefined, kind?: string): Promise<void>;
-  workspaceLabel(id: BuilderWorkspace): string;
-  featureEnabled(feature: BuilderFeature): boolean;
-  panelOff(id: string | undefined): boolean;
-  syncStripItems(): void;
-  syncFeatureParts(): void;
-  setWorkspace(id: BuilderWorkspace): boolean;
-  openLanguagesFor(focus: BuilderLanguagesGotoDetail): void;
-  leaveLanguagesFor(then: () => void): void;
-  syncLogic(): void;
-  openPalette(): Promise<void>;
-  backToOverview(): void;
-  pdfTryMode(): BuilderMode | undefined;
-  definitionPdf(): PdfConfiguration | undefined;
-  syncOverview(): void;
-  syncData(): void;
-  syncLanguages(): void;
-  syncPrint(): void;
-  opensAsJourney(): boolean;
-  applyShellTexts(): void;
-  applyFormulaFunctions(): void;
-  applyWorkspace(): void;
-  fullWindow: boolean;
-  panelBeforeTrying: DatumBuilderPanel | undefined;
-  iconSet(): IconSet;
-  readonly surfaceHistoryStep: (controller: BuilderController, direction: "undo" | "redo") => void;
-  translationsSource: (() => TranslationsCatalogSource) | undefined;
-  fileActions: BuilderFileActions | undefined;
-  syncEmbedBudget(): void;
-  hostStripItems(): HTMLElement[];
-  syncHostSeparator(): void;
-  suppliedFileActions(): Record<BuilderFileActionDetail["action"], boolean>;
-  fileSave(): void;
-  wireFileActions(): void;
-  onChange(event: Event): void;
-  onClick(event: Event): void;
-  onKeyDown(event: KeyboardEvent): void;
-  onFocusOut(event: FocusEvent): void;
-  switchPanel(panel: DatumBuilderPanel | undefined): void;
-  setPanel(requested: DatumBuilderPanel | undefined): void;
-  dismissAutoPalette(): void;
-  showScenarioOnCanvas(showing: CanvasScenarioShowing | undefined): void;
-  testsPanelRecording(): boolean;
-  wireTestsPanelHost(): void;
-  withTestsPanel(call: (panel: { openEntry?(id: string): void; writeTestFor?(ruleId: string): void }) => void): Promise<void>;
-  followJourneyChange(detail: { reason?: string; renamed?: { journeyId?: unknown; from?: unknown; to?: unknown } | undefined } | undefined): void;
-  lazyPanelHost(id: LazyPanelId): HTMLElement | undefined;
-  ensureLazyPanel(id: LazyPanelId): Promise<void>;
-  adoptLazyPanelSafely(id: LazyPanelId, host: HTMLElement, hadFocus: boolean): void;
-  readonly lazyPanelNotes: Map<LazyPanelId, HTMLElement>;
-  syncInspector(): void;
-  openInspector(): void;
-  syncMenuHostSection(): void;
-  syncPhone(): void;
-  disposeSheetGestures(): void;
-  closeSheet(): void;
-  followBarLocale(locale: string | undefined, controller?: BuilderController): void;
-  setResults(open: boolean): void;
-  savePanels(): void;
-  renderDocuments(): void;
-  applyPanelControllers(): void;
-  chromeItemHidden(): boolean;
-  applyLayout(): void;
-  applyTheme(): void;
-  readonly onMouseMove: (event: MouseEvent) => void;
-  readonly onMouseUp: () => void;
-}
-
 /**
  * The component rail (the left rail): up to {@link RAIL_SIZE} of the
  * types the form offers, in {@link RAIL_ORDER}, then All components. Form on the form only;
  * a PDF layout or a journey has its own palette.
  */
-export function renderAddRail(shell: ShellDomHost): void {
+export function renderAddRail(shell: ShellInternals): void {
   const rail = shell.rootNode?.querySelector<HTMLElement>("[data-add-rail]");
   if (!rail) {
     return;
@@ -263,7 +110,7 @@ export function renderAddRail(shell: ShellDomHost): void {
 }
 
 /** A rail button's click: the type added after the selection (or at the end), or the palette. */
-export function onRailClick(shell: ShellDomHost, event: Event): void {
+export function onRailClick(shell: ShellInternals, event: Event): void {
   const button = (event.target as HTMLElement | null)?.closest?.<HTMLElement>("[data-rail-add], [data-rail-more]");
   if (!button) {
     return;
@@ -284,7 +131,7 @@ export function onRailClick(shell: ShellDomHost, event: Event): void {
  * it belongs instead of added after the selection. The rail shows the palette's glyphs, and an
  * author who has dragged from the palette expects the rail to drag too.
  */
-export function onRailDragStart(shell: ShellDomHost, event: DragEvent): void {
+export function onRailDragStart(shell: ShellInternals, event: DragEvent): void {
   const button = (event.target as HTMLElement | null)?.closest?.<HTMLElement>("[data-rail-add]");
   const type = button?.dataset.railAdd;
   const dt = event.dataTransfer;
@@ -297,7 +144,7 @@ export function onRailDragStart(shell: ShellDomHost, event: DragEvent): void {
   }
 }
 
-export function onRailKey(shell: ShellDomHost, event: KeyboardEvent): void {
+export function onRailKey(shell: ShellInternals, event: KeyboardEvent): void {
   const rail = event.currentTarget as HTMLElement;
   const buttons = [...rail.querySelectorAll<HTMLElement>("button")].filter((button) => getComputedStyle(button).display !== "none");
   const at = buttons.indexOf(event.target as HTMLElement);
@@ -312,14 +159,14 @@ export function onRailKey(shell: ShellDomHost, event: KeyboardEvent): void {
   target.focus();
 }
 
-export function roveRail(shell: ShellDomHost, stop: HTMLElement): void {
+export function roveRail(shell: ShellInternals, stop: HTMLElement): void {
   for (const button of shell.rootNode.querySelectorAll<HTMLElement>("[data-add-rail] button")) {
     button.setAttribute("tabindex", button === stop ? "0" : "-1");
   }
 }
 
 /** The host's own panels in the side column, each naming the strip item that opens it. */
-export function hostPanels(shell: ShellDomHost): HTMLElement[] {
+export function hostPanels(shell: ShellInternals): HTMLElement[] {
   const slot = shell.rootNode?.querySelector<HTMLSlotElement>('slot[name="panel"]');
   // Flattened: a wrapper that forwards its own panel slot (datum-form-builder) hands on a slot, not the panels.
   return (slot?.assignedElements({ flatten: true }) ?? []).filter((el): el is HTMLElement => el instanceof HTMLElement);
@@ -331,20 +178,20 @@ export function hostPanels(shell: ShellDomHost): HTMLElement[] {
  * walk and in the selected state, as they do on screen.
  */
 /** Marks the host's strip items against the open panel, as {@link setPanel} marks the shell's. */
-export function markHostStripItems(shell: ShellDomHost): void {
+export function markHostStripItems(shell: ShellInternals): void {
   for (const item of shell.hostStripItems()) {
     item.setAttribute("aria-selected", String(item.dataset.panel === shell.activePanel));
   }
 }
 
-export function hostStripItems(shell: ShellDomHost): HTMLElement[] {
+export function hostStripItems(shell: ShellInternals): HTMLElement[] {
   const slot = shell.rootNode?.querySelector<HTMLSlotElement>('[data-strip] slot[name="strip"]');
   return (slot?.assignedElements({ flatten: true }) ?? []).filter(
     (el): el is HTMLElement => el instanceof HTMLElement && el.dataset.panel !== undefined
   );
 }
 
-export function buildDom(shell: ShellDomHost): void {
+export function buildDom(shell: ShellInternals): void {
   shell.domGeneration += 1;
   const icons = shell.iconSet();
   // Fresh markup has no phone parts up yet: the width observer applies the tier to it.
@@ -1160,7 +1007,7 @@ export function buildDom(shell: ShellDomHost): void {
  * The divider between the leading controls and undo/redo shows only when there is
  * something before it: the file actions, or whatever the host slotted.
  */
-export function syncHostSeparator(shell: ShellDomHost): void {
+export function syncHostSeparator(shell: ShellInternals): void {
   const slot = shell.rootNode.querySelector<HTMLSlotElement>('slot[name="toolbar-start"]');
   const sep = shell.rootNode.querySelector<HTMLElement>("[data-host-sep]");
   if (!slot || !sep) {

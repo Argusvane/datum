@@ -5,14 +5,11 @@
  * the rest of the shell only starts.
  */
 import type { ComponentNode } from "../../../core/schema/types.js";
-import type { BuilderWords } from "../../logic/builder-texts.js";
 import { definitionSizeProblem } from "../definition-size.js";
-import type { BuilderController } from "../../controller/builder-controller.js";
-import type { BuilderScheme } from "../panel-memory.js";
-import type { DatumBuilderPrintElement } from "../../print/print-surface.js";
 import { showBuilderModal } from "../modal-place.js";
-import type { BuilderFileActions, BuilderFileActionDetail, BuilderSaveOutcome } from "./element-types.js";
+import type { BuilderFileActionDetail, BuilderSaveOutcome } from "./element-types.js";
 import { isApplePlatform } from "./glyphs-and-keys.js";
+import type { ShellInternals } from "./shell-internals.js";
 
 /** The longest form file Open reads unless the host sets another cap: the 2 MiB the elements hold a definition to. */
 export const MAX_OPEN_FILE_BYTES = 2 * 1024 * 1024;
@@ -56,37 +53,8 @@ export function isUntouchedSeededSubmit(node: ComponentNode): boolean {
   );
 }
 
-/** What the bar's file actions read and drive on the builder element. */
-export interface FileActionsHost extends HTMLElement {
-  readonly rootNode: ShadowRoot;
-  readonly ctrl: BuilderController;
-  fileActionsValue: BuilderFileActions | undefined;
-  maxDefinitionBytesValue: number;
-  fileConfirmRun: (() => void) | undefined;
-  fileConfirmOpener: HTMLElement | undefined;
-  fileErrorSource: string | undefined;
-  readonly words: BuilderWords;
-  printEl: DatumBuilderPrintElement | undefined;
-  readonly activeController: BuilderController;
-  scheme: BuilderScheme;
-  schemeToggleOffered(): boolean;
-  toggleScheme(): void;
-  syncHostSeparator(): void;
-  suppliedFileActions(): Record<BuilderFileActionDetail["action"], boolean>;
-  closeFileMenu(focusToggle?: boolean): void;
-  fileSave(): void;
-  runSave(trigger?: "agent"): Promise<BuilderSaveOutcome>;
-  saving: boolean;
-  fileNew(opener: HTMLElement): void;
-  fileOpen(): void;
-  fileDownload(): void;
-  localeTargets: Map<string, string>;
-  closeDocumentMenu(): void;
-  readonly onFileMenuOutside: (event: MouseEvent) => void;
-}
-
 /** Which of the file actions the host supplied: each has a button on the bar, the rest none. */
-export function suppliedFileActions(shell: FileActionsHost): Record<BuilderFileActionDetail["action"], boolean> {
+export function suppliedFileActions(shell: ShellInternals): Record<BuilderFileActionDetail["action"], boolean> {
   const actions = shell.fileActionsValue;
   return {
     new: typeof actions?.new === "function",
@@ -96,13 +64,13 @@ export function suppliedFileActions(shell: FileActionsHost): Record<BuilderFileA
   };
 }
 
-export function hasFileActions(shell: FileActionsHost): boolean {
+export function hasFileActions(shell: ShellInternals): boolean {
   const supplied = shell.suppliedFileActions();
   return supplied.new || supplied.open || supplied.download || supplied.save;
 }
 
 /** Shows a button for each file action supplied, and the group only with one; a group put away takes its message and its question with it. */
-export function syncFileActions(shell: FileActionsHost): void {
+export function syncFileActions(shell: ShellInternals): void {
   const group = shell.rootNode.querySelector<HTMLElement>("[data-file-actions]");
   if (!group) {
     return;
@@ -150,15 +118,15 @@ export function syncFileActions(shell: FileActionsHost): void {
 }
 
 // The file menu: a menu button, its items roved by the arrows as the document menu's are.
-export function fileMenuEl(shell: FileActionsHost): HTMLElement | null {
+export function fileMenuEl(shell: ShellInternals): HTMLElement | null {
   return shell.rootNode.querySelector<HTMLElement>("[data-file-menu-list]");
 }
 
-export function fileMenuItems(shell: FileActionsHost): HTMLElement[] {
+export function fileMenuItems(shell: ShellInternals): HTMLElement[] {
   return [...(fileMenuEl(shell)?.querySelectorAll<HTMLElement>("[role=menuitem]:not([hidden]):not([disabled])") ?? [])];
 }
 
-export function openFileMenu(shell: FileActionsHost, focus: "first" | "last" | "none" = "first"): void {
+export function openFileMenu(shell: ShellInternals, focus: "first" | "last" | "none" = "first"): void {
   const menu = fileMenuEl(shell);
   if (!menu) {
     return;
@@ -173,7 +141,7 @@ export function openFileMenu(shell: FileActionsHost, focus: "first" | "last" | "
   }
 }
 
-export function closeFileMenu(shell: FileActionsHost, focusToggle = false): void {
+export function closeFileMenu(shell: ShellInternals, focusToggle = false): void {
   const menu = fileMenuEl(shell);
   if (!menu || menu.hidden) {
     return;
@@ -188,7 +156,7 @@ export function closeFileMenu(shell: FileActionsHost, focusToggle = false): void
 }
 
 /** The menu's keys: the arrows, Home and End walk the items; Escape and Tab put it away. */
-export function onFileMenuKeyDown(shell: FileActionsHost, event: KeyboardEvent): void {
+export function onFileMenuKeyDown(shell: ShellInternals, event: KeyboardEvent): void {
   const target = event.target as HTMLElement | null;
   const menu = fileMenuEl(shell);
   if (!menu) {
@@ -225,7 +193,7 @@ export function onFileMenuKeyDown(shell: FileActionsHost, event: KeyboardEvent):
  * host's save. One at a time: while a save the host returned is pending, the item says
  * "Saving…" and another is not started.
  */
-export function fileSave(shell: FileActionsHost): void {
+export function fileSave(shell: ShellInternals): void {
   const save = shell.fileActionsValue?.save;
   if (typeof save !== "function" || shell.saving) {
     return;
@@ -242,7 +210,7 @@ export function fileSave(shell: FileActionsHost): void {
  * host (`builder-file-action`) and show a failure beside the File menu alike. Answers how it
  * ended; the person's path ignores the answer. `trigger` reaches the host's save and the event.
  */
-export function runSave(shell: FileActionsHost, trigger?: "agent"): Promise<BuilderSaveOutcome> {
+export function runSave(shell: ShellInternals, trigger?: "agent"): Promise<BuilderSaveOutcome> {
   const run = shell.fileActionsValue?.save;
   if (typeof run !== "function") {
     return Promise.resolve({ status: "no-save" });
@@ -293,12 +261,12 @@ export function runSave(shell: FileActionsHost, trigger?: "agent"): Promise<Buil
  * ask first, so a file action that reads or replaces the form (Save by key, an assistant's save,
  * Download, New, Open) lets it write now: the form it reads is the one the author sees.
  */
-export function flushPrintWrites(shell: FileActionsHost): void {
+export function flushPrintWrites(shell: ShellInternals): void {
   shell.printEl?.flushWrites();
 }
 
 /** A save the host threw or rejected: its words beside the File menu, and in the answer. */
-export function saveFailed(shell: FileActionsHost, error: unknown): BuilderSaveOutcome {
+export function saveFailed(shell: ShellInternals, error: unknown): BuilderSaveOutcome {
   const message = errorMessage(error);
   showFileError(shell, shell.words.text("shell.file.saveFailed", { reason: message }), "[data-file-menu]");
   return { status: "failed", message };
@@ -312,7 +280,7 @@ export function saveFailed(shell: FileActionsHost, error: unknown): BuilderSaveO
  * ({@link fileSave} and {@link runSave} both check it). The person's own Save has put the menu
  * away and moved focus to its button before this runs.
  */
-export function setSaving(shell: FileActionsHost, on: boolean, trigger?: "agent"): void {
+export function setSaving(shell: ShellInternals, on: boolean, trigger?: "agent"): void {
   shell.saving = on;
   const item = shell.rootNode.querySelector<HTMLButtonElement>("[data-file-save]");
   if (item) {
@@ -332,7 +300,7 @@ export function setSaving(shell: FileActionsHost, on: boolean, trigger?: "agent"
 }
 
 /** Binds the file actions' controls in freshly built markup: the group's buttons, the file picker, the confirmation. */
-export function wireFileActions(shell: FileActionsHost): void {
+export function wireFileActions(shell: ShellInternals): void {
   // Fresh markup: a question the old markup was asking is gone with it.
   shell.fileConfirmRun = undefined;
   shell.fileConfirmOpener = undefined;
@@ -368,7 +336,7 @@ export function wireFileActions(shell: FileActionsHost): void {
 }
 
 /** A click in the file actions' group: a file button, or the message's Dismiss. Matched along the path, like the bar's other buttons. */
-export function onFileActionsClick(shell: FileActionsHost, event: Event): void {
+export function onFileActionsClick(shell: ShellInternals, event: Event): void {
   const path = event.composedPath() as HTMLElement[];
   const has = (key: string): HTMLElement | undefined => path.find((el) => el?.dataset?.[key] !== undefined);
   if (has("fileMenu")) {
@@ -424,7 +392,7 @@ export function onFileActionsClick(shell: FileActionsHost, event: Event): void {
  * first, unless the form has nothing to lose (see {@link formIsEmpty} and the host's
  * `isEmpty`).
  */
-export function fileNew(shell: FileActionsHost, opener: HTMLElement): void {
+export function fileNew(shell: ShellInternals, opener: HTMLElement): void {
   if (typeof shell.fileActionsValue?.new !== "function") {
     return;
   }
@@ -464,7 +432,7 @@ export function fileNew(shell: FileActionsHost, opener: HTMLElement): void {
  * The one Submit button File > New seeds, untouched, is not a component to lose: a New straight
  * after a New asks nothing (the seed is the same form).
  */
-export function formIsEmpty(shell: FileActionsHost): boolean {
+export function formIsEmpty(shell: ShellInternals): boolean {
   const root = shell.ctrl.snapshot();
   return (
     Object.values(root.children ?? {}).every((group) => (group ?? []).every(isUntouchedSeededSubmit)) &&
@@ -474,14 +442,14 @@ export function formIsEmpty(shell: FileActionsHost): boolean {
 }
 
 /** Open: the file picker, opened here, inside the author's click — a picker opens on a gesture only. */
-export function fileOpen(shell: FileActionsHost): void {
+export function fileOpen(shell: ShellInternals): void {
   if (typeof shell.fileActionsValue?.open !== "function") {
     return;
   }
   shell.rootNode.querySelector<HTMLInputElement>("[data-file-input]")?.click();
 }
 
-export function onFileChosen(shell: FileActionsHost, input: HTMLInputElement): void {
+export function onFileChosen(shell: ShellInternals, input: HTMLInputElement): void {
   const file = input.files?.[0];
   // Cleared so the same file can be chosen again (after fixing it): a file input reports a
   // change only when its value changes.
@@ -496,7 +464,7 @@ export function onFileChosen(shell: FileActionsHost, input: HTMLInputElement): v
  * file the host accepts goes, past the unsaved-edits guard and a confirmation, in place of
  * this form.
  */
-export async function openFile(shell: FileActionsHost, file: File): Promise<void> {
+export async function openFile(shell: ShellInternals, file: File): Promise<void> {
   const name = file.name;
   // A refusal of an earlier file is about that file, not this one: it goes as soon as another is chosen.
   showFileError(shell, undefined);
@@ -546,7 +514,7 @@ export async function openFile(shell: FileActionsHost, file: File): Promise<void
 }
 
 /** Download: past the unsaved-edits guard (an edit still in the inspector is not in the file yet), the host's file as a download. */
-export function fileDownload(shell: FileActionsHost): void {
+export function fileDownload(shell: ShellInternals): void {
   if (typeof shell.fileActionsValue?.download !== "function") {
     return;
   }
@@ -584,7 +552,7 @@ export function fileDownload(shell: FileActionsHost): void {
  * assistant's save the message stays while the person's focus is in it (its Dismiss): hiding it
  * would drop that focus to the page, and their Dismiss puts it away.
  */
-export function fileActionDone(shell: FileActionsHost, detail: BuilderFileActionDetail): void {
+export function fileActionDone(shell: ShellInternals, detail: BuilderFileActionDetail): void {
   const box = shell.rootNode.querySelector<HTMLElement>("[data-file-error]");
   if (detail.trigger !== "agent" || !box?.contains(shell.rootNode.activeElement)) {
     showFileError(shell, undefined);
@@ -600,7 +568,7 @@ export function fileActionDone(shell: FileActionsHost, detail: BuilderFileAction
  * back to. The line is cut short on the bar, so its title carries the whole of it; the alert
  * reads the whole of it either way.
  */
-export function showFileError(shell: FileActionsHost, message: string | undefined, source?: string): void {
+export function showFileError(shell: ShellInternals, message: string | undefined, source?: string): void {
   shell.fileErrorSource = message === undefined ? undefined : source;
   const box = shell.rootNode.querySelector<HTMLElement>("[data-file-error]");
   const text = box?.querySelector<HTMLElement>("[data-file-error-message]");
@@ -616,7 +584,7 @@ export function showFileError(shell: FileActionsHost, message: string | undefine
   }
 }
 
-export function fileConfirmEl(shell: FileActionsHost): HTMLDialogElement | null {
+export function fileConfirmEl(shell: ShellInternals): HTMLDialogElement | null {
   return shell.rootNode.querySelector<HTMLDialogElement>("[data-file-confirm]");
 }
 
@@ -625,7 +593,7 @@ export function fileConfirmEl(shell: FileActionsHost): HTMLDialogElement | null 
  * unsaved-changes prompt; `run` runs on its OK. Focus starts on Cancel: the destructive
  * answer takes a deliberate move. A newer question replaces one still up.
  */
-export function askFileConfirm(shell: FileActionsHost, ask: { title: string; message: string; ok: string; opener?: HTMLElement | undefined }, run: () => void): void {
+export function askFileConfirm(shell: ShellInternals, ask: { title: string; message: string; ok: string; opener?: HTMLElement | undefined }, run: () => void): void {
   const dialog = fileConfirmEl(shell);
   if (!dialog) {
     return;
@@ -662,7 +630,7 @@ export function askFileConfirm(shell: FileActionsHost, ask: { title: string; mes
 }
 
 /** The confirmation's answer: it goes away, focus goes back to the button that asked, and OK runs the action. */
-export function answerFileConfirm(shell: FileActionsHost, ok: boolean): void {
+export function answerFileConfirm(shell: ShellInternals, ok: boolean): void {
   const run = shell.fileConfirmRun;
   const opener = shell.fileConfirmOpener;
   closeFileConfirm(shell);
@@ -677,7 +645,7 @@ export function answerFileConfirm(shell: FileActionsHost, ok: boolean): void {
   }
 }
 
-export function closeFileConfirm(shell: FileActionsHost): void {
+export function closeFileConfirm(shell: ShellInternals): void {
   shell.fileConfirmRun = undefined;
   shell.fileConfirmOpener = undefined;
   const dialog = fileConfirmEl(shell);

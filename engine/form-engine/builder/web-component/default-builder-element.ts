@@ -101,8 +101,7 @@ import {
   fileNew,
   fileOpen,
   fileDownload,
-  runSave,
-  type FileActionsHost
+  runSave
 } from "./shell/file-actions.js";
 import {
   modeSettingsGroups,
@@ -130,8 +129,7 @@ import {
   setMode,
   selectDocument,
   documentTabs,
-  runPhoneDocumentAction,
-  type ModesAndDocumentsHost
+  runPhoneDocumentAction
 } from "./shell/modes-and-documents.js";
 import {
   workspaceLabel,
@@ -146,8 +144,7 @@ import {
   enterOfferedWorkspace,
   enterWorkspace,
   reflectWorkspace,
-  applyWorkspace,
-  type WorkspacesHost
+  applyWorkspace
 } from "./shell/workspaces.js";
 import {
   textKey,
@@ -158,8 +155,7 @@ import {
   watchFormFields,
   syncStripItems,
   syncFeatures,
-  syncFeatureParts,
-  type FeaturesHost
+  syncFeatureParts
 } from "./shell/features.js";
 import {
   reportFailure,
@@ -179,10 +175,9 @@ import {
   opensAsJourney,
   hostCatalogData,
   languagesExtraTexts,
-  languagesPdfTexts,
-  type WorkspaceSurfacesHost
+  languagesPdfTexts
 } from "./shell/workspace-surfaces.js";
-import { openPalette, paletteCommands, type PaletteCommandsHost } from "./shell/palette-commands.js";
+import { openPalette, paletteCommands } from "./shell/palette-commands.js";
 import {
   endTrying,
   canvasTryable,
@@ -193,8 +188,7 @@ import {
   readPreviewChrome,
   syncTrySubmission,
   readTrySubmission,
-  setTrying,
-  type TryItWiringHost
+  setTrying
 } from "./shell/try-it-wiring.js";
 import {
   applyShellTexts,
@@ -203,8 +197,7 @@ import {
   applyFormulaFunctions,
   feedVariablesFunctions,
   paintIcons,
-  applyPanelIcons,
-  type WordsAndGlyphsHost
+  applyPanelIcons
 } from "./shell/words-and-glyphs.js";
 import {
   type PhoneSheet,
@@ -222,13 +215,12 @@ import {
   setResults,
   fitDesignerSoon,
   closeMore,
-  putPhoneSheetsAway,
-  type PhoneTierHost
+  putPhoneSheetsAway
 } from "./shell/phone-tier.js";
-import { openMenu, closeMenu, renderMenu, onMenuGo, type PhoneMenuDrawerHost } from "./shell/phone-menu-drawer.js";
-import { buildDom, syncHostSeparator, hostPanels, hostStripItems, renderAddRail, type ShellDomHost } from "./shell/shell-dom.js";
-import { bindBar, unbindBar, readHostValues, runSourceAction, listenModeHistory, syncBar, pickBinding, type BarControlsHost } from "./shell/bar-controls.js";
-import { onChange, onClick, onKeyDown, onFocusOut, type ShellEventsHost } from "./shell/shell-events.js";
+import { openMenu, closeMenu, renderMenu, onMenuGo } from "./shell/phone-menu-drawer.js";
+import { buildDom, syncHostSeparator, hostPanels, hostStripItems, renderAddRail } from "./shell/shell-dom.js";
+import { bindBar, unbindBar, readHostValues, runSourceAction, listenModeHistory, syncBar, pickBinding } from "./shell/bar-controls.js";
+import { onChange, onClick, onKeyDown, onFocusOut } from "./shell/shell-events.js";
 import {
   switchPanel,
   setPanel,
@@ -241,8 +233,7 @@ import {
   openInspector,
   foldInspector,
   restorePanels,
-  savePanels,
-  type StripPanelStateHost
+  savePanels
 } from "./shell/strip-panel-state.js";
 import {
   showScenarioOnCanvas,
@@ -259,8 +250,7 @@ import {
   followDataMovedInTests,
   followLocaleRenames,
   followRedone,
-  followJourneyChange,
-  type TestsWiringHost
+  followJourneyChange
 } from "./shell/tests-wiring.js";
 import {
   watchWidth,
@@ -271,10 +261,10 @@ import {
   syncScheme,
   toggleScheme,
   syncFullWindow,
-  syncDocumentLock,
-  type LayoutAndSchemeHost
+  syncDocumentLock
 } from "./shell/layout-and-scheme.js";
-import { applyPanelControllers, syncInspection, holdInspected, type InspectionHost } from "./shell/inspection.js";
+import { applyPanelControllers, syncInspection, holdInspected } from "./shell/inspection.js";
+import type { ShellInternals } from "./shell/shell-internals.js";
 
 // The builder's `features` list is a pure model; a bundle's element reads it through
 // these, and a host can parse a list the way the builder will.
@@ -331,27 +321,7 @@ export { type BuilderWorkspace, BUILDER_WORKSPACES, type BuilderWorkspaceChangeD
  * `controller` and the `builder-change` event stay the form's; a mode reports its own changes
  * its own way.
  */
-export class DatumBuilderElement
-  extends HTMLElementBase
-  implements
-    FileActionsHost,
-    ModesAndDocumentsHost,
-    WorkspacesHost,
-    FeaturesHost,
-    WorkspaceSurfacesHost,
-    PaletteCommandsHost,
-    TryItWiringHost,
-    WordsAndGlyphsHost,
-    PhoneTierHost,
-    PhoneMenuDrawerHost,
-    ShellDomHost,
-    BarControlsHost,
-    ShellEventsHost,
-    StripPanelStateHost,
-    TestsWiringHost,
-    LayoutAndSchemeHost,
-    InspectionHost
-{
+export class DatumBuilderElement extends HTMLElementBase {
   readonly rootNode: ShadowRoot;
   readonly ctrl = new BuilderController();
   optionsState: DatumBuilderOptions = {};
@@ -618,6 +588,14 @@ export class DatumBuilderElement
   /** The selection the last syncInspector saw, so a phone tells a new selection from a repaint. */
   selectionSeen: string | undefined;
 
+  /**
+   * This element as the modules under shell/ read and write it ({@link ShellInternals}): the
+   * element itself, so every read, write and call reaches this element's own.
+   */
+  private get internals(): ShellInternals {
+    return this as unknown as ShellInternals;
+  }
+
   constructor() {
     super();
     this.rootNode = this.attachShadow({ mode: "open" });
@@ -627,8 +605,8 @@ export class DatumBuilderElement
     this.activeMode ={ id: PRIMARY_BUILDER_MODE, label: "Form", controller: this.ctrl };
     this.modeMap.set(PRIMARY_BUILDER_MODE, this.activeMode);
     // The host's catalog, for the grids that show what it overrides (asked of the host's own source).
-    this.ctrl.setTranslationCatalog(() => hostCatalogData(this));
-    syncControllerWords(this);
+    this.ctrl.setTranslationCatalog(() => hostCatalogData(this.internals));
+    syncControllerWords(this.internals);
     // The journeys' and the PDF layouts' default texts change with the form's, in its one history entry.
     this.ctrl.setOutsideDocuments(() => [...this.modeMap.values()].flatMap((mode) => mode.localeDocument?.() ?? []));
   }
@@ -646,30 +624,30 @@ export class DatumBuilderElement
     if (isBuilderHostControlRoot(hostRoot)) {
       adoptBuilderHostControlStyles(hostRoot);
     }
-    buildDom(this);
+    buildDom(this.internals);
     this.wireController();
     // A re-connect rebuilds the DOM: the active mode's chrome comes back with it.
     if (this.activeMode.id !== PRIMARY_BUILDER_MODE) {
-      attachModeChrome(this, this.activeMode);
+      attachModeChrome(this.internals, this.activeMode);
       this.wrapEl.dataset.mode = this.activeMode.id;
-      applySurface(this, this.surfaces.get(this.activeMode));
+      applySurface(this.internals, this.surfaces.get(this.activeMode));
     }
-    restorePanels(this);
+    restorePanels(this.internals);
     // The palette opens on an empty form only, unless a remembered layout (restorePanels) already chose.
-    settlePalette(this, true);
+    settlePalette(this.internals, true);
     // The workspace: a remembered one (restorePanels) wins over the host's attribute.
     if (!this.workspaceRestored) {
       const wanted = this.getAttribute("workspace");
       if (isWorkspace(wanted) && this.availableWorkspaces().includes(wanted)) {
-        enterWorkspace(this, wanted, { fromMode: true });
+        enterWorkspace(this.internals, wanted, { fromMode: true });
       }
     }
     this.applyWorkspace();
-    reflectWorkspace(this);
-    syncFullWindow(this);
+    reflectWorkspace(this.internals);
+    syncFullWindow(this.internals);
     this.schemeAnnounced = this.scheme;
     this.panelsReady = true;
-    watchWidth(this);
+    watchWidth(this.internals);
     this.emitChange("init");
     // A `mode` attribute naming a registered mode is honoured once the shell is up.
     const wanted = this.getAttribute("mode");
@@ -680,7 +658,7 @@ export class DatumBuilderElement
 
   public disconnectedCallback(): void {
     // Try it ends with the builder: a mode's session is disposed, its answers kept.
-    endTrying(this);
+    endTrying(this.internals);
     // An assistant's highlight goes with the page too: its timer and its watch on the preview
     // root must not outlive the builder, nor carry their marks into a reattached lifecycle.
     this.endAgentHighlight();
@@ -688,7 +666,7 @@ export class DatumBuilderElement
       off();
     }
     this.unsub = [];
-    unbindBar(this);
+    unbindBar(this.internals);
     this.panelsReady = false;
     this.widthObserver?.disconnect();
     this.widthObserver = undefined;
@@ -700,8 +678,8 @@ export class DatumBuilderElement
     this.shellListeners?.abort();
     this.shellListeners = undefined;
     // A builder taken off the page in full window, or under a sheet, gives the window its scroll back.
-    disposeSheetGestures(this);
-    syncFullWindow(this);
+    disposeSheetGestures(this.internals);
+    syncFullWindow(this.internals);
   }
 
   // --- public API ---------------------------------------------------
@@ -712,7 +690,7 @@ export class DatumBuilderElement
 
   public attributeChangedCallback(name: string, _previous: string | null, value: string | null): void {
     if (name === "full-window" || name === "no-full-window") {
-      syncFullWindow(this);
+      syncFullWindow(this.internals);
       return;
     }
     if (name === "scheme" || name === "no-scheme-toggle") {
@@ -724,7 +702,7 @@ export class DatumBuilderElement
           return;
         }
       }
-      syncScheme(this);
+      syncScheme(this.internals);
       return;
     }
     if (name === "hidden-workspaces") {
@@ -740,13 +718,13 @@ export class DatumBuilderElement
       return;
     }
     if (name === "features") {
-      applyFeatures(this, value === null ? undefined : parseBuilderFeatures(value));
+      applyFeatures(this.internals, value === null ? undefined : parseBuilderFeatures(value));
       return;
     }
     if (name === "workspace") {
       // Before connect: the workspace to open on (connectedCallback; a remembered one wins).
       if (this.wrapEl && isWorkspace(value) && value !== this.workspaceValue && !this.setWorkspace(value)) {
-        reflectWorkspace(this);
+        reflectWorkspace(this.internals);
       }
       return;
     }
@@ -754,7 +732,7 @@ export class DatumBuilderElement
       // The key is kept whether or not the DOM is up: connectedCallback restores under it.
       this.persistKey = value === null ? undefined : value.trim() || "default";
       if (this.wrapEl) {
-        restorePanels(this);
+        restorePanels(this.internals);
       }
       return;
     }
@@ -764,7 +742,7 @@ export class DatumBuilderElement
       return;
     }
     if (name === "layout") {
-      applyLayout(this);
+      applyLayout(this.internals);
       return;
     }
     if (name === "mode") {
@@ -773,7 +751,7 @@ export class DatumBuilderElement
         // The host naming the mode on the page again: a switch still activating gives way to it,
         // as in setMode. The shell's own write of the attribute (reflectMode) is no choice.
         if (!this.reflectingMode) {
-          supersedeActivation(this);
+          supersedeActivation(this.internals);
         }
         return;
       }
@@ -784,7 +762,7 @@ export class DatumBuilderElement
         return;
       }
       if (!this.setMode(id)) {
-        reflectMode(this);
+        reflectMode(this.internals);
       }
     }
   }
@@ -821,7 +799,7 @@ export class DatumBuilderElement
    * takes away and brings back keeps its place; a name not registered, or the form's, appends it.
    */
   public addMode(mode: BuilderMode, options: { before?: string | undefined } = {}): void {
-    addMode(this, mode, options);
+    addMode(this.internals, mode, options);
   }
 
   /**
@@ -830,7 +808,7 @@ export class DatumBuilderElement
    * The form itself cannot be removed.
    */
   public removeMode(id: string): void {
-    removeMode(this, id);
+    removeMode(this.internals, id);
   }
 
   /** The registered modes, the form first, as the bar lists them. */
@@ -852,7 +830,7 @@ export class DatumBuilderElement
    * dealt with (the same prompt as leaving the builder). Returns whether the switch started now.
    */
   public setMode(id: string): boolean {
-    return setMode(this, id);
+    return setMode(this.internals, id);
   }
 
   /**
@@ -861,7 +839,7 @@ export class DatumBuilderElement
    * started now.
    */
   public selectDocument(modeId: string, documentId: string): boolean {
-    return selectDocument(this, modeId, documentId);
+    return selectDocument(this.internals, modeId, documentId);
   }
 
   /**
@@ -872,10 +850,10 @@ export class DatumBuilderElement
    */
   public newDocument(modeId: string, kind?: string): boolean {
     const mode = this.modeMap.get(modeId);
-    if (!mode?.documents?.add || this.hiddenModes.has(modeId) || modeExcluded(this, modeId)) {
+    if (!mode?.documents?.add || this.hiddenModes.has(modeId) || modeExcluded(this.internals, modeId)) {
       return false;
     }
-    addDocument(this, mode, kind);
+    addDocument(this.internals, mode, kind);
     return true;
   }
 
@@ -929,7 +907,7 @@ export class DatumBuilderElement
     }
     const available = this.availableWorkspaces();
     if (!available.includes(this.workspaceValue) && available[0]) {
-      leaveRemovedWorkspace(this, available[0]);
+      leaveRemovedWorkspace(this.internals, available[0]);
     }
     this.applyWorkspace();
   }
@@ -947,7 +925,7 @@ export class DatumBuilderElement
 
   public set workspaceProblems(value: Partial<Record<BuilderWorkspace, number>>) {
     this.workspaceProblemsValue = { ...(value ?? {}) };
-    applyWorkspaceCounts(this);
+    applyWorkspaceCounts(this.internals);
   }
 
   /**
@@ -1011,7 +989,7 @@ export class DatumBuilderElement
 
   public set hiddenPanels(value: string[]) {
     this.hiddenPanelsValue = [...new Set((value ?? []).map((id) => String(id).trim()).filter((id) => id !== ""))];
-    syncFeatures(this);
+    syncFeatures(this.internals);
   }
 
   /**
@@ -1045,7 +1023,7 @@ export class DatumBuilderElement
     // A switch of the author's own is not for a filter an earlier "Open in Languages" left waiting
     // behind a prompt the author then stayed on.
     this.languagesFocus = undefined;
-    return switchWorkspace(this, id);
+    return switchWorkspace(this.internals, id);
   }
 
   /** What Languages was asked to show (a component, or a header or footer part), until the surface has heard of it. */
@@ -1059,7 +1037,7 @@ export class DatumBuilderElement
    * source, which is never read.
    */
   public openPalette(): Promise<void> {
-    return openPalette(this);
+    return openPalette(this.internals);
   }
 
   /**
@@ -1095,8 +1073,8 @@ export class DatumBuilderElement
   languagesFed: { element: DatumBuilderLanguagesElement; modes: string; visiting: boolean } | undefined;
   readonly languagesDefinition = (): FormDefinition | undefined => this.logicDefinitionSource?.();
   // Asked again at every paint: Apply writes the modes' documents and the table redraws from them.
-  readonly languagesExtraTextsSource = (words: BuilderTextOptions): TranslatableText[] => languagesExtraTexts(this, words);
-  readonly languagesPdfTextsSource = (words: BuilderTextOptions): TranslatableText[] => languagesPdfTexts(this, words);
+  readonly languagesExtraTextsSource = (words: BuilderTextOptions): TranslatableText[] => languagesExtraTexts(this.internals, words);
+  readonly languagesPdfTextsSource = (words: BuilderTextOptions): TranslatableText[] => languagesPdfTexts(this.internals, words);
 
   /**
    * The plugin functions the host wired (`pluginPlatform.formulaFunctions`, a `FormulaFunctionRegistry`,
@@ -1107,9 +1085,9 @@ export class DatumBuilderElement
    */
   public set formulaFunctions(value: FormulaFunctionsSource | undefined) {
     this.formulaFunctionsValue = value;
-    applyFormulaFunctions(this);
+    applyFormulaFunctions(this.internals);
     // The tests' pins on the rules are read with the functions too.
-    feedTestsPins(this);
+    feedTestsPins(this.internals);
   }
 
   public get formulaFunctions(): FormulaFunctionsSource | undefined {
@@ -1119,7 +1097,7 @@ export class DatumBuilderElement
   /** Where the "Formula reference" links go; unset: no link is drawn anywhere (the builder has no page of its own to name). */
   public set formulaReferenceHref(value: string | undefined) {
     this.formulaReferenceHrefValue = value;
-    applyFormulaFunctions(this);
+    applyFormulaFunctions(this.internals);
   }
 
   public get formulaReferenceHref(): string | undefined {
@@ -1134,9 +1112,9 @@ export class DatumBuilderElement
     }
     this.textLocaleValue = value;
     this.words.locale = value;
-    syncControllerWords(this);
-    applyFormulaFunctions(this);
-    applyShellTexts(this);
+    syncControllerWords(this.internals);
+    applyFormulaFunctions(this.internals);
+    applyShellTexts(this.internals);
   }
 
   public get textLocale(): string | undefined {
@@ -1151,9 +1129,9 @@ export class DatumBuilderElement
     }
     this.textCatalogValue = value;
     this.words.catalog = value;
-    syncControllerWords(this);
-    applyFormulaFunctions(this);
-    applyShellTexts(this);
+    syncControllerWords(this.internals);
+    applyFormulaFunctions(this.internals);
+    applyShellTexts(this.internals);
   }
 
   public get textCatalog(): BuilderTextCatalog | undefined {
@@ -1192,9 +1170,9 @@ export class DatumBuilderElement
 
   public set showModeSwitch(value: boolean) {
     this.showModeSwitchValue = value;
-    renderDocuments(this);
+    renderDocuments(this.internals);
     if (this.documentsEl) {
-      syncOverviewBack(this);
+      syncOverviewBack(this.internals);
     }
   }
 
@@ -1211,7 +1189,7 @@ export class DatumBuilderElement
     for (const id of value) {
       this.hiddenModes.add(id);
     }
-    renderDocuments(this);
+    renderDocuments(this.internals);
   }
 
   /**
@@ -1306,13 +1284,13 @@ export class DatumBuilderElement
     const open = (): void => {
       // A host naming the panel has chosen it.
       this.autoPalette = false;
-      setPanel(this, value);
+      setPanel(this.internals, value);
     };
     const target = this.wrapEl ? this.panelWorkspaceTarget(value) : undefined;
     if (target) {
       this.activeController.requestLeave(() => {
         // Taken away while the prompt was up: the panel stays as it was, as after a Stay.
-        if (enterOfferedWorkspace(this, target, { fromMode: true })) {
+        if (enterOfferedWorkspace(this.internals, target, { fromMode: true })) {
           open();
         }
       });
@@ -1369,15 +1347,15 @@ export class DatumBuilderElement
     this.optionsState = { ...this.optionsState, ...value };
     this.ctrl.setOptions(value);
     if (this.wrapEl) {
-      applyPanelControllers(this);
-      paintIcons(this);
+      applyPanelControllers(this.internals);
+      paintIcons(this.internals);
     }
     // A form put in place (the host's definition, File > Open or New all arrive here with an
     // initial root) settles the palette. Not read off the controller's "init": that
     // is also emitted for a definitions-only rebuild (a plugin registering late), which must
     // not move a palette under the author.
     if (value.initialRoot !== undefined) {
-      settlePalette(this);
+      settlePalette(this.internals);
     }
   }
 
@@ -1397,8 +1375,8 @@ export class DatumBuilderElement
   public set icons(value: IconSet | undefined) {
     this.optionsState = { ...this.optionsState, icons: value };
     if (this.wrapEl) {
-      applyPanelIcons(this);
-      paintIcons(this);
+      applyPanelIcons(this.internals);
+      paintIcons(this.internals);
     }
   }
 
@@ -1419,7 +1397,7 @@ export class DatumBuilderElement
       // The dark builder theme is the dark scheme: the menus' switch follows it. The
       // host chose the theme, so no builder-scheme-change; the next toggle is measured from here.
       if (this.scheme !== scheme) {
-        syncFileActions(this);
+        syncFileActions(this.internals);
         if (this.menuOpen) {
           this.renderMenu();
         }
@@ -1443,7 +1421,7 @@ export class DatumBuilderElement
     this.optionsState = { ...this.optionsState, [key]: value };
     this.ctrl.setOptions({ [key]: value } as Pick<DatumBuilderOptions, K>);
     if (this.wrapEl) {
-      applyPanelControllers(this);
+      applyPanelControllers(this.internals);
     }
   }
 
@@ -1512,7 +1490,7 @@ export class DatumBuilderElement
   public set tests(value: FormTestConfiguration | undefined) {
     this.ctrl.setTests(value, { silent: true });
     // Nor does it move Logic's Pinned-by line by itself.
-    feedTestsPins(this);
+    feedTestsPins(this.internals);
     // A silent set tells nobody, so the panel is asked to read the block again (it may not be loaded: then it reads on adoption).
     const panel = this.testsPanelEl as (DatumBuilderTestsPanelElement & { refresh?: () => void }) | undefined;
     if (panel?.refresh) {
@@ -1618,7 +1596,7 @@ export class DatumBuilderElement
    */
   public set fileActions(value: BuilderFileActions | undefined) {
     this.fileActionsValue = value;
-    syncFileActions(this);
+    syncFileActions(this.internals);
   }
 
   public get fileActions(): BuilderFileActions | undefined {
@@ -1716,14 +1694,14 @@ export class DatumBuilderElement
    * (the throw is the panel's "could not start").
    */
   readonly recordOnCanvasForTests = (listener: TestsRecordListener): (() => void) => {
-    if (canvasPutAway(this)) {
+    if (canvasPutAway(this.internals)) {
       if (!this.availableWorkspaces().includes("form")) {
         throw new Error("datum-builder: Record needs the Form workspace.");
       }
       let now = true;
       const ran = this.activeController.requestLeave(() => {
-        if (enterOfferedWorkspace(this, "form") && now) {
-          setPanel(this, "tests");
+        if (enterOfferedWorkspace(this.internals, "form") && now) {
+          setPanel(this.internals, "tests");
         }
       });
       if (!ran) {
@@ -1731,11 +1709,11 @@ export class DatumBuilderElement
         throw new Error("datum-builder: Record waits for the unsaved edits.");
       }
     }
-    return recordingCanvas(this)?.recordTry(listener) ?? (() => undefined);
+    return recordingCanvas(this.internals)?.recordTry(listener) ?? (() => undefined);
   };
-  readonly assertSnapshotForTests = (): TestsAssertSnapshot | undefined => recordingCanvas(this)?.assertSnapshot();
+  readonly assertSnapshotForTests = (): TestsAssertSnapshot | undefined => recordingCanvas(this.internals)?.assertSnapshot();
   /** The canvas's own cheap answer to "would `assertSnapshot` give a form now" (its `assertReady`), read through a cast. */
-  readonly assertReadyForTests = (): boolean => (recordingCanvas(this) as { assertReady?: unknown } | undefined)?.assertReady === true;
+  readonly assertReadyForTests = (): boolean => (recordingCanvas(this.internals) as { assertReady?: unknown } | undefined)?.assertReady === true;
 
   /**
    * Where each language the form was loaded (or last saved) with stands now: its code then, to
@@ -1757,7 +1735,7 @@ export class DatumBuilderElement
    * did not make in this form is the host's to filter.
    */
   public followJourneyChange(detail: { reason?: string; renamed?: { journeyId?: unknown; from?: unknown; to?: unknown } | undefined } | undefined): void {
-    followJourneyChange(this, detail);
+    followJourneyChange(this.internals, detail);
   }
 
   readonly lazyPanelNotes = new Map<LazyPanelId, HTMLElement>();
@@ -1775,7 +1753,7 @@ export class DatumBuilderElement
    */
   public set saveState(value: "saved" | "unsaved" | undefined) {
     this.saveStateValue = value;
-    syncSaveCue(this);
+    syncSaveCue(this.internals);
     if (this.menuOpen) {
       this.renderMenu();
     }
@@ -1850,7 +1828,7 @@ export class DatumBuilderElement
    * bar's own notion, so a canvas that cannot be tried on this workspace never reads as trying.
    */
   public get trying(): boolean {
-    return canvasTryable(this) && (this.canvasEl?.previewing ?? false);
+    return canvasTryable(this.internals) && (this.canvasEl?.previewing ?? false);
   }
 
   /**
@@ -1859,7 +1837,7 @@ export class DatumBuilderElement
    * answer "not tryable" before it asks. False on Logic, Data, Languages and a designer overview.
    */
   public get tryable(): boolean {
-    return canvasTryable(this);
+    return canvasTryable(this.internals);
   }
 
   /**
@@ -1870,12 +1848,12 @@ export class DatumBuilderElement
    * with no Back to editing, so that answers false and changes nothing.
    */
   public setTrying(on: boolean): boolean {
-    return setTrying(this, on);
+    return setTrying(this.internals, on);
   }
 
   /** Whether a strip panel is left off: by the `features` list or by `hidden-panels`. A host's own panels never are. */
   public panelHidden(id: string): boolean {
-    return panelOff(this, id);
+    return panelOff(this.internals, id);
   }
 
   // Save, the preview's theme and language, Try it's parts and what Languages
@@ -1947,11 +1925,11 @@ export class DatumBuilderElement
       return false;
     }
     if (options.some((option) => option.id === id)) {
-      pickBinding(this, controller, id);
+      pickBinding(this.internals, controller, id);
       return true;
     }
     if (id === undefined || id === "") {
-      pickBinding(this, controller, undefined);
+      pickBinding(this.internals, controller, undefined);
       return true;
     }
     return false;
@@ -2029,7 +2007,7 @@ export class DatumBuilderElement
    */
   public agentLanguageInputs(): BuilderAgentLanguageInputs {
     const words = this.words.options();
-    const catalog = hostCatalogData(this);
+    const catalog = hostCatalogData(this.internals);
     const whole = this.logicDefinitionSource?.();
     const notLoaded: Array<"journeys" | "pdf"> = [];
     if (!this.modeMap.has(DESIGNER_WORKSPACES.journeys) && readJourneys(whole).length > 0) {
@@ -2039,8 +2017,8 @@ export class DatumBuilderElement
       notLoaded.push("pdf");
     }
     return {
-      extraTexts: languagesExtraTexts(this, words),
-      pdfTexts: languagesPdfTexts(this, words),
+      extraTexts: languagesExtraTexts(this.internals, words),
+      pdfTexts: languagesPdfTexts(this.internals, words),
       ...(catalog !== undefined ? { catalog } : {}),
       notLoaded
     };
@@ -2087,7 +2065,7 @@ export class DatumBuilderElement
   // --- remembered panels and the narrow layout ---------------
 
   readonly onWindowResize = (): void => {
-    syncNarrow(this);
+    syncNarrow(this.internals);
   };
 
   /** Whether the primary pointer is coarse (a finger): keyboard and drag hints are hidden then. */
@@ -2099,7 +2077,7 @@ export class DatumBuilderElement
   readonly onWindowClick = (event: MouseEvent): void => {
     const path = event.composedPath();
     if (!path.includes(this)) {
-      closeDocumentMenu(this);
+      closeDocumentMenu(this.internals);
     }
   };
 
@@ -2107,7 +2085,7 @@ export class DatumBuilderElement
   readonly onFileMenuOutside = (event: MouseEvent): void => {
     const group = this.rootNode?.querySelector("[data-file-actions]");
     if (!group || !event.composedPath().includes(group)) {
-      closeFileMenu(this);
+      closeFileMenu(this.internals);
     }
   };
 
@@ -2249,18 +2227,18 @@ export class DatumBuilderElement
         if (event.reason === "init" || event.reason === "add" || event.reason === "move" || event.reason === "remove" || event.reason === "edit") {
           if (!event.live) {
             this.testsPinsStamp += 1;
-            feedTestsPins(this);
+            feedTestsPins(this.internals);
           }
         }
         // The data-key problems the Data tab counts move with the form.
         if (event.reason !== "select" && event.reason !== "preview" && !event.live) {
-          applyWorkspaceCounts(this);
+          applyWorkspaceCounts(this.internals);
         }
         // A language renamed in the Languages workspace (or put back by an undo) is followed in the scenarios that set it.
         if (event.reason === "init") {
           this.localeTargets = new Map();
         } else if (event.reason === "edit" && !event.live) {
-          followLocaleRenames(this);
+          followLocaleRenames(this.internals);
         }
         // Modes naming the form's components in documents of their own follow a new id there
         // (a PDF layout's condition), right after the host hears of the form's change.
@@ -2269,7 +2247,7 @@ export class DatumBuilderElement
           for (const mode of [...this.modeMap.values()]) {
             mode.formRenamed?.(renamed);
           }
-          followRenameInTests(this, renamed, event.root);
+          followRenameInTests(this.internals, renamed, event.root);
         }
         // An edit that moved where answers are stored (a data key) is followed the same way by
         // whatever reads answers by value path: each mode at once, the scenarios once their chunk is in.
@@ -2282,10 +2260,10 @@ export class DatumBuilderElement
           for (const mode of [...this.modeMap.values()]) {
             mode.formDataMoved?.(dataMoved);
           }
-          followDataMovedInTests(this, dataMoved, renamed);
+          followDataMovedInTests(this.internals, dataMoved, renamed);
         }
         if (historyStep === "redo") {
-          followRedone(this, event);
+          followRedone(this.internals, event);
         }
         // A dropped follow is only for its step's Redo: once nothing can be redone, it has no step to join.
         if (this.droppedFollows.length > 0 && !this.ctrl.canRedo()) {
@@ -2331,7 +2309,7 @@ export class DatumBuilderElement
     if (this.drag) {
       this.wrapEl.toggleAttribute("data-resizing", false);
       this.drag = undefined;
-      savePanels(this);
+      savePanels(this.internals);
     }
     this.drag = undefined;
   };
@@ -2343,563 +2321,563 @@ export class DatumBuilderElement
 
   // shell/file-actions.ts
   suppliedFileActions(): Record<BuilderFileActionDetail["action"], boolean> {
-    return suppliedFileActions(this);
+    return suppliedFileActions(this.internals);
   }
 
   syncFileActions(): void {
-    syncFileActions(this);
+    syncFileActions(this.internals);
   }
 
   closeFileMenu(focusToggle = false): void {
-    closeFileMenu(this, focusToggle);
+    closeFileMenu(this.internals, focusToggle);
   }
 
   fileSave(): void {
-    fileSave(this);
+    fileSave(this.internals);
   }
 
   runSave(trigger?: "agent"): Promise<BuilderSaveOutcome> {
-    return runSave(this, trigger);
+    return runSave(this.internals, trigger);
   }
 
   wireFileActions(): void {
-    wireFileActions(this);
+    wireFileActions(this.internals);
   }
 
   fileNew(opener: HTMLElement): void {
-    fileNew(this, opener);
+    fileNew(this.internals, opener);
   }
 
   fileOpen(): void {
-    fileOpen(this);
+    fileOpen(this.internals);
   }
 
   fileDownload(): void {
-    fileDownload(this);
+    fileDownload(this.internals);
   }
 
   // shell/modes-and-documents.ts
   modeSettingsGroups(): FormPanelModeSettings[] {
-    return modeSettingsGroups(this);
+    return modeSettingsGroups(this.internals);
   }
 
   addDocument(mode: BuilderMode, kind?: string): void {
-    addDocument(this, mode, kind);
+    addDocument(this.internals, mode, kind);
   }
 
   addFromOverview(mode: BuilderMode, anchor: HTMLElement | undefined, kind?: string): Promise<void> {
-    return addFromOverview(this, mode, anchor, kind);
+    return addFromOverview(this.internals, mode, anchor, kind);
   }
 
   modeLabel(mode: BuilderMode): string {
-    return modeLabel(this, mode);
+    return modeLabel(this.internals, mode);
   }
 
   supersedeActivation(): void {
-    supersedeActivation(this);
+    supersedeActivation(this.internals);
   }
 
   runPhoneDocumentAction(action: string): void {
-    runPhoneDocumentAction(this, action);
+    runPhoneDocumentAction(this.internals, action);
   }
 
   documentTabs(): Array<{ mode: BuilderMode; document?: BuilderDocument }> {
-    return documentTabs(this);
+    return documentTabs(this.internals);
   }
 
   modeTabLabel(mode: BuilderMode): string {
-    return modeTabLabel(this, mode);
+    return modeTabLabel(this.internals, mode);
   }
 
   isTabSelected(tab: { mode: BuilderMode; document?: BuilderDocument }): boolean {
-    return isTabSelected(this, tab);
+    return isTabSelected(this.internals, tab);
   }
 
   renderDocuments(): void {
-    renderDocuments(this);
+    renderDocuments(this.internals);
   }
 
   documentMenuEl(): HTMLElement {
-    return documentMenuEl(this);
+    return documentMenuEl(this.internals);
   }
 
   toggleDocumentMenu(): void {
-    toggleDocumentMenu(this);
+    toggleDocumentMenu(this.internals);
   }
 
   closeDocumentMenu(): void {
-    closeDocumentMenu(this);
+    closeDocumentMenu(this.internals);
   }
 
   runDocumentAction(button: HTMLElement): void {
-    runDocumentAction(this, button);
+    runDocumentAction(this.internals, button);
   }
 
   removeNoteHtml(mode: BuilderMode, document: BuilderDocument, deleteAttribute: string, keepAttribute: string): string {
-    return removeNoteHtml(this, mode, document, deleteAttribute, keepAttribute);
+    return removeNoteHtml(this.internals, mode, document, deleteAttribute, keepAttribute);
   }
 
   focusDocumentLabel(): void {
-    focusDocumentLabel(this);
+    focusDocumentLabel(this.internals);
   }
 
   commitRename(value: string): void {
-    commitRename(this, value);
+    commitRename(this.internals, value);
   }
 
   activateMode(mode: BuilderMode, documentId?: string): Promise<void> {
-    return activateMode(this, mode, documentId);
+    return activateMode(this.internals, mode, documentId);
   }
 
   placeModeActions(mode: BuilderMode | undefined = this.activeMode): void {
-    placeModeActions(this, mode);
+    placeModeActions(this.internals, mode);
   }
 
   // shell/workspaces.ts
   workspaceLabel(id: BuilderWorkspace): string {
-    return workspaceLabel(this, id);
+    return workspaceLabel(this.internals, id);
   }
 
   applyWorkspaceCounts(): void {
-    applyWorkspaceCounts(this);
+    applyWorkspaceCounts(this.internals);
   }
 
   modeExcluded(modeId: string): boolean {
-    return modeExcluded(this, modeId);
+    return modeExcluded(this.internals, modeId);
   }
 
   formWorkspaceToReturn(): BuilderWorkspace {
-    return formWorkspaceToReturn(this);
+    return formWorkspaceToReturn(this.internals);
   }
 
   leaveRemovedWorkspace(target: BuilderWorkspace): void {
-    leaveRemovedWorkspace(this, target);
+    leaveRemovedWorkspace(this.internals, target);
   }
 
   openLanguagesFor(focus: BuilderLanguagesGotoDetail): void {
-    openLanguagesFor(this, focus);
+    openLanguagesFor(this.internals, focus);
   }
 
   deliverLanguagesFocus(): void {
-    deliverLanguagesFocus(this);
+    deliverLanguagesFocus(this.internals);
   }
 
   leaveLanguagesFor(then: () => void): void {
-    leaveLanguagesFor(this, then);
+    leaveLanguagesFor(this.internals, then);
   }
 
   enterOfferedWorkspace(id: BuilderWorkspace, options: { fromMode?: boolean } = {}): boolean {
-    return enterOfferedWorkspace(this, id, options);
+    return enterOfferedWorkspace(this.internals, id, options);
   }
 
   enterWorkspace(id: BuilderWorkspace, options: { fromMode?: boolean } = {}): void {
-    enterWorkspace(this, id, options);
+    enterWorkspace(this.internals, id, options);
   }
 
   applyWorkspace(): void {
-    applyWorkspace(this);
+    applyWorkspace(this.internals);
   }
 
   // shell/features.ts
   textKey(key: BuilderTextKey): BuilderTextKey {
-    return textKey(this, key);
+    return textKey(this.internals, key);
   }
 
   panelOff(id: string | undefined): boolean {
-    return panelOff(this, id);
+    return panelOff(this.internals, id);
   }
 
   usablePanel(panel: DatumBuilderPanel | undefined): DatumBuilderPanel | undefined {
-    return usablePanel(this, panel);
+    return usablePanel(this.internals, panel);
   }
 
   watchFindings(): void {
-    watchFindings(this);
+    watchFindings(this.internals);
   }
 
   watchFormFields(): void {
-    watchFormFields(this);
+    watchFormFields(this.internals);
   }
 
   syncStripItems(): void {
-    syncStripItems(this);
+    syncStripItems(this.internals);
   }
 
   syncFeatureParts(): void {
-    syncFeatureParts(this);
+    syncFeatureParts(this.internals);
   }
 
   // shell/workspace-surfaces.ts
   reportFailure(message: string, cause: unknown): void {
-    reportFailure(this, message, cause);
+    reportFailure(this.internals, message, cause);
   }
 
   failedCard(key: BuilderTextKey, retryAttribute: string): string {
-    return failedCard(this, key, retryAttribute);
+    return failedCard(this.internals, key, retryAttribute);
   }
 
   syncLogic(): void {
-    syncLogic(this);
+    syncLogic(this.internals);
   }
 
   onOverview(): boolean {
-    return onOverview(this);
+    return onOverview(this.internals);
   }
 
   bringFormBack(toOverview: boolean): void {
-    bringFormBack(this, toOverview);
+    bringFormBack(this.internals, toOverview);
   }
 
   syncOverviewBack(): void {
-    syncOverviewBack(this);
+    syncOverviewBack(this.internals);
   }
 
   backToOverview(): void {
-    backToOverview(this);
+    backToOverview(this.internals);
   }
 
   shownDeep(element: Element | undefined): boolean {
-    return shownDeep(this, element);
+    return shownDeep(this.internals, element);
   }
 
   shownFocus(): HTMLElement | undefined {
-    return shownFocus(this);
+    return shownFocus(this.internals);
   }
 
   rescueFocus(left: { modeId: string; documentId: string | undefined } | undefined): void {
-    rescueFocus(this, left);
+    rescueFocus(this.internals, left);
   }
 
   syncOverview(): void {
-    syncOverview(this);
+    syncOverview(this.internals);
   }
 
   syncData(): void {
-    syncData(this);
+    syncData(this.internals);
   }
 
   syncLanguages(): void {
-    syncLanguages(this);
+    syncLanguages(this.internals);
   }
 
   syncPrint(): void {
-    syncPrint(this);
+    syncPrint(this.internals);
   }
 
   opensAsJourney(): boolean {
-    return opensAsJourney(this);
+    return opensAsJourney(this.internals);
   }
 
   // shell/palette-commands.ts
   paletteCommands(): BuilderCommand[] {
-    return paletteCommands(this);
+    return paletteCommands(this.internals);
   }
 
   // shell/try-it-wiring.ts
   endTrying(): void {
-    endTrying(this);
+    endTrying(this.internals);
   }
 
   canvasTryable(): boolean {
-    return canvasTryable(this);
+    return canvasTryable(this.internals);
   }
 
   pdfTryMode(): BuilderMode | undefined {
-    return pdfTryMode(this);
+    return pdfTryMode(this.internals);
   }
 
   definitionPdf(): PdfConfiguration | undefined {
-    return definitionPdf(this);
+    return definitionPdf(this.internals);
   }
 
   syncPreviewChrome(): void {
-    syncPreviewChrome(this);
+    syncPreviewChrome(this.internals);
   }
 
   readPreviewChrome(): void {
-    readPreviewChrome(this);
+    readPreviewChrome(this.internals);
   }
 
   syncTrySubmission(): void {
-    syncTrySubmission(this);
+    syncTrySubmission(this.internals);
   }
 
   readTrySubmission(target: HTMLElement): void {
-    readTrySubmission(this, target);
+    readTrySubmission(this.internals, target);
   }
 
   toggleTryIt(): void {
-    toggleTryIt(this);
+    toggleTryIt(this.internals);
   }
 
   // shell/words-and-glyphs.ts
   applyShellTexts(): void {
-    applyShellTexts(this);
+    applyShellTexts(this.internals);
   }
 
   applyPanelTexts(): void {
-    applyPanelTexts(this);
+    applyPanelTexts(this.internals);
   }
 
   applyFormulaFunctions(): void {
-    applyFormulaFunctions(this);
+    applyFormulaFunctions(this.internals);
   }
 
   feedVariablesFunctions(panel: DatumBuilderVariablesPanelElement): void {
-    feedVariablesFunctions(this, panel);
+    feedVariablesFunctions(this.internals, panel);
   }
 
   applyPanelIcons(): void {
-    applyPanelIcons(this);
+    applyPanelIcons(this.internals);
   }
 
   // shell/phone-tier.ts
   putPhoneSheetsAway(): void {
-    putPhoneSheetsAway(this);
+    putPhoneSheetsAway(this.internals);
   }
 
   syncSaveCue(): void {
-    syncSaveCue(this);
+    syncSaveCue(this.internals);
   }
 
   setPhone(on: boolean): void {
-    setPhone(this, on);
+    setPhone(this.internals, on);
   }
 
   syncMenuHostSection(): void {
-    syncMenuHostSection(this);
+    syncMenuHostSection(this.internals);
   }
 
   workspaceCount(id: BuilderWorkspace): number {
-    return workspaceCount(this, id);
+    return workspaceCount(this.internals, id);
   }
 
   syncPhone(): void {
-    syncPhone(this);
+    syncPhone(this.internals);
   }
 
   syncTopRow(): void {
-    syncTopRow(this);
+    syncTopRow(this.internals);
   }
 
   syncSheets(): void {
-    syncSheets(this);
+    syncSheets(this.internals);
   }
 
   disposeSheetGestures(): void {
-    disposeSheetGestures(this);
+    disposeSheetGestures(this.internals);
   }
 
   deepActiveElement(): HTMLElement | undefined {
-    return deepActiveElement(this);
+    return deepActiveElement(this.internals);
   }
 
   closeSheet(): void {
-    closeSheet(this);
+    closeSheet(this.internals);
   }
 
   onPhoneClick(has: (key: string) => HTMLElement | undefined): boolean {
-    return onPhoneClick(this, has);
+    return onPhoneClick(this.internals, has);
   }
 
   setResults(open: boolean): void {
-    setResults(this, open);
+    setResults(this.internals, open);
   }
 
   fitDesignerSoon(): void {
-    fitDesignerSoon(this);
+    fitDesignerSoon(this.internals);
   }
 
   closeMore(): void {
-    closeMore(this);
+    closeMore(this.internals);
   }
 
   // shell/phone-menu-drawer.ts
   openMenu(): void {
-    openMenu(this);
+    openMenu(this.internals);
   }
 
   closeMenu(): void {
-    closeMenu(this);
+    closeMenu(this.internals);
   }
 
   renderMenu(): void {
-    renderMenu(this);
+    renderMenu(this.internals);
   }
 
   onMenuGo(row: HTMLElement): void {
-    onMenuGo(this, row);
+    onMenuGo(this.internals, row);
   }
 
   // shell/shell-dom.ts
   renderAddRail(): void {
-    renderAddRail(this);
+    renderAddRail(this.internals);
   }
 
   hostPanels(): HTMLElement[] {
-    return hostPanels(this);
+    return hostPanels(this.internals);
   }
 
   hostStripItems(): HTMLElement[] {
-    return hostStripItems(this);
+    return hostStripItems(this.internals);
   }
 
   syncHostSeparator(): void {
-    syncHostSeparator(this);
+    syncHostSeparator(this.internals);
   }
 
   // shell/bar-controls.ts
   bindBar(controller: BuilderController): void {
-    bindBar(this, controller);
+    bindBar(this.internals, controller);
   }
 
   readHostValues(box: HTMLTextAreaElement): void {
-    readHostValues(this, box);
+    readHostValues(this.internals, box);
   }
 
   runSourceAction(button: HTMLElement): void {
-    runSourceAction(this, button);
+    runSourceAction(this.internals, button);
   }
 
   listenModeHistory(): void {
-    listenModeHistory(this);
+    listenModeHistory(this.internals);
   }
 
   syncBar(): void {
-    syncBar(this);
+    syncBar(this.internals);
   }
 
   pickBinding(controller: BuilderController, id: string | undefined): void {
-    pickBinding(this, controller, id);
+    pickBinding(this.internals, controller, id);
   }
 
   // shell/shell-events.ts
   onChange(event: Event): void {
-    onChange(this, event);
+    onChange(this.internals, event);
   }
 
   onClick(event: Event): void {
-    onClick(this, event);
+    onClick(this.internals, event);
   }
 
   onKeyDown(event: KeyboardEvent): void {
-    onKeyDown(this, event);
+    onKeyDown(this.internals, event);
   }
 
   onFocusOut(event: FocusEvent): void {
-    onFocusOut(this, event);
+    onFocusOut(this.internals, event);
   }
 
   // shell/strip-panel-state.ts
   switchPanel(panel: DatumBuilderPanel | undefined): void {
-    switchPanel(this, panel);
+    switchPanel(this.internals, panel);
   }
 
   setPanel(requested: DatumBuilderPanel | undefined): void {
-    setPanel(this, requested);
+    setPanel(this.internals, requested);
   }
 
   dismissAutoPalette(): void {
-    dismissAutoPalette(this);
+    dismissAutoPalette(this.internals);
   }
 
   lazyPanelHost(id: LazyPanelId): HTMLElement | undefined {
-    return lazyPanelHost(this, id);
+    return lazyPanelHost(this.internals, id);
   }
 
   ensureLazyPanel(id: LazyPanelId): Promise<void> {
-    return ensureLazyPanel(this, id);
+    return ensureLazyPanel(this.internals, id);
   }
 
   adoptLazyPanelSafely(id: LazyPanelId, host: HTMLElement, hadFocus: boolean): void {
-    adoptLazyPanelSafely(this, id, host, hadFocus);
+    adoptLazyPanelSafely(this.internals, id, host, hadFocus);
   }
 
   syncInspector(): void {
-    syncInspector(this);
+    syncInspector(this.internals);
   }
 
   openInspector(): void {
-    openInspector(this);
+    openInspector(this.internals);
   }
 
   foldInspector(collapsed: boolean): void {
-    foldInspector(this, collapsed);
+    foldInspector(this.internals, collapsed);
   }
 
   savePanels(): void {
-    savePanels(this);
+    savePanels(this.internals);
   }
 
   // shell/tests-wiring.ts
   showScenarioOnCanvas(showing: CanvasScenarioShowing | undefined): void {
-    showScenarioOnCanvas(this, showing);
+    showScenarioOnCanvas(this.internals, showing);
   }
 
   syncTestsPanelFeatures(panel: DatumBuilderTestsPanelElement | undefined = this.testsPanelEl): void {
-    syncTestsPanelFeatures(this, panel);
+    syncTestsPanelFeatures(this.internals, panel);
   }
 
   testsPanelRecording(): boolean {
-    return testsPanelRecording(this);
+    return testsPanelRecording(this.internals);
   }
 
   wireTestsPanelHost(): void {
-    wireTestsPanelHost(this);
+    wireTestsPanelHost(this.internals);
   }
 
   applyTestsCount(): void {
-    applyTestsCount(this);
+    applyTestsCount(this.internals);
   }
 
   flushPendingRuleOpen(): void {
-    flushPendingRuleOpen(this);
+    flushPendingRuleOpen(this.internals);
   }
 
   withTestsPanel(call: (panel: { openEntry?(id: string): void; writeTestFor?(ruleId: string): void }) => void): Promise<void> {
-    return withTestsPanel(this, call);
+    return withTestsPanel(this.internals, call);
   }
 
   feedTestsPins(): void {
-    feedTestsPins(this);
+    feedTestsPins(this.internals);
   }
 
   // shell/layout-and-scheme.ts
   schemeToggleOffered(): boolean {
-    return schemeToggleOffered(this);
+    return schemeToggleOffered(this.internals);
   }
 
   toggleScheme(): void {
-    toggleScheme(this);
+    toggleScheme(this.internals);
   }
 
   syncFullWindow(): void {
-    syncFullWindow(this);
+    syncFullWindow(this.internals);
   }
 
   syncDocumentLock(): void {
-    syncDocumentLock(this);
+    syncDocumentLock(this.internals);
   }
 
   applyShellWidth(): void {
-    applyShellWidth(this);
+    applyShellWidth(this.internals);
   }
 
   applyLayout(): void {
-    applyLayout(this);
+    applyLayout(this.internals);
   }
 
   // shell/inspection.ts
   applyPanelControllers(): void {
-    applyPanelControllers(this);
+    applyPanelControllers(this.internals);
   }
 
   syncInspection(): void {
-    syncInspection(this);
+    syncInspection(this.internals);
   }
 
   holdInspected(run: () => void, stay: () => void = () => undefined): boolean {
-    return holdInspected(this, run, stay);
+    return holdInspected(this.internals, run, stay);
   }
 }
 

@@ -3,71 +3,22 @@
  * bar's parts, the words that change with them, the panels a workspace may open and the Form
  * fields panel a journey's step offers. Functions over the builder element, which keeps the list.
  */
-import type { BuilderWords, BuilderTextKey } from "../../logic/builder-texts.js";
-import { PRIMARY_BUILDER_MODE, type BuilderMode, type BuilderModeFormFields } from "../builder-modes.js";
-import type { DatumBuilderCanvasElement, DatumBuilderFormPanelElement, DatumBuilderPropertiesElement } from "../builder-panels.js";
-import type { DatumBuilderFormFieldsElement } from "../builder-form-fields-panel.js";
-import type { DatumBuilderChromePanelElement } from "../builder-chrome-panel.js";
-import type { DatumBuilderTestsPanelElement } from "../builder-tests-panel.js";
+import type { BuilderTextKey } from "../../logic/builder-texts.js";
+import { PRIMARY_BUILDER_MODE } from "../builder-modes.js";
 import { featureOn, panelAllowed, type BuilderFeature, type BuilderFeatureSet } from "../builder-features.js";
-import type { DatumBuilderPaletteElement } from "../../palette/command-palette.js";
-import type { DatumBuilderDataElement } from "../../data/data-surface.js";
-import type { DatumBuilderPrintElement } from "../../print/print-surface.js";
-import type { DatumBuilderLogicElement } from "../../logic/logic-surface.js";
 import type { DatumBuilderPanel } from "./element-types.js";
-import type { BuilderWorkspace, FormWorkspace } from "./workspace-ids.js";
 import { type ShellPanel, SHELL_PANELS, WORKSPACE_DEFAULT_PANEL } from "./strip-panels.js";
+import type { ShellInternals } from "./shell-internals.js";
 
 /** The markup keys whose words depend on the `features` list (see textKey); read again as the list changes. */
 export const FEATURE_WORD_KEYS: ReadonlySet<string> = new Set(["shell.bottom.try", "view.showHidden.label", "view.showHidden.note"]);
-
-/** What the `features` list and the hidden panels read and drive on the builder element. */
-export interface FeaturesHost {
-  readonly rootNode: ShadowRoot;
-  fieldsEl: DatumBuilderFormFieldsElement;
-  fieldsSource: BuilderModeFormFields | undefined;
-  fieldsOff: (() => void) | undefined;
-  canvasEl: DatumBuilderCanvasElement;
-  propertiesEl: DatumBuilderPropertiesElement;
-  formSettingsEl: DatumBuilderFormPanelElement;
-  chromePanelEl: DatumBuilderChromePanelElement | undefined;
-  wrapEl: HTMLDivElement;
-  activeMode: BuilderMode;
-  activePanel: DatumBuilderPanel | undefined;
-  workspaceValue: BuilderWorkspace;
-  lastFormWorkspace: FormWorkspace;
-  featuresValue: BuilderFeatureSet;
-  hiddenPanelsValue: string[];
-  managedSettingsValue: string[];
-  logicEl: DatumBuilderLogicElement | undefined;
-  readonly words: BuilderWords;
-  paletteEl: DatumBuilderPaletteElement | undefined;
-  dataEl: DatumBuilderDataElement | undefined;
-  printEl: DatumBuilderPrintElement | undefined;
-  availableWorkspaces(): BuilderWorkspace[];
-  featureEnabled(feature: BuilderFeature): boolean;
-  textKey(key: BuilderTextKey): BuilderTextKey;
-  panelOff(id: string | undefined): boolean;
-  usablePanel(panel: DatumBuilderPanel | undefined): DatumBuilderPanel | undefined;
-  findingsMode: BuilderMode | undefined;
-  findingsOff: (() => void) | undefined;
-  syncStripItems(): void;
-  syncFeatureParts(): void;
-  leaveRemovedWorkspace(target: BuilderWorkspace): void;
-  renderAddRail(): void;
-  applyWorkspace(): void;
-  setPanel(requested: DatumBuilderPanel | undefined): void;
-  syncTestsPanelFeatures(panel?: DatumBuilderTestsPanelElement | undefined): void;
-  feedTestsPins(): void;
-  syncPhone(): void;
-}
 
 /**
  * The key a text is read under where the builder leaves a part out: with Try it
  * off the canvas offers "Preview", so the bar, the menu and the commands say Preview too, not
  * Try it; with Logic off the View panel's hidden-components row does not speak of rules.
  */
-export function textKey(shell: FeaturesHost, key: BuilderTextKey): BuilderTextKey {
+export function textKey(shell: ShellInternals, key: BuilderTextKey): BuilderTextKey {
   const previewOnly = !shell.featureEnabled("try-it");
   const noRules = !shell.featureEnabled("logic");
   switch (key) {
@@ -90,18 +41,18 @@ export function textKey(shell: FeaturesHost, key: BuilderTextKey): BuilderTextKe
   }
 }
 
-export function applyFeatures(shell: FeaturesHost, next: BuilderFeatureSet): void {
+export function applyFeatures(shell: ShellInternals, next: BuilderFeatureSet): void {
   shell.featuresValue = next;
   syncFeatures(shell);
 }
 
 /** Whether the panel is left off the strip: by the `features` list or by `hidden-panels`. A host's own panels are never. */
-export function panelOff(shell: FeaturesHost, id: string | undefined): boolean {
+export function panelOff(shell: ShellInternals, id: string | undefined): boolean {
   return id !== undefined && SHELL_PANELS.some((panel) => panel.id === id) && (!panelAllowed(shell.featuresValue, id) || shell.hiddenPanelsValue.includes(id));
 }
 
 /** The panel to open for the one asked: itself, or the workspace's own when it is left off (none when that is too). */
-export function usablePanel(shell: FeaturesHost, panel: DatumBuilderPanel | undefined): DatumBuilderPanel | undefined {
+export function usablePanel(shell: ShellInternals, panel: DatumBuilderPanel | undefined): DatumBuilderPanel | undefined {
   if (!shell.panelOff(panel) && !(panel === "fields" && !fieldsOffered(shell))) {
     return panel;
   }
@@ -110,7 +61,7 @@ export function usablePanel(shell: FeaturesHost, panel: DatumBuilderPanel | unde
 }
 
 /** Whether the strip's item for a shell panel is put away: the panel is left off, or the tab offers no such panel. */
-export function stripItemHidden(shell: FeaturesHost, panel: ShellPanel): boolean {
+export function stripItemHidden(shell: ShellInternals, panel: ShellPanel): boolean {
   if (shell.panelOff(panel.id)) {
     return true;
   }
@@ -126,7 +77,7 @@ export function stripItemHidden(shell: FeaturesHost, panel: ShellPanel): boolean
 }
 
 /** Points the root panel's findings card at the mode on the page (`BuilderMode.findings`): none on a mode without them. */
-export function watchFindings(shell: FeaturesHost): void {
+export function watchFindings(shell: ShellInternals): void {
   const mode = shell.activeMode;
   if (mode !== shell.findingsMode) {
     shell.findingsOff?.();
@@ -136,7 +87,7 @@ export function watchFindings(shell: FeaturesHost): void {
   syncFindings(shell);
 }
 
-export function syncFindings(shell: FeaturesHost): void {
+export function syncFindings(shell: ShellInternals): void {
   if (shell.formSettingsEl) {
     shell.formSettingsEl.modeFindings = shell.activeMode.findings?.() ?? [];
     shell.formSettingsEl.modeChoices = shell.activeMode.rootChoices?.() ?? [];
@@ -144,7 +95,7 @@ export function syncFindings(shell: FeaturesHost): void {
 }
 
 /** Whether the mode on the page offers the Form fields panel now (a journey's Step view is up). */
-export function fieldsOffered(shell: FeaturesHost): boolean {
+export function fieldsOffered(shell: ShellInternals): boolean {
   return shell.activeMode.formFields?.offered() === true;
 }
 
@@ -153,7 +104,7 @@ export function fieldsOffered(shell: FeaturesHost): boolean {
  * (the Step view going up or down): the strip's item follows, and an open panel gives way to
  * the workspace's own once it is no longer offered.
  */
-export function watchFormFields(shell: FeaturesHost): void {
+export function watchFormFields(shell: ShellInternals): void {
   const source = shell.activeMode.formFields;
   if (source === shell.fieldsSource) {
     return;
@@ -165,7 +116,7 @@ export function watchFormFields(shell: FeaturesHost): void {
   syncFieldsOffer(shell);
 }
 
-export function syncFieldsOffer(shell: FeaturesHost): void {
+export function syncFieldsOffer(shell: ShellInternals): void {
   if (!shell.wrapEl) {
     return;
   }
@@ -177,7 +128,7 @@ export function syncFieldsOffer(shell: FeaturesHost): void {
   shell.syncPhone();
 }
 
-export function syncStripItems(shell: FeaturesHost): void {
+export function syncStripItems(shell: ShellInternals): void {
   for (const panel of SHELL_PANELS) {
     const item = shell.rootNode?.querySelector<HTMLElement>(`[data-strip] [data-panel="${panel.id}"]`);
     if (item) {
@@ -193,7 +144,7 @@ export function syncStripItems(shell: FeaturesHost): void {
  * canvas, the inspector and the surfaces lose the parts the list leaves out. No chunk is
  * fetched for any of it.
  */
-export function syncFeatures(shell: FeaturesHost): void {
+export function syncFeatures(shell: ShellInternals): void {
   if (!shell.wrapEl) {
     return;
   }
@@ -216,7 +167,7 @@ export function syncFeatures(shell: FeaturesHost): void {
 }
 
 /** The parts of the bar, the canvas, the inspector and the surfaces that a feature owns; idempotent, so any repaint may call it. */
-export function syncFeatureParts(shell: FeaturesHost): void {
+export function syncFeatureParts(shell: ShellInternals): void {
   if (!shell.wrapEl) {
     return;
   }
@@ -263,7 +214,7 @@ export function syncFeatureParts(shell: FeaturesHost): void {
 }
 
 /** The words that depend on a feature (see {@link textKey}), written again as the `features` list changes; a value already there costs no paint. */
-export function applyFeatureWords(shell: FeaturesHost): void {
+export function applyFeatureWords(shell: ShellInternals): void {
   const selector = [...FEATURE_WORD_KEYS].map((key) => `[data-t="${key}"]`).join(", ");
   for (const element of shell.rootNode.querySelectorAll<HTMLElement>(selector)) {
     const text = shell.words.text(shell.textKey(element.dataset.t as BuilderTextKey));
@@ -279,7 +230,7 @@ export function applyFeatureWords(shell: FeaturesHost): void {
  * the Header & footer panel's JSON menu. The JSON views are what would fetch the editor's chunk,
  * so with `json` left out no view is there to ask. A value the surface already has costs no paint.
  */
-export function syncSurfaceFeatures(shell: FeaturesHost): void {
+export function syncSurfaceFeatures(shell: ShellInternals): void {
   const dataModel = featureOn(shell.featuresValue, "data-model");
   const json = featureOn(shell.featuresValue, "json");
   if (shell.dataEl) {

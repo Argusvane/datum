@@ -3,55 +3,14 @@
  * panels, the documents, the file actions and what the shell itself does, with those a host
  * registered. Functions over the builder element.
  */
-import type { BuilderWords, BuilderTextKey } from "../../logic/builder-texts.js";
 import type { BuilderController } from "../../controller/builder-controller.js";
-import type { BuilderMode } from "../builder-modes.js";
-import type { DatumBuilderCanvasElement } from "../builder-panels.js";
-import type { BuilderFeature } from "../builder-features.js";
 import { loadCommandPalette } from "../../palette/palette-loader.js";
 import type { DatumBuilderPaletteElement } from "../../palette/command-palette.js";
-import type { BuilderCommand, BuilderCommandSource } from "../../palette/palette-filter.js";
-import type { DatumBuilderPanel } from "./element-types.js";
-import type { BuilderWorkspace } from "./workspace-ids.js";
+import type { BuilderCommand } from "../../palette/palette-filter.js";
 import { SHELL_PANELS, panelLabel, panelTitle } from "./strip-panels.js";
+import type { ShellInternals } from "./shell-internals.js";
 
-/** What the command palette's commands read and run on the builder element. */
-export interface PaletteCommandsHost extends HTMLElement {
-  readonly rootNode: ShadowRoot;
-  canvasEl: DatumBuilderCanvasElement;
-  domGeneration: number;
-  readonly modeMap: Map<string, BuilderMode>;
-  activeMode: BuilderMode;
-  readonly hiddenModes: Set<string>;
-  autoPalette: boolean;
-  workspaceValue: BuilderWorkspace;
-  readonly words: BuilderWords;
-  paletteEl: DatumBuilderPaletteElement | undefined;
-  recentCommands: string[];
-  readonly commandSources: Set<BuilderCommandSource>;
-  phone: boolean;
-  selectDocument(modeId: string, documentId: string): boolean;
-  addDocument(mode: BuilderMode, kind?: string): void;
-  workspaceLabel(id: BuilderWorkspace): string;
-  modeLabel(mode: BuilderMode): string;
-  reportFailure(message: string, cause: unknown): void;
-  availableWorkspaces(): BuilderWorkspace[];
-  modeExcluded(modeId: string): boolean;
-  featureEnabled(feature: BuilderFeature): boolean;
-  textKey(key: BuilderTextKey): BuilderTextKey;
-  setWorkspace(id: BuilderWorkspace): boolean;
-  paletteCommands(): BuilderCommand[];
-  canvasTryable(): boolean;
-  applyPanelTexts(): void;
-  fullWindow: boolean;
-  historyStep(direction: "undo" | "redo", controller?: BuilderController, options?: { own?: boolean }): void;
-  canHistoryStep(direction: "undo" | "redo"): boolean;
-  setPanel(requested: DatumBuilderPanel | undefined): void;
-  toggleTryIt(): void;
-  paintThemeVars(el: HTMLElement): void;
-}
-
-export async function openPalette(shell: PaletteCommandsHost): Promise<void> {
+export async function openPalette(shell: ShellInternals): Promise<void> {
   // Without the `palette` feature there is no palette: a no-op, resolving with
   // nothing, and the palette's chunk is never fetched.
   if (!shell.featureEnabled("palette")) {
@@ -106,7 +65,7 @@ export async function openPalette(shell: PaletteCommandsHost): Promise<void> {
  * hand: the workspaces, the types the active tree can add, its components, the edits on the
  * selection, the documents, the panels and views, then the host's.
  */
-export function paletteCommands(shell: PaletteCommandsHost): BuilderCommand[] {
+export function paletteCommands(shell: ShellInternals): BuilderCommand[] {
   const commands: BuilderCommand[] = [];
   const controller = shell.activeMode.controller;
   const hasSelection = (): boolean => {

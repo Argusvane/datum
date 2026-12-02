@@ -4,80 +4,25 @@
  * the Languages workspace's hand-off and how the wrap and the attribute follow the workspace on
  * the page. Functions over the builder element, which keeps the workspace state.
  */
-import type { BuilderWords } from "../../logic/builder-texts.js";
-import type { BuilderController } from "../../controller/builder-controller.js";
-import { PRIMARY_BUILDER_MODE, type BuilderMode } from "../builder-modes.js";
-import type { DatumBuilderFormPanelElement, DatumBuilderPropertiesElement } from "../builder-panels.js";
-import type { DatumBuilderChromePanelElement } from "../builder-chrome-panel.js";
-import type { DatumBuilderVariablesPanelElement } from "../builder-variables-panel.js";
-import type { BuilderLanguagesGotoDetail, DatumBuilderLanguagesElement } from "../../languages/languages-surface.js";
-import type { DatumBuilderLogicElement } from "../../logic/logic-surface.js";
-import type { DatumBuilderPanel } from "./element-types.js";
+import { PRIMARY_BUILDER_MODE } from "../builder-modes.js";
+import type { BuilderLanguagesGotoDetail } from "../../languages/languages-surface.js";
 import {
   type BuilderWorkspace,
-  type FormWorkspace,
   isDesignerWorkspace,
   workspaceForMode,
   type BuilderWorkspaceChangeDetail,
   isWorkspace
 } from "./workspace-ids.js";
 import { SHELL_PANELS, WORKSPACE_DEFAULT_PANEL } from "./strip-panels.js";
-
-/** What switching workspaces reads and drives on the builder element. */
-export interface WorkspacesHost extends HTMLElement {
-  readonly rootNode: ShadowRoot;
-  readonly ctrl: BuilderController;
-  propertiesEl: DatumBuilderPropertiesElement;
-  formSettingsEl: DatumBuilderFormPanelElement;
-  chromePanelEl: DatumBuilderChromePanelElement | undefined;
-  variablesPanelEl: DatumBuilderVariablesPanelElement | undefined;
-  wrapEl: HTMLDivElement;
-  activeMode: BuilderMode;
-  activePanel: DatumBuilderPanel | undefined;
-  workspaceValue: BuilderWorkspace;
-  lastFormWorkspace: FormWorkspace;
-  readonly workspacePanels: Map<BuilderWorkspace, DatumBuilderPanel | undefined>;
-  workspaceProblemsValue: Partial<Record<BuilderWorkspace, number>>;
-  logicEl: DatumBuilderLogicElement | undefined;
-  readonly words: BuilderWords;
-  overviewShown: boolean;
-  languagesEl: DatumBuilderLanguagesElement | undefined;
-  phone: boolean;
-  workspaceLabel(id: BuilderWorkspace): string;
-  applyWorkspaceCounts(): void;
-  availableWorkspaces(): BuilderWorkspace[];
-  languagesFocus: BuilderLanguagesGotoDetail | undefined;
-  deliverLanguagesFocus(): void;
-  enterOfferedWorkspace(id: BuilderWorkspace, options?: { fromMode?: boolean }): boolean;
-  enterWorkspace(id: BuilderWorkspace, options?: { fromMode?: boolean }): void;
-  syncLogic(): void;
-  onOverview(): boolean;
-  bringFormBack(toOverview: boolean): void;
-  supersedeActivation(): void;
-  endTrying(): void;
-  putPhoneSheetsAway(): void;
-  syncOverview(): void;
-  syncData(): void;
-  syncLanguages(): void;
-  syncPrint(): void;
-  renderAddRail(): void;
-  applyWorkspace(): void;
-  readonly activeController: BuilderController;
-  hostPanels(): HTMLElement[];
-  hostStripItems(): HTMLElement[];
-  setPanel(requested: DatumBuilderPanel | undefined): void;
-  syncPhone(): void;
-  syncTopRow(): void;
-  savePanels(): void;
-}
+import type { ShellInternals } from "./shell-internals.js";
 
 /** A workspace's name on the bar, in the builder's words. */
-export function workspaceLabel(shell: WorkspacesHost, id: BuilderWorkspace): string {
+export function workspaceLabel(shell: ShellInternals, id: BuilderWorkspace): string {
   return shell.words.text(`shell.workspace.${id}`);
 }
 
 /** The count drawn on each tab: the reported problems, and for Data the form's data-key clashes. */
-export function applyWorkspaceCounts(shell: WorkspacesHost): void {
+export function applyWorkspaceCounts(shell: ShellInternals): void {
   if (!shell.wrapEl) {
     return;
   }
@@ -106,7 +51,7 @@ export function applyWorkspaceCounts(shell: WorkspacesHost): void {
  * Whether a mode belongs to a designer workspace the builder leaves out (`features`,
  * `hidden-workspaces`): such a mode stays registered but is never put on the page, nor offered.
  */
-export function modeExcluded(shell: WorkspacesHost, modeId: string): boolean {
+export function modeExcluded(shell: ShellInternals, modeId: string): boolean {
   const workspace = workspaceForMode(modeId);
   return workspace !== undefined && !shell.availableWorkspaces().includes(workspace);
 }
@@ -116,7 +61,7 @@ export function modeExcluded(shell: WorkspacesHost, modeId: string): boolean {
  * author was on, unless the `features` list has since taken it away (then the Form workspace),
  * so an excluded workspace is never entered, and its chunk never fetched.
  */
-export function formWorkspaceToReturn(shell: WorkspacesHost): BuilderWorkspace {
+export function formWorkspaceToReturn(shell: ShellInternals): BuilderWorkspace {
   const available = shell.availableWorkspaces();
   if (available.includes(shell.lastFormWorkspace)) {
     return shell.lastFormWorkspace;
@@ -132,7 +77,7 @@ export function formWorkspaceToReturn(shell: WorkspacesHost): BuilderWorkspace {
  * offers. Nothing else is discarded: a draft in the inspector or a scenario in the Tests panel,
  * which stay open beside the workspace the author lands on, are not the removed workspace's.
  */
-export function leaveRemovedWorkspace(shell: WorkspacesHost, target: BuilderWorkspace): void {
+export function leaveRemovedWorkspace(shell: ShellInternals, target: BuilderWorkspace): void {
   shell.languagesFocus = undefined;
   if (shell.workspaceValue === "languages") {
     shell.languagesEl?.discardPending();
@@ -142,7 +87,7 @@ export function leaveRemovedWorkspace(shell: WorkspacesHost, target: BuilderWork
   shell.enterWorkspace(target);
 }
 
-export function switchWorkspace(shell: WorkspacesHost, id: BuilderWorkspace): boolean {
+export function switchWorkspace(shell: ShellInternals, id: BuilderWorkspace): boolean {
   if (!isWorkspace(id) || !shell.availableWorkspaces().includes(id)) {
     return false;
   }
@@ -173,7 +118,7 @@ export function switchWorkspace(shell: WorkspacesHost, id: BuilderWorkspace): bo
  * page yet (see {@link syncLanguages}); it is dropped only when there is no Languages
  * workspace to go to.
  */
-export function openLanguagesFor(shell: WorkspacesHost, focus: BuilderLanguagesGotoDetail): void {
+export function openLanguagesFor(shell: ShellInternals, focus: BuilderLanguagesGotoDetail): void {
   if (!shell.availableWorkspaces().includes("languages")) {
     shell.languagesFocus = undefined;
     return;
@@ -184,7 +129,7 @@ export function openLanguagesFor(shell: WorkspacesHost, focus: BuilderLanguagesG
   shell.deliverLanguagesFocus();
 }
 
-export function deliverLanguagesFocus(shell: WorkspacesHost): void {
+export function deliverLanguagesFocus(shell: ShellInternals): void {
   const detail = shell.languagesFocus;
   if (detail === undefined || shell.languagesEl === undefined || shell.workspaceValue !== "languages") {
     return;
@@ -194,7 +139,7 @@ export function deliverLanguagesFocus(shell: WorkspacesHost): void {
 }
 
 /** Form, past the guard, then `then` there: where Languages sends the author to change a thing. */
-export function leaveLanguagesFor(shell: WorkspacesHost, then: () => void): void {
+export function leaveLanguagesFor(shell: ShellInternals, then: () => void): void {
   if (!shell.availableWorkspaces().includes("form")) {
     return;
   }
@@ -210,7 +155,7 @@ export function leaveLanguagesFor(shell: WorkspacesHost, then: () => void): void
  * taken the workspace away while the prompt was up (`features`, `hidden-workspaces`, a mode
  * removed), and an excluded workspace is never entered. Returns whether it is now on the page.
  */
-export function enterOfferedWorkspace(shell: WorkspacesHost, id: BuilderWorkspace, options: { fromMode?: boolean } = {}): boolean {
+export function enterOfferedWorkspace(shell: ShellInternals, id: BuilderWorkspace, options: { fromMode?: boolean } = {}): boolean {
   if (!shell.availableWorkspaces().includes(id)) {
     return false;
   }
@@ -223,7 +168,7 @@ export function enterOfferedWorkspace(shell: WorkspacesHost, id: BuilderWorkspac
  * otherwise the form comes back on the page: a form workspace edits it, and Journeys and PDF
  * open on their overview, the form the page's mode until a card opens a designer.
  */
-export function enterWorkspace(shell: WorkspacesHost, id: BuilderWorkspace, options: { fromMode?: boolean } = {}): void {
+export function enterWorkspace(shell: ShellInternals, id: BuilderWorkspace, options: { fromMode?: boolean } = {}): void {
   const previous = shell.workspaceValue;
   if (id === previous) {
     return;
@@ -272,7 +217,7 @@ export function enterWorkspace(shell: WorkspacesHost, id: BuilderWorkspace, opti
   );
 }
 
-export function applyWorkspace(shell: WorkspacesHost): void {
+export function applyWorkspace(shell: ShellInternals): void {
   if (!shell.wrapEl) {
     return;
   }
@@ -323,7 +268,7 @@ export function applyWorkspace(shell: WorkspacesHost): void {
   shell.syncPhone();
 }
 
-export function reflectWorkspace(shell: WorkspacesHost): void {
+export function reflectWorkspace(shell: ShellInternals): void {
   if (shell.getAttribute("workspace") !== shell.workspaceValue) {
     shell.setAttribute("workspace", shell.workspaceValue);
   }
