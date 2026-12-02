@@ -147,7 +147,9 @@ const BASE_BUDGETS_KB = {
   // the row-count check, the formula bounds, the form-test parser, judge and kernel driver for the
   // `test` op, the bind-time ABI probe, the per-request size term, the prepared-definition cache,
   // the host context read, the bounded journey walks and the freeze's guard on the global object.
-  "datum-wasm.js": 988,
+  // Raised to 990 for the third builder audit: a section read as the list of its entries, the tab id check and
+  // the own-key slot reads in the sandbox program (CI measured 989.2 KB).
+  "datum-wasm.js": 990,
   // The two PDF modules are one file each (vite.config.ts), so pdf-integrity and pdf-pages-integrity
   // can import the bytes they checked from a blob: URL. Measured with the integrity check inlined
   // (src/integrity.ts: the font, worker and data checks against the manifest): datum-pdf.js
@@ -155,7 +157,9 @@ const BASE_BUDGETS_KB = {
   // 511,671 B (499.7 KB), 4,511 B more. Each plus 3 KB, rounded up. datum-pdf.js raised by 1 KB
   // for the kernel's journey route compile and its r‖s reading of a certificate's signature (CI
   // measured 1586.2 KB).
-  "datum-pdf.js": 1587,
+  // Raised to 1590 for the same in the PDF program, and its section reads for a layout condition (CI measured
+  // 1588.6 KB).
+  "datum-pdf.js": 1590,
   "datum-pdf-pages.js": 503
 };
 const BUDGETS_KB = effectiveBudgets(BASE_BUDGETS_KB, guards, problems);
