@@ -1,8 +1,8 @@
-import { BuilderController, dependentLines, dependentsHeading, type BuilderChangeEvent, type BuilderChangeReason, type BuilderComponentType, type CanvasRegionOwner, type UnsavedChangesPrompt } from "../controller/builder-controller.js";
+import { BuilderController, type BuilderChangeEvent, type BuilderChangeReason, type BuilderComponentType, type CanvasRegionOwner } from "../controller/builder-controller.js";
 import type { CanvasMoveHost } from "../drag-drop/move-ui.js";
 import type { BuilderMode, BuilderTrySession, CanvasSurfaceOptions } from "./builder-modes.js";
 import type { PdfConfiguration } from "../../core/schema/pdf-layout.js";
-import { BuilderWords, builderText, formatListText, type BuilderTextCatalog, type BuilderTextKey, type BuilderTextOptions } from "../logic/builder-texts.js";
+import { BuilderWords, builderText, type BuilderTextCatalog, type BuilderTextKey, type BuilderTextOptions } from "../logic/builder-texts.js";
 import { kernelRegexRisky } from "../../core/expressions/compile.js";
 import { resolveLocalizedText } from "../../core/localization/localized-text.js";
 import { supportedLocaleCodes } from "../../core/localization/supported-locales.js";
@@ -14,17 +14,11 @@ import {
   type InlineOption
 } from "../../core/schema/inline-options.js";
 import { SEAMLESS_FRAME_ID, readFormChromeConfiguration, resolveFrame, type FormChromeConfiguration } from "../../core/schema/form-chrome.js";
-
-import {
-  parseValidationMessageCatalog,
-  type ValidationMessageCatalog
-} from "../../core/localization/validation-messages.js";
-import type { LocalizedText } from "../../core/schema/contracts.js";
 import { base64ToBytes, matchesAccept, readAcceptTokens, type Base64FileAttachment } from "../../core/schema/file-upload.js";
 import { readIccColorSpace } from "../../core/schema/pdf-layout.js";
 import { embeddedBytesProblem, type DefinitionBudget } from "../definition-budget.js";
 import { encodeBase64 } from "../../render/core/file-storage.js";
-import { HTMLElementBase, canDefineCustomElements } from "../../render/web-component/custom-element-base.js";
+import { canDefineCustomElements } from "../../render/web-component/custom-element-base.js";
 import { writeDragPayload } from "../drag-drop/html5-drag-drop.js";
 import { defineDatumLocaleSelectElement } from "../../render/web-component/locale-select-element.js";
 import { adoptRootStyles, rootStyleMarkup, setRootStyles } from "../../render/web-component/root-styles.js";
@@ -47,11 +41,7 @@ import { BuilderPreviewRuntime } from "../preview/builder-preview-runtime.js";
 import type { NestedTreeNodeView } from "../tree-editor/nested-tree-view.js";
 // A type only: a value import from under form-tests/ would put the Tests chunk in the entry.
 import type { CanvasScenarioShowing, TestsAssertSnapshot, TestsCanvasRecording, TestsRecordListener, TestsShowingGivens } from "../form-tests/tests-model.js";
-import type {
-  ComponentNode,
-  ComponentRules,
-  LocalizationConfiguration
-} from "../../core/schema/types.js";
+import type { ComponentNode } from "../../core/schema/types.js";
 import {
   applicableRuleDescriptors,
   buildRuleEditorState,
@@ -66,7 +56,6 @@ import {
 } from "../property-editor/rules-model.js";
 import type { Expression, RuleSource, RunScope } from "../../core/expressions/expression.js";
 import type { FormulaFunctionSignature } from "../../core/expressions/formula-types.js";
-import type { FormulaFunctionTableRow } from "../../registry/formula-functions/formula-function-registry.js";
 import type { BuilderFormSettingReadOnlyRow, BuilderFormSettingRow, BuilderInspectorAction, BuilderModeChoice, BuilderModeFinding, BuilderModeRules, BuilderModeWays, BuilderOpenModeDetail } from "./builder-modes.js";
 import {
   applyBlockers,
@@ -103,7 +92,7 @@ import type {
   TryShowingGiven,
   TrySubmitOutcome
 } from "./try-it-types.js";
-import { defaultIconSet, renderIcon, type IconSet } from "../../render/icons/icon-set.js";
+import { renderIcon } from "../../render/icons/icon-set.js";
 import {
   FILE_CHOICE_NONE,
   FILE_CHOICE_UPLOAD,
@@ -137,13 +126,11 @@ import {
   ruleBoxDescription,
   ruleFeedbackHtml,
   esc,
-  type DeleteConfirmation,
   type FormulaFieldView,
   type InspectorNoteView,
   type RuleHtmlOptions,
   type RuleReadsToken,
   type RuleView,
-  type UnsavedChangesPromptView,
   type InspectorTab,
   composingKey,
   type JsonEditView,
@@ -173,6 +160,29 @@ import { DEFAULT_FORMULA_ERRORS, formulaErrorsHint, formulaErrorsOf } from "./fo
 import { assistantsChoiceOf, assistantsDraftValue, assistantsHint } from "./assistants-settings.js";
 import { guardRemoteImages, isRemoteContentConfirmed, newRemoteLoadToken, remoteImageCreationScope } from "./remote-images.js";
 import { showBuilderModal } from "./modal-place.js";
+import {
+  findTreeNode,
+  describeDelete,
+  removesReferences,
+  describeUnsavedChanges,
+  DATUM_BUILDER_TOOLBAR_TAG,
+  DATUM_BUILDER_CANVAS_TAG,
+  DATUM_BUILDER_PROPERTIES_TAG,
+  DATUM_BUILDER_FORM_PANEL_TAG,
+  type BuilderOpenPanelDetail,
+  type FormulaFunctionsSource
+} from "./panels/panel-shared.js";
+import { BuilderPanelElement, PANEL_TITLE_STYLES } from "./panels/panel-element.js";
+
+export {
+  describeUnsavedChanges,
+  DATUM_BUILDER_TOOLBAR_TAG,
+  DATUM_BUILDER_CANVAS_TAG,
+  DATUM_BUILDER_PROPERTIES_TAG,
+  DATUM_BUILDER_FORM_PANEL_TAG
+} from "./panels/panel-shared.js";
+export type { BuilderOpenPanelDetail, FormulaFunctionsSource } from "./panels/panel-shared.js";
+export { BuilderPanelElement, PANEL_TITLE_STYLES } from "./panels/panel-element.js";
 
 /**
  * Why a "Required when" on `node` would never be enforced, or `undefined` where the
@@ -291,92 +301,6 @@ function insideRepeatingSection(root: ComponentNode, id: string): boolean {
   return walk(root, false) === true;
 }
 
-/**
- * Describes a pending delete for the confirmation overlay. Both panels resolve it the same
- * way, from whatever the controller currently holds.
- */
-/** The tree view's node for `componentId`, wherever it sits. */
-function findTreeNode(
-  node: NestedTreeNodeView,
-  componentId: string
-): NestedTreeNodeView | undefined {
-  if (node.id === componentId) {
-    return node;
-  }
-  for (const slot of node.slots) {
-    for (const child of slot.children) {
-      const hit = findTreeNode(child, componentId);
-      if (hit) {
-        return hit;
-      }
-    }
-  }
-  return undefined;
-}
-
-function describeDelete(
-  controller: BuilderController | undefined,
-  componentId: string,
-  words?: BuilderTextOptions
-): DeleteConfirmation | undefined {
-  if (!controller) {
-    return undefined;
-  }
-  const view = findTreeNode(controller.treeView(), componentId);
-  if (!view) {
-    return undefined;
-  }
-  const count = (node: NestedTreeNodeView): number =>
-    node.slots.reduce(
-      (total, slot) => total + slot.children.reduce((sum, child) => sum + 1 + count(child), 0),
-      0
-    );
-  // Named as the inspector names it: by the id its ID row shows, or by its label alone where
-  // that row shows none (a mode's own node ids).
-  const row = controller.idRow(componentId);
-  const idShown = row?.mode === "hidden" ? false : row?.mode === "static" && row.text !== undefined ? row.text : undefined;
-  // What else names it: listed, with the box that clears them in the same undo step.
-  const dependents = controller.dependentsOf(componentId);
-  return {
-    componentId,
-    label: view.label,
-    descendantCount: count(view),
-    ...(idShown !== undefined ? { idShown } : {}),
-    ...(dependents.length > 0 ? { dependents: { heading: dependentsHeading(dependents.length, words), lines: dependentLines(dependents, words) } } : {})
-  };
-}
-
-/**
- * Whether a delete confirmation's "Also remove references" box is ticked: the component and
- * everything that names it then go as one undo step (`BuilderController.remove` with
- * `removeReferences`). Unticked, or a dialog with no such box: the plain removal.
- */
-function removesReferences(dialog: Element | null | undefined): boolean {
-  return dialog?.querySelector<HTMLInputElement>("input[data-confirm-also-remove]")?.checked === true;
-}
-
-/**
- * The unsaved-changes prompt as the properties panel shows it: what the controller is
- * holding, named by the tree view's label so the author can tell which edits these are.
- */
-export function describeUnsavedChanges(
-  controller: BuilderController,
-  prompt: UnsavedChangesPrompt,
-  /** What the panel itself could not read for that component (an expression that does not parse). */
-  panelProblems: readonly string[] = []
-): UnsavedChangesPromptView {
-  // The held component's own problems — never another component's, whichever is selected.
-  const problems = [...controller.problemsOf(prompt.componentId).map((problem) => problem.message), ...panelProblems];
-  return {
-    componentId: prompt.componentId,
-    label: findTreeNode(controller.treeView(), prompt.componentId)?.label ?? prompt.componentId,
-    action: prompt.action,
-    ...(prompt.componentId === controller.rootId() ? { isRoot: true } : {}),
-    blocked: problems.length > 0,
-    ...(problems.length > 0 ? { problems } : {})
-  };
-}
-
 export type { BuilderTrySubmitDetail } from "./try-it-types.js";
 
 /**
@@ -455,302 +379,7 @@ const TRY_PANEL_PLACE_STYLES = `
   }
 `;
 
-/**
- * Detail of `builder-open-panel`: a panel asking the shell to open another one — the Form
- * panel's Header or Footer row opening the Header & footer panel on that region.
- * Composed, so a host that mounts a panel on its own hears it too.
- */
-export interface BuilderOpenPanelDetail {
-  panel: "chrome" | "form";
-  /** For the Header & footer panel: the region to put focus in. */
-  region?: "header" | "footer";
-  /**
-   * For the Form panel: go to this problem of the form root's draft (see
-   * `BuilderController.problemsOf`), or the first one when it names none — the Header &
-   * footer panel's Save shares the root's draft, but the boxes it cannot save past are the
-   * Form panel's.
-   */
-  problem?: string;
-}
-
-export const DATUM_BUILDER_TOOLBAR_TAG = "datum-builder-toolbar";
-export const DATUM_BUILDER_CANVAS_TAG = "datum-builder-canvas";
-export const DATUM_BUILDER_PROPERTIES_TAG = "datum-builder-properties";
-export const DATUM_BUILDER_FORM_PANEL_TAG = "datum-builder-form-panel";
-
-/**
- * Base for the independently-usable builder panels. Assign a shared
- * {@link BuilderController} via the `controller` property; the panel re-renders on every
- * controller `change` / `selection`. It stops listening while out of the document and listens
- * again when put back, so a panel moved in the DOM keeps its controller.
- */
-export abstract class BuilderPanelElement extends HTMLElementBase {
-  protected readonly root: ShadowRoot;
-  protected ctrl: BuilderController | undefined;
-  /**
-   * Whether the controller on the panel is the builder's own — the form, the primary mode —
-   * rather than another mode's. The form-level controls, the properties panel's
-   * Localization section and the canvas's locale switcher, edit and read
-   * `FormDefinition.localization`, which belongs to the form alone: another mode's tree (a
-   * PDF layout) declares the form's locales so its own text is authored per locale, but has
-   * no localization of its own to edit. The shell sets this as it re-points the panels; a
-   * panel used on its own is the form's.
-   */
-  protected primaryValue = true;
-  private iconsValue: IconSet | undefined;
-  private unsub: Array<() => void> = [];
-  /** What this panel last wrote into its root; see {@link writeMarkup}. */
-  private lastMarkup: string | undefined;
-  /** Depth of {@link suspendPaints} calls: a caller setting several properties paints once. */
-  private suspended = 0;
-  /** Set when a paint was skipped, so it is made up as soon as the panel can draw again. */
-  private missedPaint = false;
-  /**
-   * Where the panel's own Undo and Redo keys go: the shell's one method, which asks
-   * the mode's history first (a journey's Step view undoes over the form and the journey). No
-   * paint. Unset (a panel used on its own): the panel's controller's own Undo and Redo.
-   */
-  public historyStep: ((controller: BuilderController, direction: "undo" | "redo") => void) | undefined;
-
-  /** Undo or Redo from the panel's keys: through {@link historyStep} when the shell set one, else on the panel's controller. */
-  protected stepHistory(direction: "undo" | "redo"): void {
-    const controller = this.ctrl;
-    if (!controller) {
-      return;
-    }
-    if (this.historyStep) {
-      this.historyStep(controller, direction);
-    } else if (direction === "undo") {
-      controller.undo();
-    } else {
-      controller.redo();
-    }
-  }
-
-  /**
-   * Paints — unless there is nobody to paint to. A panel behind its strip item is not on
-   * screen, and a caller part-way through setting several properties has not finished saying
-   * what to draw; either way the paint is skipped and made up the moment the panel can draw
-   * again. Everything inside the panel asks for a paint this way, so the panel is drawn once
-   * per thing that actually changed rather than once per property that was assigned.
-   */
-  protected paint(): void {
-    if (this.suspended > 0 || this.hidden) {
-      this.missedPaint = true;
-      return;
-    }
-    this.missedPaint = false;
-    this.render();
-  }
-
-  /**
-   * Holds this panel's paints until the matching {@link resumePaints}. Synchronous, so a
-   * caller that sets a controller, an icon set and a label in a row still leaves the panel
-   * painted by the time it returns — just once instead of three times.
-   */
-  public suspendPaints(): void {
-    this.suspended += 1;
-  }
-
-  public resumePaints(): void {
-    this.suspended = Math.max(0, this.suspended - 1);
-    if (this.suspended === 0 && this.missedPaint) {
-      this.paint();
-    }
-  }
-
-  /**
-   * What the panel does when its controller reports a change. Every panel repaints by
-   * default; one whose content cannot depend on what the change was says so by overriding
-   * this, and is spared building markup it would then throw away (see {@link writeMarkup}).
-   * The event itself comes along for a panel that reads more than the reason (`live`, a draft
-   * write under a box still being typed into, see {@link BuilderChangeEvent}).
-   */
-  protected onControllerChange(_reason: BuilderChangeReason, _event?: BuilderChangeEvent): void {
-    this.paint();
-  }
-
-  /** The same, for a change of selection. */
-  protected onSelectionChange(): void {
-    this.paint();
-  }
-
-  /** The canvas drew the form and how the selection is drawn moved (`BuilderController.drawingChanged`); nothing to do by default. */
-  protected onDrawingChange(): void {}
-
-  constructor() {
-    super();
-    this.root = this.attachShadow({ mode: "open" });
-  }
-
-  /**
-   * The icon set the panel's chrome is drawn from. Unset, the default set —
-   * whatever the page registered with `setDefaultIconSet`, else the engine's own drawings.
-   * The shell forwards its `options.icons` here; a panel used on its own takes it directly.
-   */
-  public set icons(value: IconSet | undefined) {
-    if (this.iconsValue === value) {
-      return;
-    }
-    this.iconsValue = value;
-    this.onIconsChange();
-  }
-
-  public get icons(): IconSet | undefined {
-    return this.iconsValue;
-  }
-
-  /** The set to draw with right now. */
-  protected iconSet(): IconSet {
-    return this.iconsValue ?? defaultIconSet();
-  }
-
-  /** The set's CSS for this panel's shadow root; empty when the set needs none. */
-  protected iconCss(): string {
-    return this.iconSet().css ?? "";
-  }
-
-  /** A full repaint by default; a panel whose shell is built once repaints its glyphs instead. */
-  protected onIconsChange(): void {
-    this.paint();
-  }
-
-  public set controller(controller: BuilderController | undefined) {
-    this.teardown();
-    this.ctrl = controller;
-    this.subscribe();
-    this.paint();
-  }
-
-  public get controller(): BuilderController | undefined {
-    return this.ctrl;
-  }
-
-  public set primary(value: boolean) {
-    if (this.primaryValue === value) {
-      return;
-    }
-    this.primaryValue = value;
-    this.paint();
-  }
-
-  public get primary(): boolean {
-    return this.primaryValue;
-  }
-
-  public get collapsed(): boolean {
-    return this.hasAttribute("collapsed");
-  }
-
-  public set collapsed(value: boolean) {
-    if (value) {
-      this.setAttribute("collapsed", "");
-    } else {
-      this.removeAttribute("collapsed");
-    }
-    this.paint();
-  }
-
-  static get observedAttributes(): string[] {
-    return ["collapsed", "hidden"];
-  }
-
-  public attributeChangedCallback(_name: string): void {
-    // `hidden` coming off is what makes a deferred paint due; `paint` works that out itself.
-    this.paint();
-  }
-
-  public connectedCallback(): void {
-    // Back in the document after a move: the subscriptions the disconnect dropped come back.
-    // The paint draws whatever the controller did meanwhile.
-    if (this.unsub.length === 0) {
-      this.subscribe();
-    }
-    this.paint();
-  }
-
-  public disconnectedCallback(): void {
-    this.teardown();
-  }
-
-  /** Listens to the controller on the panel, if there is one; {@link teardown} stops it. */
-  private subscribe(): void {
-    const controller = this.ctrl;
-    if (!controller) {
-      return;
-    }
-    this.unsub.push(controller.on("change", (event) => this.onControllerChange(event.reason, event)));
-    this.unsub.push(controller.on("selection", () => this.onSelectionChange()));
-    this.unsub.push(controller.on("drawing", () => this.onDrawingChange()));
-  }
-
-  private teardown(): void {
-    for (const off of this.unsub) {
-      off();
-    }
-    this.unsub = [];
-  }
-
-  protected toggleCollapsed(): void {
-    this.collapsed = !this.collapsed;
-    this.dispatchEvent(
-      new CustomEvent("panel-toggle", {
-        detail: { collapsed: this.collapsed },
-        bubbles: true,
-        composed: true
-      })
-    );
-  }
-
-  /**
-   * Writes `markup` into the panel's root, unless that is already exactly what the panel
-   * shows — in which case nothing is touched and this answers `false`, so the caller can skip
-   * the work that follows a paint (re-binding, restoring focus, mounting an editor).
-   *
-   * A docked panel hears every change its controller reports, which is every keystroke of a
-   * draft edit: the palette redrew its whole catalogue, and the Form panel its
-   * whole root, while an author typed a field's label into the inspector. The outline was
-   * given a guard of its own for this reason; this is that guard for the rest, and it cannot
-   * change what a panel shows, since the markup it skips is the markup already there.
-   */
-  protected writeMarkup(markup: string): boolean {
-    if (markup === this.lastMarkup) {
-      return false;
-    }
-    this.lastMarkup = markup;
-    this.root.innerHTML = markup;
-    return true;
-  }
-
-  /** What the panel currently shows, for a caller that must compare before tearing anything down. */
-  protected shownMarkup(): string | undefined {
-    return this.lastMarkup;
-  }
-
-  /** The panel's DOM has moved on from its last markup in place (a typed box's text): the next paint writes the markup whatever it is. */
-  protected forgetMarkup(): void {
-    this.lastMarkup = undefined;
-  }
-
-  protected abstract render(): void;
-}
-
 // --- Toolbar ---------------------------------------------------------------
-
-
-/**
- * A panel's title is a real heading (h2, the level the shell gives its drawers) that looks as the
- * old title div did: the heading's own margins and size are reset, and the strong inside keeps
- * the panel-head look. `panel-title--hidden` keeps the heading for assistive technology when the
- * panel draws no visible title (the Components palette).
- */
-export const PANEL_TITLE_STYLES = `
-  .panel-title { margin: 0; font: inherit; color: inherit; }
-  .panel-title--hidden {
-    position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
-    clip: rect(0 0 0 0); white-space: nowrap; border: 0;
-  }
-`;
 
 /**
  * The palette's keyboard. The component list is one Tab stop with the arrow keys
@@ -4300,8 +3929,6 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
     return hooks;
   }
 
-
-
   /**
    * The shell is built once, so a new icon set repaints the toolbar's glyph slots in place
    * (the show-hidden toggle's with the state it shows), refreshes the set's CSS here and in the
@@ -5146,18 +4773,6 @@ interface FormulaContext {
   locale: string;
 }
 
-/** Where the plugin functions a host wired come from: its `FormulaFunctionRegistry`, or anything shaped like one. */
-export interface FormulaFunctionsSource {
-  table(): readonly FormulaFunctionTableRow[];
-  signatures(): FormulaFunctionSignature[];
-  /**
-   * The functions' evaluators by name (a `FormulaFunctionRegistry` has them): what the canvas
-   * preview and Logic's Try it evaluate a call to a plugin function with. A source without them
-   * lists and parses the names only, and a call to one works out to nothing while authoring.
-   */
-  functions?(): Record<string, (args: unknown[]) => unknown>;
-}
-
 /**
  * Panel-local working state for the JSON view, kept for one component. The draft
  * holds the last text that applied; `text` is what the box holds — the same JSON as the author
@@ -5950,7 +5565,6 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
   public get formulaFunctions(): FormulaFunctionsSource | undefined {
     return this.formulaFunctionsValue;
   }
-
 
   public set formulaFunctions(value: FormulaFunctionsSource | undefined) {
     if (this.formulaFunctionsValue === value) {
