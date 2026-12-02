@@ -21,7 +21,7 @@ import type { FormulaFunctionSignature, FormulaParseResult } from "../../core/ex
 import { builderText, formulaErrorText, type BuilderTextCatalog, type BuilderTextKey, type BuilderTextOptions } from "../logic/builder-texts.js";
 import type { FormulaFunctionRow, FormulaSnippet } from "./feel-functions.js";
 import { feelName } from "./feel-functions.js";
-import { isKnownFormulaPath, suggestFormulaField, type FormulaField } from "./formula-fields.js";
+import { isKnownFormulaPath, isKnownFormulaPathIn, suggestFormulaField, type FormulaField } from "./formula-fields.js";
 import { composingKey } from "../composing-key.js";
 
 export type { FormulaField } from "./formula-fields.js";
@@ -115,14 +115,16 @@ function isAcceptedScope(path: string, scopes: readonly string[] | undefined): b
 /** How many unknown names get a nearest-field suggestion in one formula. */
 const MAX_SUGGESTED_PROBLEMS = 20;
 
-/** The two known ids a hyphenated unknown path splits into (`total-tax` for `total - tax`), if any. */
+/**
+ * The two known ids a hyphenated unknown path splits into (`total-tax` for `total - tax`), if
+ * any. Each side is read in place up to the longest field name, so a long name of many hyphens
+ * costs a pass, not a pass per hyphen.
+ */
 function hyphenSplit(path: string, fields: readonly FormulaField[]): { left: string; right: string } | undefined {
   let at = path.indexOf("-");
   while (at > 0) {
-    const left = path.slice(0, at);
-    const right = path.slice(at + 1);
-    if (right !== "" && isKnownFormulaPath(left, fields) && isKnownFormulaPath(right, fields)) {
-      return { left, right };
+    if (at + 1 < path.length && isKnownFormulaPathIn(path, 0, at, fields) && isKnownFormulaPathIn(path, at + 1, path.length, fields)) {
+      return { left: path.slice(0, at), right: path.slice(at + 1) };
     }
     at = path.indexOf("-", at + 1);
   }

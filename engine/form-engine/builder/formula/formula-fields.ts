@@ -137,6 +137,8 @@ export function formulaFieldsOf(root: ComponentNode, options: FormulaFieldsOptio
 interface FieldIndex {
   size: number;
   known: Set<string>;
+  /** The length of the longest name in `known`: no longer text can be one. */
+  longest: number;
   normalized: Array<{ field: FormulaField; candidates: string[] }>;
   suggestions: Map<string, FormulaField | null>;
 }
@@ -160,23 +162,35 @@ function indexOf(fields: readonly FormulaField[]): FieldIndex {
     }
     normalized.push({ field, candidates: candidates.map(normalize) });
   }
-  const index: FieldIndex = { size: fields.length, known, normalized, suggestions: new Map() };
+  let longest = 0;
+  for (const name of known) {
+    longest = Math.max(longest, name.length);
+  }
+  const index: FieldIndex = { size: fields.length, known, longest, normalized, suggestions: new Map() };
   FIELD_INDEXES.set(fields, index);
   return index;
 }
 
 /** Whether `path` names a listed field, exactly or as a value under it (`address.city`). */
 export function isKnownFormulaPath(path: string, fields: readonly FormulaField[]): boolean {
-  const { known } = indexOf(fields);
-  if (known.has(path)) {
+  return isKnownFormulaPathIn(path, 0, path.length, fields);
+}
+
+/**
+ * {@link isKnownFormulaPath} of `text.slice(from, to)`, reading no more of it than the longest
+ * field name, so a caller trying every place a long name might split pays for each place by
+ * that length rather than by the name's.
+ */
+export function isKnownFormulaPathIn(text: string, from: number, to: number, fields: readonly FormulaField[]): boolean {
+  const { known, longest } = indexOf(fields);
+  if (to - from <= longest && known.has(text.slice(from, to))) {
     return true;
   }
-  let at = path.indexOf(".");
-  while (at >= 0) {
-    if (known.has(path.slice(0, at))) {
+  const end = Math.min(to, from + longest + 1);
+  for (let at = from; at < end; at += 1) {
+    if (text.charCodeAt(at) === 46 && known.has(text.slice(from, at))) {
       return true;
     }
-    at = path.indexOf(".", at + 1);
   }
   return false;
 }
