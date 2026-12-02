@@ -31,6 +31,7 @@ export interface ControllerInternals {
   dependentsSource: BuilderController["dependentsSource"];
   draftProperty: BuilderController["draftProperty"];
   readonly drafts: BuilderController["drafts"];
+  readonly dragSource: BuilderController["dragSource"];
   drawingNotes: BuilderController["drawingNotes"];
   readonly drawingSource: BuilderController["drawingSource"];
   dropError: BuilderController["dropError"];
@@ -43,6 +44,8 @@ export interface ControllerInternals {
   hasPendingChanges: BuilderController["hasPendingChanges"];
   heldAction: BuilderController["heldAction"];
   historyStepToAnnounce: BuilderController["historyStepToAnnounce"];
+  holdMoveUnlessClean: BuilderController["holdMoveUnlessClean"];
+  holdUnlessClean: BuilderController["holdUnlessClean"];
   identityProblems: BuilderController["identityProblems"];
   identityValue: BuilderController["identityValue"];
   idError: BuilderController["idError"];
@@ -90,4 +93,5 @@ export interface ControllerInternals {
   translatableTexts: BuilderController["translatableTexts"];
   translationCatalog: BuilderController["translationCatalog"];
   translationsValue: BuilderController["translationsValue"];
+  readonly types: BuilderController["types"];
 }

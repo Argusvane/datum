@@ -49,12 +49,8 @@ import {
 } from "./translation-rules.js";
 import { ComponentRegistry } from "../../registry/components/component-registry.js";
 import {
-  applyDropIntent,
   newDragSource,
-  readDragPayload,
-  toDropIntent,
   type BuilderDragPayload,
-  type BuilderDropIntent,
   type DataTransferLike
 } from "../drag-drop/html5-drag-drop.js";
 import {
@@ -86,16 +82,17 @@ import { BuilderWords, type BuilderTextCatalog } from "../logic/builder-texts.js
 import { composePropertyEditor } from "../property-editor/editor-composer.js";
 import { normalizeTrySubmission, type TrySubmissionSettings, type TrySubmissionUpdate } from "./try-submission.js";
 import { dependentsOf, withoutDependents, type Dependent, type DependentsSource } from "./dependents.js";
-import { dataPlaceErrorFor, assertFitsAt, dataPathProblemAfter } from "./controller-data-paths.js";
+import { dataPlaceErrorFor, assertFitsAt } from "./controller-data-paths.js";
 import { type ComponentDraft, ensureDraft, hasPendingChanges, setDraftProperty, commitDraft, stepThroughHistory } from "./controller-drafts.js";
+import { applyDrop, performDrop } from "./controller-drop.js";
 import { normalizeFormIdentity, normalizeTestsConfiguration, normalizeLocalizationConfiguration } from "./controller-form-settings.js";
-import { addNode, beforeSeededSubmit, insertComponents, replaceContent, replaceComponent, copyOf } from "./controller-inserts.js";
+import { addNode, insertComponents, replaceContent, replaceComponent, copyOf } from "./controller-inserts.js";
 import type { ControllerInternals } from "./controller-internals.js";
 import { followLocales, translationsCommand, rewriteTranslations, setTranslations, reconcileTranslations, addLocale, relabelLocale, removeLocale, makeDefaultLocale, renameLocale, leaveLocaleIfGone, setLocalization } from "./controller-languages.js";
 import { typesOf, DEFAULT_TYPES } from "./controller-palette.js";
 import { slotTakes, fixedMoveReason, isFixedType, moveTargetsIn, moveToResult, isOwnPlace, moveIndexAfterRemoval } from "./controller-placement.js";
 import { identityLimitProblems, validateId, problemsOf, notesOf } from "./controller-problems.js";
-import { isPlainObject, getNestedValue } from "./controller-property-paths.js";
+import { getNestedValue } from "./controller-property-paths.js";
 import { remove, removeComponents, removeEachWithReferences } from "./controller-removal.js";
 import { renameWith, followRename } from "./controller-renames.js";
 import { textsOf } from "./controller-texts.js";
@@ -434,6 +431,9 @@ export class BuilderController {
     get drafts() {
       return controller.drafts;
     },
+    get dragSource() {
+      return controller.dragSource;
+    },
     drawingNotes: (...args) => controller.drawingNotes(...args),
     get drawingSource() {
       return controller.drawingSource;
@@ -465,6 +465,8 @@ export class BuilderController {
     set historyStepToAnnounce(value: ControllerInternals["historyStepToAnnounce"]) {
       controller.historyStepToAnnounce = value;
     },
+    holdMoveUnlessClean: (...args) => controller.holdMoveUnlessClean(...args),
+    holdUnlessClean: (...args) => controller.holdUnlessClean(...args),
     identityProblems: (...args) => controller.identityProblems(...args),
     get identityValue() {
       return controller.identityValue;
@@ -614,6 +616,9 @@ export class BuilderController {
     },
     set translationsValue(value: ControllerInternals["translationsValue"]) {
       controller.translationsValue = value;
+    },
+    get types() {
+      return controller.types;
     }
   }))(this);
 
@@ -3339,7 +3344,7 @@ export class BuilderController {
     if (!Number.isInteger(target.index) || target.index < 0 || target.index > count || isOwnPlace(this.internals, componentId, target)) {
       return false;
     }
-    return this.performDrop({
+    return performDrop(this.internals, {
       kind: "move-existing",
       componentId,
       target: { parentId: target.parentId, slotId: target.slotId, index: moveIndexAfterRemoval(this.internals, componentId, target) }
@@ -3652,146 +3657,7 @@ export class BuilderController {
     slotId: string,
     index: number
   ): void {
-    const read = readDragPayload(dataTransfer);
-    if (!read) {
-      return;
-    }
-    let payload: BuilderDragPayload = read;
-    if (read.kind === "template-component") {
-      // A drag's data is anyone's to write (another window, another page): only the type is
-      // trusted, and only when it is one this builder offers. The node is built here, from that
-      // type, with ids of this form's own; the payload's configuration is data laid over it.
-      const template = this.templateFromDragged(read.component);
-      if (!template) {
-        return;
-      }
-      payload = { kind: "template-component", component: template };
-    }
-    const target = { parentId, slotId, index };
-
-    // A form that holds only the Submit button it started with shows its drop prompt under that
-    // button, so the first component dropped there would land after it: it goes before, as an
-    // add with no position does (see addNode). Any other drop places where it was dropped.
-    if (payload.kind === "template-component" && index > 0 && beforeSeededSubmit(this.internals, target) === 0) {
-      target.index = 0;
-    }
-
-    if (payload.kind === "existing-component") {
-      // An id names a component in the form the drag began in: dropped here from another
-      // builder, the same id would move this form's own component, so only this builder's
-      // drags move anything.
-      if (payload.source !== this.dragSource) {
-        return;
-      }
-      // A drag's data is anyone's to write: it cannot move what move() refuses (the root, a
-      // fixed node, an id the tree does not hold).
-      if (!this.parentOf(payload.componentId)) {
-        return;
-      }
-      if (this.isFixedNode(payload.componentId)) {
-        // Said on the canvas, in the words move() and the Move to list use.
-        this.dropError = fixedMoveReason(this.internals, payload.componentId, target);
-        this.emitChange("edit");
-        return;
-      }
-      // No-op when an existing component is dropped onto its own current position.
-      if (isOwnPlace(this.internals, payload.componentId, target)) {
-        this.dropError = undefined;
-        return;
-      }
-      // The canvas measures the gap among the slot's children as they stand, the dragged one
-      // still among them; the tree places it after taking it out (see moveIndexAfterRemoval).
-      target.index = moveIndexAfterRemoval(this.internals, payload.componentId, target);
-    }
-    const intent = toDropIntent(payload, target);
-
-    // The dropped component takes the selection with it. Moving the very component whose
-    // edits are pending leaves nothing behind, so only a drop that lands the selection
-    // somewhere else waits on the unsaved-changes prompt (`holdMoveUnlessClean`).
-    const run: HeldRun = (follow) => {
-      const target = { ...intent.target, parentId: follow(intent.target.parentId) };
-      this.performDrop(intent.kind === "move-existing" ? { ...intent, componentId: follow(intent.componentId), target } : { ...intent, target });
-    };
-    if (intent.kind === "move-existing") {
-      this.holdMoveUnlessClean(intent.componentId, run);
-    } else {
-      this.holdUnlessClean("drop", run);
-    }
+    return applyDrop(this.internals, dataTransfer, parentId, slotId, index);
   }
 
-  /**
-   * The node a dragged template stands for: a new one of its type, the dragged configuration (a
-   * plain object, copied, keys the type's template declares) over the type's own. `undefined` when the payload names no type, a type
-   * this builder does not offer, or the form's root type, which is never placed twice.
-   */
-  private templateFromDragged(dragged: unknown): ComponentNode | undefined {
-    const type = isPlainObject(dragged) ? (dragged as { type?: unknown }).type : undefined;
-    if (typeof type !== "string" || type === "" || type === "form" || !this.offersType(type)) {
-      return undefined;
-    }
-    const node = this.newNodeForType(type);
-    const configuration = (dragged as { configuration?: unknown }).configuration;
-    if (isPlainObject(configuration)) {
-      // Only the keys the type's own template declares, as the palette writes them: a payload from
-      // another page does not get to add configuration the type never had.
-      const declared = (node.configuration ?? {}) as Record<string, unknown>;
-      const kept: Record<string, unknown> = {};
-      for (const key of Object.keys(declared)) {
-        if (Object.prototype.hasOwnProperty.call(configuration, key)) {
-          Object.defineProperty(kept, key, {
-            value: structuredClone((configuration as Record<string, unknown>)[key]),
-            enumerable: true,
-            writable: true,
-            configurable: true
-          });
-        }
-      }
-      node.configuration = { ...declared, ...kept };
-    }
-    return node;
-  }
-
-  /** Whether `type` is one the palette lists and the registry (when the builder has one) knows. */
-  private offersType(type: string): boolean {
-    if (!this.types.some((entry) => entry.type === type)) {
-      return false;
-    }
-    if (!this.componentRegistry) {
-      return true;
-    }
-    try {
-      this.componentRegistry.resolve(type);
-      return true;
-    } catch {
-      return false;
-    }
-  }
-
-  /** Places the drop; whether it landed (a refusal sets {@link dropError}). */
-  private performDrop(intent: BuilderDropIntent): boolean {
-    const clash = dataPathProblemAfter(this.internals, (tree) => {
-      if (intent.kind === "move-existing") {
-        tree.move(intent.componentId, intent.target.parentId, intent.target.slotId, intent.target.index);
-      } else {
-        tree.insert(intent.component, intent.target.parentId, intent.target.slotId, intent.target.index);
-      }
-    });
-    if (clash) {
-      this.dropError = clash;
-      this.emitChange("edit");
-      return false;
-    }
-    try {
-      applyDropIntent(this.editor, intent, this.resolver);
-    } catch (error) {
-      this.dropError = error instanceof Error ? error.message : this.builderWords().text("controller.notAllowed");
-      this.emitChange("edit");
-      return false;
-    }
-    this.dropError = undefined;
-    this.selectedId =
-      intent.kind === "insert-template" ? intent.component.id : intent.componentId;
-    this.emitChange(intent.kind === "insert-template" ? "add" : "move");
-    return true;
-  }
 }
