@@ -1110,6 +1110,10 @@ export function removePartBody(shared: BuilderToolsShared): ToolBody<Input, Buil
     if (!host.featureOn("languages")) {
       throw featureOff("languages");
     }
+    // A Languages workspace the host hides is one the person cannot remove a language in either.
+    if (host.ui !== undefined && !host.ui.availableWorkspaces().includes("languages")) {
+      throw featureOff("languages", true);
+    }
     const controller = scope.controller;
     const config = controller.localization();
     if (!supportedLocaleEntries(config).some((entry) => entry.code === code)) {

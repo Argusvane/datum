@@ -84,8 +84,13 @@ function badInput(problems: readonly ArgumentProblem[], message: string): ToolRe
   return new ToolRefusal("bad-input", message, "Fix the arguments listed in details.problems; the tool's inputSchema says what each takes.", { problems: problems.slice(0, PROBLEM_CAP).map((problem) => ({ ...problem })) });
 }
 
-function featureOff(feature: string): ToolRefusal {
-  return new ToolRefusal("feature-off", `The ${feature} feature is off in this host.`, "This page does not allow that; tell the person instead of retrying.", { feature });
+function featureOff(feature: string, hidden?: true): ToolRefusal {
+  return new ToolRefusal(
+    "feature-off",
+    hidden === true ? `The host hides the ${feature} workspace.` : `The ${feature} feature is off in this host.`,
+    "This page does not allow that; tell the person instead of retrying.",
+    hidden === true ? { feature, hidden: true } : { feature }
+  );
 }
 
 function refused(message: string): ToolRefusal {
@@ -378,10 +383,18 @@ export function languagesBody(shared: BuilderToolsShared): ToolBody<Input, Build
 
   // ---- writes ----
 
-  /** The write guards every changing action shares: the feature, then the person's state. */
+  /**
+   * Whether the host hides the Languages workspace (`hidden-workspaces`) on a page that has it:
+   * the person cannot change the form's languages there, so neither does the assistant, as a
+   * hidden journeys or PDF designer is not written either.
+   */
+  const languagesHidden = (): boolean => host.ui !== undefined && host.featureOn("languages") && !host.ui.availableWorkspaces().includes("languages");
+
+  /** The write guards every changing action shares: the feature (and, for `languages`, its workspace shown), then the person's state. */
   const guardWrite = (scope: BuilderCallScope, features: readonly ("languages" | "translations")[] = ["languages"]): void => {
-    if (!features.some((feature) => host.featureOn(feature))) {
-      throw featureOff(features[0] as string);
+    const open = (feature: "languages" | "translations"): boolean => host.featureOn(feature) && (feature !== "languages" || !languagesHidden());
+    if (!features.some(open)) {
+      throw features[0] === "languages" && languagesHidden() ? featureOff("languages", true) : featureOff(features[0] as string);
     }
     shared.yieldToPerson(scope, "languages");
   };

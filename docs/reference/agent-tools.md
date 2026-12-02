@@ -4581,7 +4581,7 @@ How each action behaves:
 - `preview` shows the canvas in a language without changing the form; it needs the page (`no-ui` on a bare controller).
 - A language is removed with `remove_part`, which asks the person.
 
-The person's state comes first: a pending edit in the Form panel or typed cells in the Languages workspace refuse the writes `unsaved-draft` (`componentId` is the root's id or `languages-texts`, with the `cells` count). The `languages` feature must be on (`translate` also accepts `translations`). The input cap is 512 KB, with at most 500 entries of 16 384 characters each.
+The person's state comes first: a pending edit in the Form panel or typed cells in the Languages workspace refuse the writes `unsaved-draft` (`componentId` is the root's id or `languages-texts`, with the `cells` count). The `languages` feature must be on and its workspace shown: a host that hides the Languages workspace (`hidden-workspaces`) refuses the writes `feature-off { feature: "languages", hidden: true }`, as `remove_part` refuses a language (`translate` also accepts the `translations` feature in either case). The input cap is 512 KB, with at most 500 entries of 16 384 characters each.
 
 Failure modes: for the call, `bad-input`, `too-large`, `builder-required`, `builder-unknown`, `builder-not-ready`, `stopped` (write actions only), `busy`, `stale`, `cancelled`, `no-ui`, `feature-off`, `unsaved-draft`, `locale-unsupported`, `invalid-language-code`, `source-locale-needed`, `nothing-written`, `chunk-unavailable`, `refused`, `internal`; per entry (in `refused`), `unknown-text`, `default-language`, `locale-unsupported`, `chunk-unavailable`.
 
