@@ -53,19 +53,9 @@ import {
   esc,
   type InspectorTab,
   composingKey,
-  type JsonEditView,
   PROPERTIES_STYLES,
   INSPECTOR_STUB_STYLES
 } from "../builder-shared.js";
-import type { JsonViewer, JsonViewerOptions } from "../json-viewer.js";
-import { mountJsonViewerAfter } from "../json-viewer-loader.js";
-import {
-  type ComponentJsonProblem,
-  componentJsonChanges,
-  componentJsonText,
-  hasComponentJsonChanges,
-  readComponentJson
-} from "../../property-editor/component-json.js";
 import { DATA_KEY_PROPERTY } from "../../../core/tree/data-scope.js";
 import { DEFAULT_FORMULA_ERRORS, formulaErrorsHint, formulaErrorsOf } from "../formula-settings.js";
 import { assistantsChoiceOf, assistantsDraftValue, assistantsHint } from "../assistants-settings.js";
@@ -83,6 +73,7 @@ import { InspectorOptionsDialog, type InspectorOptionsDialogHost } from "./inspe
 import { InspectorRules, FIELD_FORMULA_PREFIX, type InspectorRulesHost } from "./inspector-rules.js";
 import { numberBoxValue, type ExpressionWorkingState, emptyExpressionState, type RulesWorkingState, emptyRulesState } from "./inspector-shared.js";
 import { captureFocus, focusOf, restoreFocus, syncBoxesToPainted, type FocusedControl } from "./inspector-focus.js";
+import { InspectorJson, type InspectorJsonHost } from "./inspector-json.js";
 
 /** The sections the properties panel draws for `model`: without the boxes the canvas's binding does not draw. */
 function drawnModel(model: InspectorModel | undefined): InspectorModel | undefined {
@@ -115,30 +106,6 @@ const EMPTY_TREE_VIEW: NestedTreeNodeView = {
   depth: 0,
   slots: []
 };
-
-
-/**
- * Panel-local working state for the JSON view, kept for one component. The draft
- * holds the last text that applied; `text` is what the box holds — the same JSON as the author
- * wrote it, or text that does not apply yet, with `problem` saying why. `drafted` is the JSON
- * the draft gave the last time the box and the draft agreed: a draft that no longer gives it
- * was changed somewhere else (the canvas, Undo, another tab, Discard), and the box shows it.
- */
-interface JsonWorkingState {
-  nodeId: string;
-  text: string;
-  drafted: string;
-  problem: ComponentJsonProblem | undefined;
-}
-
-/** The JSON view's editor lifted out of the markup a paint is about to replace (see `liftJsonViewer`). */
-interface LiftedJsonViewer {
-  viewer: JsonViewer;
-  nodeId: string | undefined;
-  host: HTMLElement;
-  scrollTop: number;
-  hadFocus: boolean;
-}
 
 /** One mode's rows on the Form panel, as the shell hands them over. */
 export interface FormPanelModeSettings {
@@ -223,8 +190,8 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
   /** Focus the first control of the open tab (Enter on the canvas). Whether one took it. */
   public focusFirstField(): boolean {
     // The JSON view's editor stands in for the textarea it hides.
-    if (this.tab === "json" && this.jsonViewer) {
-      this.jsonViewer.viewer.focus();
+    if (this.tab === "json" && this.jsonView.jsonViewer) {
+      this.jsonView.jsonViewer.viewer.focus();
       return true;
     }
     const target = this.root
@@ -651,19 +618,12 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
    * and a JSON box that did not parse holding its Save back.
    */
   private workingController: BuilderController | undefined;
+  /** The JSON view and its viewer (inspector-json.ts). */
+  private readonly jsonView = new InspectorJson(this.jsonViewHost());
   /** The options and messages dialog (inspector-options-dialog.ts). */
   private readonly optionsDialog = new InspectorOptionsDialog(this.optionsDialogHost());
   /** The Logic tab's rules and the formula boxes, with their editors (inspector-rules.ts). */
   private readonly rulesTab = new InspectorRules(this.rulesTabHost());
-  /**
-   * The JSON view's editor while one is on screen, with the node it shows. Every paint
-   * replaces the panel's markup, so the editor is lifted out before a paint and put back in
-   * the new markup after it (see {@link mountJsonViewer}) — the same editor, so the caret, the
-   * undo and the scroll offset stay while the same node stays in view.
-   */
-  private jsonViewer: { viewer: JsonViewer; nodeId: string | undefined; host: HTMLElement } | undefined;
-  /** What the JSON view's box holds; see {@link JsonWorkingState}. */
-  private jsonState: JsonWorkingState | undefined;
 
   /** The builder's words (the text catalog) for this panel's own chrome. */
   private readonly words = new BuilderWords();
@@ -963,6 +923,44 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     return rules ? Object.values(rules).filter((value) => value !== undefined && value !== null).length : 0;
   }
 
+  /** What {@link jsonView} reads and writes of this inspector, read when it is needed. */
+  private jsonViewHost(): InspectorJsonHost {
+    const inspector = this;
+    return {
+      inspector,
+      get root() {
+        return inspector.root;
+      },
+      get ctrl() {
+        return inspector.ctrl;
+      },
+      get words() {
+        return inspector.words;
+      },
+      get managedSettingsValue() {
+        return inspector.managedSettingsValue;
+      },
+      get workingController() {
+        return inspector.workingController;
+      },
+      get rulesState() {
+        return inspector.rulesState;
+      },
+      set rulesState(value) {
+        inspector.rulesState = value;
+      },
+      get expressionState() {
+        return inspector.expressionState;
+      },
+      set expressionState(value) {
+        inspector.expressionState = value;
+      },
+      subjectId: () => inspector.subjectId(),
+      followController: () => inspector.followController(),
+      paint: () => inspector.paint()
+    };
+  }
+
   /** What {@link rulesTab} reads and writes of this inspector, read when it is needed. */
   private rulesTabHost(): InspectorRulesHost {
     const inspector = this;
@@ -1033,7 +1031,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
 
   public override disconnectedCallback(): void {
     super.disconnectedCallback();
-    this.unmountJsonViewer();
+    this.jsonView.unmountJsonViewer();
     this.rulesTab.unmountFormulaEditors();
     if (typeof window !== "undefined") {
       for (const [type, listener] of this.pressListeners) {
@@ -1123,203 +1121,6 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     }
   }
 
-  /** Takes down the JSON view's editor: the panel draws no body, or has left the page. */
-  private unmountJsonViewer(): void {
-    const current = this.jsonViewer;
-    this.jsonViewer = undefined;
-    current?.viewer.destroy();
-  }
-
-  /**
-   * Lifts the JSON view's editor out ahead of a repaint, without taking it down, with where it
-   * was scrolled to, whether it had focus and the node it showed — so the paint can put the
-   * same editor back (see {@link mountJsonViewer}). While the editor's chunk loads, or if it
-   * never does, the box is the plain textarea: its scroll offset is handed back the same way.
-   */
-  private liftJsonViewer(): LiftedJsonViewer | { nodeId: string | undefined; scrollTop: number } | undefined {
-    const current = this.jsonViewer;
-    if (!current) {
-      const box = this.root.querySelector<HTMLTextAreaElement>("textarea[data-json-edit]:not([hidden])");
-      return box ? { nodeId: this.jsonState?.nodeId, scrollTop: box.scrollTop } : undefined;
-    }
-    this.jsonViewer = undefined;
-    const active = this.root.activeElement;
-    return {
-      viewer: current.viewer,
-      nodeId: current.nodeId,
-      host: current.host,
-      scrollTop: current.viewer.scrollTop,
-      hadFocus: current.viewer.hasFocus || (active !== null && current.host.contains(active))
-    };
-  }
-
-  /**
-   * Puts the JSON view's editor over the `<pre>` (read-only) or `<textarea>` (editable) the markup carries, when the paint produced one. The source stays in the DOM,
-   * hidden, so the JSON is still there for anything that reads it from the markup; the
-   * editor takes its place on screen. `previous` is the editor the paint lifted out: on the
-   * same node it goes back in — its text set to what the box should hold, which is a no-op
-   * when the author's typing is what repainted the panel — with its scroll offset and focus.
-   * Otherwise it is taken down, and a fresh editor mounts once the chunk is loaded.
-   */
-  private mountJsonViewer(
-    nodeId: string | undefined,
-    previous: LiftedJsonViewer | { nodeId: string | undefined; scrollTop: number } | undefined
-  ): void {
-    const source = this.root.querySelector<HTMLElement>("[data-json-view]");
-    const editable = source?.dataset.jsonEdit !== undefined;
-    const lifted = previous && "viewer" in previous ? previous : undefined;
-    if (lifted && source && lifted.nodeId === nodeId && lifted.viewer.editable === editable) {
-      source.insertAdjacentElement("afterend", lifted.host);
-      source.hidden = true;
-      lifted.viewer.setText(editable ? (source as HTMLTextAreaElement).value : (source.textContent ?? ""));
-      lifted.viewer.scrollTop = lifted.scrollTop;
-      this.describeJsonViewer(source, lifted.viewer);
-      this.jsonViewer = { viewer: lifted.viewer, nodeId, host: lifted.host };
-      if (lifted.hadFocus) {
-        lifted.viewer.focus();
-      }
-      return;
-    }
-    lifted?.viewer.destroy();
-    if (!source) {
-      return;
-    }
-    if (editable && previous && !lifted && previous.nodeId === nodeId) {
-      source.scrollTop = previous.scrollTop;
-    }
-    const options: JsonViewerOptions = editable
-      ? {
-          label: source.getAttribute("aria-label") ?? this.words.text("inspector.jsonOf"),
-          editable: true,
-          onChange: (text) => {
-            if (nodeId !== undefined) {
-              this.applyJsonEdit(nodeId, text);
-            }
-          }
-        }
-      : { label: this.words.text("inspector.jsonReadOnly") };
-    mountJsonViewerAfter(source, options, (viewer) => {
-      if (previous && previous.nodeId === nodeId) {
-        viewer.scrollTop = previous.scrollTop;
-      }
-      const host = viewer.dom.parentElement ?? viewer.dom;
-      this.jsonViewer = { viewer, nodeId, host };
-      this.describeJsonViewer(source, viewer);
-    });
-  }
-
-  /** The editor says what its textarea says: whether the text applies, and the message that says why not. */
-  private describeJsonViewer(source: HTMLElement, viewer: JsonViewer): void {
-    for (const name of ["aria-invalid", "aria-describedby"]) {
-      const value = source.getAttribute(name);
-      if (value === null) {
-        viewer.contentDom.removeAttribute(name);
-      } else {
-        viewer.contentDom.setAttribute(name, value);
-      }
-    }
-  }
-
-  /**
-   * The JSON view's working state for `nodeId`, whose drafted node is `node`: kept while the
-   * draft still gives what the box last agreed with, else started again from the draft — the
-   * first look, another component, or a draft changed somewhere else.
-   */
-  private jsonWorking(nodeId: string, node: ComponentNode): JsonWorkingState {
-    this.followController();
-    const shown = componentJsonText(node);
-    const state = this.jsonState;
-    if (state && state.nodeId === nodeId && state.drafted === shown) {
-      return state;
-    }
-    this.jsonState = { nodeId, text: shown, drafted: shown, problem: undefined };
-    return this.jsonState;
-  }
-
-  /** Why the JSON view's text does not apply to `nodeId`, if the box holds text for it that does not. */
-  private jsonProblem(nodeId: string): ComponentJsonProblem | undefined {
-    const state = this.jsonState;
-    const node = state && state.nodeId === nodeId && this.workingController === this.ctrl ? this.ctrl?.editedNode(nodeId) : undefined;
-    return state && node && state.drafted === componentJsonText(node) ? state.problem : undefined;
-  }
-
-  /** Whether the JSON view may change `nodeId`'s id: as the Field tab's ID row may. */
-  private jsonIdEditable(controller: BuilderController, nodeId: string): boolean {
-    return nodeId !== controller.rootId() && (controller.idRow(nodeId)?.mode ?? "edit") === "edit";
-  }
-
-  /**
-   * An edit in the JSON view: the text is kept as typed, and what it changes goes to
-   * the draft — configuration keys set and removed one by one, then the rules, then the id —
-   * so Apply, Discard and "Unsaved" cover it like any other edit. Text that does not parse, or
-   * is not this component's JSON, writes nothing: the draft keeps the last text that applied,
-   * and the problem is said under the box. The other tabs' working copies for the component
-   * were made against the old values, so they go.
-   */
-  private applyJsonEdit(nodeId: string, text: string): void {
-    const controller = this.ctrl;
-    const node = controller && this.subjectId() === nodeId ? controller.editedNode(nodeId) : undefined;
-    if (!controller || !node) {
-      return;
-    }
-    const state = this.jsonWorking(nodeId, node);
-    state.text = text;
-    const read = readComponentJson(text, node, {
-      idEditable: this.jsonIdEditable(controller, nodeId),
-      // A setting the site manages is a note in the inspector, never a box: nor is it the text's to change.
-      managed: this.managedSettingsValue
-    });
-    if (!read.ok) {
-      state.problem = read.problem;
-      this.paint();
-      return;
-    }
-    state.problem = undefined;
-    const changes = componentJsonChanges(node, read.value);
-    if (!hasComponentJsonChanges(changes)) {
-      this.paint();
-      return;
-    }
-    // One paint for the lot, once the box's state says the draft is its own.
-    this.suspendPaints();
-    try {
-      for (const { key, value } of changes.set) {
-        controller.setDraftProperty(nodeId, key, value);
-      }
-      for (const key of changes.remove) {
-        controller.setDraftProperty(nodeId, key, undefined);
-      }
-      if (changes.rules) {
-        controller.setDraftRules(nodeId, changes.rules.value);
-      }
-      if (changes.id !== undefined) {
-        controller.setDraftId(nodeId, changes.id);
-      }
-      // The other tabs' working copies of what changed were made against the old values.
-      if (changes.rules) {
-        this.rulesState = emptyRulesState("");
-      }
-      if (changes.set.length > 0 || changes.remove.length > 0) {
-        this.expressionState = emptyExpressionState("");
-      }
-      const drafted = controller.editedNode(nodeId);
-      state.drafted = drafted ? componentJsonText(drafted) : state.drafted;
-    } finally {
-      this.resumePaints();
-    }
-  }
-
-  /** What the JSON view draws for `nodeId`: the box's text, its name, and why the text does not apply. */
-  private jsonEditView(nodeId: string, node: ComponentNode, isRoot: boolean): JsonEditView {
-    const state = this.jsonWorking(nodeId, node);
-    return {
-      text: state.text,
-      label: isRoot ? this.words.text("inspector.jsonOfRoot", { name: this.settingsLabel.toLowerCase() }) : this.words.text("inspector.jsonOf"),
-      problem: state.problem,
-      hasChildren: Object.values(node.children ?? {}).some((slot) => slot.length > 0)
-    };
-  }
-
   /** Drops every working copy once the panel edits another controller's tree (see {@link workingController}). */
   private followController(): void {
     if (this.workingController === this.ctrl) {
@@ -1328,7 +1129,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     this.workingController = this.ctrl;
     this.rulesState = emptyRulesState("");
     this.expressionState = emptyExpressionState("");
-    this.jsonState = undefined;
+    this.jsonView.jsonState = undefined;
     this.fileState = { nodeId: "", errors: new Map() };
   }
 
@@ -1617,7 +1418,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     }
     // A root panel is shown and hidden by its strip item, so it never folds to the stub.
     if (this.collapsed && !isRootPanel) {
-      this.unmountJsonViewer();
+      this.jsonView.unmountJsonViewer();
       this.rulesTab.unmountFormulaEditors();
       if (
         this.writeMarkup(`${rootStyleMarkup(this.root, "panel", `${builderTokens()}${INSPECTOR_STUB_STYLES}`)}
@@ -1636,7 +1437,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     if (!isRootPanel && committedId === undefined) {
       // Nothing to draw. The delegated listeners stay on the shadow root — `bound` must not
       // be cleared, or the next paint would attach a second set of them.
-      this.unmountJsonViewer();
+      this.jsonView.unmountJsonViewer();
       this.rulesTab.unmountFormulaEditors();
       this.writeMarkup("");
       // The component the tab was chosen for was deleted: whatever is selected next is another.
@@ -1812,7 +1613,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
             ...(committedId && controller && node && this.tab !== "rules" ? { formulas: this.rulesTab.fieldFormulaViews(controller, committedId) } : {}),
             // The JSON view edits what the draft holds.
             ...(this.tab === "json" && committedId !== undefined && controller && node
-              ? { jsonEdit: this.jsonEditView(committedId, node, isRoot) }
+              ? { jsonEdit: this.jsonView.jsonEditView(committedId, node, isRoot) }
               : {}),
             ...(draftIdentity ? { identity: { value: draftIdentity, problems: controller?.identityProblems() ?? {} } } : {}),
             // What the form does with a formula it cannot read (Formulas), drafted on the root.
@@ -1879,7 +1680,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     this.footerRedrawn = false;
     // The markup is about to be replaced; the JSON editor living in it is lifted out first,
     // to go back into the new markup's place for it.
-    const jsonLifted = this.liftJsonViewer();
+    const jsonLifted = this.jsonView.liftJsonViewer();
     // The Logic tab's formula editors the same way (the textareas under them are fresh after the write).
     const formulaLifted = this.rulesTab.liftFormulaEditors();
     // The body is a fresh element after the write: on the same subject and tab it is put back
@@ -1901,7 +1702,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     restoreFocus(this.root, focusSnapshot);
     this.placeFindingFocus();
     this.applyPropertyFilter();
-    this.mountJsonViewer(node?.id, jsonLifted);
+    this.jsonView.mountJsonViewer(node?.id, jsonLifted);
     this.rulesTab.mountFormulaEditors(node?.id, formulaLifted);
     this.openPrompt();
     this.optionsDialog.openOptionsEditor();
@@ -2100,7 +1901,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
       out.push({ target: "pattern", message: builderText("field.pattern.risky", { pattern: risky }, this.wordsFor(undefined)) });
     }
     // JSON typed in the JSON view that does not apply: the draft holds the last that did.
-    const json = this.jsonProblem(nodeId);
+    const json = this.jsonView.jsonProblem(nodeId);
     if (json) {
       out.push({ target: "json", message: json.line !== undefined ? this.words.text("panel.json.problem", { line: json.line, column: json.column ?? 0, message: json.message }) : json.message });
     }
@@ -2146,7 +1947,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
       return this.root.querySelector<HTMLElement>('input[data-prop="id"]');
     }
     if (target === "json") {
-      return this.jsonViewer?.viewer.contentDom ?? this.root.querySelector<HTMLElement>("textarea[data-json-edit]");
+      return this.jsonView.jsonViewer?.viewer.contentDom ?? this.root.querySelector<HTMLElement>("textarea[data-json-edit]");
     }
     if (target === "identity.id" || target === "identity.version") {
       return this.root.querySelector<HTMLElement>(`input[data-identity-field="${target.slice("identity.".length)}"]`);
@@ -2219,10 +2020,10 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     if (element) {
       element.scrollIntoView?.({ block: "center" });
       // The JSON view's caret goes where the text goes wrong.
-      const offset = target === "json" ? this.jsonProblem(nodeId)?.offset : undefined;
+      const offset = target === "json" ? this.jsonView.jsonProblem(nodeId)?.offset : undefined;
       const formulaEditor = rule !== undefined ? this.rulesTab.formulaEditors.get(rule) : undefined;
-      if (target === "json" && this.jsonViewer) {
-        this.jsonViewer.viewer.focus(offset);
+      if (target === "json" && this.jsonView.jsonViewer) {
+        this.jsonView.jsonViewer.viewer.focus(offset);
       } else if (formulaEditor) {
         formulaEditor.editor.focus();
       } else {
@@ -2724,7 +2525,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
         // Working rule state is derived from the draft, so it goes with it — and the JSON
         // view's text and the expression boxes' text, which may hold what never reached the draft.
         this.rulesState = emptyRulesState("");
-        this.jsonState = undefined;
+        this.jsonView.jsonState = undefined;
         this.expressionState = emptyExpressionState("");
         this.ctrl?.discardDraft(this.subjectId());
         this.paint();
@@ -2952,7 +2753,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
       // The JSON view's plain box (before the editor loads, or if it never does) edits as the editor does.
       if (target.dataset?.jsonEdit !== undefined) {
         if (eventType === "input" && nodeId !== undefined) {
-          this.applyJsonEdit(nodeId, (target as HTMLTextAreaElement).value);
+          this.jsonView.applyJsonEdit(nodeId, (target as HTMLTextAreaElement).value);
         }
         return;
       }
@@ -3076,7 +2877,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
       } else if (keyEvent.key === "Escape" && this.ctrl?.hasPendingChanges(subject)) {
         // What goes with the draft on Cancel goes with it here.
         this.rulesState = emptyRulesState("");
-        this.jsonState = undefined;
+        this.jsonView.jsonState = undefined;
         this.expressionState = emptyExpressionState("");
         this.ctrl.discardDraft(subject);
         syncBoxesToPainted(this.root);
