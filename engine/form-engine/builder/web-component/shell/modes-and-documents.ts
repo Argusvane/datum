@@ -61,6 +61,7 @@ export interface ModesAndDocumentsHost extends HTMLElement {
   phone: boolean;
   setMode(id: string): boolean;
   workspaceLabel(id: BuilderWorkspace): string;
+  modeLabel(mode: BuilderMode): string;
   availableWorkspaces(): BuilderWorkspace[];
   modeExcluded(modeId: string): boolean;
   formWorkspaceToReturn(): BuilderWorkspace;
@@ -540,7 +541,7 @@ export function documentTabs(shell: ModesAndDocumentsHost): Array<{ mode: Builde
  */
 export function modeTabLabel(shell: ModesAndDocumentsHost, mode: BuilderMode): string {
   if (mode.id !== PRIMARY_BUILDER_MODE) {
-    return modeLabel(shell, mode);
+    return shell.modeLabel(mode);
   }
   const controller = mode.controller;
   // The drafted title is a string in the default language; the tab words it for the preview language.
@@ -549,7 +550,7 @@ export function modeTabLabel(shell: ModesAndDocumentsHost, mode: BuilderMode): s
     typeof drafted === "string" && drafted.length > 0
       ? resolveText(drafted, addressOf.form("title"), controller.currentLocale(), { translations: controller.translations(), catalog: controller.translationCatalog() })
       : "";
-  return title.trim().length > 0 ? title.trim() : modeLabel(shell, mode);
+  return title.trim().length > 0 ? title.trim() : shell.modeLabel(mode);
 }
 
 export function isTabSelected(shell: ModesAndDocumentsHost, tab: { mode: BuilderMode; document?: BuilderDocument }): boolean {
@@ -992,7 +993,7 @@ export function placeModeActions(shell: ModesAndDocumentsHost, mode: BuilderMode
       host.append(control);
     }
   }
-  shell.canvasEl?.setModeActions(toCanvas, modeLabel(shell, mode));
+  shell.canvasEl?.setModeActions(toCanvas, shell.modeLabel(mode));
 }
 
 /** Puts the mode's controls away again, from the bar and the canvas's toolbar. */

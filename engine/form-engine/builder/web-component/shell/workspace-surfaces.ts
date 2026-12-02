@@ -59,6 +59,7 @@ export interface WorkspaceSurfacesHost extends HTMLElement {
   printThemeValue: PrintTheme | undefined;
   printSourcesValue: PrintWorkspaceSources | undefined;
   phone: boolean;
+  reportFailure(message: string, cause: unknown): void;
   deliverLanguagesFocus(): void;
   onOverview(): boolean;
   bringFormBack(toOverview: boolean): void;
@@ -93,7 +94,7 @@ export function loadingCard(shell: WorkspaceSurfacesHost, key: BuilderTextKey): 
  */
 export function surfaceFailed(shell: WorkspaceSurfacesHost, host: HTMLElement, key: BuilderTextKey, retryAttribute: string, cause: unknown): void {
   host.innerHTML = failedCard(shell, key, retryAttribute);
-  reportFailure(shell, shell.words.text(key), cause);
+  shell.reportFailure(shell.words.text(key), cause);
 }
 
 export function reportFailure(shell: WorkspaceSurfacesHost, message: string, cause: unknown): void {

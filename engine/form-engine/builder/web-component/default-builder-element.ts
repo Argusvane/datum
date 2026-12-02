@@ -108,7 +108,6 @@ import {
   type BuilderFeature,
   type BuilderFeatureSet
 } from "./builder-features.js";
-import { loadCommandPalette } from "../palette/palette-loader.js";
 import type { DatumBuilderPaletteElement } from "../palette/command-palette.js";
 import type { BuilderCommand, BuilderCommandSource } from "../palette/palette-filter.js";
 import type { DatumBuilderOverviewElement, OverviewAddDetail, OverviewOpenDetail } from "../overview/overview-surface.js";
@@ -237,6 +236,7 @@ import {
   languagesPdfTexts,
   type WorkspaceSurfacesHost
 } from "./shell/workspace-surfaces.js";
+import { openPalette, paletteCommands, type PaletteCommandsHost } from "./shell/palette-commands.js";
 
 // The builder's `features` list is a pure model; a bundle's element reads it through
 // these, and a host can parse a list the way the builder will.
@@ -403,7 +403,8 @@ export class DatumBuilderElement
     ModesAndDocumentsHost,
     WorkspacesHost,
     FeaturesHost,
-    WorkspaceSurfacesHost
+    WorkspaceSurfacesHost,
+    PaletteCommandsHost
 {
   readonly rootNode: ShadowRoot;
   readonly ctrl = new BuilderController();
@@ -540,7 +541,7 @@ export class DatumBuilderElement
    * `panel` property, a remembered layout) takes the choice, and nothing is written to
    * `persist-panels` until then.
    */
-  private autoPalette = true;
+  autoPalette = true;
   /** The workspace on the page, the last one that is not a designer's, and each one's open panel. */
   workspaceValue: BuilderWorkspace = "form";
   lastFormWorkspace: FormWorkspace = "form";
@@ -606,8 +607,8 @@ export class DatumBuilderElement
   /** The command palette, once its chunk has loaded. */
   paletteEl: DatumBuilderPaletteElement | undefined;
   /** Ids of the commands run last, most recent first (five at most, this page only). */
-  private recentCommands: string[] = [];
-  private readonly commandSources = new Set<BuilderCommandSource>();
+  recentCommands: string[] = [];
+  readonly commandSources = new Set<BuilderCommandSource>();
   /** The Journeys and PDF overviews' surface, once its chunk has loaded. */
   overviewEl: DatumBuilderOverviewElement | undefined;
   overviewLoading = false;
@@ -1111,54 +1112,8 @@ export class DatumBuilderElement
    * it does nothing and resolves at once with `undefined`; `registerCommands` still accepts a
    * source, which is never read.
    */
-  public async openPalette(): Promise<void> {
-    // Without the `palette` feature there is no palette: a no-op, resolving with
-    // nothing, and the palette's chunk is never fetched.
-    if (!this.featureEnabled("palette")) {
-      return;
-    }
-    const opener = (this.rootNode.activeElement as HTMLElement | null) ?? (document.activeElement as HTMLElement | null);
-    const generation = this.domGeneration;
-    if (!this.paletteEl) {
-      let module: Awaited<ReturnType<typeof loadCommandPalette>>;
-      try {
-        module = await loadCommandPalette();
-      } catch (cause) {
-        if (generation !== this.domGeneration) {
-          return;
-        }
-        // Ctrl+K calls this with `void`: say it here, the next Ctrl+K retries.
-        reportFailure(this, this.words.text("shell.palette.failed"), cause);
-        return;
-      }
-      // A reconnect while the chunk loaded: this call belongs to markup that is gone. The person
-      // asks again (Ctrl+K), and the palette then lands in the live root.
-      if (generation !== this.domGeneration) {
-        return;
-      }
-      if (!this.paletteEl) {
-        this.paletteEl = document.createElement(module.DATUM_BUILDER_PALETTE_TAG) as DatumBuilderPaletteElement;
-        this.paintThemeVars(this.paletteEl);
-        this.paletteEl.toggleAttribute("data-phone", this.phone);
-        this.rootNode.append(this.paletteEl);
-        this.applyPanelTexts();
-      }
-    }
-    if (this.paletteEl.isOpen) {
-      return;
-    }
-    this.paletteEl.open({
-      commands: this.paletteCommands(),
-      recent: this.recentCommands,
-      onRun: (id) => {
-        this.recentCommands = [id, ...this.recentCommands.filter((entry) => entry !== id)].slice(0, 5);
-      },
-      onClose: () => {
-        if (opener?.isConnected) {
-          opener.focus();
-        }
-      }
-    });
+  public openPalette(): Promise<void> {
+    return openPalette(this);
   }
 
   /**
@@ -1170,166 +1125,6 @@ export class DatumBuilderElement
     return () => {
       this.commandSources.delete(source);
     };
-  }
-
-  /**
-   * Every command the palette offers now, derived from what the builder has rather than kept by
-   * hand: the workspaces, the types the active tree can add, its components, the edits on the
-   * selection, the documents, the panels and views, then the host's.
-   */
-  private paletteCommands(): BuilderCommand[] {
-    const commands: BuilderCommand[] = [];
-    const controller = this.activeMode.controller;
-    const hasSelection = (): boolean => {
-      const id = this.activeMode.controller.selectedComponentId();
-      return id !== undefined && id !== this.activeMode.controller.rootId();
-    };
-    for (const id of this.availableWorkspaces()) {
-      commands.push({
-        id: `workspace:${id}`,
-        label: this.words.text("shell.command.workspace", { workspace: workspaceLabel(this, id) }),
-        group: "workspaces",
-        keywords: [workspaceLabel(this, id)],
-        enabled: () => this.workspaceValue !== id,
-        run: () => {
-          this.setWorkspace(id);
-        }
-      });
-    }
-    for (const entry of controller.offeredTypes()) {
-      commands.push({
-        id: `add:${entry.type}`,
-        label: this.words.text("shell.command.add", { type: entry.label }),
-        group: "add",
-        keywords: [entry.type],
-        run: () => {
-          const current = this.activeMode.controller;
-          const at = current.selectedComponentId();
-          current.requestAddAfter(entry.type, at !== undefined && at !== current.rootId() ? at : undefined);
-        }
-      });
-    }
-    const walk = (view: ReturnType<BuilderController["treeView"]>): void => {
-      for (const slot of view.slots) {
-        for (const child of slot.children) {
-          commands.push({
-            id: `go:${child.id}`,
-            label: this.words.text("shell.command.go", { name: child.label || child.id }),
-            group: "go to",
-            keywords: [child.id, child.type],
-            run: () => {
-              this.activeMode.controller.requestSelect(child.id);
-            }
-          });
-          walk(child);
-        }
-      }
-    };
-    walk(controller.treeView());
-    commands.push(
-      { id: "edit:undo", label: this.words.text("shell.bar.undo"), group: "edit", shortcut: "Ctrl+Z", enabled: () => this.canHistoryStep("undo"), run: () => this.historyStep("undo") },
-      { id: "edit:redo", label: this.words.text("shell.bar.redo"), group: "edit", shortcut: "Ctrl+Shift+Z", enabled: () => this.canHistoryStep("redo"), run: () => this.historyStep("redo") },
-      { id: "edit:duplicate", label: this.words.text("shell.command.duplicate"), group: "edit", enabled: hasSelection, run: () => this.canvasEl.runAction("duplicate") },
-      { id: "edit:move", label: this.words.text("canvas.action.move"), group: "edit", shortcut: "M", enabled: hasSelection, run: () => this.canvasEl.runAction("move") },
-      { id: "edit:up", label: this.words.text("shell.command.up"), group: "edit", shortcut: "Alt+↑", enabled: hasSelection, run: () => this.canvasEl.runAction("up") },
-      { id: "edit:down", label: this.words.text("shell.command.down"), group: "edit", shortcut: "Alt+↓", enabled: hasSelection, run: () => this.canvasEl.runAction("down") },
-      ...(this.featureEnabled("logic")
-        ? [{ id: "edit:logic", label: this.words.text("shell.command.logic"), group: "edit" as const, enabled: hasSelection, run: () => this.canvasEl.runAction("logic") }]
-        : []),
-      { id: "edit:delete", label: this.words.text("shell.command.delete"), group: "edit", shortcut: "Delete", enabled: hasSelection, run: () => this.canvasEl.runAction("delete") }
-    );
-    for (const mode of this.modeMap.values()) {
-      const documents = mode.documents;
-      // A hidden mode's documents and an excluded workspace's are not offered, as the bar leaves them out.
-      if (!documents || this.hiddenModes.has(mode.id) || modeExcluded(this, mode.id)) {
-        continue;
-      }
-      for (const document of documents.list()) {
-        commands.push({
-          id: `document:${mode.id}:${document.id}`,
-          label: this.words.text("shell.command.open", { name: document.label }),
-          group: "documents",
-          keywords: [modeLabel(this, mode), document.id],
-          run: () => {
-            this.selectDocument(mode.id, document.id);
-          }
-        });
-      }
-      if (documents.add) {
-        const kinds = documents.addKinds ?? [{ id: "", noun: modeLabel(this, mode).toLowerCase() }];
-        for (const kind of kinds) {
-          commands.push({
-            id: `document:add:${mode.id}:${kind.id}`,
-            label: this.words.text("shell.command.new", { noun: kind.noun }),
-            group: "documents",
-            keywords: [modeLabel(this, mode)],
-            run: () => {
-              addDocument(this, mode, kind.id || undefined);
-            }
-          });
-        }
-      }
-    }
-    for (const panel of SHELL_PANELS) {
-      if (!panel.workspaces.includes(this.workspaceValue)) {
-        continue;
-      }
-      const item = this.rootNode.querySelector<HTMLElement>(`[data-strip] [data-panel="${panel.id}"]`);
-      if (!item || item.hidden) {
-        continue;
-      }
-      commands.push({
-        id: `view:${panel.id}`,
-        label: this.words.text("shell.command.showPanel", { panel: panelLabel(panel, this.words) }),
-        group: "view",
-        keywords: [panelTitle(panel, this.words)],
-        run: () => {
-          this.autoPalette = false;
-          this.setPanel(panel.id);
-        }
-      });
-    }
-    commands.push({
-      id: "view:full-window",
-      label: this.words.text(this.fullWindow ? "shell.bar.leaveFullWindow" : "shell.bar.fullWindow"),
-      group: "view",
-      keywords: ["maximize", "fullscreen", "expand"],
-      enabled: () => this.fullWindow || !this.hasAttribute("no-full-window"),
-      run: () => {
-        this.fullWindow = !this.fullWindow;
-      }
-    });
-    commands.push({
-      id: "view:show-hidden",
-      label: this.words.text(controller.showHiddenComponents() ? "shell.command.stopHidden" : "shell.command.showHidden"),
-      group: "view",
-      run: () => {
-        const current = this.activeMode.controller;
-        current.setShowHiddenComponents(!current.showHiddenComponents());
-      }
-    });
-    // Try it on every canvas that has it, through the unsaved-edits guard as the bar's button.
-    if (this.canvasTryable()) {
-      commands.push({
-        id: "view:try-it",
-        label: this.words.text(this.canvasEl.previewing ? "shell.command.backToEditing" : textKey(this, "shell.command.tryIt")),
-        group: "view",
-        run: () => this.toggleTryIt()
-      });
-    }
-    if (this.workspaceValue === "form") {
-      for (const [width, name] of [[1280, "desktop"], [768, "tablet"], [390, "phone"]] as const) {
-        commands.push({ id: `view:width-${name}`, label: this.words.text(`shell.command.width.${name}`), group: "view", keywords: [String(width)], run: () => this.activeMode.controller.setPreviewWidth(width) });
-      }
-    }
-    for (const source of this.commandSources) {
-      try {
-        commands.push(...source.commands().map((command) => ({ ...command, group: "host" as const })));
-      } catch (error) {
-        console.warn("datum-builder: a host's command source failed; its commands are left out.", error);
-      }
-    }
-    return commands;
   }
 
   /**
@@ -1347,7 +1142,7 @@ export class DatumBuilderElement
    * open document, unless the surface in the sheet's place has no Try it. Not an overview, Logic,
    * Data or Languages, which show no canvas.
    */
-  private canvasTryable(): boolean {
+  canvasTryable(): boolean {
     const workspace = this.workspaceValue;
     if (workspace !== "form" && (!isDesignerWorkspace(workspace) || this.activeMode.id === PRIMARY_BUILDER_MODE)) {
       return false;
@@ -5653,7 +5448,7 @@ export class DatumBuilderElement
   }
 
   /** Try it from the bottom bar or the drawer: unapplied edits are asked about first, as the canvas's own Try it does. */
-  private toggleTryIt(): void {
+  toggleTryIt(): void {
     const canvas = this.canvasEl;
     if (canvas.previewing) {
       canvas.previewing = false;
@@ -7103,6 +6898,14 @@ export class DatumBuilderElement
   }
 
   // shell/modes-and-documents.ts
+  addDocument(mode: BuilderMode, kind?: string): void {
+    addDocument(this, mode, kind);
+  }
+
+  modeLabel(mode: BuilderMode): string {
+    return modeLabel(this, mode);
+  }
+
   supersedeActivation(): void {
     supersedeActivation(this);
   }
@@ -7152,7 +6955,16 @@ export class DatumBuilderElement
     applyWorkspace(this);
   }
 
+  // shell/features.ts
+  textKey(key: BuilderTextKey): BuilderTextKey {
+    return textKey(this, key);
+  }
+
   // shell/workspace-surfaces.ts
+  reportFailure(message: string, cause: unknown): void {
+    reportFailure(this, message, cause);
+  }
+
   syncLogic(): void {
     syncLogic(this);
   }
@@ -7191,6 +7003,11 @@ export class DatumBuilderElement
 
   syncPrint(): void {
     syncPrint(this);
+  }
+
+  // shell/palette-commands.ts
+  paletteCommands(): BuilderCommand[] {
+    return paletteCommands(this);
   }
 }
 

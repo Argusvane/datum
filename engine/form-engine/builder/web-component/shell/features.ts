@@ -46,6 +46,7 @@ export interface FeaturesHost {
   printEl: DatumBuilderPrintElement | undefined;
   availableWorkspaces(): BuilderWorkspace[];
   featureEnabled(feature: BuilderFeature): boolean;
+  textKey(key: BuilderTextKey): BuilderTextKey;
   findingsMode: BuilderMode | undefined;
   findingsOff: (() => void) | undefined;
   leaveRemovedWorkspace(target: BuilderWorkspace): void;
@@ -261,7 +262,7 @@ export function syncFeatureParts(shell: FeaturesHost): void {
 export function applyFeatureWords(shell: FeaturesHost): void {
   const selector = [...FEATURE_WORD_KEYS].map((key) => `[data-t="${key}"]`).join(", ");
   for (const element of shell.rootNode.querySelectorAll<HTMLElement>(selector)) {
-    const text = shell.words.text(textKey(shell, element.dataset.t as BuilderTextKey));
+    const text = shell.words.text(shell.textKey(element.dataset.t as BuilderTextKey));
     if (element.textContent !== text) {
       element.textContent = text;
     }
