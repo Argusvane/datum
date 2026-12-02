@@ -108,7 +108,6 @@ import { loadOverviewSurface } from "../overview/overview-loader.js";
 import {
   featureOn,
   normalizeBuilderFeatures,
-  panelAllowed,
   parseBuilderFeatures,
   workspaceAllowed,
   type BuilderFeature,
@@ -150,7 +149,6 @@ import {
   type ShellPanel,
   SHELL_PANELS,
   INITIAL_PANEL,
-  WORKSPACE_DEFAULT_PANEL,
   REMEMBERED_PANELS,
   STRIP_PANEL_IDS,
   type LazyPanelId,
@@ -219,6 +217,18 @@ import {
   applyWorkspace,
   type WorkspacesHost
 } from "./shell/workspaces.js";
+import {
+  textKey,
+  applyFeatures,
+  panelOff,
+  usablePanel,
+  watchFindings,
+  watchFormFields,
+  syncStripItems,
+  syncFeatures,
+  syncFeatureParts,
+  type FeaturesHost
+} from "./shell/features.js";
 
 // The builder's `features` list is a pure model; a bundle's element reads it through
 // these, and a host can parse a list the way the builder will.
@@ -357,9 +367,6 @@ const RAIL_ORDER: readonly string[] = ["text", "textarea", "number", "date", "se
 /** How many types the rail shows before All components. */
 const RAIL_SIZE = 9;
 
-/** The markup keys whose words depend on the `features` list (see textKey); read again as the list changes. */
-const FEATURE_WORD_KEYS: ReadonlySet<string> = new Set(["shell.bottom.try", "view.showHidden.label", "view.showHidden.note"]);
-
 /**
  * The builder shell: one bar, an activity strip that opens one panel at a time
  * (the component palette, the outline), the canvas, and the properties panel docked beside
@@ -386,7 +393,8 @@ export class DatumBuilderElement
   implements
     FileActionsHost,
     ModesAndDocumentsHost,
-    WorkspacesHost
+    WorkspacesHost,
+    FeaturesHost
 {
   readonly rootNode: ShadowRoot;
   readonly ctrl = new BuilderController();
@@ -408,10 +416,10 @@ export class DatumBuilderElement
 
   private toolbarEl!: DatumBuilderToolbarElement;
   private outlineEl!: DatumBuilderOutlineElement;
-  private fieldsEl!: DatumBuilderFormFieldsElement;
+  fieldsEl!: DatumBuilderFormFieldsElement;
   /** The Form fields source the panel was last pointed at (the mode's `formFields`) and the way its notices are heard. */
-  private fieldsSource: BuilderModeFormFields | undefined;
-  private fieldsOff: (() => void) | undefined;
+  fieldsSource: BuilderModeFormFields | undefined;
+  fieldsOff: (() => void) | undefined;
   canvasEl!: DatumBuilderCanvasElement;
   private serverChecksValue: TryItServerChecksSource | undefined;
   private tryPdfValue: TryItPdfSource | undefined;
@@ -534,10 +542,10 @@ export class DatumBuilderElement
    * builder exists; else only the parts it names (and the Form workspace). The list is the master:
    * `hidden-workspaces` and `hidden-panels` only take further parts away.
    */
-  private featuresValue: BuilderFeatureSet = undefined;
+  featuresValue: BuilderFeatureSet = undefined;
   /** Strip panels the host leaves off (`hidden-panels`); the ids of SHELL_PANELS. */
-  private hiddenPanelsValue: string[] = [];
-  private managedSettingsValue: string[] = [];
+  hiddenPanelsValue: string[] = [];
+  managedSettingsValue: string[] = [];
   private workspaceRestored = false;
   /** Problem counts a host or the wrapper reports per workspace (journey diagnostics, layout rules); Data adds the form's own. */
   workspaceProblemsValue: Partial<Record<BuilderWorkspace, number>> = {};
@@ -587,7 +595,7 @@ export class DatumBuilderElement
   private logicLoading = false;
   private logicDefinitionSource: (() => FormDefinition | undefined) | undefined;
   /** The command palette, once its chunk has loaded. */
-  private paletteEl: DatumBuilderPaletteElement | undefined;
+  paletteEl: DatumBuilderPaletteElement | undefined;
   /** Ids of the commands run last, most recent first (five at most, this page only). */
   private recentCommands: string[] = [];
   private readonly commandSources = new Set<BuilderCommandSource>();
@@ -607,7 +615,7 @@ export class DatumBuilderElement
   /** The document whose card takes focus once the overview is drawn (its chunk was still loading). */
   private pendingOverviewFocus: { documentId: string | undefined } | undefined;
   /** Data's surface, once its chunk has loaded. */
-  private dataEl: DatumBuilderDataElement | undefined;
+  dataEl: DatumBuilderDataElement | undefined;
   private dataLoading = false;
   languagesEl: DatumBuilderLanguagesElement | undefined;
   private languagesLoading = false;
@@ -776,7 +784,7 @@ export class DatumBuilderElement
       return;
     }
     if (name === "features") {
-      this.applyFeatures(value === null ? undefined : parseBuilderFeatures(value));
+      applyFeatures(this, value === null ? undefined : parseBuilderFeatures(value));
       return;
     }
     if (name === "workspace") {
@@ -1059,34 +1067,6 @@ export class DatumBuilderElement
   }
 
   /**
-   * The key a text is read under where the builder leaves a part out: with Try it
-   * off the canvas offers "Preview", so the bar, the menu and the commands say Preview too, not
-   * Try it; with Logic off the View panel's hidden-components row does not speak of rules.
-   */
-  private textKey(key: BuilderTextKey): BuilderTextKey {
-    const previewOnly = !this.featureEnabled("try-it");
-    const noRules = !this.featureEnabled("logic");
-    switch (key) {
-      case "shell.bottom.try":
-        return previewOnly ? "shell.bottom.preview" : key;
-      case "shell.menu.tryIt":
-        return previewOnly ? "shell.menu.preview" : key;
-      case "shell.command.tryIt":
-        return previewOnly ? "shell.command.preview" : key;
-      case "shell.sheet.results":
-        return previewOnly ? "shell.sheet.results.preview" : key;
-      case "shell.sheet.try":
-        return previewOnly ? "shell.sheet.try.preview" : key;
-      case "view.showHidden.label":
-        return noRules ? "view.showHidden.label.noLogic" : key;
-      case "view.showHidden.note":
-        return noRules ? "view.showHidden.note.noLogic" : previewOnly ? "view.showHidden.note.preview" : key;
-      default:
-        return key;
-    }
-  }
-
-  /**
    * Strip panels the host leaves off (`hidden-panels`): ids of the shell's own panels — `form`,
    * `chrome`, `components`, `fields`, `outline`, `variables`, `tests`, `view`, `settings`. A hidden
    * panel is never loaded, nor the one open (the workspace's own opens instead), and its item is
@@ -1098,7 +1078,7 @@ export class DatumBuilderElement
 
   public set hiddenPanels(value: string[]) {
     this.hiddenPanelsValue = [...new Set((value ?? []).map((id) => String(id).trim()).filter((id) => id !== ""))];
-    this.syncFeatures();
+    syncFeatures(this);
   }
 
   /**
@@ -1118,219 +1098,9 @@ export class DatumBuilderElement
     }
   }
 
-  private applyFeatures(next: BuilderFeatureSet): void {
-    this.featuresValue = next;
-    this.syncFeatures();
-  }
-
-  /** Whether the panel is left off the strip: by the `features` list or by `hidden-panels`. A host's own panels are never. */
-  private panelOff(id: string | undefined): boolean {
-    return id !== undefined && SHELL_PANELS.some((panel) => panel.id === id) && (!panelAllowed(this.featuresValue, id) || this.hiddenPanelsValue.includes(id));
-  }
-
-  /** The panel to open for the one asked: itself, or the workspace's own when it is left off (none when that is too). */
-  private usablePanel(panel: DatumBuilderPanel | undefined): DatumBuilderPanel | undefined {
-    if (!this.panelOff(panel) && !(panel === "fields" && !this.fieldsOffered())) {
-      return panel;
-    }
-    const fallback = WORKSPACE_DEFAULT_PANEL[this.workspaceValue];
-    return fallback !== undefined && !this.panelOff(fallback) ? fallback : undefined;
-  }
-
-  /** Whether the strip's item for a shell panel is put away: the panel is left off, or the tab offers no such panel. */
-  private stripItemHidden(panel: ShellPanel): boolean {
-    if (this.panelOff(panel.id)) {
-      return true;
-    }
-    // The header and footer are the form's: another mode's document has none.
-    if (panel.id === "chrome") {
-      return this.activeMode.id !== PRIMARY_BUILDER_MODE;
-    }
-    // The form's fields are offered beside a journey's step, while the mode draws one (the Step view).
-    if (panel.id === "fields") {
-      return !this.fieldsOffered();
-    }
-    return false;
-  }
-
   /** The mode whose findings the root panel's card draws, and the way its notices are heard. */
-  private findingsMode: BuilderMode | undefined;
-  private findingsOff: (() => void) | undefined;
-
-  /** Points the root panel's findings card at the mode on the page (`BuilderMode.findings`): none on a mode without them. */
-  private watchFindings(): void {
-    const mode = this.activeMode;
-    if (mode !== this.findingsMode) {
-      this.findingsOff?.();
-      this.findingsMode = mode;
-      this.findingsOff = mode.subscribeFindings?.(() => this.syncFindings());
-    }
-    this.syncFindings();
-  }
-
-  private syncFindings(): void {
-    if (this.formSettingsEl) {
-      this.formSettingsEl.modeFindings = this.activeMode.findings?.() ?? [];
-      this.formSettingsEl.modeChoices = this.activeMode.rootChoices?.() ?? [];
-    }
-  }
-
-  /** Whether the mode on the page offers the Form fields panel now (a journey's Step view is up). */
-  private fieldsOffered(): boolean {
-    return this.activeMode.formFields?.offered() === true;
-  }
-
-  /**
-   * Points the Form fields panel at the mode on the page and hears when the mode's offer changes
-   * (the Step view going up or down): the strip's item follows, and an open panel gives way to
-   * the workspace's own once it is no longer offered.
-   */
-  private watchFormFields(): void {
-    const source = this.activeMode.formFields;
-    if (source === this.fieldsSource) {
-      return;
-    }
-    this.fieldsOff?.();
-    this.fieldsSource = source;
-    this.fieldsEl.fields = source;
-    this.fieldsOff = source?.subscribe(() => this.syncFieldsOffer());
-    this.syncFieldsOffer();
-  }
-
-  private syncFieldsOffer(): void {
-    if (!this.wrapEl) {
-      return;
-    }
-    this.syncStripItems();
-    const open = this.usablePanel(this.activePanel);
-    if (open !== this.activePanel) {
-      this.setPanel(open);
-    }
-    this.syncPhone();
-  }
-
-  private syncStripItems(): void {
-    for (const panel of SHELL_PANELS) {
-      const item = this.rootNode?.querySelector<HTMLElement>(`[data-strip] [data-panel="${panel.id}"]`);
-      if (item) {
-        item.hidden = this.stripItemHidden(panel);
-      }
-    }
-  }
-
-  /**
-   * Brings the shell in line with the `features` list and `hidden-panels` (a change after connect
-   * included): a workspace left off gives way to the first one that is on, the strip loses the
-   * items of panels left off and an open one gives way to the workspace's own, and the bar, the
-   * canvas, the inspector and the surfaces lose the parts the list leaves out. No chunk is
-   * fetched for any of it.
-   */
-  private syncFeatures(): void {
-    if (!this.wrapEl) {
-      return;
-    }
-    const available = this.availableWorkspaces();
-    if (!available.includes(this.workspaceValue) && available[0]) {
-      leaveRemovedWorkspace(this, available[0]);
-    }
-    // The way back from a designer must not lead to a workspace the list no longer allows.
-    if (!available.includes(this.lastFormWorkspace)) {
-      this.lastFormWorkspace = "form";
-    }
-    this.syncStripItems();
-    const open = this.usablePanel(this.activePanel);
-    if (open !== this.activePanel) {
-      this.setPanel(open);
-    }
-    this.syncFeatureParts();
-    this.applyWorkspace();
-    this.renderAddRail();
-  }
-
-  /** The parts of the bar, the canvas, the inspector and the surfaces that a feature owns; idempotent, so any repaint may call it. */
-  private syncFeatureParts(): void {
-    if (!this.wrapEl) {
-      return;
-    }
-    const on = (feature: BuilderFeature): boolean => featureOn(this.featuresValue, feature);
-    const palette = this.rootNode.querySelector<HTMLElement>("[data-palette-open]");
-    if (palette) {
-      palette.hidden = !on("palette");
-    }
-    if (!on("palette") && this.paletteEl?.isOpen) {
-      this.paletteEl.close();
-    }
-    this.canvasEl.canvasFeatures = { tryIt: on("try-it"), logic: on("logic") };
-    this.syncTestsPanelFeatures();
-    this.applyFeatureWords();
-    // The parts a workspace owns go with its feature: Download as PDF with pdf, the On paper
-    // group with print, Formulas with logic.
-    const inspector = {
-      json: on("json"),
-      translations: on("translations"),
-      advancedFields: on("advanced-fields"),
-      headerFooter: on("header-footer"),
-      pdf: on("pdf"),
-      print: on("print"),
-      logic: on("logic")
-    };
-    this.propertiesEl.managedSettings = this.managedSettingsValue;
-    this.formSettingsEl.managedSettings = this.managedSettingsValue;
-    this.propertiesEl.inspectorFeatures = inspector;
-    this.formSettingsEl.inspectorFeatures = inspector;
-    // Rules are Logic's: the inspector's Rules tab goes with the feature, whatever the mode offers.
-    const rules = this.activeMode.inspector?.rules !== false && on("logic");
-    this.propertiesEl.showRulesTab = rules;
-    this.formSettingsEl.showRulesTab = rules;
-    // What Submit does while the form is tried is Try it's.
-    const submit = this.rootNode.querySelector<HTMLElement>("[data-settings-submit]");
-    if (submit) {
-      submit.hidden = !on("try-it");
-    }
-    const hostValues = this.rootNode.querySelector<HTMLElement>("[data-settings-host]");
-    if (hostValues) {
-      hostValues.hidden = !on("try-it");
-    }
-    this.syncSurfaceFeatures();
-  }
-
-  /** The words that depend on a feature (see {@link textKey}), written again as the `features` list changes; a value already there costs no paint. */
-  private applyFeatureWords(): void {
-    const selector = [...FEATURE_WORD_KEYS].map((key) => `[data-t="${key}"]`).join(", ");
-    for (const element of this.rootNode.querySelectorAll<HTMLElement>(selector)) {
-      const text = this.words.text(this.textKey(element.dataset.t as BuilderTextKey));
-      if (element.textContent !== text) {
-        element.textContent = text;
-      }
-    }
-  }
-
-  /**
-   * The parts of the lazy surfaces that a feature owns, by the properties they read before they
-   * draw: the Data surface's import (`data-model`) and its Schema and Example views, and
-   * the Header & footer panel's JSON menu. The JSON views are what would fetch the editor's chunk,
-   * so with `json` left out no view is there to ask. A value the surface already has costs no paint.
-   */
-  private syncSurfaceFeatures(): void {
-    const dataModel = featureOn(this.featuresValue, "data-model");
-    const json = featureOn(this.featuresValue, "json");
-    if (this.dataEl) {
-      this.dataEl.importEnabled = dataModel;
-      this.dataEl.jsonEnabled = json;
-    }
-    if (this.chromePanelEl) {
-      this.chromePanelEl.jsonEnabled = json;
-      this.chromePanelEl.translationsEnabled = featureOn(this.featuresValue, "translations");
-    }
-    if (this.logicEl) {
-      this.logicEl.openableDocuments = { pdf: featureOn(this.featuresValue, "pdf"), journeys: featureOn(this.featuresValue, "journeys") };
-      // The Tests feature decides whether the surface has a Pinned-by line at all.
-      this.feedTestsPins();
-    }
-    if (this.printEl) {
-      this.printEl.testsEnabled = featureOn(this.featuresValue, "tests");
-    }
-  }
+  findingsMode: BuilderMode | undefined;
+  findingsOff: (() => void) | undefined;
 
   /**
    * Puts a workspace on the page once the active controller's unsaved edits are dealt with (the
@@ -1624,7 +1394,7 @@ export class DatumBuilderElement
     if (this.canvasTryable()) {
       commands.push({
         id: "view:try-it",
-        label: this.words.text(this.canvasEl.previewing ? "shell.command.backToEditing" : this.textKey("shell.command.tryIt")),
+        label: this.words.text(this.canvasEl.previewing ? "shell.command.backToEditing" : textKey(this, "shell.command.tryIt")),
         group: "view",
         run: () => this.toggleTryIt()
       });
@@ -2303,7 +2073,7 @@ export class DatumBuilderElement
       }
     }
     for (const element of root.querySelectorAll<HTMLElement>("[data-t]")) {
-      element.textContent = this.words.text(this.textKey(element.dataset.t as BuilderTextKey));
+      element.textContent = this.words.text(textKey(this, element.dataset.t as BuilderTextKey));
     }
     for (const element of root.querySelectorAll<HTMLElement>("[data-t-attr]")) {
       for (const pair of (element.dataset.tAttr ?? "").split(";")) {
@@ -2452,7 +2222,7 @@ export class DatumBuilderElement
     }
     const types = this.activeMode.controller.componentTypes();
     // All components opens the palette panel: without that panel (`hidden-panels`) there is nothing to open.
-    const allComponents = !this.panelOff("components");
+    const allComponents = !panelOff(this, "components");
     const picked = RAIL_ORDER.map((type) => types.find((entry) => entry.type === type)).filter(
       (entry): entry is NonNullable<typeof entry> => entry !== undefined
     );
@@ -3537,7 +3307,7 @@ export class DatumBuilderElement
     this.lazyPanelNotes.clear();
     for (const id of ["chrome", "variables", "tests"] as const) {
       const host = this.lazyPanelHost(id);
-      if (host && !this.panelOff(id) && panelLoader(id)?.loaded()) {
+      if (host && !panelOff(this, id) && panelLoader(id)?.loaded()) {
         this.adoptLazyPanelSafely(id, host, false);
       }
     }
@@ -3604,8 +3374,8 @@ export class DatumBuilderElement
     this.fileActions = this.fileActionsValue;
     // The `features` list and `hidden-panels`: the strip and the parts of the bar, the
     // canvas and the inspector they leave out, before any panel is pointed at a controller or opened.
-    this.syncStripItems();
-    this.syncFeatureParts();
+    syncStripItems(this);
+    syncFeatureParts(this);
 
     // Fresh panels have no controller and no Form fields yet, and the bar has heard no controller
     // since a disconnect unbound it: the re-point below is made in full, whatever was pointed before.
@@ -4733,7 +4503,7 @@ export class DatumBuilderElement
   setPanel(requested: DatumBuilderPanel | undefined): void {
     // A panel the `features` list or `hidden-panels` leaves off is never the open one, nor loaded:
     // the workspace's own opens in its place, a remembered one at connect included.
-    const panel = this.usablePanel(requested);
+    const panel = usablePanel(this, requested);
     const leftTests = this.activePanel === "tests" && panel !== "tests";
     this.activePanel = panel;
     // The panel that handed the canvas a scenario step closing ends the showing. Try it taking
@@ -4908,7 +4678,7 @@ export class DatumBuilderElement
    * (the `try-it` feature), Open rule the Logic workspace. Called when the panel is
    * wired and whenever the features move.
    */
-  private syncTestsPanelFeatures(panel: DatumBuilderTestsPanelElement | undefined = this.testsPanelEl): void {
+  syncTestsPanelFeatures(panel: DatumBuilderTestsPanelElement | undefined = this.testsPanelEl): void {
     if (!panel) {
       return;
     }
@@ -5002,7 +4772,7 @@ export class DatumBuilderElement
     });
     // A leave held for the panel's unapplied edit is asked in the panel: a closed panel is opened to ask it.
     host.addEventListener("builder-tests-reveal", () => {
-      if (this.activePanel !== "tests" && !this.panelOff("tests")) {
+      if (this.activePanel !== "tests" && !panelOff(this, "tests")) {
         this.setPanel("tests");
       }
     });
@@ -5079,7 +4849,7 @@ export class DatumBuilderElement
    * back drops the call, which should not fire later when the panel opens for another reason.
    */
   private async withTestsPanel(call: (panel: { openEntry?(id: string): void; writeTestFor?(ruleId: string): void }) => void): Promise<void> {
-    if (this.panelOff("tests")) {
+    if (panelOff(this, "tests")) {
       return;
     }
     this.switchPanel("tests");
@@ -5098,12 +4868,12 @@ export class DatumBuilderElement
    * controller change and the tests block. Until the chunk answers the surface draws no line.
    * Recomputed only while Logic is the workspace, since nothing else shows the line.
    */
-  private feedTestsPins(): void {
+  feedTestsPins(): void {
     const logic = this.logicEl;
     if (!logic) {
       return;
     }
-    if (this.panelOff("tests")) {
+    if (panelOff(this, "tests")) {
       this.testsPinsMemo = undefined;
       logic.testsPins = undefined;
       return;
@@ -5187,7 +4957,7 @@ export class DatumBuilderElement
    */
   private followRenameInTests(renamed: { from: string; to: string; dataPath?: ValuePathMove | undefined }, root: ComponentNode): void {
     // No Tests panel on this page, no chunk to fetch: an absent-code host would answer each rename with a datum-error.
-    if (this.panelOff("tests") || !this.ctrl.tests()?.scenarios.length) {
+    if (panelOff(this, "tests") || !this.ctrl.tests()?.scenarios.length) {
       return;
     }
     // A component with a data key keeps its value path under a new id: the scenarios' value
@@ -5207,7 +4977,7 @@ export class DatumBuilderElement
    * are the step's key.
    */
   private followDataMovedInTests(moves: readonly ValuePathMove[], renamed: { from: string; to: string } | undefined): void {
-    if (this.panelOff("tests") || !this.ctrl.tests()?.scenarios.length) {
+    if (panelOff(this, "tests") || !this.ctrl.tests()?.scenarios.length) {
       return;
     }
     const [first] = moves;
@@ -5263,7 +5033,7 @@ export class DatumBuilderElement
       }
     }
     this.localeTargets = now;
-    if (moves.length > 0 && !this.panelOff("tests") && this.ctrl.tests()?.scenarios.length) {
+    if (moves.length > 0 && !panelOff(this, "tests") && this.ctrl.tests()?.scenarios.length) {
       this.queueLocaleRename(moves);
     }
   }
@@ -5309,7 +5079,7 @@ export class DatumBuilderElement
     if (kind === undefined || typeof from !== "string" || typeof to !== "string" || from === to) {
       return;
     }
-    if (this.panelOff("tests") || !this.ctrl.tests()?.scenarios.length) {
+    if (panelOff(this, "tests") || !this.ctrl.tests()?.scenarios.length) {
       return;
     }
     // A page id is the journey's own: another journey's page of the same id stays.
@@ -5650,7 +5420,7 @@ export class DatumBuilderElement
       }
     }
     this.selectionSeen = selected;
-    if (isRoot && this.activePanel !== "form" && !this.panelOff("form")) {
+    if (isRoot && this.activePanel !== "form" && !panelOff(this, "form")) {
       this.setPanel("form");
     }
     this.syncPhone();
@@ -6216,7 +5986,7 @@ export class DatumBuilderElement
       const title = panel.querySelector<HTMLElement>("[data-try-sheet-title]");
       panel.setAttribute("role", "dialog");
       panel.setAttribute("aria-modal", "true");
-      panel.setAttribute("aria-label", this.words.text(this.textKey("shell.sheet.results")));
+      panel.setAttribute("aria-label", this.words.text(textKey(this, "shell.sheet.results")));
       if (title) {
         title.id = title.id || "try-sheet-title";
         panel.setAttribute("aria-labelledby", title.id);
@@ -6225,7 +5995,7 @@ export class DatumBuilderElement
       panel.removeAttribute("role");
       panel.removeAttribute("aria-modal");
       panel.removeAttribute("aria-labelledby");
-      panel.setAttribute("aria-label", this.words.text(this.textKey("shell.sheet.try")));
+      panel.setAttribute("aria-label", this.words.text(textKey(this, "shell.sheet.try")));
     }
   }
 
@@ -6568,7 +6338,7 @@ export class DatumBuilderElement
 
   /** Whether a strip panel is left off: by the `features` list or by `hidden-panels`. A host's own panels never are. */
   public panelHidden(id: string): boolean {
-    return this.panelOff(id);
+    return panelOff(this, id);
   }
 
   // Save, the preview's theme and language, Try it's parts and what Languages
@@ -6927,7 +6697,7 @@ export class DatumBuilderElement
     // A designer's document is tried too; its zoom rows follow.
     if (this.canvasTryable()) {
       const trying = this.canvasEl.previewing;
-      canvasRows.push({ go: "try", label: this.words.text(trying ? "shell.menu.backToEditing" : this.textKey("shell.menu.tryIt")), icon: PHONE_MENU_ICONS.try });
+      canvasRows.push({ go: "try", label: this.words.text(trying ? "shell.menu.backToEditing" : textKey(this, "shell.menu.tryIt")), icon: PHONE_MENU_ICONS.try });
       if (trying && this.featureEnabled("try-it")) {
         canvasRows.push({ go: "panel:settings", label: this.words.text("shell.menu.trySettings"), icon: PHONE_MENU_ICONS.settings });
       }
@@ -7604,9 +7374,9 @@ export class DatumBuilderElement
       this.chromePanelEl.primary = primary;
     }
     // The Form fields panel is the mode's (a journey's Step view): pointed at it, or at nothing on a mode with none.
-    this.watchFormFields();
+    watchFormFields(this);
     // The Journey panel's findings card is the mode's too.
-    this.watchFindings();
+    watchFindings(this);
     // The Variables panel lists the Rules tab's paths on the form, and the placeholders a PDF text reads on any other mode.
     if (this.variablesPanelEl) {
       this.variablesPanelEl.primary = primary;
@@ -7619,7 +7389,7 @@ export class DatumBuilderElement
     const chromeItem = this.rootNode.querySelector<HTMLElement>("[data-chrome-panel-item]");
     if (chromeItem) {
       // Also away when the `features` list or `hidden-panels` leave the panel off.
-      chromeItem.hidden = !primary || this.panelOff("chrome");
+      chromeItem.hidden = !primary || panelOff(this, "chrome");
     }
     if (!primary && this.activePanel === "chrome") {
       this.setPanel("form");
@@ -7928,6 +7698,10 @@ export class DatumBuilderElement
 
   formWorkspaceToReturn(): BuilderWorkspace {
     return formWorkspaceToReturn(this);
+  }
+
+  leaveRemovedWorkspace(target: BuilderWorkspace): void {
+    leaveRemovedWorkspace(this, target);
   }
 
   enterWorkspace(id: BuilderWorkspace, options: { fromMode?: boolean } = {}): void {
