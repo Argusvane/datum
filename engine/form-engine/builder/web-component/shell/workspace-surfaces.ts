@@ -63,6 +63,7 @@ export interface WorkspaceSurfacesHost extends HTMLElement {
   deliverLanguagesFocus(): void;
   onOverview(): boolean;
   bringFormBack(toOverview: boolean): void;
+  syncOverviewBack(): void;
   shownDeep(element: Element | undefined): boolean;
   shownFocus(): HTMLElement | undefined;
   hostCatalogTick: { catalog: TranslationCatalog | undefined } | undefined;
@@ -307,7 +308,7 @@ export function syncOverview(shell: WorkspaceSurfacesHost): void {
     shell.setPanel(undefined);
   }
   shell.wrapEl?.toggleAttribute("data-overview", overview);
-  syncOverviewBack(shell);
+  shell.syncOverviewBack();
   if (!overview || !isDesignerWorkspace(workspace)) {
     shell.pendingOverviewFocus = undefined;
     return;

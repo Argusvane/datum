@@ -5,7 +5,7 @@ import { kernelJsonAnswers } from "../../core/state/submittable-fold.js";
 import type { DefinitionBudget } from "../definition-budget.js";
 import { BuilderWords, type BuilderTextCatalog, type BuilderTextKey, type BuilderTextOptions } from "../logic/builder-texts.js";
 import { pluckKeyMovesOf, type PluckKeyMove, type ValuePathMove } from "../formula/rename.js";
-import { formulaFunctionRows, formulaSignatures, formulaSignaturesKey } from "../formula/feel-functions.js";
+import { formulaSignatures, formulaSignaturesKey } from "../formula/feel-functions.js";
 import type { FormulaFunctionsSource } from "./builder-panels.js";
 import type { TryItPdfSource, TryItServerChecksSource } from "./try-it-types.js";
 import { buildThemeStyleVars } from "../../render/core/token-style-vars.js";
@@ -30,8 +30,7 @@ import { composingKey, paletteIconHtml } from "./builder-shared.js";
 import { adoptBuilderHostControlStyles, isBuilderHostControlRoot } from "./host-control-styles.js";
 import { escapeHtml } from "../../render/core/escape-html.js";
 import { plainHostContext } from "../../core/state/host-context.js";
-import { defaultIconSet, renderIcon, type IconSet } from "../../render/icons/icon-set.js";
-import type { DatumIconName } from "../../render/icons/icon-names.js";
+import { defaultIconSet, type IconSet } from "../../render/icons/icon-set.js";
 import {
   DATUM_LOCALE_SELECT_TAG,
   type DatumLocaleSelectElement
@@ -138,8 +137,6 @@ import {
   panelLoader,
   isLazyPanel,
   panelLabel,
-  panelTitle,
-  panelShort,
   stripItems
 } from "./shell/strip-panels.js";
 import {
@@ -247,6 +244,16 @@ import {
   setTrying,
   type TryItWiringHost
 } from "./shell/try-it-wiring.js";
+import {
+  applyShellTexts,
+  syncControllerWords,
+  applyPanelTexts,
+  applyFormulaFunctions,
+  feedVariablesFunctions,
+  paintIcons,
+  applyPanelIcons,
+  type WordsAndGlyphsHost
+} from "./shell/words-and-glyphs.js";
 
 // The builder's `features` list is a pure model; a bundle's element reads it through
 // these, and a host can parse a list the way the builder will.
@@ -308,28 +315,6 @@ const PREVIEW_WIDTHS: ReadonlyArray<{ value: string; label: string }> = [
   { value: "1024", label: "iPad Pro (1024)" },
   { value: "1280", label: "Laptop (1280)" },
   { value: "1440", label: "Desktop (1440)" }
-];
-
-/** The glyphs the shell repaints in place when its icon set changes (the show-hidden toggle's is painted with its state). */
-const SHELL_GLYPHS: ReadonlyArray<DatumIconName> = [
-  "undo",
-  "redo",
-  "preview-width",
-  "binding",
-  "form-panel",
-  "chrome-panel",
-  "components-panel",
-  "fields-panel",
-  "outline-panel",
-  "variables-panel",
-  "tests-panel",
-  "validate",
-  "view-panel",
-  "settings-panel",
-  "document-menu",
-  "new-form",
-  "open-form",
-  "download-form"
 ];
 
 /** What a refusal says: an Error's (or a DOMException's) message, or the thrown value itself. */
@@ -415,11 +400,12 @@ export class DatumBuilderElement
     FeaturesHost,
     WorkspaceSurfacesHost,
     PaletteCommandsHost,
-    TryItWiringHost
+    TryItWiringHost,
+    WordsAndGlyphsHost
 {
   readonly rootNode: ShadowRoot;
   readonly ctrl = new BuilderController();
-  private optionsState: DatumBuilderOptions = {};
+  optionsState: DatumBuilderOptions = {};
   private themeState: BuilderThemeDefinition | undefined;
   private appliedThemeVars: string[] = [];
   /** Where the host's translation catalog comes from (see {@link translationsSource}). */
@@ -435,8 +421,8 @@ export class DatumBuilderElement
   /** The file button the bar's message is about (Open for a refused file, Download when downloads are unavailable), which Dismiss hands focus back to. */
   fileErrorSource: string | undefined;
 
-  private toolbarEl!: DatumBuilderToolbarElement;
-  private outlineEl!: DatumBuilderOutlineElement;
+  toolbarEl!: DatumBuilderToolbarElement;
+  outlineEl!: DatumBuilderOutlineElement;
   fieldsEl!: DatumBuilderFormFieldsElement;
   /** The Form fields source the panel was last pointed at (the mode's `formFields`) and the way its notices are heard. */
   fieldsSource: BuilderModeFormFields | undefined;
@@ -468,7 +454,7 @@ export class DatumBuilderElement
    * form's own controller on every tab, since tests are the form's whichever document is being
    * edited. Lazy like the Variables panel: {@link testsPanelHost} until its chunk is loaded.
    */
-  private testsPanelEl: DatumBuilderTestsPanelElement | undefined;
+  testsPanelEl: DatumBuilderTestsPanelElement | undefined;
   private testsPanelHost: HTMLElement | undefined;
   /** How many tests the panel last reported failing, erroring or unparsed: the count on the strip item. */
   private testsFailing = 0;
@@ -514,7 +500,7 @@ export class DatumBuilderElement
   /** The data source whose simulated list is open for editing in the Settings panel, and what its box held. */
   private editingSource: { id: string; text: string; error?: string | undefined } | undefined;
   /** What the Settings panel's source list last drew, so a change that moved nothing in it repaints nothing. */
-  private sourcesSignature: string | undefined;
+  sourcesSignature: string | undefined;
   /** Why the host values box was not taken (the box keeps its text, the last good values stay applied); `undefined` when it was. */
   private hostValuesProblem: string | undefined;
   /** The form's rule text the "reads host values" line was last worked out from, so a change that moved nothing costs no scan. */
@@ -597,7 +583,7 @@ export class DatumBuilderElement
   logicEl: DatumBuilderLogicElement | undefined;
   /** The plugin functions the host wired, listed with the built-ins everywhere a formula is written. */
   formulaFunctionsValue: FormulaFunctionsSource | undefined;
-  private formulaReferenceHrefValue: string | undefined;
+  formulaReferenceHrefValue: string | undefined;
   /** See {@link embedBudget}. */
   private embedBudgetValue: ((extraBytes: number) => DefinitionBudget | undefined) | undefined;
   textLocaleValue: string | undefined;
@@ -653,7 +639,7 @@ export class DatumBuilderElement
   phone = false;
   /** Set while the phone's attributes are on anything, so the first sync off the phone clears them. */
   private phoneTouched = false;
-  private menuOpen = false;
+  menuOpen = false;
   private moreOpen = false;
   private resultsOpen = false;
   /** Surfaces (Logic, Data) whose own editor is up as a sheet: they say so with builder-sheet-change. */
@@ -693,7 +679,7 @@ export class DatumBuilderElement
     this.modeMap.set(PRIMARY_BUILDER_MODE, this.activeMode);
     // The host's catalog, for the grids that show what it overrides (asked of the host's own source).
     this.ctrl.setTranslationCatalog(() => hostCatalogData(this));
-    this.syncControllerWords();
+    syncControllerWords(this);
     // The journeys' and the PDF layouts' default texts change with the form's, in its one history entry.
     this.ctrl.setOutsideDocuments(() => [...this.modeMap.values()].flatMap((mode) => mode.localeDocument?.() ?? []));
   }
@@ -1190,7 +1176,7 @@ export class DatumBuilderElement
    */
   public set formulaFunctions(value: FormulaFunctionsSource | undefined) {
     this.formulaFunctionsValue = value;
-    this.applyFormulaFunctions();
+    applyFormulaFunctions(this);
     // The tests' pins on the rules are read with the functions too.
     this.feedTestsPins();
   }
@@ -1202,7 +1188,7 @@ export class DatumBuilderElement
   /** Where the "Formula reference" links go; unset: no link is drawn anywhere (the builder has no page of its own to name). */
   public set formulaReferenceHref(value: string | undefined) {
     this.formulaReferenceHrefValue = value;
-    this.applyFormulaFunctions();
+    applyFormulaFunctions(this);
   }
 
   public get formulaReferenceHref(): string | undefined {
@@ -1217,9 +1203,9 @@ export class DatumBuilderElement
     }
     this.textLocaleValue = value;
     this.words.locale = value;
-    this.syncControllerWords();
-    this.applyFormulaFunctions();
-    this.applyShellTexts();
+    syncControllerWords(this);
+    applyFormulaFunctions(this);
+    applyShellTexts(this);
   }
 
   public get textLocale(): string | undefined {
@@ -1234,149 +1220,13 @@ export class DatumBuilderElement
     }
     this.textCatalogValue = value;
     this.words.catalog = value;
-    this.syncControllerWords();
-    this.applyFormulaFunctions();
-    this.applyShellTexts();
+    syncControllerWords(this);
+    applyFormulaFunctions(this);
+    applyShellTexts(this);
   }
 
   public get textCatalog(): BuilderTextCatalog | undefined {
     return this.textCatalogValue;
-  }
-
-  /**
-   * The builder's words for the shell chrome (the strip, the View and Settings panels, the
-   * rail), applied in place: the strip items' names and tooltips, then every element of the
-   * wrapper's markup that carries a `data-t` key (its text) or `data-t-attr` (`attr:key;...`).
-   * No canvas repaint; the panels and surfaces take the catalog through {@link applyPanelTexts}.
-   */
-  private applyShellTexts(): void {
-    const root = this.rootNode;
-    if (!root) {
-      return;
-    }
-    for (const panel of SHELL_PANELS) {
-      const item = root.querySelector<HTMLElement>(`[data-strip] [data-panel="${panel.id}"]`);
-      if (!item) {
-        continue;
-      }
-      item.setAttribute("data-tip", panelTitle(panel, this.words));
-      item.setAttribute("aria-label", panelLabel(panel, this.words));
-      const caption = item.querySelector<HTMLElement>(".strip-label");
-      if (caption) {
-        caption.textContent = panelShort(panel, this.words);
-      }
-    }
-    for (const element of root.querySelectorAll<HTMLElement>("[data-t]")) {
-      element.textContent = this.words.text(textKey(this, element.dataset.t as BuilderTextKey));
-    }
-    for (const element of root.querySelectorAll<HTMLElement>("[data-t-attr]")) {
-      for (const pair of (element.dataset.tAttr ?? "").split(";")) {
-        const [name, key] = pair.split(":");
-        if (name && key) {
-          element.setAttribute(name, this.words.text(key as BuilderTextKey));
-        }
-      }
-    }
-    this.applyPanelTexts();
-    syncOverviewBack(this);
-    // The loop above reset the Tests item's name to its label: its count goes back into it.
-    this.applyTestsCount();
-    // The handle's name is the catalog's too (set by the sheet sync, not by a data-t key).
-    if (this.phone) {
-      this.syncSheets();
-    }
-    // The rail follows the words too, once there is a mode to list the types of.
-    if (this.modeMap.size > 0) {
-      this.renderAddRail();
-    }
-    if (this.ctrl) {
-      // The sources list and the width and theme tooltips are built from the controller's state.
-      this.sourcesSignature = undefined;
-      this.syncBar();
-      placeModeActions(this);
-      // What the code (not a data-t key) writes: the tabs' problem names, the file menu, the full-window button, the document label, the drawer.
-      applyWorkspaceCounts(this);
-      syncFileActions(this);
-      this.syncSaveCue();
-      this.syncFullWindow();
-      renderDocuments(this);
-      this.syncTopRow();
-      if (this.menuOpen) {
-        this.renderMenu();
-      }
-    }
-  }
-
-  /** The form's controller words its own messages (class-name checks, catalog row labels) in the builder's locale and catalog. */
-  private syncControllerWords(): void {
-    this.ctrl?.setTextWords({ locale: this.textLocaleValue, catalog: () => this.textCatalogValue });
-  }
-
-  /** Hands the builder's locale and catalog to the panels and surfaces that draw their own words. */
-  applyPanelTexts(): void {
-    const locale = this.textLocaleValue;
-    const catalog = this.textCatalogValue;
-    for (const element of [this.outlineEl, this.fieldsEl, this.toolbarEl, this.variablesPanelEl, this.testsPanelEl, this.chromePanelEl, this.dataEl, this.languagesEl, this.printEl, this.overviewEl, this.paletteEl, this.canvasEl]) {
-      if (element) {
-        element.textLocale = locale;
-        element.textCatalog = catalog;
-      }
-    }
-  }
-
-  /** Hands the wired functions and the reference link to every panel that writes or lists formulas. */
-  applyFormulaFunctions(): void {
-    const source = this.formulaFunctionsValue;
-    if (this.canvasEl) {
-      // The canvas preview parses and evaluates a rule calling a plugin function.
-      this.canvasEl.formulaFunctions = source;
-    }
-    for (const mode of this.modeMap.values()) {
-      // A mode that previews answers itself (the PDF designer's field previews) takes them too.
-      mode.formulaFunctions = source;
-    }
-    if (this.logicEl) {
-      this.logicEl.formulaFunctions = source;
-      this.logicEl.referenceHref = this.formulaReferenceHrefValue;
-      this.logicEl.locale = this.textLocaleValue;
-      this.logicEl.catalog = this.textCatalogValue;
-    }
-    if (this.propertiesEl) {
-      this.propertiesEl.formulaFunctions = source;
-      this.propertiesEl.formulaReferenceHref = this.formulaReferenceHrefValue;
-      this.propertiesEl.textLocale = this.textLocaleValue;
-      this.propertiesEl.textCatalog = this.textCatalogValue;
-    }
-    if (this.formSettingsEl) {
-      this.formSettingsEl.formulaFunctions = source;
-      this.formSettingsEl.formulaReferenceHref = this.formulaReferenceHrefValue;
-      this.formSettingsEl.textLocale = this.textLocaleValue;
-      this.formSettingsEl.textCatalog = this.textCatalogValue;
-    }
-    if (this.variablesPanelEl) {
-      this.feedVariablesFunctions(this.variablesPanelEl);
-    }
-    // The Tests panel parses and runs scenarios with the plugin functions a host wired.
-    if (this.testsPanelEl) {
-      this.testsPanelEl.formulaFunctions = source;
-    }
-    if (this.printEl) {
-      this.printEl.formulaFunctions = source;
-    }
-  }
-
-  /** The Variables panel's share of {@link applyFormulaFunctions}: the functions it lists, the reference link, its words. */
-  private feedVariablesFunctions(panel: DatumBuilderVariablesPanelElement): void {
-    panel.functions = formulaFunctionRows(this.formulaFunctionsValue).map((row) => ({
-      name: row.name,
-      params: row.params,
-      ...(row.variadic ? { variadic: true } : {}),
-      group: row.group,
-      summary: row.summary
-    }));
-    panel.referenceHref = this.formulaReferenceHrefValue;
-    panel.textLocale = this.textLocaleValue;
-    panel.textCatalog = this.textCatalogValue;
   }
 
   /**
@@ -1628,7 +1478,7 @@ export class DatumBuilderElement
   private fullWindowAnnounced: boolean | undefined;
 
   /** The bar's button, the window's scroll and the event, after `full-window` changes. */
-  private syncFullWindow(): void {
+  syncFullWindow(): void {
     const on = this.fullWindow;
     const button = this.rootNode?.querySelector<HTMLButtonElement>("[data-full-window]");
     if (button) {
@@ -1755,7 +1605,7 @@ export class DatumBuilderElement
     this.ctrl.setOptions(value);
     if (this.wrapEl) {
       this.applyPanelControllers();
-      this.paintIcons();
+      paintIcons(this);
     }
     // A form put in place (the host's definition, File > Open or New all arrive here with an
     // initial root) settles the palette. Not read off the controller's "init": that
@@ -1771,25 +1621,8 @@ export class DatumBuilderElement
   }
 
   /** The icon set the shell and its panels draw with right now. */
-  private iconSet(): IconSet {
+  iconSet(): IconSet {
     return this.optionsState.icons ?? defaultIconSet();
-  }
-
-  /** Redraws the shell's own glyphs from the current set, and writes the set's CSS beside them. */
-  private paintIcons(): void {
-    const icons = this.iconSet();
-    for (const name of SHELL_GLYPHS) {
-      for (const slot of this.rootNode.querySelectorAll<HTMLElement>(`[data-glyph="${name}"]`)) {
-        slot.innerHTML = renderIcon(icons, name);
-      }
-    }
-    const style = this.rootNode.querySelector<HTMLStyleElement>("style[data-icon-css]");
-    if (style) {
-      style.textContent = icons.css ?? "";
-    } else {
-      adoptRootStyles(this.rootNode, "icons", icons.css);
-    }
-    this.syncBar();
   }
 
   /**
@@ -1799,33 +1632,13 @@ export class DatumBuilderElement
   public set icons(value: IconSet | undefined) {
     this.optionsState = { ...this.optionsState, icons: value };
     if (this.wrapEl) {
-      this.applyPanelIcons();
-      this.paintIcons();
+      applyPanelIcons(this);
+      paintIcons(this);
     }
   }
 
   public get icons(): IconSet | undefined {
     return this.optionsState.icons;
-  }
-
-  /** Hands the shell's icon set to its panels, whichever mode is on the page. */
-  private applyPanelIcons(): void {
-    const icons = this.optionsState.icons;
-    this.toolbarEl.icons = icons;
-    this.outlineEl.icons = icons;
-    this.fieldsEl.icons = icons;
-    this.canvasEl.icons = icons;
-    this.propertiesEl.icons = icons;
-    this.formSettingsEl.icons = icons;
-    if (this.chromePanelEl) {
-      this.chromePanelEl.icons = icons;
-    }
-    if (this.variablesPanelEl) {
-      this.variablesPanelEl.icons = icons;
-    }
-    if (this.testsPanelEl) {
-      this.testsPanelEl.icons = icons;
-    }
   }
 
   /**
@@ -2505,7 +2318,7 @@ export class DatumBuilderElement
         this.adoptLazyPanelSafely(id, host, false);
       }
     }
-    this.applyFormulaFunctions();
+    applyFormulaFunctions(this);
     this.viewPanelEl = this.rootNode.querySelector("[data-view-panel]") as HTMLElement;
     this.settingsPanelEl = this.rootNode.querySelector("[data-settings-panel]") as HTMLElement;
     this.sourcesSignature = undefined;
@@ -2513,7 +2326,7 @@ export class DatumBuilderElement
     this.hostReadsSignature = undefined;
     if (this.textLocaleValue !== undefined || this.textCatalogValue !== undefined) {
       // Words set before the markup was drawn (a host sets them on creation): the English in the markup gives way.
-      this.applyShellTexts();
+      applyShellTexts(this);
     }
     this.documentsEl = this.rootNode.querySelector("[data-documents]") as HTMLDivElement;
     // Fresh markup: whatever the tabs last drew is gone with it.
@@ -3248,7 +3061,7 @@ export class DatumBuilderElement
     }
   }
 
-  private syncBar(): void {
+  syncBar(): void {
     const root = this.rootNode;
     if (!this.wrapEl) {
       return;
@@ -3876,7 +3689,7 @@ export class DatumBuilderElement
    * said. Drawn as the workspace tabs draw theirs (a danger chip, hidden from a screen reader and
    * put into the item's name in words) and gone at zero.
    */
-  private applyTestsCount(): void {
+  applyTestsCount(): void {
     const item = this.rootNode?.querySelector<HTMLElement>("[data-tests-panel-item]");
     if (!item) {
       return;
@@ -4439,7 +4252,7 @@ export class DatumBuilderElement
         panel.syntax = this.workspaceValue === "print" ? "placeholders" : undefined;
         // The references are the form's fields on every tab, so the panel reads the form's controller throughout.
         panel.controller = this.ctrl;
-        this.feedVariablesFunctions(panel);
+        feedVariablesFunctions(this, panel);
         panel.icons = this.optionsState.icons;
         panel.primary = primary;
         panel.modeSyntax = this.activeMode.variables;
@@ -4565,7 +4378,7 @@ export class DatumBuilderElement
    * the host's `history` slot stays the page's own (a phone's drawer lists that slot's items under
    * "From the page"). Shown only while the state is `"unsaved"`.
    */
-  private syncSaveCue(): void {
+  syncSaveCue(): void {
     const cue = this.rootNode?.querySelector<HTMLElement>("[data-save-cue]");
     if (!cue) {
       return;
@@ -4901,7 +4714,7 @@ export class DatumBuilderElement
    * Draws the sheet that is up (spec 3.5): the scrim, the handle row, its height, its dialog
    * semantics, everything behind it inert, and focus into it and back to what opened it.
    */
-  private syncSheets(): void {
+  syncSheets(): void {
     const wrap = this.wrapEl;
     if (!wrap) {
       return;
@@ -5689,7 +5502,7 @@ export class DatumBuilderElement
   }
 
   /** Draws the drawer's head and sections from the shell as it stands. */
-  private renderMenu(): void {
+  renderMenu(): void {
     const title = this.rootNode.querySelector<HTMLElement>("[data-menu-title]");
     const state = this.rootNode.querySelector<HTMLElement>("[data-menu-state]");
     const sections = this.rootNode.querySelector<HTMLElement>("[data-menu-sections]");
@@ -6478,7 +6291,7 @@ export class DatumBuilderElement
     // What the Form panel calls what it edits: the form, or the mode's own word for a document.
     this.formSettingsEl.settingsLabel =
       this.activeMode.inspector?.settingsLabel ?? (primary ? workspaceLabel(this, "form") : modeLabel(this, this.activeMode));
-    this.applyPanelIcons();
+    applyPanelIcons(this);
     if (this.pointedController !== controller) {
       this.pointedController = controller;
       this.bindBar(controller);
@@ -6726,6 +6539,10 @@ export class DatumBuilderElement
   // hands it on.
 
   // shell/file-actions.ts
+  syncFileActions(): void {
+    syncFileActions(this);
+  }
+
   closeFileMenu(focusToggle = false): void {
     closeFileMenu(this, focusToggle);
   }
@@ -6755,6 +6572,10 @@ export class DatumBuilderElement
     return documentTabs(this);
   }
 
+  renderDocuments(): void {
+    renderDocuments(this);
+  }
+
   closeDocumentMenu(): void {
     closeDocumentMenu(this);
   }
@@ -6763,9 +6584,17 @@ export class DatumBuilderElement
     return activateMode(this, mode, documentId);
   }
 
+  placeModeActions(mode: BuilderMode | undefined = this.activeMode): void {
+    placeModeActions(this, mode);
+  }
+
   // shell/workspaces.ts
   workspaceLabel(id: BuilderWorkspace): string {
     return workspaceLabel(this, id);
+  }
+
+  applyWorkspaceCounts(): void {
+    applyWorkspaceCounts(this);
   }
 
   modeExcluded(modeId: string): boolean {
@@ -6814,6 +6643,10 @@ export class DatumBuilderElement
     bringFormBack(this, toOverview);
   }
 
+  syncOverviewBack(): void {
+    syncOverviewBack(this);
+  }
+
   shownDeep(element: Element | undefined): boolean {
     return shownDeep(this, element);
   }
@@ -6858,6 +6691,15 @@ export class DatumBuilderElement
 
   toggleTryIt(): void {
     toggleTryIt(this);
+  }
+
+  // shell/words-and-glyphs.ts
+  applyPanelTexts(): void {
+    applyPanelTexts(this);
+  }
+
+  applyFormulaFunctions(): void {
+    applyFormulaFunctions(this);
   }
 }
 

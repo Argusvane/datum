@@ -44,6 +44,7 @@ export interface WorkspacesHost extends HTMLElement {
   languagesEl: DatumBuilderLanguagesElement | undefined;
   phone: boolean;
   workspaceLabel(id: BuilderWorkspace): string;
+  applyWorkspaceCounts(): void;
   availableWorkspaces(): BuilderWorkspace[];
   languagesFocus: BuilderLanguagesGotoDetail | undefined;
   deliverLanguagesFocus(): void;
@@ -317,7 +318,7 @@ export function applyWorkspace(shell: WorkspacesHost): void {
     const owners = (item.dataset.workspaces ?? item.dataset.workspace ?? "").split(/\s+/).filter(Boolean);
     item.toggleAttribute("data-out-of-workspace", owners.length > 0 && !owners.includes(id));
   }
-  applyWorkspaceCounts(shell);
+  shell.applyWorkspaceCounts();
   shell.syncPhone();
 }
 

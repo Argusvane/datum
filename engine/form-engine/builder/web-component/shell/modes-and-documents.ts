@@ -81,9 +81,11 @@ export interface ModesAndDocumentsHost extends HTMLElement {
   deepActiveElement(): HTMLElement | undefined;
   fitDesignerSoon(): void;
   documentTabs(): Array<{ mode: BuilderMode; document?: BuilderDocument }>;
+  renderDocuments(): void;
   closeDocumentMenu(): void;
   readonly onWindowClick: (event: MouseEvent) => void;
   activateMode(mode: BuilderMode, documentId?: string): Promise<void>;
+  placeModeActions(mode?: BuilderMode | undefined): void;
   applyShellWidth(): void;
   applyPanelControllers(): void;
   holdInspected(run: () => void, stay?: () => void): boolean;
@@ -133,14 +135,14 @@ export function addMode(shell: ModesAndDocumentsHost, mode: BuilderMode, options
           const focusHere = shell.deepActiveElement() !== undefined || document.activeElement === null || document.activeElement === document.body;
           shell.returningToOverview = workspaceForMode(mode.id) === shell.workspaceValue;
           returnToForm(shell, mode);
-          renderDocuments(shell);
+          shell.renderDocuments();
           if (focusHere) {
             shell.rescueFocus(undefined);
           }
           emitDocumentChange(shell);
           return;
         }
-        renderDocuments(shell);
+        shell.renderDocuments();
         // A document added or removed by any route: the overview's cards follow.
         if (shell.overviewShown) {
           shell.overviewEl?.refresh();
@@ -160,7 +162,7 @@ export function addMode(shell: ModesAndDocumentsHost, mode: BuilderMode, options
     );
     applyModeSettings(shell);
   }
-  renderDocuments(shell);
+  shell.renderDocuments();
   shell.applyWorkspace();
   // A PDF mode arriving takes over Try it's Preview PDF: an open panel says so.
   shell.canvasEl?.tryRefresh();
@@ -199,7 +201,7 @@ export function removeMode(shell: ModesAndDocumentsHost, id: string): void {
   if (!shell.availableWorkspaces().includes(shell.workspaceValue)) {
     shell.enterWorkspace(shell.formWorkspaceToReturn(), { fromMode: true });
   }
-  renderDocuments(shell);
+  shell.renderDocuments();
   shell.applyWorkspace();
   // The PDF mode going takes its Preview PDF out of an open Try it panel.
   shell.canvasEl?.tryRefresh();
@@ -488,7 +490,7 @@ export function runPhoneDocumentAction(shell: ModesAndDocumentsHost, action: str
     case "rename":
       // The rename box takes the top row while it is up (the phone's CSS shows it there).
       shell.renaming = { mode, id };
-      renderDocuments(shell);
+      shell.renderDocuments();
       return;
     case "duplicate":
       mode.controller.requestLeave(() => whileRegistered(shell, mode, () => documents.duplicate?.(id)));
@@ -708,7 +710,7 @@ export function runDocumentAction(shell: ModesAndDocumentsHost, button: HTMLElem
     case "rename":
       shell.closeDocumentMenu();
       shell.renaming = { mode, id };
-      renderDocuments(shell);
+      shell.renderDocuments();
       return;
     case "duplicate":
       shell.closeDocumentMenu();
@@ -793,7 +795,7 @@ export function commitRename(shell: ModesAndDocumentsHost, value: string): void 
   if (current && name !== "" && name !== current.label) {
     renaming.mode.documents?.rename?.(renaming.id, name);
   }
-  renderDocuments(shell);
+  shell.renderDocuments();
 }
 
 /** Mirrors the mode on the page onto the `mode` attribute. */
@@ -903,7 +905,7 @@ export async function activateMode(shell: ModesAndDocumentsHost, mode: BuilderMo
     shell.wrapEl.dataset.mode = mode.id;
   }
   reflectMode(shell);
-  renderDocuments(shell);
+  shell.renderDocuments();
   if (hadFocus) {
     shell.rescueFocus(left);
   }
@@ -948,7 +950,7 @@ export async function moveToDocument(shell: ModesAndDocumentsHost, mode: Builder
   shell.endTrying();
   setDocumentFaceBusy(shell, false);
   shell.applyPanelControllers();
-  renderDocuments(shell);
+  shell.renderDocuments();
   emitDocumentChange(shell);
 }
 
@@ -1005,7 +1007,7 @@ export function detachModeActions(shell: ModesAndDocumentsHost, mode: BuilderMod
 }
 
 export function attachModeChrome(shell: ModesAndDocumentsHost, mode: BuilderMode): void {
-  placeModeActions(shell, mode);
+  shell.placeModeActions(mode);
   for (const overlay of mode.overlays ?? []) {
     shell.rootNode.append(overlay);
   }
