@@ -12,6 +12,7 @@
  * a thunk that plans again from the committed tree when the insert runs (as the import does).
  */
 import type { ComponentNode } from "../../core/schema/types.js";
+import type { Journey } from "../../core/schema/journey.js";
 import type { BuilderController } from "../controller/builder-controller.js";
 import type { DataModel } from "../data-model/data-model.js";
 import { classifyComponentForDataModel, dataModelFromForm, type DataModelClassification } from "../data-model/from-form.js";
@@ -53,9 +54,12 @@ export function dataModelGenerateOptions(controller: BuilderController, words: B
   };
 }
 
-/** The form's data model as an import compares it, open drafts applied. */
-export function formDataModel(controller: BuilderController): DataModel {
-  return dataModelFromForm(controller.previewSnapshot(), { locale: controller.currentLocale(), classify: dataModelClassifier(controller) });
+/**
+ * The form's data model as an import compares it, open drafts applied; with the definition's
+ * `journeys`, an answer a path may pass over is marked so (`mayBeSkipped`).
+ */
+export function formDataModel(controller: BuilderController, journeys?: readonly Journey[]): DataModel {
+  return dataModelFromForm(controller.previewSnapshot(), { locale: controller.currentLocale(), classify: dataModelClassifier(controller), ...(journeys ? { journeys } : {}) });
 }
 
 /** What Add missing fields would insert, with the incoming model laid over the form's committed one. */

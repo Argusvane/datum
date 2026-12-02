@@ -945,7 +945,9 @@ export function readTools(shared: BuilderToolsShared): Tool[] {
     if (ctxCancelled(scope)) {
       throw new ToolRefusal("cancelled", "The call was cancelled before anything was read.", "The call was cancelled; call get_definition again if you still need the data model.", {});
     }
-    const model = kit.formDataModel(controller);
+    // The journeys say which answers a path may pass over; a side the host left out is not read.
+    const journeys = host.featureOn("journeys") ? host.definition().journey?.journeys : undefined;
+    const model = kit.formDataModel(controller, Array.isArray(journeys) ? journeys : undefined);
     const draftsApplied = controller.hasPendingChanges();
     const notes = [...model.notes, ...collectNotes(model.root)].slice(0, 20).map((note) => cutString(note.message, 300));
     const dataModel: DataModelSection["dataModel"] = {

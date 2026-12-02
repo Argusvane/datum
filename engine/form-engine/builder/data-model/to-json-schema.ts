@@ -37,10 +37,32 @@ function typeOf(name: string, nullable: boolean | undefined): string | string[] 
 }
 
 /**
+ * Whether a submission the form accepts must hold the answer: required, and asked whatever the
+ * answers — no rule may hide it and no journey's path may pass over it, as a hidden or
+ * skipped answer is never required.
+ */
+function alwaysRequired(node: DataModelNode): boolean {
+  return node.required === true && node.mayBeHidden !== true && node.mayBeSkipped !== true;
+}
+
+/** The sentence that says when a required answer is required, when that depends on something. */
+function requiredSentence(node: DataModelNode): string | undefined {
+  if (node.required) {
+    const when = [node.mayBeHidden ? "shown" : undefined, node.mayBeSkipped ? "a step that asks it is on the person's path through a journey" : undefined].filter(Boolean);
+    return when.length > 0 ? `Required when ${when.join(" and ")}.` : undefined;
+  }
+  // A ticked field is listed in `required`; the sentence is for one only a rule requires.
+  return node.requiredWhen ? "Required when a rule of the form says so." : undefined;
+}
+
+/**
  * The model as a JSON Schema (draft 2020-12) — the document a form's answers describe, nested
  * (a submission carries the same data as a flat map keyed by path). Objects close with
  * `additionalProperties: false`, as the sandbox strips keys the form does not define; a file
  * is `$defs/attachment`, which a schema read back in reads as a file again.
+ *
+ * A form's model is written to take every submission the form takes: an answer a rule may
+ * hide, or a journey's path pass over, is not in `required` (its description says when it is).
  */
 export function dataModelToJsonSchema(model: DataModel): Record<string, unknown> {
   let usesAttachment = false;
@@ -50,8 +72,7 @@ export function dataModelToJsonSchema(model: DataModel): Record<string, unknown>
     if (node.label) {
       schema.title = node.label;
     }
-    // A ticked field is listed in `required` below; the sentence is for one only a rule requires.
-    const description = [node.description, node.requiredWhen && !node.required ? "Required when a rule of the form says so." : undefined].filter(Boolean).join(" ");
+    const description = [node.description, requiredSentence(node)].filter(Boolean).join(" ");
     if (description) {
       schema.description = description;
     }
@@ -105,7 +126,7 @@ export function dataModelToJsonSchema(model: DataModel): Record<string, unknown>
           break;
         }
         schema.properties = Object.fromEntries(children.map((child) => [child.key, convert(child)]));
-        const required = node.format === "flags" ? children.map((child) => child.key) : children.filter((child) => child.required).map((child) => child.key);
+        const required = node.format === "flags" ? children.map((child) => child.key) : children.filter(alwaysRequired).map((child) => child.key);
         if (required.length > 0) {
           schema.required = required;
         }

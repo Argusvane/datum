@@ -442,7 +442,9 @@ export class DatumBuilderDataElement extends HTMLElementBase {
 
   private jsonValue(): unknown {
     const controller = this.ctrl!;
-    const model = dataModelFromForm(controller.previewSnapshot(), { locale: this.localeValue ?? controller.currentLocale() });
+    // The journeys say which answers a path may pass over, and so are not always required.
+    const journeys = this.definitionSource?.()?.journey?.journeys;
+    const model = dataModelFromForm(controller.previewSnapshot(), { locale: this.localeValue ?? controller.currentLocale(), ...(journeys ? { journeys } : {}) });
     return this.view === "schema" ? dataModelToJsonSchema(model) : dataModelExample(model);
   }
 

@@ -206,6 +206,15 @@ form's own model in three views:
 - as a **JSON Schema** (draft 2020-12), with a Copy button. Objects are closed with
   `additionalProperties: false`, because the sandbox strips keys the form does not define, and a
   file is `$defs/attachment`; a schema exported and read back in compares as the same model.
+  The schema takes every submission the form takes:
+  - `required` lists only an answer the form always asks. An answer a rule may hide (its own
+    `visibleWhen` or a container's, or `hidden`) is left out, since a hidden answer is never
+    required; so is one on a journey's step that some path passes over (conditions aside, a way
+    from the first step to the end that misses every step asking it). Its description says so:
+    "Required when shown.", "Required when a step that asks it is on the person's path through a
+    journey.", or both. An answer on no step of a journey is asked whatever the path, and stays
+    required. An answer only a `requiredWhen` rule requires reads "Required when a rule of the
+    form says so."
 - as an **example** document, with a Copy button.
 
 Selecting a row opens the answer's storage settings, which edit the selection's draft as the

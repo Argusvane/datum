@@ -72,6 +72,16 @@ export interface DataModelNode {
   required?: boolean;
   /** Required while a rule says so (a form's `requiredWhen`), on top of `required`. */
   requiredWhen?: boolean;
+  /**
+   * From a form: a rule may hide it (its own `visibleWhen` or a container's, or it is hidden
+   * outright), and a hidden answer is never required, so `required` holds only while it is shown.
+   */
+  mayBeHidden?: boolean;
+  /**
+   * From a form: a journey's path may pass over every step that asks it, and an answer off the
+   * path is never required, so `required` holds only while a step that asks it is on the path.
+   */
+  mayBeSkipped?: boolean;
   label?: string;
   description?: string;
   /** The values a choice allows. */
