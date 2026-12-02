@@ -76,11 +76,15 @@ describe("the hosts that print the builder's token defaults", () => {
   });
 
   it("have every lazy host painted where it is created, not only on the next theme change", () => {
-    const shell = readFileSync(join(BUILDER_DIR, SHELL), "utf8");
+    // The shell and the modules under shell/ that make its surfaces and its palette, which reach
+    // the element as `shell`.
+    const shell = [SHELL, ...readdirSync(join(BUILDER_DIR, "web-component/shell")).map((name) => `web-component/shell/${name}`)]
+      .map((path) => readFileSync(join(BUILDER_DIR, path), "utf8"))
+      .join("\n");
     // A surface or the palette made after the theme was applied has no vars until paintThemeVars runs.
     for (const field of ["paletteEl"]) {
-      expect(shell, field).toMatch(new RegExp(`paintThemeVars\\(this\\.${field}\\)`));
+      expect(shell, field).toMatch(new RegExp(`paintThemeVars\\((this|shell)\\.${field}\\)`));
     }
-    expect(shell.match(/this\.paintThemeVars\(element\)/g)?.length ?? 0).toBeGreaterThanOrEqual(4);
+    expect(shell.match(/(this|shell)\.paintThemeVars\(element\)/g)?.length ?? 0).toBeGreaterThanOrEqual(4);
   });
 });

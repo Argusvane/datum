@@ -46,6 +46,7 @@ export interface WorkspacesHost extends HTMLElement {
   workspaceLabel(id: BuilderWorkspace): string;
   availableWorkspaces(): BuilderWorkspace[];
   languagesFocus: BuilderLanguagesGotoDetail | undefined;
+  deliverLanguagesFocus(): void;
   enterWorkspace(id: BuilderWorkspace, options?: { fromMode?: boolean }): void;
   syncLogic(): void;
   onOverview(): boolean;
@@ -157,7 +158,7 @@ export function switchWorkspace(shell: WorkspacesHost, id: BuilderWorkspace): bo
     // answer is what puts Languages on the page, so it is also what tells the surface (the
     // surface's chunk, when it is not loaded yet, hears it when it arrives: see syncLanguages).
     if (id === "languages") {
-      deliverLanguagesFocus(shell);
+      shell.deliverLanguagesFocus();
     }
   });
 }
@@ -178,7 +179,7 @@ export function openLanguagesFor(shell: WorkspacesHost, focus: BuilderLanguagesG
   shell.languagesFocus = focus;
   switchWorkspace(shell, "languages");
   // Already on the page (or the switch is a no-op): the surface is told now.
-  deliverLanguagesFocus(shell);
+  shell.deliverLanguagesFocus();
 }
 
 export function deliverLanguagesFocus(shell: WorkspacesHost): void {

@@ -82,6 +82,7 @@ export interface ModesAndDocumentsHost extends HTMLElement {
   documentTabs(): Array<{ mode: BuilderMode; document?: BuilderDocument }>;
   closeDocumentMenu(): void;
   readonly onWindowClick: (event: MouseEvent) => void;
+  activateMode(mode: BuilderMode, documentId?: string): Promise<void>;
   applyShellWidth(): void;
   applyPanelControllers(): void;
   holdInspected(run: () => void, stay?: () => void): boolean;
@@ -277,7 +278,7 @@ export function setMode(shell: ModesAndDocumentsHost, id: string): boolean {
     return shell.setWorkspace(workspace);
   }
   return shell.activeMode.controller.requestLeave(() => {
-    void activateMode(shell, mode);
+    void shell.activateMode(mode);
   });
 }
 
@@ -291,7 +292,7 @@ export function selectDocument(shell: ModesAndDocumentsHost, modeId: string, doc
   }
   if (mode !== shell.activeMode) {
     return shell.activeMode.controller.requestLeave(() => {
-      void activateMode(shell, mode, documentId);
+      void shell.activateMode(mode, documentId);
     });
   }
   if (!mode.documents || mode.documents.selectedId() === documentId) {
@@ -340,7 +341,7 @@ export function addDocument(shell: ModesAndDocumentsHost, mode: BuilderMode, kin
     return;
   }
   shell.activeMode.controller.requestLeave(() => {
-    void activateMode(shell, mode).then(() => {
+    void shell.activateMode(mode).then(() => {
       if (shell.activeMode === mode) {
         void add(addAnchor(shell), kind);
       }
@@ -411,7 +412,7 @@ export async function addFromOverview(shell: ModesAndDocumentsHost, mode: Builde
     down();
     if (documentId !== undefined && shell.modeMap.get(mode.id) === mode) {
       // On an overview the form holds no unapplied draft (entering the workspace asked), so nothing is at stake.
-      void activateMode(shell, mode, documentId);
+      void shell.activateMode(mode, documentId);
     }
   };
   try {

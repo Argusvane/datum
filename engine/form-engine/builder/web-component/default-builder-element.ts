@@ -100,11 +100,6 @@ import { DATUM_DARK_BUILDER_THEME } from "./studio-dark-theme.js";
 import { PHONE_BOTTOM_BAR_MAX, PHONE_BOTTOM_ORDER, RESULTS_SHEET_STYLES } from "./phone-styles.js";
 import { attachSheetGestures, sheetBodyScrolled } from "./sheet-gestures.js";
 import { PHONE_MENU_ICONS, phoneMenuButtonName, phoneMenuSectionsHtml, type PhoneMenuRow, type PhoneMenuSection } from "./phone-menu.js";
-import { loadLogicSurface } from "../logic/logic-loader.js";
-import { loadDataSurface } from "../data/data-loader.js";
-import { loadLanguagesSurface } from "../languages/languages-loader.js";
-import { loadPrintSurface } from "../print/print-loader.js";
-import { loadOverviewSurface } from "../overview/overview-loader.js";
 import {
   featureOn,
   normalizeBuilderFeatures,
@@ -116,7 +111,7 @@ import {
 import { loadCommandPalette } from "../palette/palette-loader.js";
 import type { DatumBuilderPaletteElement } from "../palette/command-palette.js";
 import type { BuilderCommand, BuilderCommandSource } from "../palette/palette-filter.js";
-import type { DatumBuilderOverviewElement, OverviewAddDetail, OverviewOpenDetail, OverviewSection } from "../overview/overview-surface.js";
+import type { DatumBuilderOverviewElement, OverviewAddDetail, OverviewOpenDetail } from "../overview/overview-surface.js";
 import type { DatumBuilderDataElement } from "../data/data-surface.js";
 import type { BuilderLanguagesGotoDetail, DatumBuilderLanguagesElement } from "../languages/languages-surface.js";
 import type { DatumBuilderPrintElement, PrintWorkspaceSources } from "../print/print-surface.js";
@@ -133,15 +128,7 @@ import type {
   BuilderAgentTryParts,
   BuilderAgentLanguageInputs
 } from "./shell/element-types.js";
-import {
-  type BuilderWorkspace,
-  BUILDER_WORKSPACES,
-  DESIGNER_WORKSPACES,
-  type FormWorkspace,
-  isDesignerWorkspace,
-  workspaceForMode,
-  isWorkspace
-} from "./shell/workspace-ids.js";
+import { type BuilderWorkspace, BUILDER_WORKSPACES, DESIGNER_WORKSPACES, type FormWorkspace, isDesignerWorkspace, isWorkspace } from "./shell/workspace-ids.js";
 import { wrapperStyles } from "./shell/shell-styles.js";
 import { glyphSlot, saveGlyph, isApplePlatform, fullWindowGlyph } from "./shell/glyphs-and-keys.js";
 import { documentNoun, documentKind } from "./shell/document-words.js";
@@ -229,6 +216,27 @@ import {
   syncFeatureParts,
   type FeaturesHost
 } from "./shell/features.js";
+import {
+  reportFailure,
+  failedCard,
+  syncLogic,
+  onOverview,
+  bringFormBack,
+  syncOverviewBack,
+  backToOverview,
+  shownDeep,
+  shownFocus,
+  rescueFocus,
+  syncOverview,
+  syncData,
+  syncLanguages,
+  syncPrint,
+  opensAsJourney,
+  hostCatalogData,
+  languagesExtraTexts,
+  languagesPdfTexts,
+  type WorkspaceSurfacesHost
+} from "./shell/workspace-surfaces.js";
 
 // The builder's `features` list is a pure model; a bundle's element reads it through
 // these, and a host can parse a list the way the builder will.
@@ -394,7 +402,8 @@ export class DatumBuilderElement
     FileActionsHost,
     ModesAndDocumentsHost,
     WorkspacesHost,
-    FeaturesHost
+    FeaturesHost,
+    WorkspaceSurfacesHost
 {
   readonly rootNode: ShadowRoot;
   readonly ctrl = new BuilderController();
@@ -402,7 +411,7 @@ export class DatumBuilderElement
   private themeState: BuilderThemeDefinition | undefined;
   private appliedThemeVars: string[] = [];
   /** Where the host's translation catalog comes from (see {@link translationsSource}). */
-  private translationsSourceValue: (() => TranslationsCatalogSource) | undefined;
+  translationsSourceValue: (() => TranslationsCatalogSource) | undefined;
   /** The host's file actions (see {@link fileActions}); a bar button shows for each one supplied. */
   fileActionsValue: BuilderFileActions | undefined;
   /** The longest file Open reads (see {@link maxDefinitionBytes}). */
@@ -484,7 +493,7 @@ export class DatumBuilderElement
    * that was in flight for the old markup must land nowhere: each loader captures this before it
    * waits and drops its answer (resolved or rejected) when it no longer matches.
    */
-  private domGeneration = 0;
+  domGeneration = 0;
   /** Ends the listeners buildDom put on the shadow root and on the host, before the next build adds its own. */
   private shellListeners: AbortController | undefined;
   /** The strip's View panel: the canvas controls — preview width, render theme, show hidden. */
@@ -592,8 +601,8 @@ export class DatumBuilderElement
   public shellText(key: string): string {
     return this.words.text(key as BuilderTextKey);
   }
-  private logicLoading = false;
-  private logicDefinitionSource: (() => FormDefinition | undefined) | undefined;
+  logicLoading = false;
+  logicDefinitionSource: (() => FormDefinition | undefined) | undefined;
   /** The command palette, once its chunk has loaded. */
   paletteEl: DatumBuilderPaletteElement | undefined;
   /** Ids of the commands run last, most recent first (five at most, this page only). */
@@ -601,9 +610,9 @@ export class DatumBuilderElement
   private readonly commandSources = new Set<BuilderCommandSource>();
   /** The Journeys and PDF overviews' surface, once its chunk has loaded. */
   overviewEl: DatumBuilderOverviewElement | undefined;
-  private overviewLoading = false;
+  overviewLoading = false;
   overviewShown = false;
-  private designerShown = false;
+  designerShown = false;
   /** Set while the form comes back for an overview ("‹ Layouts", a designer tab): the mode change keeps the workspace, on its overview. */
   returningToOverview = false;
   /** Takes down a mode's popover and styles, put up for an add started from an overview. */
@@ -613,17 +622,17 @@ export class DatumBuilderElement
   /** Set while {@link reflectMode} writes the `mode` attribute, which is the shell's own write and no host's choice. */
   reflectingMode = false;
   /** The document whose card takes focus once the overview is drawn (its chunk was still loading). */
-  private pendingOverviewFocus: { documentId: string | undefined } | undefined;
+  pendingOverviewFocus: { documentId: string | undefined } | undefined;
   /** Data's surface, once its chunk has loaded. */
   dataEl: DatumBuilderDataElement | undefined;
-  private dataLoading = false;
+  dataLoading = false;
   languagesEl: DatumBuilderLanguagesElement | undefined;
-  private languagesLoading = false;
+  languagesLoading = false;
   /** Print's surface, once its chunk has loaded. */
   printEl: DatumBuilderPrintElement | undefined;
-  private printLoading = false;
-  private printThemeValue: PrintTheme | undefined;
-  private printSourcesValue: PrintWorkspaceSources | undefined;
+  printLoading = false;
+  printThemeValue: PrintTheme | undefined;
+  printSourcesValue: PrintWorkspaceSources | undefined;
   private widthObserver: ResizeObserver | undefined;
   shellWidth = 0;
   /** The marks {@link highlightComponents} set, until its timer takes them away. */
@@ -671,7 +680,7 @@ export class DatumBuilderElement
     this.activeMode ={ id: PRIMARY_BUILDER_MODE, label: "Form", controller: this.ctrl };
     this.modeMap.set(PRIMARY_BUILDER_MODE, this.activeMode);
     // The host's catalog, for the grids that show what it overrides (asked of the host's own source).
-    this.ctrl.setTranslationCatalog(() => this.hostCatalogData());
+    this.ctrl.setTranslationCatalog(() => hostCatalogData(this));
     this.syncControllerWords();
     // The journeys' and the PDF layouts' default texts change with the form's, in its one history entry.
     this.ctrl.setOutsideDocuments(() => [...this.modeMap.values()].flatMap((mode) => mode.localeDocument?.() ?? []));
@@ -994,29 +1003,6 @@ export class DatumBuilderElement
     applyWorkspaceCounts(this);
   }
 
-  /** A card the surface's host shows while its chunk loads or when it fails (Retry). */
-  private loadingCard(key: BuilderTextKey): string {
-    return `<div class="logic-state" role="status"><p>${escapeHtml(this.words.text(key))}</p></div>`;
-  }
-
-  /**
-   * A lazy surface that did not arrive (or could not be wired): its failure card with Retry in the
-   * surface's place, and the host told as `datum-error` {message, cause} (absent-code
-   * resilience), so a deleted or blocked chunk is neither a blank area nor silent.
-   */
-  private surfaceFailed(host: HTMLElement, key: BuilderTextKey, retryAttribute: string, cause: unknown): void {
-    host.innerHTML = this.failedCard(key, retryAttribute);
-    this.reportFailure(this.words.text(key), cause);
-  }
-
-  private reportFailure(message: string, cause: unknown): void {
-    this.dispatchEvent(new CustomEvent("datum-error", { bubbles: true, composed: true, detail: { code: "file.unavailable", message, cause } }));
-  }
-
-  private failedCard(key: BuilderTextKey, retryAttribute: string): string {
-    return `<div class="logic-state" role="alert"><p><strong>${escapeHtml(this.words.text(key))}</strong></p><p>${escapeHtml(this.words.text("shell.load.check"))}</p><button type="button" class="btn" ${retryAttribute}>${escapeHtml(this.words.text("shell.load.retry"))}</button></div>`;
-  }
-
   /**
    * The workspaces the bar offers: those the `features` list allows (every one without a list),
    * not hidden by the host, and Journeys or PDF only while that mode is registered.
@@ -1118,74 +1104,6 @@ export class DatumBuilderElement
   /** What Languages was asked to show (a component, or a header or footer part), until the surface has heard of it. */
   languagesFocus: BuilderLanguagesGotoDetail | undefined;
 
-  /** Draws the workspace on the bar and the strip: the current tab, the menu, the items it owns. */
-  /**
-   * Logic's surface: shown while Logic is on, its chunk loaded the first time, a
-   * card with Retry when the load fails. It gets the form's controller and the
-   * whole definition (for the journeys' and layouts' rules it lists read-only).
-   */
-  syncLogic(): void {
-    const host = this.rootNode?.querySelector<HTMLElement>("[data-logic-host]");
-    if (!host) {
-      return;
-    }
-    const on = this.workspaceValue === "logic";
-    host.hidden = !on;
-    if (!on) {
-      return;
-    }
-    if (this.logicEl) {
-      this.logicEl.controller = this.modeMap.get(PRIMARY_BUILDER_MODE)!.controller;
-      this.feedTestsPins();
-      this.flushPendingRuleOpen();
-      return;
-    }
-    if (this.logicLoading) {
-      return;
-    }
-    this.logicLoading = true;
-    host.innerHTML = this.loadingCard("shell.load.logic");
-    const generation = this.domGeneration;
-    loadLogicSurface().then(
-      (module) => {
-        if (generation !== this.domGeneration) {
-          return;
-        }
-        this.logicLoading = false;
-        try {
-          const element = document.createElement(module.DATUM_BUILDER_LOGIC_TAG) as DatumBuilderLogicElement;
-          // It declares the token defaults on its own host: the theme goes on it too (themeTargets).
-          this.paintThemeVars(element);
-          element.definition = () => this.logicDefinitionSource?.();
-          element.controller = this.modeMap.get(PRIMARY_BUILDER_MODE)!.controller;
-          element.openableDocuments = { pdf: featureOn(this.featuresValue, "pdf"), journeys: featureOn(this.featuresValue, "journeys") };
-          host.replaceChildren(element);
-          this.logicEl = element;
-          this.applyFormulaFunctions();
-          element.toggleAttribute("data-phone", this.phone);
-          this.feedTestsPins();
-          // The selection carries over: its rule opens, when it has one.
-          const selected = element.controller?.selectedComponentId();
-          if (selected !== undefined) {
-            element.openRuleFor(selected);
-          }
-          // A rule the Tests panel asked for wins over the selection's.
-          this.flushPendingRuleOpen();
-        } catch (cause) {
-          this.logicEl = undefined;
-          this.surfaceFailed(host, "shell.load.failed.logic", "data-logic-retry", cause);
-        }
-      },
-      (cause: unknown) => {
-        if (generation !== this.domGeneration) {
-          return;
-        }
-        this.logicLoading = false;
-        this.surfaceFailed(host, "shell.load.failed.logic", "data-logic-retry", cause);
-      }
-    );
-  }
-
   /**
    * Opens the command palette: every command the builder offers, filtered as you type,
    * each running the same method its control runs. Resolves once it is open; its chunk loads the
@@ -1210,7 +1128,7 @@ export class DatumBuilderElement
           return;
         }
         // Ctrl+K calls this with `void`: say it here, the next Ctrl+K retries.
-        this.reportFailure(this.words.text("shell.palette.failed"), cause);
+        reportFailure(this, this.words.text("shell.palette.failed"), cause);
         return;
       }
       // A reconnect while the chunk loaded: this call belongs to markup that is gone. The person
@@ -1414,59 +1332,6 @@ export class DatumBuilderElement
     return commands;
   }
 
-  /** Whether a designer's workspace is showing its overview: the workspace on, no document's designer on the page. */
-  onOverview(): boolean {
-    return isDesignerWorkspace(this.workspaceValue) && this.activeMode.id === PRIMARY_BUILDER_MODE;
-  }
-
-  /**
-   * Puts the form back on the page from a designer. `toOverview`: the workspace stays a designer's,
-   * on its overview ("‹ Layouts", the other designer's tab); otherwise reflectMode takes the form's
-   * last workspace.
-   */
-  bringFormBack(toOverview: boolean): void {
-    this.returningToOverview = toOverview;
-    void activateMode(this, this.modeMap.get(PRIMARY_BUILDER_MODE)!).finally(() => {
-      this.returningToOverview = false;
-    });
-  }
-
-  /**
-   * The bar's "‹ Journeys" / "‹ Layouts", leading the document's pill: shown while a journey's or a
-   * PDF layout's designer is on the page, worded for the overview it leads back to.
-   */
-  private syncOverviewBack(): void {
-    const button = this.rootNode.querySelector<HTMLElement>("[data-overview-back]");
-    if (!button) {
-      return;
-    }
-    const workspace = this.workspaceValue;
-    const shown = isDesignerWorkspace(workspace) && !this.onOverview();
-    button.hidden = !shown;
-    this.rootNode.querySelector<HTMLElement>("[data-overview-back-sep]")?.toggleAttribute("hidden", !shown || !this.showModeSwitchValue);
-    if (shown) {
-      const pdf = workspace === "pdf";
-      button.textContent = this.words.text(pdf ? "canvas.backPdfText" : "canvas.backJourneysText");
-      button.setAttribute("aria-label", this.words.text(pdf ? "canvas.backPdf" : "canvas.backJourneys"));
-    }
-  }
-
-  /**
-   * "‹ Journeys", "‹ Layouts", a phone's back title and the drawer's All journeys / All layouts:
-   * the designer's overview, once its unsaved edits are dealt with (the prompt every other way
-   * out of a designer asks), so no draft is left behind in a designer no longer on the page.
-   */
-  private backToOverview(): void {
-    if (this.activeMode.id === PRIMARY_BUILDER_MODE) {
-      return;
-    }
-    this.activeController.requestLeave(() => {
-      if (this.activeMode.id !== PRIMARY_BUILDER_MODE) {
-        this.bringFormBack(true);
-      }
-    });
-  }
-
   /**
    * Ends Try it at the start of a mode, document or workspace switch, so `data-trying`
    * and the form drawn in a designer's place never carry into what comes next.
@@ -1529,370 +1394,6 @@ export class DatumBuilderElement
     }
   }
 
-  /** Whether `element` is drawn as far as the markup says: connected, with no `hidden` on it or above it, through shadow roots. */
-  shownDeep(element: Element | undefined): boolean {
-    let node: Element | undefined = element;
-    if (!node?.isConnected) {
-      return false;
-    }
-    while (node) {
-      if (node.hasAttribute("hidden")) {
-        return false;
-      }
-      const parent: Element | null = node.parentElement;
-      if (parent) {
-        node = parent;
-      } else {
-        const root = node.getRootNode();
-        node = root instanceof ShadowRoot ? root.host : undefined;
-      }
-    }
-    return true;
-  }
-
-  /** The element with focus inside the builder, when it is one the author can see. */
-  shownFocus(): HTMLElement | undefined {
-    const active = this.deepActiveElement();
-    return active && this.shownDeep(active) ? active : undefined;
-  }
-
-  /**
-   * After a switch between an overview and a designer, focus that went down with
-   * what the author pressed (a card's Open, "‹ Journeys", the back title, the last document's
-   * Delete) lands somewhere drawn: the overview's card for the document just left, else its New;
-   * a designer's canvas; otherwise the workspace's own control. Focus elsewhere is left alone.
-   */
-  rescueFocus(left: { modeId: string; documentId: string | undefined } | undefined): void {
-    if (!this.wrapEl || this.shownFocus()) {
-      return;
-    }
-    if (this.onOverview()) {
-      const documentId = left && workspaceForMode(left.modeId) === this.workspaceValue ? left.documentId : undefined;
-      if (this.overviewEl) {
-        this.overviewEl.focusCard(documentId);
-      } else {
-        this.pendingOverviewFocus = { documentId };
-      }
-      return;
-    }
-    const page = this.canvasEl?.shadowRoot?.querySelector<HTMLElement>(".canvas-page");
-    if (this.workspaceValue === "form" || this.activeMode.id !== PRIMARY_BUILDER_MODE) {
-      if (page && this.shownDeep(page)) {
-        page.focus({ preventScroll: true });
-        return;
-      }
-    }
-    const fallback = this.phone
-      ? this.rootNode.querySelector<HTMLElement>("[data-menu-open]")
-      : this.rootNode.querySelector<HTMLElement>(`[data-workspace-tab="${this.workspaceValue}"]`);
-    fallback?.focus({ preventScroll: true });
-  }
-
-  /**
-   * The Journeys and PDF overviews: shown while that workspace is on with no document
-   * open, their chunk loaded the first time; a designer gets "‹ Journeys" or "‹ Layouts" back to
-   * its overview on the canvas.
-   */
-  syncOverview(): void {
-    const host = this.rootNode?.querySelector<HTMLElement>("[data-overview-host]");
-    if (!host) {
-      return;
-    }
-    const workspace = this.workspaceValue;
-    const overview = this.onOverview();
-    host.hidden = !overview;
-    // From an overview into a designer, the designer opens bare: no panel is chosen for the author.
-    const wasDesigner = this.designerShown;
-    this.designerShown = isDesignerWorkspace(workspace) && !overview;
-    this.overviewShown = overview;
-    // Back on the overview from a designer: its drawer is put away.
-    if (overview && wasDesigner && this.activePanel !== undefined) {
-      this.setPanel(undefined);
-    }
-    this.wrapEl?.toggleAttribute("data-overview", overview);
-    this.syncOverviewBack();
-    if (!overview || !isDesignerWorkspace(workspace)) {
-      this.pendingOverviewFocus = undefined;
-      return;
-    }
-    const section: OverviewSection = workspace;
-    const modes = [...this.modeMap.keys()].filter((id) => id !== PRIMARY_BUILDER_MODE);
-    if (this.overviewEl) {
-      this.overviewEl.section = section;
-      this.overviewEl.controller = this.modeMap.get(PRIMARY_BUILDER_MODE)!.controller;
-      this.overviewEl.modes = modes;
-      this.overviewEl.refresh();
-      return;
-    }
-    if (this.overviewLoading) {
-      return;
-    }
-    this.overviewLoading = true;
-    const what = section === "pdf" ? "layouts" : "journeys";
-    host.innerHTML = this.loadingCard(`shell.load.${what}`);
-    const generation = this.domGeneration;
-    loadOverviewSurface().then(
-      (module) => {
-        if (generation !== this.domGeneration) {
-          return;
-        }
-        this.overviewLoading = false;
-        try {
-          const element = document.createElement(module.DATUM_BUILDER_OVERVIEW_TAG) as DatumBuilderOverviewElement;
-          // It declares the token defaults on its own host: the theme goes on it too (themeTargets).
-          this.paintThemeVars(element);
-          element.section = isDesignerWorkspace(this.workspaceValue) ? this.workspaceValue : section;
-          element.definition = () => this.logicDefinitionSource?.();
-          element.modes = modes;
-          element.controller = this.modeMap.get(PRIMARY_BUILDER_MODE)!.controller;
-          host.replaceChildren(element);
-          this.overviewEl = element;
-          this.applyPanelTexts();
-          element.toggleAttribute("data-phone", this.phone);
-          // Focus that went down with a designer waits for the overview's cards.
-          const pending = this.pendingOverviewFocus;
-          this.pendingOverviewFocus = undefined;
-          if (pending && this.overviewShown && !this.shownFocus()) {
-            element.focusCard(pending.documentId);
-          }
-        } catch (cause) {
-          this.overviewEl = undefined;
-          this.surfaceFailed(host, `shell.load.failed.${what}`, "data-overview-retry", cause);
-        }
-      },
-      (cause: unknown) => {
-        if (generation !== this.domGeneration) {
-          return;
-        }
-        this.overviewLoading = false;
-        this.surfaceFailed(host, `shell.load.failed.${what}`, "data-overview-retry", cause);
-      }
-    );
-  }
-
-  /**
-   * Data's surface: shown while Data is on, its chunk loaded the first time, a card
-   * with Retry when the load fails. It edits the form's controller through the selection's draft.
-   */
-  syncData(): void {
-    const host = this.rootNode?.querySelector<HTMLElement>("[data-data-host]");
-    if (!host) {
-      return;
-    }
-    const on = this.workspaceValue === "data";
-    host.hidden = !on;
-    if (!on) {
-      return;
-    }
-    if (this.dataEl) {
-      this.dataEl.controller = this.modeMap.get(PRIMARY_BUILDER_MODE)!.controller;
-      return;
-    }
-    if (this.dataLoading) {
-      return;
-    }
-    this.dataLoading = true;
-    host.innerHTML = this.loadingCard("shell.load.data");
-    const generation = this.domGeneration;
-    loadDataSurface().then(
-      (module) => {
-        if (generation !== this.domGeneration) {
-          return;
-        }
-        this.dataLoading = false;
-        try {
-          const element = document.createElement(module.DATUM_BUILDER_DATA_TAG) as DatumBuilderDataElement;
-          // It declares the token defaults on its own host: the theme goes on it too (themeTargets).
-          this.paintThemeVars(element);
-          element.definition = () => this.logicDefinitionSource?.();
-          element.importEnabled = featureOn(this.featuresValue, "data-model");
-          element.jsonEnabled = featureOn(this.featuresValue, "json");
-          element.controller = this.modeMap.get(PRIMARY_BUILDER_MODE)!.controller;
-          host.replaceChildren(element);
-          this.dataEl = element;
-          this.applyPanelTexts();
-          element.toggleAttribute("data-phone", this.phone);
-        } catch (cause) {
-          this.dataEl = undefined;
-          this.surfaceFailed(host, "shell.load.failed.data", "data-data-retry", cause);
-        }
-      },
-      (cause: unknown) => {
-        if (generation !== this.domGeneration) {
-          return;
-        }
-        this.dataLoading = false;
-        this.surfaceFailed(host, "shell.load.failed.data", "data-data-retry", cause);
-      }
-    );
-  }
-
-  /**
-   * Languages' surface: shown while Languages is on, its chunk loaded the first time,
-   * a card with Retry when the load fails. It edits the form's controller; the other modes' texts
-   * (a journey's wording) are listed with it, read only, refreshed on every visit.
-   */
-  syncLanguages(): void {
-    const host = this.rootNode?.querySelector<HTMLElement>("[data-languages-host]");
-    if (!host) {
-      return;
-    }
-    const on = this.workspaceValue === "languages";
-    host.hidden = !on;
-    if (!on) {
-      // A modal dialog the surface opened must not outlive its host's hiding (a workspace change
-      // from code never goes through the inert UI): it would leave the page inert behind nothing.
-      this.languagesEl?.closeExchange();
-      // Hidden, the surface draws nothing: an edit made elsewhere is drawn when Languages is back.
-      if (this.languagesEl) {
-        this.languagesEl.shown = false;
-      }
-      // The next visit refreshes the table (feedLanguages).
-      if (this.languagesFed) {
-        this.languagesFed.visiting = false;
-      }
-      return;
-    }
-    if (this.languagesEl) {
-      this.feedLanguages(this.languagesEl);
-      this.languagesEl.shown = true;
-      return;
-    }
-    if (this.languagesLoading) {
-      return;
-    }
-    this.languagesLoading = true;
-    host.innerHTML = this.loadingCard("shell.load.languages");
-    const generation = this.domGeneration;
-    loadLanguagesSurface().then(
-      (module) => {
-        if (generation !== this.domGeneration) {
-          return;
-        }
-        this.languagesLoading = false;
-        try {
-          const element = document.createElement(module.DATUM_BUILDER_LANGUAGES_TAG) as DatumBuilderLanguagesElement;
-          // It declares the token defaults on its own host: the theme goes on it too (themeTargets).
-          this.paintThemeVars(element);
-          this.feedLanguages(element);
-          // The workspace may have moved on while the chunk came: a surface connected hidden draws
-          // nothing until syncLanguages shows it, and the next visit hands the modes' texts again.
-          const visiting = this.workspaceValue === "languages";
-          element.shown = visiting;
-          if (!visiting && this.languagesFed) {
-            this.languagesFed.visiting = false;
-          }
-          host.replaceChildren(element);
-          this.languagesEl = element;
-          this.applyPanelTexts();
-          element.toggleAttribute("data-phone", this.phone);
-          deliverLanguagesFocus(this);
-        } catch (cause) {
-          this.languagesEl = undefined;
-          this.surfaceFailed(host, "shell.load.failed.languages", "data-languages-retry", cause);
-        }
-      },
-      (cause: unknown) => {
-        if (generation !== this.domGeneration) {
-          return;
-        }
-        this.languagesLoading = false;
-        this.surfaceFailed(host, "shell.load.failed.languages", "data-languages-retry", cause);
-      }
-    );
-  }
-
-  /**
-   * Print's surface: shown while Print is on, its chunk loaded the first time, a card with Retry
-   * when the load fails. It edits the form's controller; its samples are its own, never the form's.
-   */
-  syncPrint(): void {
-    const host = this.rootNode?.querySelector<HTMLElement>("[data-print-host]");
-    if (!host) {
-      return;
-    }
-    const on = this.workspaceValue === "print";
-    host.hidden = !on;
-    if (!on) {
-      // Hidden, the surface draws nothing: an edit made elsewhere is drawn when Print is back.
-      if (this.printEl) {
-        this.printEl.shown = false;
-      }
-      return;
-    }
-    if (this.printEl) {
-      this.feedPrint(this.printEl);
-      this.printEl.shown = true;
-      return;
-    }
-    if (this.printLoading) {
-      return;
-    }
-    this.printLoading = true;
-    host.innerHTML = this.loadingCard("shell.load.print");
-    const generation = this.domGeneration;
-    loadPrintSurface().then(
-      (module) => {
-        if (generation !== this.domGeneration) {
-          return;
-        }
-        this.printLoading = false;
-        try {
-          const element = document.createElement(module.DATUM_BUILDER_PRINT_TAG) as DatumBuilderPrintElement;
-          this.paintThemeVars(element);
-          this.feedPrint(element);
-          // The workspace may have moved on while the chunk came.
-          element.shown = this.workspaceValue === "print";
-          host.replaceChildren(element);
-          this.printEl = element;
-          this.applyPanelTexts();
-          element.toggleAttribute("data-phone", this.phone);
-        } catch (cause) {
-          this.printEl = undefined;
-          this.surfaceFailed(host, "shell.load.failed.print", "data-print-retry", cause);
-        }
-      },
-      (cause: unknown) => {
-        if (generation !== this.domGeneration) {
-          return;
-        }
-        this.printLoading = false;
-        this.surfaceFailed(host, "shell.load.failed.print", "data-print-retry", cause);
-      }
-    );
-  }
-
-  /** What Print draws from: the form's controller, the whole definition, the canvas's answers and renderer set-up, a journey's runtime. */
-  private feedPrint(element: DatumBuilderPrintElement): void {
-    element.definition = () => this.logicDefinitionSource?.();
-    element.formulaFunctions = this.formulaFunctionsValue;
-    element.testsEnabled = featureOn(this.featuresValue, "tests");
-    element.printTheme = this.printThemeValue;
-    element.historyStep = this.surfaceHistoryStep;
-    element.sources = this.printSourcesValue ??= {
-      tryAnswers: () => this.canvasEl?.previewRuntime()?.state().values,
-      hasJourney: () => Array.isArray(this.journeysBlock()?.journeys) && (this.journeysBlock()!.journeys as unknown[]).length > 0,
-      // A print's own session, never Try it's: the journey Try it runs in Journeys is left as it is.
-      journeySession: (answers) => (this.opensAsJourney() ? this.modeMap.get(DESIGNER_WORKSPACES.journeys)?.printSession?.(answers) : undefined),
-      configureRenderer: (renderer) => this.canvasEl?.configurePrintRenderer(renderer)
-    };
-    element.controller = this.modeMap.get(PRIMARY_BUILDER_MODE)!.controller;
-  }
-
-  /** The definition's `journey` block as the modes hold it. */
-  private journeysBlock(): { journeys?: unknown; opensAs?: unknown } | undefined {
-    return [...this.modeMap.values()]
-      .flatMap((mode) => mode.localeDocument?.() ?? [])
-      .find((document) => document.id === "journeys")
-      ?.read() as { journeys?: unknown; opensAs?: unknown } | undefined;
-  }
-
-  /** Whether the form opens as a journey (it has one, and does not open as a form). */
-  private opensAsJourney(): boolean {
-    const block = this.journeysBlock();
-    return Array.isArray(block?.journeys) && block.journeys.length > 0 && block.opensAs !== "form";
-  }
-
   /**
    * The print theme the canvas's renderer and the Print workspace draw a print with (the page's
    * own, as `<datum-form>` takes it); unset, the basic one.
@@ -1910,82 +1411,13 @@ export class DatumBuilderElement
   public get printTheme(): PrintTheme | undefined {
     return this.printThemeValue;
   }
+  hostCatalogTick: { catalog: TranslationCatalog | undefined } | undefined;
 
-  /** The catalog the host's translations source answers now, if it has one and it answers. */
-  private hostCatalogData(): TranslationCatalog | undefined {
-    // Asked once per tick: the inspector's model is built several times a paint, the host's answer need not be.
-    if (this.hostCatalogTick) {
-      return this.hostCatalogTick.catalog;
-    }
-    let catalog: TranslationCatalog | undefined;
-    try {
-      catalog = this.translationsSourceValue?.().catalog;
-    } catch {
-      catalog = undefined;
-    }
-    this.hostCatalogTick = { catalog };
-    queueMicrotask(() => {
-      this.hostCatalogTick = undefined;
-    });
-    return catalog;
-  }
-  private hostCatalogTick: { catalog: TranslationCatalog | undefined } | undefined;
-
-  /**
-   * What Languages draws from: the form's controller, the bar's language, the other modes' texts. The
-   * host's catalog is read live from the controller, never copied here, so a source the page swaps
-   * takes effect at once.
-   *
-   * Every setter on the surface repaints its table, and this runs on each `applyWorkspace` while
-   * Languages is open (a mode registering, a strip item slotting): handing all six over each time
-   * rebuilt the table six times under an author's caret or IME composition. The sources are fixed
-   * closures given once, and after that only what changed is set: the flag and the language when they
-   * differ from the surface's own, the modes' texts (one repaint) on a visit or when the set of
-   * registered modes changed. Edits to the texts themselves reach the surface through the controller.
-   */
-  private feedLanguages(element: DatumBuilderLanguagesElement): void {
-    const controller = this.modeMap.get(PRIMARY_BUILDER_MODE)!.controller;
-    const modes = [...this.modeMap.keys()].join("\u0000");
-    const fed = this.languagesFed?.element === element ? this.languagesFed : undefined;
-    this.languagesFed = { element, modes, visiting: true };
-    const hostCatalog = this.translationsSourceValue !== undefined;
-    element.historyStep = this.surfaceHistoryStep;
-    if (!fed) {
-      element.definition = this.languagesDefinition;
-      element.hostCatalog = hostCatalog;
-      element.extraTexts = this.languagesExtraTextsSource;
-      element.pdfTexts = this.languagesPdfTextsSource;
-      element.locale = controller.currentLocale();
-      element.controller = controller;
-      return;
-    }
-    if (element.hostCatalog !== hostCatalog) {
-      element.hostCatalog = hostCatalog;
-    }
-    if (element.locale !== controller.currentLocale()) {
-      element.locale = controller.currentLocale();
-    }
-    if (!fed.visiting || fed.modes !== modes) {
-      element.extraTexts = this.languagesExtraTextsSource;
-    }
-    element.controller = controller;
-  }
-
-  private languagesFed: { element: DatumBuilderLanguagesElement; modes: string; visiting: boolean } | undefined;
-  private readonly languagesDefinition = (): FormDefinition | undefined => this.logicDefinitionSource?.();
+  languagesFed: { element: DatumBuilderLanguagesElement; modes: string; visiting: boolean } | undefined;
+  readonly languagesDefinition = (): FormDefinition | undefined => this.logicDefinitionSource?.();
   // Asked again at every paint: Apply writes the modes' documents and the table redraws from them.
-  private readonly languagesExtraTextsSource = (words: BuilderTextOptions): TranslatableText[] => this.languagesExtraTexts(words);
-  private readonly languagesPdfTextsSource = (words: BuilderTextOptions): TranslatableText[] => this.languagesPdfTexts(words);
-
-  /** The other modes' texts Languages lists under Journeys (`BuilderMode.translatableTexts`). */
-  private languagesExtraTexts(words: BuilderTextOptions): TranslatableText[] {
-    return [...this.modeMap.values()].flatMap((mode) => (mode.id !== PRIMARY_BUILDER_MODE && mode.translatableTexts ? mode.translatableTexts?.(words) ?? [] : []));
-  }
-
-  /** The modes' texts Languages lists under PDF (`BuilderMode.languageTexts`). */
-  private languagesPdfTexts(words: BuilderTextOptions): TranslatableText[] {
-    return [...this.modeMap.values()].flatMap((mode) => mode.languageTexts?.(words) ?? []);
-  }
+  readonly languagesExtraTextsSource = (words: BuilderTextOptions): TranslatableText[] => languagesExtraTexts(this, words);
+  readonly languagesPdfTextsSource = (words: BuilderTextOptions): TranslatableText[] => languagesPdfTexts(this, words);
 
   /**
    * The plugin functions the host wired (`pluginPlatform.formulaFunctions`, a `FormulaFunctionRegistry`,
@@ -2084,7 +1516,7 @@ export class DatumBuilderElement
       }
     }
     this.applyPanelTexts();
-    this.syncOverviewBack();
+    syncOverviewBack(this);
     // The loop above reset the Tests item's name to its label: its count goes back into it.
     this.applyTestsCount();
     // The handle's name is the catalog's too (set by the sheet sync, not by a data-t key).
@@ -2119,7 +1551,7 @@ export class DatumBuilderElement
   }
 
   /** Hands the builder's locale and catalog to the panels and surfaces that draw their own words. */
-  private applyPanelTexts(): void {
+  applyPanelTexts(): void {
     const locale = this.textLocaleValue;
     const catalog = this.textCatalogValue;
     for (const element of [this.outlineEl, this.fieldsEl, this.toolbarEl, this.variablesPanelEl, this.testsPanelEl, this.chromePanelEl, this.dataEl, this.languagesEl, this.printEl, this.overviewEl, this.paletteEl, this.canvasEl]) {
@@ -2131,7 +1563,7 @@ export class DatumBuilderElement
   }
 
   /** Hands the wired functions and the reference link to every panel that writes or lists formulas. */
-  private applyFormulaFunctions(): void {
+  applyFormulaFunctions(): void {
     const source = this.formulaFunctionsValue;
     if (this.canvasEl) {
       // The canvas preview parses and evaluates a rule calling a plugin function.
@@ -2319,7 +1751,7 @@ export class DatumBuilderElement
     this.showModeSwitchValue = value;
     renderDocuments(this);
     if (this.documentsEl) {
-      this.syncOverviewBack();
+      syncOverviewBack(this);
     }
   }
 
@@ -2804,7 +2236,7 @@ export class DatumBuilderElement
    * the canvas and the lazy Print and Languages surfaces (set where each is fed). A surface that
    * handles Ctrl or Cmd+Z itself calls it, so a key pressed in any of them is the bar's Undo.
    */
-  private readonly surfaceHistoryStep = (controller: BuilderController, direction: "undo" | "redo"): void => this.historyStep(direction, controller);
+  readonly surfaceHistoryStep = (controller: BuilderController, direction: "undo" | "redo"): void => this.historyStep(direction, controller);
 
   /** Whether {@link historyStep} on the mode on the page would step: its history's say first, else its controller's. */
   public canHistoryStep(direction: "undo" | "redo"): boolean {
@@ -3268,7 +2700,7 @@ export class DatumBuilderElement
     // Try it asks, when it would call the form unsubmittable, whether the form opens as a journey: a journey's
     // last page draws its own Submit, so the root tree having no Submit button is no fault then.
     this.canvasEl.addEventListener("builder-query-opens-as-journey", (event) => {
-      (event as CustomEvent<{ journey: boolean }>).detail.journey = this.opensAsJourney();
+      (event as CustomEvent<{ journey: boolean }>).detail.journey = opensAsJourney(this);
     });
     this.canvasEl.pdfConfigurationSource = () => (this.pdfTryMode() || this.modeMap.has(DESIGNER_WORKSPACES.pdf) ? undefined : this.definitionPdf());
     const addRail = this.rootNode.querySelector<HTMLElement>("[data-add-rail]");
@@ -3544,19 +2976,19 @@ export class DatumBuilderElement
     });
     listen(this.rootNode, "click", (event) => {
       if ((event.target as HTMLElement | null)?.closest?.("[data-logic-retry]")) {
-        this.syncLogic();
+        syncLogic(this);
       }
       if ((event.target as HTMLElement | null)?.closest?.("[data-languages-retry]")) {
-        this.syncLanguages();
+        syncLanguages(this);
       }
       if ((event.target as HTMLElement | null)?.closest?.("[data-print-retry]")) {
-        this.syncPrint();
+        syncPrint(this);
       }
       if ((event.target as HTMLElement | null)?.closest?.("[data-data-retry]")) {
-        this.syncData();
+        syncData(this);
       }
       if ((event.target as HTMLElement | null)?.closest?.("[data-overview-retry]")) {
-        this.syncOverview();
+        syncOverview(this);
       }
       // A lazy strip panel's failure card.
       const panelRetry = (event.target as HTMLElement | null)?.closest?.<HTMLElement>("[data-panel-retry]")?.dataset.panelRetry;
@@ -3588,7 +3020,7 @@ export class DatumBuilderElement
     // "‹ Journeys" / "‹ Layouts" on the bar in a designer: the form back on the page, the workspace kept, on its overview.
     listen(this.rootNode, "click", (event) => {
       if ((event.target as HTMLElement | null)?.closest?.("[data-overview-back]")) {
-        this.backToOverview();
+        backToOverview(this);
       }
     });
     // A click on empty canvas puts the side panel away with the selection (the canvas has asked about unsaved edits).
@@ -4826,7 +4258,7 @@ export class DatumBuilderElement
     this.flushPendingRuleOpen();
   }
 
-  private flushPendingRuleOpen(): void {
+  flushPendingRuleOpen(): void {
     if (this.pendingRuleOpen === undefined || !this.logicEl) {
       return;
     }
@@ -4914,7 +4346,7 @@ export class DatumBuilderElement
     logic.testsPins = undefined;
     loadTestsPanel().then(
       (module) => settle(this.testsPinsFrom(module, tests)),
-      (cause: unknown) => this.reportFailure(`${this.words.text("shell.load.failed.tests")} ${this.words.text("shell.load.check")}`, cause)
+      (cause: unknown) => reportFailure(this, `${this.words.text("shell.load.failed.tests")} ${this.words.text("shell.load.check")}`, cause)
     );
   }
 
@@ -5000,7 +4432,7 @@ export class DatumBuilderElement
           this.followInStep(key, () => this.ctrl.setTests(next), () => this.followDataMovedInTests(moves, renamed));
         }
       } catch (cause) {
-        this.reportFailure(`${this.words.text("shell.load.failed.tests")} ${this.words.text("shell.load.check")}`, cause);
+        reportFailure(this, `${this.words.text("shell.load.failed.tests")} ${this.words.text("shell.load.check")}`, cause);
       }
     });
   }
@@ -5056,7 +4488,7 @@ export class DatumBuilderElement
           }
         }
       } catch (cause) {
-        this.reportFailure(`${this.words.text("shell.load.failed.tests")} ${this.words.text("shell.load.check")}`, cause);
+        reportFailure(this, `${this.words.text("shell.load.failed.tests")} ${this.words.text("shell.load.check")}`, cause);
       }
     });
   }
@@ -5138,7 +4570,7 @@ export class DatumBuilderElement
           this.ctrl.setTests(next);
         }
       } catch (cause) {
-        this.reportFailure(`${this.words.text("shell.load.failed.tests")} ${this.words.text("shell.load.check")}`, cause);
+        reportFailure(this, `${this.words.text("shell.load.failed.tests")} ${this.words.text("shell.load.check")}`, cause);
       }
     });
   }
@@ -5263,7 +4695,7 @@ export class DatumBuilderElement
     if (this.lazyPanelHost(id) === host && !adopted) {
       // Adopting hides the host while it upgrades: put its visibility back for the card.
       host.hidden = this.activePanel !== id;
-      host.innerHTML = this.failedCard(`shell.load.failed.${id}`, `data-panel-retry="${id}"`);
+      host.innerHTML = failedCard(this, `shell.load.failed.${id}`, `data-panel-retry="${id}"`);
       if (hadFocus) {
         host.querySelector<HTMLElement>("[data-panel-retry]")?.focus();
       }
@@ -5273,7 +4705,7 @@ export class DatumBuilderElement
       this.showWiredPanelFailure(id, host, cause);
     }
     // The host hears it too (absent-code resilience); Retry, or opening the panel again, fetches anew.
-    this.reportFailure(`${this.words.text(`shell.load.failed.${id}`)} ${this.words.text("shell.load.check")}`, cause);
+    reportFailure(this, `${this.words.text(`shell.load.failed.${id}`)} ${this.words.text("shell.load.check")}`, cause);
   }
 
   /** The alert beside a panel that wired but threw: shown while that panel is the open one, gone with the markup. */
@@ -5914,7 +5346,7 @@ export class DatumBuilderElement
       "[data-strip] [data-panel]"
     ].map((selector) => this.rootNode.querySelector<HTMLElement>(selector));
     for (const target of [opener, ...fallbacks]) {
-      if (target?.isConnected && !target.closest("[inert]") && this.shownDeep(target)) {
+      if (target?.isConnected && !target.closest("[inert]") && shownDeep(this, target)) {
         target.focus({ preventScroll: true });
         if (this.deepActiveElement() === target) {
           return;
@@ -6177,7 +5609,7 @@ export class DatumBuilderElement
       return true;
     }
     if (has("documentBack")) {
-      this.backToOverview();
+      backToOverview(this);
       return true;
     }
     if (has("sheetGrab")) {
@@ -6492,7 +5924,7 @@ export class DatumBuilderElement
    */
   public agentLanguageInputs(): BuilderAgentLanguageInputs {
     const words = this.words.options();
-    const catalog = this.hostCatalogData();
+    const catalog = hostCatalogData(this);
     const whole = this.logicDefinitionSource?.();
     const notLoaded: Array<"journeys" | "pdf"> = [];
     if (!this.modeMap.has(DESIGNER_WORKSPACES.journeys) && readJourneys(whole).length > 0) {
@@ -6502,8 +5934,8 @@ export class DatumBuilderElement
       notLoaded.push("pdf");
     }
     return {
-      extraTexts: this.languagesExtraTexts(words),
-      pdfTexts: this.languagesPdfTexts(words),
+      extraTexts: languagesExtraTexts(this, words),
+      pdfTexts: languagesPdfTexts(this, words),
       ...(catalog !== undefined ? { catalog } : {}),
       notLoaded
     };
@@ -6787,7 +6219,7 @@ export class DatumBuilderElement
         return;
       }
       case "overview":
-        this.backToOverview();
+        backToOverview(this);
         return;
       case "docaction":
         this.runPhoneDocumentAction(argument);
@@ -7522,7 +6954,7 @@ export class DatumBuilderElement
   }
 
   /** The theme's vars on a themed host created after the theme was applied (a lazy surface, the palette, the catalog). */
-  private paintThemeVars(el: HTMLElement): void {
+  paintThemeVars(el: HTMLElement): void {
     const vars = this.themeVars();
     if (!vars) {
       return;
@@ -7687,6 +7119,10 @@ export class DatumBuilderElement
     closeDocumentMenu(this);
   }
 
+  activateMode(mode: BuilderMode, documentId?: string): Promise<void> {
+    return activateMode(this, mode, documentId);
+  }
+
   // shell/workspaces.ts
   workspaceLabel(id: BuilderWorkspace): string {
     return workspaceLabel(this, id);
@@ -7704,12 +7140,57 @@ export class DatumBuilderElement
     leaveRemovedWorkspace(this, target);
   }
 
+  deliverLanguagesFocus(): void {
+    deliverLanguagesFocus(this);
+  }
+
   enterWorkspace(id: BuilderWorkspace, options: { fromMode?: boolean } = {}): void {
     enterWorkspace(this, id, options);
   }
 
   applyWorkspace(): void {
     applyWorkspace(this);
+  }
+
+  // shell/workspace-surfaces.ts
+  syncLogic(): void {
+    syncLogic(this);
+  }
+
+  onOverview(): boolean {
+    return onOverview(this);
+  }
+
+  bringFormBack(toOverview: boolean): void {
+    bringFormBack(this, toOverview);
+  }
+
+  shownDeep(element: Element | undefined): boolean {
+    return shownDeep(this, element);
+  }
+
+  shownFocus(): HTMLElement | undefined {
+    return shownFocus(this);
+  }
+
+  rescueFocus(left: { modeId: string; documentId: string | undefined } | undefined): void {
+    rescueFocus(this, left);
+  }
+
+  syncOverview(): void {
+    syncOverview(this);
+  }
+
+  syncData(): void {
+    syncData(this);
+  }
+
+  syncLanguages(): void {
+    syncLanguages(this);
+  }
+
+  syncPrint(): void {
+    syncPrint(this);
   }
 }
 
