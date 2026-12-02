@@ -418,6 +418,9 @@ release across npm, Maven Central and PyPI. 0.1.0 is published to npm only. What
   choices, the labels its refusals and problems name and a Check's problems are worded through the form's own
   translations, as `get_form`'s are, and `fill` matches a choice by the form's own label. The Try panel still shows
   the person the catalog's wording.
+- Builder: the assistant's formula check (`set_properties`, `add_components`, `check_form`) warns `unknown-field`
+  about a field's data path (`billing.street` for the field `billing_street`), as the runtime reads a field by its id
+  only, and suggests the id that holds it. Its suggestions for a name no field has are ids too, no longer data paths.
 
 ## [0.1.0] - 2026-11-26
 

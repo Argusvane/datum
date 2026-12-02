@@ -1852,7 +1852,9 @@ What holds for every builder tool:
 - **Formulas** are FEEL text (`topic = "other"`, `and` / `or` / `not()`, `=` for equality,
   strings in double quotes, field ids as bare names). They are parsed before anything is
   written: one that does not parse refuses the call with `formula-error` and its span, and a
-  name that is not a field is an `unknown-field:` warning. Lint warnings run only when the
+  name that is not a field is an `unknown-field:` warning. A field's data path is not its name
+  either (a data key moves only where the answer is stored): the warning's suggestion is the id
+  that holds it. Lint warnings run only when the
   builder's formula editor is already loaded. No read tool fetches a lazy file, with these
   exceptions: `run_tests` loads the tests runner, `get_definition { section: "data-model" }` and
   `fromData` load the planner the Data workspace uses, and `try_it`, `languages` and `documents`
