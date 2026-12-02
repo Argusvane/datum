@@ -1,7 +1,11 @@
 /**
  * The inspector: the properties panel (`<datum-builder-properties>`) with its Field, Style and
- * Logic tabs, the JSON view, the options and messages editors and the unsaved-changes prompt,
- * and the module-level helpers only it reads. The Form panel extends it in a file of its own.
+ * Logic tabs and the unsaved-changes prompt. The element draws the panel, keeps its working
+ * copies for the component it edits and binds its listeners. What it delegates sits beside it:
+ * the formulas (inspector-rules.ts), the options dialog (inspector-options-dialog.ts), the JSON
+ * view (inspector-json.ts), the problems and the footer (inspector-problems.ts), a mode's parts
+ * (inspector-mode-parts.ts), the Field tab's file and value map edits (inspector-field-edits.ts)
+ * and focus across a repaint (inspector-focus.ts). The Form panel extends it in a file of its own.
  */
 import { BuilderController, type BuilderChangeEvent, type BuilderChangeReason } from "../../controller/builder-controller.js";
 import { BuilderWords, type BuilderTextCatalog, type BuilderTextKey, type BuilderTextOptions } from "../../logic/builder-texts.js";

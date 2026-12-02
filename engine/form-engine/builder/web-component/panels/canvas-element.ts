@@ -1,7 +1,10 @@
 /**
- * The canvas (`<datum-builder-canvas>`): the live form renderer under the builder's chrome, its
- * bar, the selection bar, drag and drop, pan and zoom, and the Try it wiring, with the
- * module-level helpers only the canvas reads.
+ * The canvas (`<datum-builder-canvas>`): the live form renderer under the builder's chrome. The
+ * element draws the sheet, its bar and the selection bar, keeps the preview, the renderer and the
+ * canvas hooks in step with the controller, and binds the canvas's listeners. What it delegates
+ * sits beside it: Try it (canvas-try.ts), pan and zoom (canvas-pan-zoom.ts), drag and drop
+ * (canvas-drop.ts), the selection's actions (canvas-selection.ts) and the bar's mode actions and
+ * stepper (canvas-bar.ts).
  */
 import { BuilderController, type BuilderChangeEvent, type BuilderChangeReason, type CanvasRegionOwner } from "../../controller/builder-controller.js";
 import type { BuilderMode, CanvasSurfaceOptions } from "../builder-modes.js";
