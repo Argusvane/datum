@@ -2477,7 +2477,9 @@ form, before an untouched Submit button (`kept-submit-last:`); choice options gi
 get values derived from their labels (`derived-option-values:`). A checkbox or number property
 in a spec's `configuration` is read as `set_properties` reads it (`"true"` or a numeral is coerced
 with `coerced:`; `"yes"`, a boolean for a number or `"abc"` is `bad-input`), and `replace_form`
-reads its specs the same way. The checks run in one pass
+reads its specs the same way. A tabs entry's `configuration.tabs` must give each tab an id of the
+id grammar that is not a name every object has (`constructor`, `toString`) and no other tab of
+the list has; any other list is `bad-input` at `components[i].configuration.tabs`. The checks run in one pass
 before anything is placed (type, ids, slots, the inspector's own blockers, formulas, data paths,
 the structure limits), and a refusal's `hint` also names what else that pass found, so one more
 call fixes everything. `dryRun: true` stops there and answers what would be added.
@@ -2840,6 +2842,9 @@ the same way (`required takes a checkbox; write it at required`),
 so an object never replaces a boolean or a number. Values the inspector's Apply would refuse
 (a bad pattern, a minimum over its maximum, a bad data key) are refused `blocked-property`. An
 edit that changes nothing is written as nothing: `ok: true`, `written: []`, `undo.steps: 0`.
+A write to a tab set's `tabs` (the list, or `tabs.0.id`) that leaves a tab without an id of the
+id grammar, with a name every object has (`constructor`, `toString`) or with an id another tab
+has, or no list at all, is refused `bad-input` at the last edit that touched it.
 
 With `target: "identity"` on the root, `propertyPath` is `id`, `version` or `schemaVersion` of the
 form itself (non-empty strings; the id at most 128 characters, the others 64). That change is

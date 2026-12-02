@@ -22,13 +22,13 @@ import type { ComponentNode } from "../../core/schema/types.js";
 import type { BuilderTypeInfo, InsertComponentEntry } from "../../builder/controller/builder-controller.js";
 import { applyBlockers, type InspectorControl } from "../../builder/property-editor/inspector-model.js";
 import { canAcceptInSlot, type ParentConstraints, type ParentConstraintsResolver } from "../../builder/tree-editor/slot-constraints.js";
-import { configuredSlotIds } from "../../render/core/tab-slots.js";
+import { TABS_COMPONENT_TYPE, configuredSlotIds } from "../../render/core/tab-slots.js";
 import { ToolRefusal } from "../tool-types.js";
 import type { BuilderCallScope, BuilderToolsShared } from "./context.js";
 import { formulaWarning } from "./formulas.js";
 import { committedView } from "./outline.js";
 import { structureProblemOf } from "./structure.js";
-import { badInput, derivedWarning, isPrototypeName, isRecord, isRuleKey, kindValue, normaliseOptions, prototypeKeyIn, prototypeRefusal, tooLarge, type InputProblem } from "./properties.js";
+import { TAB_LIST_EXPECTED, badInput, derivedWarning, isPrototypeName, isRecord, isRuleKey, isUsableTabList, kindValue, normaliseOptions, prototypeKeyIn, prototypeRefusal, tooLarge, type InputProblem } from "./properties.js";
 import { isSeededSubmit } from "./reads.js";
 import type { FormulaProblem, MoveTargetRef } from "./types.js";
 import { ensureSlot, slotChildren } from "../../core/tree/slots.js";
@@ -397,6 +397,10 @@ function flatten(raw: readonly unknown[], mode: PlanMode, warnings: string[]): S
     want("configuration", isRecord, "a JSON object");
     want("rules", isRecord, "a JSON object of rule key to FEEL text");
     want("collection", isRecord, "a JSON object");
+    // A tab set's tabs name its slots: an unusable or repeated id is refused before anything is built.
+    if (value.type === TABS_COMPONENT_TYPE && isRecord(value.configuration) && value.configuration.tabs !== undefined && !isUsableTabList(value.configuration.tabs)) {
+      problems.push({ key: `${next.key}.configuration.tabs`, expected: TAB_LIST_EXPECTED });
+    }
     want("children", Array.isArray, "an array of component entries");
     want("slots", (field) => isRecord(field) && Object.values(field).every(Array.isArray), "a JSON object of slot id to an array of component entries");
     for (const name of PLACEMENT_KEYS) {

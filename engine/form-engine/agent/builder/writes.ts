@@ -55,7 +55,7 @@ import { isRootPrintPath, rootPrintControl, rootPrintValueProblem } from "./prin
 import { planFromData, usesFromData, type FromDataPlan } from "./from-data.js";
 import type { BuilderToolHost } from "./host.js";
 import { dataPathsOf, labelsOf } from "./outline.js";
-import { badInput, isRecord, kindValue, type KindedValue, parsePropertyPath, pathKind, type ParsedPath, prototypeKeyIn, prototypeRefusal, readPath, sameValue, tooLarge, writePath } from "./properties.js";
+import { TAB_LIST_EXPECTED, badInput, isRecord, isUsableTabList, kindValue, type KindedValue, parsePropertyPath, pathKind, type ParsedPath, prototypeKeyIn, prototypeRefusal, readPath, sameValue, tooLarge, writePath } from "./properties.js";
 import { builderHandleProperty } from "./reads.js";
 import type {
   AddComponentsResult,
@@ -73,6 +73,7 @@ import type {
   ToolFields
 } from "./types.js";
 import { ensureSlot, slotChildren } from "../../core/tree/slots.js";
+import { TABS_COMPONENT_TYPE } from "../../render/core/tab-slots.js";
 
 type Input = Record<string, unknown>;
 type Tool = AgentTool<Input, BuilderToolHost>;
@@ -960,6 +961,8 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
       // then set back is no write at all.
       interface Candidate {
         slot: string;
+        /** The edit's place in the input (`edits[2]`), for a refusal that names it. */
+        key: string;
         componentId: string;
         target: "configuration" | "rules";
         path: string;
@@ -1004,7 +1007,7 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
               );
             }
           }
-          propose({ slot: `${edit.componentId}\u0000rules\u0000${ruleKey}`, componentId: edit.componentId, target: "rules", path: ruleKey, value: stored, lints: found });
+          propose({ slot: `${edit.componentId}\u0000rules\u0000${ruleKey}`, key: edit.key, componentId: edit.componentId, target: "rules", path: ruleKey, value: stored, lints: found });
           continue;
         }
         const path = editPath.path;
@@ -1039,7 +1042,7 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
           throw error;
         }
         kinded.warnings.forEach((warning) => warnings.push(warning));
-        propose({ slot: `${edit.componentId}\u0000configuration\u0000${path}`, componentId: edit.componentId, target: "configuration", path, value: kinded.value === null ? undefined : kinded.value, lints: [] });
+        propose({ slot: `${edit.componentId}\u0000configuration\u0000${path}`, key: edit.key, componentId: edit.componentId, target: "configuration", path, value: kinded.value === null ? undefined : kinded.value, lints: [] });
       }
 
       // Each surviving edit judged against what the edits before it leave (a path one edit
@@ -1121,6 +1124,17 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
             target.rules = node.rules;
           }
         }
+      }
+      // A tab set's tabs name its slots: a write that leaves an unusable or repeated id, or no
+      // list at all, is refused at the last edit that touched them.
+      for (const [id, node] of wouldBe) {
+        const tabs = isRecord(node.configuration) ? node.configuration.tabs : undefined;
+        const before = readPath(findNode(committed, id)?.configuration, "tabs");
+        if (node.type !== TABS_COMPONENT_TYPE || tabs === undefined || sameValue(tabs, before) || isUsableTabList(tabs)) {
+          continue;
+        }
+        const last = candidates.filter((candidate) => candidate.componentId === id && candidate.target === "configuration" && (candidate.path === "tabs" || candidate.path.startsWith("tabs."))).at(-1);
+        throw badInput([{ key: `${last?.key ?? "edits"}.value`, expected: TAB_LIST_EXPECTED }]);
       }
       const failures: ToolRefusal[] = [];
       if (formulaProblems.length > 0) {

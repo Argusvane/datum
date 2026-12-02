@@ -29,6 +29,9 @@ the same way (`required takes a checkbox; write it at required`),
 so an object never replaces a boolean or a number. Values the inspector's Apply would refuse
 (a bad pattern, a minimum over its maximum, a bad data key) are refused `blocked-property`. An
 edit that changes nothing is written as nothing: `ok: true`, `written: []`, `undo.steps: 0`.
+A write to a tab set's `tabs` (the list, or `tabs.0.id`) that leaves a tab without an id of the
+id grammar, with a name every object has (`constructor`, `toString`) or with an id another tab
+has, or no list at all, is refused `bad-input` at the last edit that touched it.
 
 With `target: "identity"` on the root, `propertyPath` is `id`, `version` or `schemaVersion` of the
 form itself (non-empty strings; the id at most 128 characters, the others 64). That change is
