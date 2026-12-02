@@ -366,6 +366,10 @@ release across npm, Maven Central and PyPI. 0.1.0 is published to npm only. What
   assistant's preview, being reported as shown and popping up when the PDF workspace is entered again.
 - PDF builder: a Preview PDF of one layout that finishes after the author opened another is titled by the layout it
   rendered, with its paper, instead of the one now open.
+- Builder: a new journey asked for while the designer's code is still loading (`newJourney`, an assistant's
+  `documents` new, the New journey popover after the page-only fields failed to load once) is refused when the host
+  removes the Journeys mode or loads other journeys meanwhile, instead of being added to the removed mode or to the
+  journeys loaded since, with a step in the form's history and change events.
 
 ## [0.1.0] - 2026-11-26
 

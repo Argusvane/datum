@@ -202,6 +202,7 @@ import { slotChildren } from "../../core/tree/slots.js";
 // The id lives with the mode's loader, so naming the mode never carries the mode.
 import { JOURNEY_BUILDER_MODE } from "./journey-mode-loader.js";
 import { isRecord } from "../../core/util/values.js";
+import { hold } from "../held.js";
 
 export { JOURNEY_BUILDER_MODE };
 
@@ -1472,7 +1473,13 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
   }
 
   public async newJourney(options: NewJourneyOptions): Promise<Journey> {
+    // Asked of these journeys: once the host removed the mode or loaded others while the
+    // designer came, there is nothing to add it to.
+    const ticket = hold(() => this.disposed, () => this.given);
     const designer = await this.ensureDesigner();
+    if (!ticket()) {
+      throw new Error("The journeys changed before the journey could be added");
+    }
     const typed = (options.name ?? "").trim();
     const select = options.select !== false;
     if (options.from === "copy") {
