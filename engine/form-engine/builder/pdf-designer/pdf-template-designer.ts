@@ -32,7 +32,9 @@ import {
   type PdfTemplateText
 } from "../../render/pdf/pdf-template-components.js";
 import type { BuilderController, BuilderControllerOptions, BuilderNote, BuilderProblem } from "../controller/builder-controller.js";
-import { renameFormulaPath, renameInRuleSource, renamePlaceholderPaths, unparsedFormulaNaming, type ValuePathMoves } from "../formula/rename.js";
+import { renameInRuleSource, renamePlaceholderPaths, unparsedFormulaNaming, type ValuePathMoves } from "../formula/rename.js";
+import { eachPdfTreeNode, pdfSourceSite } from "../references/collect-pdf.js";
+import { renameComponentSource } from "../references/rewrite-pdf.js";
 import { isScopedExpressionPath } from "../../core/expressions/condition-shape.js";
 import { kernelRuleExpression } from "../../core/expressions/compile.js";
 import { kernelParseFormula } from "../../core/expressions/formula.js";
@@ -1050,12 +1052,14 @@ export interface TemplateRenameUnparsed {
 
 /**
  * A form rename followed into an open template designer's tree: every widget and area whose
- * source is an `expression` has it rewritten through `renameInRuleSource`, a component or path
- * source by its id or its data's move, a `template` fill's placeholders as value paths
- * (`renamePlaceholderPaths`), all of them together (one step of the tree's history,
+ * source is an `expression` has it rewritten through `renameInRuleSource`, a component source
+ * as the leading name of a path (`renameComponentSource`'s `leading`, where the catalog matches
+ * the id exactly), a path source by its data's move, a `template` fill's placeholders as value
+ * paths (`renamePlaceholderPaths`), all of them together (one step of the tree's history,
  * or none with `unrecorded`, as the root's condition, `TreeRenameOptions`), and an unsaved
- * source in a node's draft is renamed too. A formula that spells the old id but does not parse
- * is left as written and listed.
+ * source in a node's draft is renamed too. The places are the reference index's
+ * (`pdfSourceSite`), read for the committed source's kind. A formula that spells the old id but
+ * does not parse is left as written and listed.
  */
 export function followRenameInTemplateTree(
   controller: BuilderController,
@@ -1067,17 +1071,12 @@ export function followRenameInTemplateTree(
   const unparsed: TemplateRenameUnparsed[] = [];
   const writes: TreeRenameWrites = { committed: [], drafted: [] };
   let changed = false;
-  const nodes: ComponentNode[] = [];
-  const walk = (node: ComponentNode): void => {
-    nodes.push(node);
-    for (const list of Object.values(node.children ?? {})) {
-      list.forEach(walk);
-    }
-  };
-  walk(controller.snapshot());
-  for (const node of nodes) {
+  eachPdfTreeNode(controller.snapshot() as unknown as Record<string, unknown>, [], (record) => {
+    const node = record as unknown as ComponentNode;
     const config = isRecord(node.configuration) ? node.configuration : {};
-    const committedSource = isRecord(config.source) && config.source.kind === "expression" ? config.source.expression : undefined;
+    // The reference index's place for the committed source's kind; a formula is read from the draft whatever the kind.
+    const place = pdfSourceSite(isRecord(config.source) ? config.source.kind : undefined);
+    const committedSource = place?.kind === "pdf-source-expression" ? (config.source as Record<string, unknown>).expression : undefined;
     const drafted = controller.hasPendingChanges(node.id) ? controller.draftProperty(node.id, "source.expression") : committedSource;
     for (const text of new Set([committedSource, drafted])) {
       const naming = text === undefined ? undefined : unparsedFormulaNaming(text, from);
@@ -1085,14 +1084,13 @@ export function followRenameInTemplateTree(
         unparsed.push({ nodeId: node.id, formula: naming });
       }
     }
-    // A component or path source follows too (the id or the leading name of the path).
-    const sourceKind = isRecord(config.source) ? config.source.kind : undefined;
-    if (sourceKind === "component" && followBindingProperty(controller, node, "source.componentId", "source.componentId", from, to, dataPath, writes)) {
+    // A component or path source follows too (the id or the leading name of the path), and a
+    // template fill's placeholders, which read the form by value path as a path source does.
+    if (place?.kind === "pdf-source-component" && followStringProperty(controller, node, "source.componentId", (id) => renameComponentSource(id, from, to, "leading"), writes)) {
       changed = true;
-    } else if (sourceKind === "path" && followBindingProperty(controller, node, "source.path", "source.path", from, to, dataPath, writes)) {
+    } else if (place?.kind === "pdf-source-path" && followBindingProperty(controller, node, "source.path", "source.path", from, to, dataPath, writes)) {
       changed = true;
-    } else if (sourceKind === "template" && followStringProperty(controller, node, "source.text", (text) => renamePlaceholderPaths(text, from, to, dataPath), writes)) {
-      // A template fill's placeholders read the form by value path, as a path source does.
+    } else if (place?.kind === "pdf-source-template" && followStringProperty(controller, node, "source.text", (text) => renamePlaceholderPaths(text, from, to, dataPath), writes)) {
       changed = true;
     }
     const nextCommitted = committedSource === undefined ? undefined : renameInRuleSource(committedSource, from, to);
@@ -1105,7 +1103,7 @@ export function followRenameInTemplateTree(
       writes.drafted.push({ componentId: node.id, propertyPath: "source.expression", value: nextDrafted });
       changed = true;
     }
-  }
+  });
   writeTreeRename(controller, writes, options);
   return { changed, unparsed };
 }

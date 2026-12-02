@@ -24,11 +24,6 @@ import { addressOf, type FormTranslations, type TextSources, resolveText } from 
 import { PDF_TEMPLATE_COMPONENT_TYPE } from "../../render/pdf/pdf-template-constants.js";
 import {
   PDF_DOCUMENT_COMPONENT_TYPE,
-  PDF_FIELD_COMPONENT_TYPE,
-  PDF_REPEAT_COMPONENT_TYPE,
-  PDF_SIGNATURE_COMPONENT_TYPE,
-  PDF_TABLE_COMPONENT_TYPE,
-  PDF_TEXT_COMPONENT_TYPE,
   pdfLayoutCandidates,
   readDefaultPdfLayoutId,
   readPdfLayoutCondition,
@@ -40,6 +35,7 @@ import { extractDependencies } from "../../rules/dependencies/dependency-extract
 import type { BuilderController } from "../controller/builder-controller.js";
 import { formulaFieldsOf, type FormulaField } from "../formula/formula-fields.js";
 import { renameInRuleSource, renamePlaceholderPaths, type ValuePathMoves } from "../formula/rename.js";
+import { eachPdfTreeNode, pdfNodeSites } from "../references/collect-pdf.js";
 import { renameBinding, renameInExpressionTree, renamePdfReferences, type PdfRenameUnparsed } from "../references/rewrite-pdf.js";
 
 export type { PdfRenameUnparsed } from "../references/rewrite-pdf.js";
@@ -485,24 +481,6 @@ export function renamePdfLayoutConditions(
   return renamePdfReferences(configuration, from, to, dataPath);
 }
 
-/** The configuration key a generated layout's node binds to the form by, per node type. */
-const GENERATED_BINDING_KEYS: Readonly<Record<string, string>> = {
-  [PDF_FIELD_COMPONENT_TYPE]: "componentId",
-  [PDF_REPEAT_COMPONENT_TYPE]: "collectionPath",
-  [PDF_TABLE_COMPONENT_TYPE]: "collectionPath"
-};
-
-/** The configuration key whose text takes `{{path}}` placeholders, per generated-layout node type. */
-const GENERATED_PLACEHOLDER_KEYS: Readonly<Record<string, string>> = {
-  [PDF_TEXT_COMPONENT_TYPE]: "text",
-  [PDF_SIGNATURE_COMPONENT_TYPE]: "label"
-};
-
-/** The configuration key holding an expression tree that reads the form, per generated-layout node type. */
-const GENERATED_EXPRESSION_KEYS: Readonly<Record<string, string>> = {
-  [PDF_TEXT_COMPONENT_TYPE]: "expression"
-};
-
 /** One value a rename's follow-up writes into an open tree: a node's property, by its path. */
 export interface TreeRenameWrite {
   componentId: string;
@@ -552,34 +530,30 @@ export function writeTreeRename(controller: BuilderController, writes: TreeRenam
  */
 export function followRenameInLayoutTree(controller: BuilderController, from: string, to: string, dataPath?: ValuePathMoves, options: TreeRenameOptions = {}): boolean {
   const writes: TreeRenameWrites = { committed: [], drafted: [] };
-  const visit = (node: ComponentNode): void => {
-    const key = GENERATED_BINDING_KEYS[node.type];
-    if (key !== undefined) {
-      followBindingProperty(controller, node, key, key, from, to, dataPath, writes);
-    }
-    const textKey = GENERATED_PLACEHOLDER_KEYS[node.type];
-    if (textKey !== undefined) {
-      followStringProperty(controller, node, textKey, (text) => renamePlaceholderPaths(text, from, to, dataPath), writes);
-    }
-    const expressionKey = GENERATED_EXPRESSION_KEYS[node.type];
-    if (expressionKey !== undefined) {
-      // The committed tree in place, and an unsaved one the inspector holds renamed with it.
-      const committed = isRecord(node.configuration) ? node.configuration[expressionKey] : undefined;
-      const drafted = controller.hasPendingChanges(node.id) ? controller.draftProperty(node.id, expressionKey) : committed;
-      const nextCommitted = renameInExpressionTree(committed, from, to);
-      const nextDrafted = renameInExpressionTree(drafted, from, to);
-      if (nextCommitted !== committed) {
-        writes.committed.push({ componentId: node.id, propertyPath: expressionKey, value: nextCommitted });
+  // The places the reference index reads a generated layout's nodes at, each followed by its kind's rule.
+  eachPdfTreeNode(controller.snapshot() as unknown as Record<string, unknown>, [], (record) => {
+    const node = record as unknown as ComponentNode;
+    for (const { kind, key } of pdfNodeSites(node.type)) {
+      if (kind === "pdf-binding") {
+        followBindingProperty(controller, node, key, key, from, to, dataPath, writes);
+      } else if (kind === "pdf-text") {
+        // A plain text only: an open tree has never followed a localized one, as the catalog does.
+        followStringProperty(controller, node, key, (text) => renamePlaceholderPaths(text, from, to, dataPath), writes);
+      } else {
+        // The committed tree in place, and an unsaved one the inspector holds renamed with it.
+        const committed = isRecord(node.configuration) ? node.configuration[key] : undefined;
+        const drafted = controller.hasPendingChanges(node.id) ? controller.draftProperty(node.id, key) : committed;
+        const nextCommitted = renameInExpressionTree(committed, from, to);
+        const nextDrafted = renameInExpressionTree(drafted, from, to);
+        if (nextCommitted !== committed) {
+          writes.committed.push({ componentId: node.id, propertyPath: key, value: nextCommitted });
+        }
+        if (JSON.stringify(drafted ?? null) !== JSON.stringify(committed ?? null) && nextDrafted !== drafted) {
+          writes.drafted.push({ componentId: node.id, propertyPath: key, value: nextDrafted });
+        }
       }
-      if (JSON.stringify(drafted ?? null) !== JSON.stringify(committed ?? null) && nextDrafted !== drafted) {
-        writes.drafted.push({ componentId: node.id, propertyPath: expressionKey, value: nextDrafted });
-      }
     }
-    for (const list of Object.values(node.children ?? {})) {
-      list.forEach(visit);
-    }
-  };
-  visit(controller.snapshot());
+  });
   const rootId = controller.rootId();
   const configuration = controller.snapshot().configuration;
   const committed = isRecord(configuration) ? configuration.when : undefined;
