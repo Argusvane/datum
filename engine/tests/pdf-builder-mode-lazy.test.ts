@@ -310,4 +310,19 @@ describe("a removed mode while the designer's chunk is still loading", () => {
     expect(events).toEqual([]);
   });
 
+  it("opens no Add popover, and ends the add flow", async () => {
+    const { m, release } = await gated();
+    const host = document.createElement("div");
+    host.append(...(m.overlays ?? []));
+    document.body.append(host);
+    const ended: string[] = [];
+    m.openAdd(undefined, { onEnd: (made) => ended.push(made ?? "none") });
+    m.dispose?.();
+    expect(ended).toEqual(["none"]);
+    release();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(overlay(m, 1).querySelector("[data-add-custom]")).toBeNull();
+    expect(ended).toEqual(["none"]);
+  });
+
 });

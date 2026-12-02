@@ -126,7 +126,7 @@ import { PdfModeModel, type PdfModeSeed } from "./pdf-mode-model.js";
 import type { PdfTemplateDesigner } from "./pdf-template-designer.js";
 import type { TemplateFormFieldsPlan } from "./template-mode.js";
 import type { TemplatePageViewer } from "./template-pages.js";
-import { hold } from "../held.js";
+import { hold, whileHeld } from "../held.js";
 
 export const PDF_BUILDER_MODE = "pdf";
 
@@ -815,6 +815,8 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
     this.entries.clear();
     this.previewDialog?.close();
     this.addPopover?.close();
+    // An add flow still waiting for the chunk ends with nothing made: the shell takes its overlays down.
+    this.endAdd(undefined);
     this.context = undefined;
     this.active = false;
     // Mounted into the shell's root by a Preview PDF from another workspace: taken away with the mode.
@@ -1527,15 +1529,9 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
       open();
       return;
     }
-    // The popover is the chunk's: opened as soon as it is in; a chunk that cannot load ends the add flow.
-    void this.ensureChunk().then(
-      () => {
-        if (this.addOptions === options) {
-          open();
-        }
-      },
-      () => this.endAdd(undefined)
-    );
+    // The popover is the chunk's: opened as soon as it is in, unless a newer Add or the mode's
+    // disposal ended this flow meanwhile; a chunk that cannot load ends the add flow.
+    void this.ensureChunk().then(whileHeld(hold(() => this.addOptions), open), () => this.endAdd(undefined));
   }
 
   /** The add flow ended: with the layout made, or none. */
