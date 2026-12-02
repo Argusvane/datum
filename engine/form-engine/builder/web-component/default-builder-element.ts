@@ -24,7 +24,6 @@ import type { BuilderMutationEvent } from "../tree-editor/tree-editor.js";
 import type { TranslationCatalog } from "../../core/schema/contracts.js";
 import { adoptBuilderHostControlStyles, isBuilderHostControlRoot } from "./host-control-styles.js";
 import { defaultIconSet, type IconSet } from "../../render/icons/icon-set.js";
-import { setRootStyles } from "../../render/web-component/root-styles.js";
 import {
   PRIMARY_BUILDER_MODE,
   type BuilderDocument,
@@ -60,7 +59,7 @@ import type {
   TestsRecordListener
 } from "../form-tests/tests-model.js";
 import type { FormTestConfiguration } from "../../core/form-tests/form-test-types.js";
-import { PROPS_MAX, PROPS_MIN, SIDE_MAX, SIDE_MIN, readSchemeMemory, writeSchemeMemory, type BuilderScheme } from "./panel-memory.js";
+import { PROPS_MAX, PROPS_MIN, SIDE_MAX, SIDE_MIN, readSchemeMemory, type BuilderScheme } from "./panel-memory.js";
 import { DATUM_DARK_BUILDER_THEME } from "./studio-dark-theme.js";
 import {
   featureOn,
@@ -91,7 +90,6 @@ import type {
   BuilderAgentLanguageInputs
 } from "./shell/element-types.js";
 import { type BuilderWorkspace, BUILDER_WORKSPACES, DESIGNER_WORKSPACES, type FormWorkspace, isDesignerWorkspace, isWorkspace } from "./shell/workspace-ids.js";
-import { fullWindowGlyph } from "./shell/glyphs-and-keys.js";
 import { SHELL_PANELS, INITIAL_PANEL, type LazyPanelId } from "./shell/strip-panels.js";
 import {
   MAX_OPEN_FILE_BYTES,
@@ -264,6 +262,18 @@ import {
   followJourneyChange,
   type TestsWiringHost
 } from "./shell/tests-wiring.js";
+import {
+  watchWidth,
+  syncNarrow,
+  applyShellWidth,
+  applyLayout,
+  schemeToggleOffered,
+  syncScheme,
+  toggleScheme,
+  syncFullWindow,
+  syncDocumentLock,
+  type LayoutAndSchemeHost
+} from "./shell/layout-and-scheme.js";
 
 // The builder's `features` list is a pure model; a bundle's element reads it through
 // these, and a host can parse a list the way the builder will.
@@ -306,31 +316,6 @@ export { type BuilderWorkspace, BUILDER_WORKSPACES, type BuilderWorkspaceChangeD
 const INSPECTED_LEAVE_GUARD = "inspected-elsewhere";
 
 /**
- * Under this wrap width (px) the side column and the inspector become drawers over the canvas;
- * a wrap with no layout yet (jsdom, a detached element) is never narrow.
- */
-const NARROW_MAX = 900;
-
-/**
- * Under this wrap width (px) the shell is a phone: one top row, a bottom bar, every
- * drawer a bottom sheet and a menu drawer for the rest. Inside Narrow, so its rules hold too.
- */
-const PHONE_MAX = 768;
-
-/**
- * A phone turned on its side is wider than {@link PHONE_MAX} but still a phone: a viewport
- * shorter than this (px) with a coarse pointer keeps the phone layout.
- */
-const PHONE_SHORT_MAX = 500;
-
-/**
- * Under this shell width, or height, the inspector's sheet opens tall:
- * 70% of a 568 px screen leaves the body a sliver. The author's own tap on the handle wins.
- */
-const PHONE_SMALL_WIDTH = 360;
-const PHONE_SMALL_HEIGHT = 600;
-
-/**
  * The builder shell: one bar, an activity strip that opens one panel at a time
  * (the component palette, the outline), the canvas, and the properties panel docked beside
  * it. Its API: `.options`, `.value`, `builder-change` / `builder-mutation` events,
@@ -368,7 +353,8 @@ export class DatumBuilderElement
     BarControlsHost,
     ShellEventsHost,
     StripPanelStateHost,
-    TestsWiringHost
+    TestsWiringHost,
+    LayoutAndSchemeHost
 {
   readonly rootNode: ShadowRoot;
   readonly ctrl = new BuilderController();
@@ -598,7 +584,7 @@ export class DatumBuilderElement
   printLoading = false;
   printThemeValue: PrintTheme | undefined;
   printSourcesValue: PrintWorkspaceSources | undefined;
-  private widthObserver: ResizeObserver | undefined;
+  widthObserver: ResizeObserver | undefined;
   shellWidth = 0;
   /** The marks {@link highlightComponents} set, until its timer takes them away. */
   private agentHighlight: { root: ShadowRoot; observer: MutationObserver | undefined; timer: ReturnType<typeof setTimeout> } | undefined;
@@ -684,10 +670,10 @@ export class DatumBuilderElement
     }
     this.applyWorkspace();
     reflectWorkspace(this);
-    this.syncFullWindow();
+    syncFullWindow(this);
     this.schemeAnnounced = this.scheme;
     this.panelsReady = true;
-    this.watchWidth();
+    watchWidth(this);
     this.emitChange("init");
     // A `mode` attribute naming a registered mode is honoured once the shell is up.
     const wanted = this.getAttribute("mode");
@@ -719,7 +705,7 @@ export class DatumBuilderElement
     this.shellListeners = undefined;
     // A builder taken off the page in full window, or under a sheet, gives the window its scroll back.
     disposeSheetGestures(this);
-    this.syncFullWindow();
+    syncFullWindow(this);
   }
 
   // --- public API ---------------------------------------------------
@@ -730,7 +716,7 @@ export class DatumBuilderElement
 
   public attributeChangedCallback(name: string, _previous: string | null, value: string | null): void {
     if (name === "full-window" || name === "no-full-window") {
-      this.syncFullWindow();
+      syncFullWindow(this);
       return;
     }
     if (name === "scheme" || name === "no-scheme-toggle") {
@@ -742,7 +728,7 @@ export class DatumBuilderElement
           return;
         }
       }
-      this.syncScheme();
+      syncScheme(this);
       return;
     }
     if (name === "hidden-workspaces") {
@@ -782,7 +768,7 @@ export class DatumBuilderElement
       return;
     }
     if (name === "layout") {
-      this.applyLayout();
+      applyLayout(this);
       return;
     }
     if (name === "mode") {
@@ -1266,14 +1252,10 @@ export class DatumBuilderElement
   }
 
   /** The remembered choice as read at connect (or when the attribute was removed); never read live. */
-  private rememberedScheme: BuilderScheme | undefined;
+  rememberedScheme: BuilderScheme | undefined;
 
   public set scheme(value: BuilderScheme) {
     this.setAttribute("scheme", value === "dark" ? "dark" : "light");
-  }
-
-  schemeToggleOffered(): boolean {
-    return !this.hasAttribute("no-scheme-toggle");
   }
 
   /**
@@ -1291,77 +1273,15 @@ export class DatumBuilderElement
   }
 
   /** The scheme `builder-scheme-change` last reported; `undefined` before the shell is up. */
-  private schemeAnnounced: BuilderScheme | undefined;
-
-  /** The tokens, the menus' switches and the event, after `scheme` or `no-scheme-toggle` changes. */
-  private syncScheme(): void {
-    if (!this.wrapEl) {
-      return;
-    }
-    this.applyTheme();
-    syncFileActions(this);
-    if (this.menuOpen) {
-      this.renderMenu();
-    }
-    const scheme = this.scheme;
-    if (this.schemeAnnounced !== undefined && this.schemeAnnounced !== scheme) {
-      this.schemeAnnounced = scheme;
-      this.dispatchEvent(new CustomEvent<{ scheme: BuilderScheme }>("builder-scheme-change", { detail: { scheme }, bubbles: true, composed: true }));
-    }
-  }
-
-  /** Dark mode from a menu: the other scheme, remembered for this origin. */
-  toggleScheme(): void {
-    const next: BuilderScheme = this.scheme === "dark" ? "light" : "dark";
-    writeSchemeMemory(next);
-    this.rememberedScheme = next;
-    this.scheme = next;
-  }
+  schemeAnnounced: BuilderScheme | undefined;
 
   /** The side panel Try it put away, to open again on Back to editing. */
   panelBeforeTrying: DatumBuilderPanel | undefined;
 
   /** The window's own scroll, held while the builder covers it, given back when it leaves. */
-  private heldDocumentOverflow: string | undefined;
+  heldDocumentOverflow: string | undefined;
   /** The state `builder-full-window-change` last reported; `undefined` before the first sync. */
-  private fullWindowAnnounced: boolean | undefined;
-
-  /** The bar's button, the window's scroll and the event, after `full-window` changes. */
-  syncFullWindow(): void {
-    const on = this.fullWindow;
-    const button = this.rootNode?.querySelector<HTMLButtonElement>("[data-full-window]");
-    if (button) {
-      button.hidden = this.hasAttribute("no-full-window") && !on;
-      button.setAttribute("aria-pressed", String(on));
-      const label = this.words.text(on ? "shell.bar.leaveFullWindow" : "shell.bar.fullWindow");
-      button.setAttribute("aria-label", label);
-      button.dataset.tip = label;
-      button.innerHTML = fullWindowGlyph(on);
-    }
-    this.syncDocumentLock();
-    if (on !== (this.fullWindowAnnounced ?? false)) {
-      this.dispatchEvent(new CustomEvent<{ fullWindow: boolean }>("builder-full-window-change", { detail: { fullWindow: on }, bubbles: true, composed: true }));
-    }
-    this.fullWindowAnnounced = on;
-  }
-
-  /**
-   * The page under the builder must not scroll behind it: in full window (a wheel at the end of
-   * a panel's scroll), and under a phone's sheet in the contained layout (a swipe that misses
-   * the sheet), where the page is a host's and scrolls. The page layout is
-   * the page, so it never scrolls under its own sheet.
-   */
-  syncDocumentLock(): void {
-    const want = this.isConnected && (this.fullWindow || (this.isContained() && this.phone && this.sheetKind !== undefined));
-    const held = this.heldDocumentOverflow !== undefined;
-    if (want && !held) {
-      this.heldDocumentOverflow = document.documentElement.style.overflow;
-      document.documentElement.style.overflow = "hidden";
-    } else if (!want && held) {
-      document.documentElement.style.overflow = this.heldDocumentOverflow ?? "";
-      this.heldDocumentOverflow = undefined;
-    }
-  }
+  fullWindowAnnounced: boolean | undefined;
 
   /** See {@link DatumBuilderLayout}. Reflects the `layout` attribute; anything but `"contained"` is the page layout. */
   public get layout(): DatumBuilderLayout {
@@ -2170,105 +2090,12 @@ export class DatumBuilderElement
 
   // --- remembered panels and the narrow layout ---------------
 
-  /** Follows the wrap's width: a ResizeObserver where there is one, the window's resize otherwise (and in jsdom). */
-  private watchWidth(): void {
-    this.widthObserver?.disconnect();
-    if (typeof ResizeObserver === "function") {
-      this.widthObserver = new ResizeObserver(() => {
-        this.syncNarrow();
-      });
-      this.widthObserver.observe(this.wrapEl);
-    }
-    window.addEventListener("resize", this.onWindowResize);
-    this.syncNarrow();
-  }
-
-  private readonly onWindowResize = (): void => {
-    this.syncNarrow();
+  readonly onWindowResize = (): void => {
+    syncNarrow(this);
   };
-
-  /** Reads the wrap's width and moves between the wide and the narrow layout when it crosses the line. */
-  private syncNarrow(): void {
-    if (!this.wrapEl) {
-      return;
-    }
-    const box = this.wrapEl.getBoundingClientRect();
-    const width = box.width;
-    // A phone on its side is wider than a phone but no taller than one: a short coarse-pointer viewport stays a phone.
-    const phone = width > 0 && (width < PHONE_MAX || this.shortCoarseViewport());
-    const narrow = width > 0 && (width < NARROW_MAX || phone);
-    const medium = !phone && width >= NARROW_MAX && width < 1280;
-    const small = phone && (width < PHONE_SMALL_WIDTH || (box.height > 0 && box.height < PHONE_SMALL_HEIGHT));
-    if (medium !== this.medium) {
-      this.medium = medium;
-      this.yieldedProps = false;
-    }
-    if (narrow !== this.narrow) {
-      this.applyNarrow(narrow);
-    }
-    // A touch screen has no keyboard to hint at: CSS reads data-pointer, and the token carries it into the panels' shadow roots.
-    this.setPointer(typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches);
-    // Inside narrow: the drawers are already put away when a phone comes up.
-    setPhone(this, phone);
-    if (small !== this.smallPhone) {
-      this.smallPhone = small;
-      // The inspector's sheet is tall by default here: redraw the sheet that is up.
-      syncPhone(this);
-    }
-    // The shell's box, not the window, sizes what the popovers may take.
-    if (width > 0) {
-      this.shellWidth = width;
-      this.applyShellWidth();
-    }
-    // A tight bar drops the document face's chips.
-    this.wrapEl.toggleAttribute("data-bar-tight", width > 0 && width < 1100);
-  }
 
   /** Whether the primary pointer is coarse (a finger): keyboard and drag hints are hidden then. */
   coarsePointer = false;
-
-  /** Sets `data-pointer` on the shell and `--db-hint-display`, which the panels' hint rules read. */
-  private setPointer(coarse: boolean): void {
-    if (!this.wrapEl) {
-      return;
-    }
-    this.coarsePointer = coarse;
-    this.wrapEl.setAttribute("data-pointer", coarse ? "coarse" : "fine");
-    if (coarse) {
-      this.wrapEl.style.setProperty("--db-hint-display", "none");
-    } else {
-      this.wrapEl.style.removeProperty("--db-hint-display");
-    }
-  }
-
-  /** Whether the window is short and touched, the way a phone held sideways is (a desktop window never is). */
-  private shortCoarseViewport(): boolean {
-    if (typeof window.matchMedia !== "function" || !(window.innerHeight > 0) || window.innerHeight >= PHONE_SHORT_MAX) {
-      return false;
-    }
-    return window.matchMedia("(pointer: coarse)").matches;
-  }
-
-  private applyNarrow(narrow: boolean): void {
-    if (narrow) {
-      // Going narrow: keep what the author had, then put both drawers away for the canvas.
-      this.wideState = { panel: this.activePanel, propsCollapsed: this.propertiesEl.collapsed };
-      this.narrow = true;
-      this.wrapEl.toggleAttribute("data-narrow", true);
-      setPanel(this, undefined);
-      foldInspector(this, true);
-    } else {
-      this.narrow = false;
-      this.wrapEl.toggleAttribute("data-narrow", false);
-      const wide = this.wideState;
-      this.wideState = undefined;
-      if (wide) {
-        // The fold first: setPanel writes the record, and must see the inspector as it will be.
-        foldInspector(this, wide.propsCollapsed);
-        setPanel(this, wide.panel);
-      }
-    }
-  }
 
   // --- the document tabs ---------------------------------------------
 
@@ -2287,31 +2114,6 @@ export class DatumBuilderElement
       closeFileMenu(this);
     }
   };
-
-
-  /** The shell's width on every overlay a mode put in the shadow root (they sit outside .wrap). */
-  applyShellWidth(): void {
-    if (this.shellWidth <= 0) {
-      return;
-    }
-    const value = `${this.shellWidth}px`;
-    this.wrapEl?.style.setProperty("--db-shell-w", value);
-    // Every overlay in the root, a mode's that is not on the page included (a PDF preview dialog
-    // put up from the Form workspace); one added later inherits it from a `:host` rule
-    // in the shadow root, never an inline style on the host (a framework may own the host's style).
-    if (this.rootNode) {
-      setRootStyles(this.rootNode, "shell-width", `:host { --db-shell-w: ${value}; }`, { varying: true });
-    }
-    const overlays = new Set<HTMLElement>(this.activeMode?.overlays ?? []);
-    for (const child of this.rootNode?.children ?? []) {
-      if (child instanceof HTMLDialogElement) {
-        overlays.add(child);
-      }
-    }
-    for (const overlay of overlays) {
-      overlay.style.setProperty("--db-shell-w", value);
-    }
-  }
 
   /** Points the panels and the bar at the mode on the page (its selected document's controller). */
   applyPanelControllers(): void {
@@ -2702,19 +2504,6 @@ export class DatumBuilderElement
   /** Whether the strip is offering the Header & footer item: not on another mode's tab. */
   chromeItemHidden(): boolean {
     return Boolean(this.rootNode.querySelector<HTMLElement>("[data-chrome-panel-item]")?.hidden ?? true);
-  }
-
-  private isContained(): boolean {
-    return this.layout === "contained";
-  }
-
-  /** Mirrors {@link layout} onto the wrap, which the stylesheet keys its contained rules on. */
-  applyLayout(): void {
-    if (this.isContained()) {
-      this.wrapEl.dataset.layout = "contained";
-    } else {
-      delete this.wrapEl.dataset.layout;
-    }
   }
 
   /**
@@ -3220,6 +3009,10 @@ export class DatumBuilderElement
     syncSaveCue(this);
   }
 
+  setPhone(on: boolean): void {
+    setPhone(this, on);
+  }
+
   syncMenuHostSection(): void {
     syncMenuHostSection(this);
   }
@@ -3408,6 +3201,31 @@ export class DatumBuilderElement
 
   feedTestsPins(): void {
     feedTestsPins(this);
+  }
+
+  // shell/layout-and-scheme.ts
+  schemeToggleOffered(): boolean {
+    return schemeToggleOffered(this);
+  }
+
+  toggleScheme(): void {
+    toggleScheme(this);
+  }
+
+  syncFullWindow(): void {
+    syncFullWindow(this);
+  }
+
+  syncDocumentLock(): void {
+    syncDocumentLock(this);
+  }
+
+  applyShellWidth(): void {
+    applyShellWidth(this);
+  }
+
+  applyLayout(): void {
+    applyLayout(this);
   }
 }
 
