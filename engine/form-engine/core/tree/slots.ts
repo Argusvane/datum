@@ -6,9 +6,11 @@ import type { ComponentNode } from "../schema/types.js";
  * configuration and the callers of the builder's tools; read off a plain object, a name every
  * object has (`toString`, `constructor`) answers the prototype's member, which is no list.
  */
+// `Object.prototype.hasOwnProperty.call`, not `Object.hasOwn`: this reader runs in the PDF program
+// too, on a QuickJS older than `Object.hasOwn`.
 export function slotChildren(node: ComponentNode | undefined, slotId: string): ComponentNode[] | undefined {
   const children = node?.children;
-  if (children === undefined || children === null || !Object.hasOwn(children, slotId)) {
+  if (children === undefined || children === null || !Object.prototype.hasOwnProperty.call(children, slotId)) {
     return undefined;
   }
   const list = children[slotId];
