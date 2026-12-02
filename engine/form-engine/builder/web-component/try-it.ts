@@ -40,6 +40,7 @@ import type {
   TrySubmitStatus,
   TryWasmStatus
 } from "./try-it-types.js";
+import { hold } from "../held.js";
 
 // The view's type is declared beside the seam a mode's cards are drawn from.
 export type { TryPanelView } from "./try-it-types.js";
@@ -1591,7 +1592,13 @@ export function createTryIt(options: TryItOptions & TryItWordsOptions): TryItCon
     if (wasm.status === "none") {
       return;
     }
+    // The validator the host lends now: one it lends instead (or takes away) while this loads
+    // turned the switch off (serverChecksChanged), and it stays off.
+    const ticket = hold(() => options.serverChecks());
     const checks = await loadServerChecks();
+    if (!ticket()) {
+      return;
+    }
     if (!checks) {
       server = { on: false, busy: false };
       render();

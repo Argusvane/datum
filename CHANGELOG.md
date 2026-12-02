@@ -385,6 +385,9 @@ release across npm, Maven Central and PyPI. 0.1.0 is published to npm only. What
   no longer build the form once Import is not offered.
 - Builder: a file picked for a component's file property in the inspector lands nowhere when the host loads another form
   while it is read, instead of on the new form's component of the same id as an unapplied edit.
+- Builder: Try it's server checks stay off when the host lends another validator, or takes it away, while the one the
+  author turned on is loading, instead of turning back on when the first load arrives and loading the new validator
+  unasked, or reading as on with none lent.
 
 ## [0.1.0] - 2026-11-26
 
