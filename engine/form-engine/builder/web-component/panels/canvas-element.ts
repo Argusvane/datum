@@ -63,6 +63,8 @@ import { describeDelete, removesReferences, DATUM_BUILDER_PROPERTIES_TAG, type F
 import { BuilderPanelElement } from "./panel-element.js";
 import type { DatumBuilderPropertiesElement } from "./inspector-element.js";
 import { CanvasTry, type CanvasTryHost } from "./canvas-try.js";
+import { writeText } from "./canvas-shared.js";
+import { CanvasPanZoom, CANVAS_ZOOM_STEP, CANVAS_ZOOM_MAX, PAN_STEP, type CanvasPanZoomHost } from "./canvas-pan-zoom.js";
 
 /**
  * The id of the row of a Check answers step's list a press on the step's heading region landed
@@ -186,40 +188,6 @@ const strokeIcon = (path: string): string =>
   `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="${path}"></path></svg>`;
 
 /**
- * Writes `text` as the whole of `element`'s content, only when it is not that already. Writing
- * `textContent` replaces the text node even with the same words, which marks the canvas's bar for
- * layout; the inspector reads its scroll offset in the same commit, so an unchanged readout would
- * force a layout of the whole builder there (about 10 ms at 200 fields).
- */
-function writeText(element: Element, text: string): void {
-  if (element.textContent !== text || element.children.length > 0) {
-    element.textContent = text;
-  }
-}
-
-/** The selection bar's actions, in its order. */
-/**
- * The canvas's zoom (the journey map's steps): a step multiplies or divides by 1.25,
- * between a quarter and twice the size. Fit shows the whole sheet in the page, never above 100%.
- */
-const CANVAS_ZOOM_STEP = 1.25;
-const CANVAS_ZOOM_MIN = 0.25;
-const CANVAS_ZOOM_MAX = 2;
-/** The most a surface that zooms itself (the PDF's pages) is zoomed by the bar: its viewer holds the same. */
-const SURFACE_ZOOM_MAX = 8;
-/** How far a press moves before it is a pan, not a click; how much of the sheet a pan keeps in view; one Shift+arrow step. */
-const PAN_SLOP = 4;
-const PAN_KEEP = 96;
-const PAN_STEP = 48;
-
-interface PanRange {
-  minX: number;
-  maxX: number;
-  minY: number;
-  maxY: number;
-}
-
-/**
  * The Move to... dialog and the keyboard move mode: a lazy chunk, loaded on the first
  * Move to... or `M`. A rejected load is forgotten, as `loadTryIt`'s is, so the next press asks again.
  */
@@ -248,6 +216,7 @@ function loadMoveUi(): Promise<MoveUiModule> {
   return moveUiLoad;
 }
 
+/** The selection bar's actions, in its order. */
 const SELECTION_ACTIONS: ReadonlyArray<{ id: "up" | "down" | "move" | "duplicate" | "logic" | "delete"; label: BuilderTextKey; tip?: BuilderTextKey; glyph: string }> = [
   { id: "up", label: "common.moveUp", glyph: "M12 19V5M6 11l6-6 6 6" },
   { id: "down", label: "common.moveDown", glyph: "M12 5v14M6 13l6 6 6-6" },
@@ -320,13 +289,11 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
   private zoomChosen = false;
   /** The fixed sheet width last seen, so a different one (another PDF layout) lets the auto-fit act again. */
   private appliedFixedWidth: number | undefined;
-  private fitObserver: ResizeObserver | undefined;
-  private fitObserved: Element | undefined;
   /**
    * Measures the sheet and the room it has: the sheet at its own size, the page's content box.
    * A seam: jsdom has no layout, so a test replaces it with fixed numbers.
    */
-  public measureFit: () => { sheetWidth: number; sheetHeight: number; roomWidth: number; roomHeight: number } = () => this.measureLayout();
+  public measureFit: () => { sheetWidth: number; sheetHeight: number; roomWidth: number; roomHeight: number } = () => this.panZoom.measureLayout();
   /** Reused insertion marker; positioned imperatively during a drag (no innerHTML churn). */
   private marker: HTMLElement | undefined;
   private activeZone: HTMLElement | undefined;
@@ -337,7 +304,6 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
    * `dragstart` (see below), so this must outlive the handler — and be cleared on `dragend`
    * so a drag the browser aborted cannot mark the node after the fact. */
   private dragSourceNode: HTMLElement | undefined;
-  private sheetDrag: { edge: "left" | "right"; startX: number; startW: number; lastW?: number } | undefined;
   /**
    * Where the author has moved the sheet from its centred place, in screen pixels (a drag on
    * empty canvas, a middle-button drag, Shift with an arrow key), and the drag in flight. A
@@ -346,7 +312,6 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
    */
   private panX = 0;
   private panY = 0;
-  private panDrag: { pointerId: number; startX: number; startY: number; originX: number; originY: number; moved: boolean; range: PanRange | undefined } | undefined;
   /** The click that ends a pan is part of it: it must not clear the selection. */
   private panEndedAt = -1;
   /** The preview width most recently applied to the sheet, so a mere re-render (selection,
@@ -376,6 +341,8 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
   private appliedChrome: FormChromeConfiguration | undefined;
   /** The sheet's zoom: 1 is the form at its own size. The canvas's for the session, never the definition's. */
   private zoomValue = 1;
+  /** The sheet's zoom and pan, its gestures and the bar's zoom readout (canvas-pan-zoom.ts). */
+  private readonly panZoom = new CanvasPanZoom(this.panZoomHost());
   /** Which step the stepper shows, per steps container, until the preview's markup says otherwise. */
   private stepperAt = new Map<string, number>();
   /** Watches the preview's markup so a repaint's fields are taken out of the Tab order again in edit mode. */
@@ -422,6 +389,69 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
   constructor() {
     super();
     defineDatumFormRendererElement();
+  }
+
+  /** What {@link panZoom} reads and writes of this canvas, read when it is needed. */
+  private panZoomHost(): CanvasPanZoomHost {
+    const canvas = this;
+    return {
+      canvas,
+      get root() {
+        return canvas.root;
+      },
+      get words() {
+        return canvas.words;
+      },
+      get zoomValue() {
+        return canvas.zoomValue;
+      },
+      set zoomValue(value) {
+        canvas.zoomValue = value;
+      },
+      get panX() {
+        return canvas.panX;
+      },
+      set panX(value) {
+        canvas.panX = value;
+      },
+      get panY() {
+        return canvas.panY;
+      },
+      set panY(value) {
+        canvas.panY = value;
+      },
+      get zoomChosen() {
+        return canvas.zoomChosen;
+      },
+      set zoomChosen(value) {
+        canvas.zoomChosen = value;
+      },
+      get appliedSheetWidth() {
+        return canvas.appliedSheetWidth;
+      },
+      set appliedSheetWidth(value) {
+        canvas.appliedSheetWidth = value;
+      },
+      get panEndedAt() {
+        return canvas.panEndedAt;
+      },
+      set panEndedAt(value) {
+        canvas.panEndedAt = value;
+      },
+      get modeActionsValue() {
+        return canvas.modeActionsValue;
+      },
+      get modeActionsLabel() {
+        return canvas.modeActionsLabel;
+      },
+      get previewingValue() {
+        return canvas.previewingValue;
+      },
+      shownSurface: () => canvas.shownSurface(),
+      sheetController: () => canvas.sheetController(),
+      syncCanvasBarShown: () => canvas.syncCanvasBarShown(),
+      announce: (text) => canvas.announce(text)
+    };
   }
 
   /** What {@link trial} reads of this canvas, read when it is needed. */
@@ -520,16 +550,16 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
     super.disconnectedCallback();
     // A sheet drag in flight when the canvas leaves the document must not leave its window
     // listeners behind.
-    window.removeEventListener("mousemove", this.onSheetDrag);
-    window.removeEventListener("mouseup", this.onSheetDragEnd);
-    this.sheetDrag = undefined;
-    this.fitObserver?.disconnect();
-    this.fitObserver = undefined;
-    this.fitObserved = undefined;
+    window.removeEventListener("mousemove", this.panZoom.onSheetDrag);
+    window.removeEventListener("mouseup", this.panZoom.onSheetDragEnd);
+    this.panZoom.sheetDrag = undefined;
+    this.panZoom.fitObserver?.disconnect();
+    this.panZoom.fitObserver = undefined;
+    this.panZoom.fitObserved = undefined;
     this.remoteImageGuard?.();
     this.remoteImageGuard = undefined;
     this.watchedRoot = undefined;
-    this.endPan();
+    this.panZoom.endPan();
     // A mode's session goes with the canvas: its answers kept, its runtime disposed.
     this.trial.endTrySession();
   }
@@ -541,120 +571,8 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
 
   /** Moves the sheet to an offset from its centred place, in screen pixels; `(0, 0)` centres it again. */
   public panTo(x: number, y: number): void {
-    const range = this.panRange();
-    this.panX = range ? Math.min(range.maxX, Math.max(range.minX, x)) : x;
-    this.panY = range ? Math.min(range.maxY, Math.max(range.minY, y)) : y;
-    this.applyPan();
+    this.panZoom.panTo(x, y);
   }
-
-  /**
-   * How far the sheet may move: always some of it left in the page, so it can never be lost
-   * off an edge. `undefined` where nothing is measured (no layout yet), when any offset goes.
-   */
-  private panRange(): PanRange | undefined {
-    const surface = this.root?.querySelector<HTMLElement>(".canvas-surface");
-    const page = this.root?.querySelector<HTMLElement>(".canvas-page");
-    if (!surface || !page) {
-      return undefined;
-    }
-    const sheet = surface.getBoundingClientRect();
-    const room = page.getBoundingClientRect();
-    if (sheet.width === 0 || room.width === 0) {
-      return undefined;
-    }
-    // The sheet's place with no offset, then how far each way keeps PAN_KEEP pixels of it in view.
-    const left = sheet.left - this.panX;
-    const right = sheet.right - this.panX;
-    const top = sheet.top - this.panY;
-    const bottom = sheet.bottom - this.panY;
-    const keep = Math.min(PAN_KEEP, sheet.width / 2, sheet.height / 2);
-    return {
-      minX: Math.min(0, room.left + keep - right),
-      maxX: Math.max(0, room.right - keep - left),
-      minY: Math.min(0, room.top + keep - bottom),
-      maxY: Math.max(0, room.bottom - keep - top)
-    };
-  }
-
-  /** The offset on the sheet: a translate the zoom would scale, so given in the sheet's own pixels. */
-  private applyPan(): void {
-    const surface = this.root?.querySelector<HTMLElement>(".canvas-surface");
-    if (surface) {
-      surface.style.translate = this.panX === 0 && this.panY === 0 ? "" : `${this.panX / this.zoomValue}px ${this.panY / this.zoomValue}px`;
-    }
-  }
-
-  private readonly onPanMove = (event: PointerEvent): void => {
-    const drag = this.panDrag;
-    if (!drag || event.pointerId !== drag.pointerId) {
-      return;
-    }
-    const dx = event.clientX - drag.startX;
-    const dy = event.clientY - drag.startY;
-    if (!drag.moved) {
-      // A press that barely moves is a click (it selects, or clears the selection).
-      if (Math.hypot(dx, dy) < PAN_SLOP) {
-        return;
-      }
-      drag.moved = true;
-      drag.range = this.panRange();
-      this.root.querySelector<HTMLElement>(".canvas-page")?.setAttribute("data-panning", "");
-    }
-    const range = drag.range;
-    this.panX = range ? Math.min(range.maxX, Math.max(range.minX, drag.originX + dx)) : drag.originX + dx;
-    this.panY = range ? Math.min(range.maxY, Math.max(range.minY, drag.originY + dy)) : drag.originY + dy;
-    this.applyPan();
-  };
-
-  private readonly onPanEnd = (event: PointerEvent): void => {
-    if (this.panDrag && event.pointerId === this.panDrag.pointerId) {
-      if (this.panDrag.moved) {
-        this.panEndedAt = event.timeStamp;
-      }
-      this.endPan();
-    }
-  };
-
-  private endPan(): void {
-    window.removeEventListener("pointermove", this.onPanMove);
-    window.removeEventListener("pointerup", this.onPanEnd);
-    window.removeEventListener("pointercancel", this.onPanEnd);
-    this.panDrag = undefined;
-    this.root?.querySelector<HTMLElement>(".canvas-page")?.removeAttribute("data-panning");
-  }
-
-  /**
-   * Live resize while a sheet edge is being dragged. The sheet is centered, so pulling one
-   * edge outward widens it on both sides — the width moves by twice the pointer's travel.
-   * Styles are written directly here and the result committed to the controller only on
-   * release, so the preview is not rebuilt on every mousemove.
-   */
-  private readonly onSheetDrag = (event: MouseEvent): void => {
-    const drag = this.sheetDrag;
-    const surface = this.root.querySelector<HTMLElement>(".canvas-surface");
-    if (!drag || !surface) {
-      return;
-    }
-    // The pointer travels in screen pixels; the sheet's width is in its own, which the zoom scales.
-    const travel = (event.clientX - drag.startX) / this.zoomValue;
-    const raw = drag.edge === "right" ? drag.startW + travel * 2 : drag.startW - travel * 2;
-    // No upper bound: wider than the pane is allowed — the page scrolls sideways to reach
-    // the overflow — and the width is the author's call. A drag is self-limiting anyway
-    // (each one adds at most twice the pointer's travel).
-    const next = Math.round(Math.max(280, raw));
-    drag.lastW = next;
-    surface.style.width = `${next}px`;
-    surface.style.maxWidth = "none";
-    // Re-centered on every move: the scroller lays an over-wide sheet out from its start,
-    // and holding the scroll at center is what makes the drag grow both edges evenly.
-    this.appliedSheetWidth = next;
-    this.syncSheetRoom(surface);
-    this.centerSheetScroll();
-    // The bar's readout follows the drag live, before the width is committed on release.
-    this.dispatchEvent(
-      new CustomEvent<{ width: number }>("canvas-sheet-resize", { detail: { width: next }, bubbles: true, composed: true })
-    );
-  };
 
   /** Scrolls the page so the sheet sits centered — an over-wide one shows both overflows evenly. */
   /**
@@ -693,7 +611,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
     // A mode shows and hides its actions as its document allows: the fold's button and the bar follow.
     this.modeActionsObserver?.disconnect();
     if (controls.length > 0 && typeof MutationObserver === "function") {
-      this.modeActionsObserver ??= new MutationObserver(() => this.applyZoom());
+      this.modeActionsObserver ??= new MutationObserver(() => this.panZoom.applyZoom());
       for (const control of controls) {
         this.modeActionsObserver.observe(control, { attributes: true, attributeFilter: ["hidden"] });
       }
@@ -717,7 +635,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
         tools.append(control);
       }
     }
-    this.applyZoom();
+    this.panZoom.applyZoom();
   }
 
   /** The canvas's zoom, 1 at the form's own size. */
@@ -732,35 +650,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
    * canvas measures, when asked.
    */
   public zoomTo(value: number | "fit" | "fit-width"): void {
-    // Every call here is the author's (the bar, the keys, a pinch, the phone drawer): it ends the
-    // auto-fit, a Fit included, so a resize does not undo what was asked for.
-    if (value === "fit-width") {
-      this.zoomWith("fit", true, true);
-      return;
-    }
-    this.zoomWith(value, false, true);
-  }
-
-  /** The sheet and the page's room as they are drawn: the one place the canvas measures. */
-  private measureLayout(): { sheetWidth: number; sheetHeight: number; roomWidth: number; roomHeight: number } {
-    const surface = this.root.querySelector<HTMLElement>(".canvas-surface");
-    const page = this.root.querySelector<HTMLElement>(".canvas-page");
-    if (!surface || !page) {
-      return { sheetWidth: 0, sheetHeight: 0, roomWidth: 0, roomHeight: 0 };
-    }
-    // Measured at its own size: the zoom comes off for the reading and goes back with the caller.
-    const zoom = surface.style.zoom;
-    surface.style.zoom = "";
-    const sheet = surface.getBoundingClientRect();
-    surface.style.zoom = zoom;
-    const style = getComputedStyle(page);
-    const room = (size: number, start: string, end: string): number => size - (parseFloat(start) || 0) - (parseFloat(end) || 0);
-    return {
-      sheetWidth: sheet.width,
-      sheetHeight: sheet.height,
-      roomWidth: room(page.clientWidth, style.paddingLeft, style.paddingRight),
-      roomHeight: room(page.clientHeight, style.paddingTop, style.paddingBottom)
-    };
+    this.panZoom.zoomTo(value);
   }
 
   /**
@@ -769,94 +659,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
    * when the room allows. A surface (the PDF's pages, the journey map) fits itself.
    */
   public fitIfOverflowing(): void {
-    if (this.zoomChosen || this.shownSurface()) {
-      return;
-    }
-    const surface = this.root.querySelector<HTMLElement>(".canvas-surface");
-    if (!surface?.hasAttribute("data-sheet-fixed")) {
-      return;
-    }
-    const target = this.fitFactor(true);
-    // Unchanged is left alone: a padding change (a selection) or Try it opening must not
-    // scroll the page back to the top.
-    if (target !== undefined && target !== this.zoomValue) {
-      this.zoomWith("fit", true, false);
-    }
-  }
-
-  /** The zoom that fits the sheet (its width, or the whole page) in the room, as {@link zoomWith} settles it; undefined unmeasured. */
-  private fitFactor(widthOnly: boolean): number | undefined {
-    const { sheetWidth, sheetHeight, roomWidth, roomHeight } = this.measureFit();
-    if (!(sheetWidth > 0 && roomWidth > 0 && (widthOnly || (sheetHeight > 0 && roomHeight > 0)))) {
-      return undefined;
-    }
-    const raw = widthOnly ? Math.min(1, roomWidth / sheetWidth) : Math.min(1, roomWidth / sheetWidth, roomHeight / sheetHeight);
-    return this.settleZoom(raw);
-  }
-
-  /** Steps land on 100% again (1.25 times 0.8 is a hair off 1 in floating point), held between the ends. */
-  private settleZoom(next: number): number {
-    return Math.abs(next - 1) < 0.01 ? 1 : Math.min(this.zoomMax(), Math.max(CANVAS_ZOOM_MIN, next));
-  }
-
-  /** A surface that zooms itself has its own largest factor; the sheet's stops at double. */
-  private zoomMax(): number {
-    return this.shownSurface()?.zoom ? SURFACE_ZOOM_MAX : CANVAS_ZOOM_MAX;
-  }
-
-  /** Observes the page so a resize fits a fixed sheet again; jsdom has no ResizeObserver. */
-  private observeFit(): void {
-    if (typeof ResizeObserver === "undefined") {
-      return;
-    }
-    const page = this.root.querySelector(".canvas-page") ?? undefined;
-    if (page === this.fitObserved) {
-      return;
-    }
-    this.fitObserver ??= new ResizeObserver(() => this.fitIfOverflowing());
-    this.fitObserver.disconnect();
-    this.fitObserved = page;
-    if (page) {
-      // The border box, as the journey map's observer does: the scrollbar's width must not move the reading.
-      this.fitObserver.observe(page, { box: "border-box" });
-      // The notice's slot spans the page's room, so a drawer opening (which moves only the page's padding) fits again too.
-      const room = page.querySelector("[data-drop-error]");
-      if (room) {
-        this.fitObserver.observe(room);
-      }
-    }
-  }
-
-  private zoomWith(value: number | "fit", widthOnly: boolean, chosen: boolean): void {
-    const surface = this.root.querySelector<HTMLElement>(".canvas-surface");
-    const page = this.root.querySelector<HTMLElement>(".canvas-page");
-    if (chosen) {
-      this.zoomChosen = true;
-    }
-    let next = value === "fit" ? 1 : value;
-    // A whole-page Fit shows the form where it belongs: centred, from the top. A width fit
-    // (the auto-fit, the drawer's) leaves the page where the author scrolled it.
-    if (value === "fit" && !widthOnly) {
-      this.panX = 0;
-      this.panY = 0;
-    }
-    if (value === "fit" && surface && page && !this.shownSurface()?.zoom) {
-      next = this.fitFactor(widthOnly) ?? 1;
-    }
-    next = this.settleZoom(next);
-    const changed = next !== this.zoomValue;
-    this.zoomValue = next;
-    this.applyZoom();
-    // A surface that zooms itself (the PDF's pages) is told; the readout above stays the canvas's.
-    this.shownSurface()?.zoom?.(value === "fit" ? "fit" : next);
-    if (value === "fit" && !widthOnly && page) {
-      page.scrollTop = 0;
-    }
-    this.centerSheetScroll();
-    if (changed) {
-      const said = next >= this.zoomMax() ? "canvas.zoomMax" : next <= CANVAS_ZOOM_MIN ? "canvas.zoomMin" : "canvas.zoomSaid";
-      this.announce(this.words.text(said, { percent: Math.round(next * 100) }));
-    }
+    this.panZoom.fitIfOverflowing();
   }
 
   /** Says a change in the canvas's live region (the zoom's level, where the selection landed). */
@@ -866,79 +669,6 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       region.textContent = text;
     }
   }
-
-  /**
-   * The sheet's width as drawn, on the page for the room it keeps beside an open drawer
-   * (CANVAS_PANEL_STYLES): the applied width or the default, a fixed sheet's padding and border
-   * around it, times the zoom. Nothing is measured.
-   */
-  private syncSheetRoom(surface: HTMLElement): void {
-    const width = this.appliedSheetWidth ? `${this.appliedSheetWidth}px` : "var(--db-sheet-w, 860px)";
-    const frame = surface.hasAttribute("data-sheet-fixed") ? " + 2 * var(--db-space-6) + 2 * var(--db-border-w)" : "";
-    surface.parentElement?.style.setProperty("--page-sheet", `calc((${width}${frame}) * ${this.zoomValue})`);
-  }
-
-  /** The zoom on the sheet and the bar: the level's readout, and the ends' buttons off. */
-  private applyZoom(): void {
-    const surface = this.root.querySelector<HTMLElement>(".canvas-surface");
-    if (surface) {
-      surface.style.zoom = this.zoomValue === 1 ? "" : String(this.zoomValue);
-      this.syncSheetRoom(surface);
-    }
-    this.applyPan();
-    // A mode's own surface in the sheet's place may have nothing here to zoom (the journey map has its own).
-    const group = this.root.querySelector<HTMLElement>("[data-canvas-zoom]");
-    if (group) {
-      const shown = this.shownSurface();
-      group.hidden = shown !== undefined && !shown.zoomable;
-    }
-    // The narrow bar's folded tools button has nothing to open when no group and no worded action of the mode shows; named for what it holds.
-    const more = this.root.querySelector<HTMLElement>("[data-canvas-more]");
-    const devicesGroup = this.root.querySelector<HTMLElement>("[data-canvas-devices]");
-    const folded = this.modeActionsValue.filter((control) => !control.hasAttribute("data-builder-primary") && !control.hidden);
-    if (more && group && devicesGroup) {
-      more.hidden = group.hidden && devicesGroup.hidden && folded.length === 0;
-      const label =
-        this.modeActionsLabel !== undefined && folded.length > 0 ? this.words.text("shell.doc.moreTools", { mode: this.modeActionsLabel }) : this.words.text("canvas.widthZoom");
-      more.setAttribute("aria-label", label);
-      more.setAttribute("data-tip", label);
-    }
-    this.syncCanvasBarShown();
-    const percent = `${Math.round(this.zoomValue * 100)}%`;
-    const level = this.root.querySelector<HTMLElement>("[data-canvas-zoom-level]");
-    if (level) {
-      writeText(level, percent);
-      level.setAttribute("aria-label", this.words.text("canvas.zoomBack", { percent }));
-    }
-    const out = this.root.querySelector<HTMLButtonElement>('[data-canvas-zoom-go="out"]');
-    const into = this.root.querySelector<HTMLButtonElement>('[data-canvas-zoom-go="in"]');
-    if (out) {
-      out.disabled = this.zoomValue <= CANVAS_ZOOM_MIN;
-    }
-    if (into) {
-      into.disabled = this.zoomValue >= this.zoomMax();
-    }
-  }
-
-  private centerSheetScroll(): void {
-    const page = this.root.querySelector<HTMLElement>(".canvas-page");
-    if (page) {
-      page.scrollLeft = Math.max(0, (page.scrollWidth - page.clientWidth) / 2);
-    }
-  }
-
-  private readonly onSheetDragEnd = (): void => {
-    const drag = this.sheetDrag;
-    this.sheetDrag = undefined;
-    window.removeEventListener("mousemove", this.onSheetDrag);
-    window.removeEventListener("mouseup", this.onSheetDragEnd);
-    // Committed only if the pointer actually moved: a stray mousedown on the grip must not
-    // freeze the sheet at whatever width it happened to have. The width goes to the controller
-    // whose tree the sheet draws: the tried form's while it is tried over a mode's tree.
-    if (drag?.lastW !== undefined) {
-      this.sheetController()?.setPreviewWidth(drag.lastW);
-    }
-  };
 
   private ensureMarker(): HTMLElement {
     if (!this.marker || !this.marker.isConnected) {
@@ -1463,21 +1193,21 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
         // the form drawn at as near it as the sheet's own zoom goes.
         this.trial.trySurfaceZoom = this.zoomValue;
         this.zoomValue = Math.min(this.zoomValue, CANVAS_ZOOM_MAX);
-        this.applyZoom();
+        this.panZoom.applyZoom();
       } else if (otherTree && !trying && ownZoom && this.trial.trySurfaceZoom !== undefined) {
         // Back to editing: the viewer and the readout agree on the zoom it had.
         this.zoomValue = this.trial.trySurfaceZoom;
         this.trial.trySurfaceZoom = undefined;
-        this.applyZoom();
+        this.panZoom.applyZoom();
         ownZoom(this.zoomValue);
       } else if (otherTree && this.zoomValue !== 1) {
         // At its own size too: a PDF page's zoom (a phone's Fit) never carries into the form,
         // whose phone canvas has no zoom to take it back with. A designer fits its
         // own page again once drawn.
         this.zoomValue = 1;
-        this.applyZoom();
+        this.panZoom.applyZoom();
       } else {
-        this.applyPan();
+        this.panZoom.applyPan();
       }
     }
 
@@ -1757,8 +1487,8 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       surface.style.maxWidth = width === undefined ? "" : "none";
       if (width !== this.appliedSheetWidth) {
         this.appliedSheetWidth = width;
-        this.syncSheetRoom(surface);
-        this.centerSheetScroll();
+        this.panZoom.syncSheetRoom(surface);
+        this.panZoom.centerSheetScroll();
       }
       for (const grip of surface.querySelectorAll<HTMLElement>("[data-sheet-grip]")) {
         grip.hidden = fixedWidth !== undefined || !controller.previewWidths();
@@ -1778,7 +1508,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
         readFormChromeConfiguration((journeyView !== undefined ? previewRoot : controller.snapshot()).configuration)
       );
       surface.classList.toggle("canvas-surface--flush", frame !== SEAMLESS_FRAME_ID);
-      this.observeFit();
+      this.panZoom.observeFit();
       if (refit) {
         this.fitIfOverflowing();
       }
@@ -1838,7 +1568,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       // A fixed page (a PDF layout) has no devices to try it on, nor has a surface in the sheet's place.
       devices.hidden = previewing || fixedSheet || surface !== undefined || !controller.previewWidths();
     }
-    this.applyZoom();
+    this.panZoom.applyZoom();
     // Try it's panel: shown while trying, unless the surface in the sheet's place has no Try it,
     // or the `try-it` feature is left out: the form is then previewed with no panel, and no chunk asked for.
     const showTry = previewing && tryable && this.canvasFeaturesValue.tryIt;
@@ -2560,7 +2290,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       // The form is tried in the surface's place: the surface stays put, out of sight, to come back as it was.
       host.hidden = true;
       page.toggleAttribute("data-surface", false);
-      this.applyZoom();
+      this.panZoom.applyZoom();
       return;
     }
     // The surface's styles are the canvas root's to adopt where it can; a <style> beside the surface where it cannot.
@@ -2570,7 +2300,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       }
       host.hidden = false;
       page.toggleAttribute("data-surface", true);
-      this.applyZoom();
+      this.panZoom.applyZoom();
       return;
     }
     if (surface) {
@@ -2592,14 +2322,14 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       }
       host.hidden = false;
       page.toggleAttribute("data-surface", true);
-      this.applyZoom();
+      this.panZoom.applyZoom();
       return;
     }
     host.replaceChildren();
     adoptRootStyles(this.root, "surface", undefined);
     host.hidden = true;
     page.toggleAttribute("data-surface", false);
-    this.applyZoom();
+    this.panZoom.applyZoom();
   }
 
   /**
@@ -3127,105 +2857,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       });
     });
 
-    // Moving the sheet (the hand): a drag that starts on empty canvas, or any middle-button
-    // drag. On the sheet, only where nothing is: a component's press is its own (select, drag
-    // to move), a grip's is a resize, a mode's surface draws, and in Try it the form is the
-    // person's. Window-level listeners for the drag's duration, as the grips do.
-    this.root.addEventListener("pointerdown", (event) => {
-      const pointer = event as PointerEvent;
-      const page = this.root.querySelector<HTMLElement>(".canvas-page");
-      const path = pointer.composedPath() as HTMLElement[];
-      if (!page || !path.includes(page) || page.hasAttribute("data-surface") || this.panDrag) {
-        return;
-      }
-      // On a phone a finger scrolls the page: the hand is the mouse's alone.
-      if (this.hasAttribute("data-phone") && pointer.pointerType !== "mouse") {
-        return;
-      }
-      if (pointer.button === 0) {
-        const busy = path.some(
-          (el) =>
-            el?.classList?.contains?.("db-node") ||
-            el?.dataset?.dbRegionOwner !== undefined ||
-            el?.dataset?.sheetGrip !== undefined ||
-            el?.dataset?.canvasSurface !== undefined ||
-            el?.dataset?.dropError !== undefined ||
-            (this.previewingValue && el?.classList?.contains?.("canvas-surface"))
-        );
-        if (busy) {
-          return;
-        }
-      } else if (pointer.button === 1) {
-        // The browser's own middle-button scrolling would fight the pan.
-        pointer.preventDefault();
-      } else {
-        return;
-      }
-      this.panDrag = { pointerId: pointer.pointerId, startX: pointer.clientX, startY: pointer.clientY, originX: this.panX, originY: this.panY, moved: false, range: undefined };
-      window.addEventListener("pointermove", this.onPanMove);
-      window.addEventListener("pointerup", this.onPanEnd);
-      window.addEventListener("pointercancel", this.onPanEnd);
-    });
-
-    // A phone's pinch: two fingers zoom a page that fixes its own width (a PDF
-    // layout's); the form's own canvas is the phone's width and scrolls, so it has none.
-    let pinch: { distance: number; zoom: number } | undefined;
-    const spread = (touches: TouchList): number => Math.hypot(touches[0]!.clientX - touches[1]!.clientX, touches[0]!.clientY - touches[1]!.clientY);
-    this.root.addEventListener(
-      "touchstart",
-      (event) => {
-        const touch = event as TouchEvent;
-        if (touch.touches.length === 2 && this.hasAttribute("data-phone") && this.sheetController()?.sheetWidth() !== undefined) {
-          pinch = { distance: spread(touch.touches), zoom: this.zoomValue };
-        }
-      },
-      { passive: true }
-    );
-    this.root.addEventListener(
-      "touchmove",
-      (event) => {
-        const touch = event as TouchEvent;
-        if (!pinch || touch.touches.length !== 2) {
-          return;
-        }
-        touch.preventDefault();
-        const distance = spread(touch.touches);
-        if (pinch.distance > 0) {
-          this.zoomTo(pinch.zoom * (distance / pinch.distance));
-        }
-      },
-      { passive: false }
-    );
-    const endPinch = (event: Event): void => {
-      if ((event as TouchEvent).touches.length < 2) {
-        pinch = undefined;
-      }
-    };
-    this.root.addEventListener("touchend", endPinch);
-    this.root.addEventListener("touchcancel", endPinch);
-
-    // Custom preview width: drag either edge of the sheet. Window-level move/up listeners
-    // are attached only for the drag's duration.
-    this.root.addEventListener("mousedown", (event) => {
-      const grip = (event.target as HTMLElement)?.dataset?.sheetGrip;
-      if (grip !== "left" && grip !== "right") {
-        return;
-      }
-      const surface = this.root.querySelector<HTMLElement>(".canvas-surface");
-      // The grips are hidden while the tree fixes the width; a stray hit on one must not
-      // start a drag the sheet would not honour. The tree is the sheet's: the tried form's over a mode's.
-      if (!surface || this.sheetController()?.sheetWidth() !== undefined) {
-        return;
-      }
-      this.sheetDrag = {
-        edge: grip,
-        startX: (event as MouseEvent).clientX,
-        startW: surface.getBoundingClientRect().width / this.zoomValue
-      };
-      event.preventDefault();
-      window.addEventListener("mousemove", this.onSheetDrag);
-      window.addEventListener("mouseup", this.onSheetDragEnd);
-    });
+    this.panZoom.bindGestures();
 
     this.root.addEventListener("dragstart", (event) => {
       const dragEvent = event as DragEvent;
