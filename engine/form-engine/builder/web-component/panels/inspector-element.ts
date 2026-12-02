@@ -544,9 +544,10 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
    * The inline-options editor while it is open: the working copy of the selected component's
    * options (see `optionsEditorHtml`). Nothing reaches the form until Apply, which commits it
    *. `opened` is the rows as the dialog opened on them, what Escape counts changes
-   * against.
+   * against. `held` is what it was opened on (the form under the panel, the component it
+   * shows): once either moves, the dialog is dropped, its rows with it.
    */
-  private optionsEditor: (OptionsEditorView & { nodeId: string; opened: readonly OptionsEditorRow[] }) | undefined;
+  private optionsEditor: (OptionsEditorView & { nodeId: string; opened: readonly OptionsEditorRow[]; held: Ticket }) | undefined;
   /**
    * The question Escape puts over the options dialog when it holds changes: how
    * many, and the control the author was on, which Keep editing gives focus back to.
@@ -1216,6 +1217,10 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
         : undefined;
     if (prompt) {
       this.pendingDeleteId = undefined;
+    }
+    if (this.optionsEditor && !this.optionsEditor.held()) {
+      this.optionsEditor = undefined;
+      this.optionsDiscard = undefined;
     }
     const pending = this.pendingDeleteId && this.deleteHeld?.()
       ? describeDelete(controller, this.pendingDeleteId, this.wordsFor(undefined))

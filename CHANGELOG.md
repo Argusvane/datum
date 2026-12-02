@@ -339,6 +339,9 @@ release across npm, Maven Central and PyPI. 0.1.0 is published to npm only. What
 - Builder: the inspector's Delete prompt goes for good when the host loads another form, another mode's controller takes
   the panel or the inspector moves to another component, so it no longer comes back over the next selection and deletes
   whatever then has the id.
+- Builder: the inspector's options dialog goes with its rows when the host loads another form or the inspector moves to
+  another component, so it no longer comes back over the next selection and its Apply no longer writes the old form's
+  options into the new one.
 
 ## [0.1.0] - 2026-11-26
 
