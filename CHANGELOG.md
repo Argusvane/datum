@@ -383,6 +383,8 @@ release across npm, Maven Central and PyPI. 0.1.0 is published to npm only. What
 - Builder: the Data workspace's Import dialog closes when the host moves the page to another workspace or turns the data
   model off (`features`), so a modal no longer stays up in a hidden workspace, and its Build, Add missing or Replace can
   no longer build the form once Import is not offered.
+- Builder: a file picked for a component's file property in the inspector lands nowhere when the host loads another form
+  while it is read, instead of on the new form's component of the same id as an unapplied edit.
 
 ## [0.1.0] - 2026-11-26
 
