@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   applyImport,
@@ -797,6 +797,24 @@ describe("the engine's own words in a non-English default language", () => {
     expect(polish.rows.map((row) => row.status)).toEqual(["new", "new"]);
     expect(polish.newLocales).toEqual(["pl"]);
   });
+  it("works out a language's plural forms once per import, not once per cell", () => {
+    // Every counted text in each of several new languages, one row per text and a column per language.
+    const keys = ["summaryHeading", "countLeft", "countOver", "fileAnnounced"].flatMap((base) => ["zero", "two", "few", "many"].map((category) => `${base}.${category}`));
+    const codes = ["uk", "cs", "sl", "ga"];
+    const csv = [`kind,key,path,${codes.map((code) => `lang:${code}`).join(",")}`, ...keys.map((key) => `texts,form,${key},${codes.map(() => "x").join(",")}`)].join("\n");
+    const made = vi.spyOn(Intl, "PluralRules");
+    try {
+      const result = french(csv, []);
+      expect([...result.newLocales].sort()).toEqual([...codes].sort());
+      // Ukrainian has `few` and `many` and no `zero` or `two`: those are its only cells.
+      const ukrainian = result.rows.filter((row) => row.locale === "uk" && row.status !== "noCell").map((row) => row.address.path[0]?.split(".")[1]);
+      expect(new Set(ukrainian)).toEqual(new Set(["few", "many"]));
+      expect(made.mock.calls.length).toBeLessThanOrEqual(codes.length);
+    } finally {
+      made.mockRestore();
+    }
+  });
+
   it("finds the engine word of a language the import adds in the engine's own list when the form has no row for it", () => {
     // The form lists no engine rows (a fr-only form): once pl is added the grid has them.
     const csv = "kind,key,path,lang:pl\ntexts,form,summaryHeading.other,Podsumowanie\ntexts,form,summaryHeading.few,Podsumowania\ntexts,form,notAWord,x";
