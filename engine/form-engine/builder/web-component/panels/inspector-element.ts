@@ -8,10 +8,7 @@ import { BuilderWords, builderText, type BuilderTextCatalog, type BuilderTextKey
 import { kernelRegexRisky } from "../../../core/expressions/compile.js";
 import { supportedLocaleCodes } from "../../../core/localization/supported-locales.js";
 import { INLINE_OPTIONS_PROPERTY } from "../../../core/schema/inline-options.js";
-import { base64ToBytes, matchesAccept, readAcceptTokens, type Base64FileAttachment } from "../../../core/schema/file-upload.js";
-import { readIccColorSpace } from "../../../core/schema/pdf-layout.js";
-import { embeddedBytesProblem, type DefinitionBudget } from "../../definition-budget.js";
-import { encodeBase64 } from "../../../render/core/file-storage.js";
+import type { DefinitionBudget } from "../../definition-budget.js";
 import { rootStyleMarkup } from "../../../render/web-component/root-styles.js";
 import type { NestedTreeNodeView } from "../../tree-editor/nested-tree-view.js";
 import type { ComponentNode } from "../../../core/schema/types.js";
@@ -22,11 +19,8 @@ import {
   inspectorHints,
   inspectorWarnings,
   PATTERN_PRESET_PATH,
-  patternPresetWrites,
   rewordPatternPreset,
   suggestedPatternPreset,
-  valueMapWith,
-  valueMapWithout,
   drawnInspectorModel,
   type InspectorModel,
   type InspectorNotice
@@ -34,8 +28,6 @@ import {
 import { cssClassTokens } from "../../property-editor/css-classes.js";
 import { renderIcon } from "../../../render/icons/icon-set.js";
 import {
-  FILE_CHOICE_NONE,
-  FILE_CHOICE_UPLOAD,
   builderTokens,
   deleteConfirmHtml,
   hasStyleSections,
@@ -75,6 +67,7 @@ import { numberBoxValue, type ExpressionWorkingState, emptyExpressionState, type
 import { captureFocus, focusOf, restoreFocus, syncBoxesToPainted, type FocusedControl } from "./inspector-focus.js";
 import { InspectorJson, type InspectorJsonHost } from "./inspector-json.js";
 import { InspectorModeParts, INSPECTOR_MODE_ACTION_STYLES, MODE_CHOICE_STYLES, MODE_FINDINGS_STYLES, FINDING_FOCUS_LIFE_MS, type InspectorModePartsHost } from "./inspector-mode-parts.js";
+import { InspectorFieldEdits, type InspectorFieldEditsHost } from "./inspector-field-edits.js";
 
 /** The sections the properties panel draws for `model`: without the boxes the canvas's binding does not draw. */
 function drawnModel(model: InspectorModel | undefined): InspectorModel | undefined {
@@ -448,8 +441,6 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
   /** Rows other modes add to the Form panel; see {@link modeSettings}. */
   private modeSettingsValue: readonly FormPanelModeSettings[] = [];
   private expressionState: ExpressionWorkingState = emptyExpressionState("");
-  /** Why a `file` control refused the last pick, by property path, for the node it belongs to. */
-  private fileState: { nodeId: string; errors: Map<string, string> } = { nodeId: "", errors: new Map() };
   /**
    * The controller the working copies above were made against. A node id alone does not tell
    * one tree from the next: every PDF layout's root is `document`, every populated form's
@@ -460,6 +451,8 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
   private workingController: BuilderController | undefined;
   /** The JSON view and its viewer (inspector-json.ts). */
   private readonly jsonView = new InspectorJson(this.jsonViewHost());
+  /** The Field tab's file, value map and Pattern preset edits (inspector-field-edits.ts). */
+  private readonly fieldEdits = new InspectorFieldEdits(this.fieldEditsHost());
   /** The options and messages dialog (inspector-options-dialog.ts). */
   private readonly optionsDialog = new InspectorOptionsDialog(this.optionsDialogHost());
   /** The Logic tab's rules and the formula boxes, with their editors (inspector-rules.ts). */
@@ -791,6 +784,20 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     };
   }
 
+  /** What {@link fieldEdits} reads of this inspector, read when it is needed. */
+  private fieldEditsHost(): InspectorFieldEditsHost {
+    const inspector = this;
+    return {
+      inspector,
+      get ctrl() {
+        return inspector.ctrl;
+      },
+      wordsFor: (fallbackLocale) => inspector.wordsFor(fallbackLocale),
+      followController: () => inspector.followController(),
+      paint: () => inspector.paint()
+    };
+  }
+
   /** What {@link jsonView} reads and writes of this inspector, read when it is needed. */
   private jsonViewHost(): InspectorJsonHost {
     const inspector = this;
@@ -998,7 +1005,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     this.rulesState = emptyRulesState("");
     this.expressionState = emptyExpressionState("");
     this.jsonView.jsonState = undefined;
-    this.fileState = { nodeId: "", errors: new Map() };
+    this.fieldEdits.fileState = { nodeId: "", errors: new Map() };
   }
 
   /** The rules working state for the current selection, reset when the selection or the controller moves. */
@@ -1017,150 +1024,6 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
       this.expressionState = emptyExpressionState(nodeId);
     }
     return this.expressionState;
-  }
-
-  private fileErrors(nodeId: string): Map<string, string> {
-    this.followController();
-    if (this.fileState.nodeId !== nodeId) {
-      this.fileState = { nodeId, errors: new Map() };
-    }
-    return this.fileState.errors;
-  }
-
-  /**
-   * A `file` control's pick: the file becomes the attachment envelope embedded files use
-   * (`{ storage: "base64", name, type, size, data }`) and lands on the draft, unless it is not
-   * what the field accepts — then the row says so and the draft is left alone. An ICC profile
-   * field checks the bytes themselves (the `acsp` signature), since a `.icc` extension proves
-   * nothing. The input is reset so the same file can be picked again after a fix.
-   */
-  private async applyFileEdit(nodeId: string, path: string, input: HTMLInputElement): Promise<void> {
-    const file = input.files?.[0];
-    input.value = "";
-    if (!file) {
-      return;
-    }
-    const errors = this.fileErrors(nodeId);
-    const accept = readAcceptTokens(input.getAttribute("accept"));
-    const refuse = (message: string): void => {
-      errors.set(path, message);
-      this.paint();
-    };
-    if (accept.length > 0 && !matchesAccept(file, accept)) {
-      refuse(`"${file.name}" is not a file this property takes (${accept.join(", ")}).`);
-      return;
-    }
-    let data: string;
-    try {
-      data = await encodeBase64(file);
-    } catch (error) {
-      refuse(`"${file.name}" could not be read: ${error instanceof Error ? error.message : String(error)}`);
-      return;
-    }
-    if (accept.some((token) => /icc/i.test(token)) && readIccColorSpace(base64ToBytes(data)) === undefined) {
-      refuse(`"${file.name}" is not an ICC profile (no profile signature, or a colour space other than Gray, RGB or CMYK).`);
-      return;
-    }
-    const envelope: Base64FileAttachment = { storage: "base64", name: file.name, type: file.type, size: file.size, data };
-    // The file is embedded in the definition as base64: the one it replaces is counted out, and a
-    // form that would pass the load limit with this one in is left as it is (it would never reopen).
-    const bytesOf = (value: unknown): number => (value === undefined ? 0 : new TextEncoder().encode(JSON.stringify(value)).length);
-    const replaced = this.ctrl?.draftProperty(nodeId, path) as { storage?: unknown } | undefined;
-    const heavy = embeddedBytesProblem(
-      "file.embed.heavy",
-      file.name,
-      file.size,
-      this.embedBudget?.(bytesOf(envelope) - (replaced?.storage === "base64" ? bytesOf(replaced) : 0)),
-      this.wordsFor(undefined)
-    );
-    if (heavy !== undefined) {
-      refuse(heavy);
-      return;
-    }
-    errors.delete(path);
-    this.ctrl?.setDraftProperty(nodeId, path, envelope);
-  }
-
-  /**
-   * A `file` control's select: a ready-made value is written as its envelope, "None" clears
-   * the property, and "Upload a file…" opens the row's picker (the select goes back to what is
-   * set; the pick, if one comes, lands through `applyFileEdit`).
-   */
-  /**
-   * A row of a value map changed: the object at `path` gets the row's entry set, or
-   * removed on "Same value", and goes to the draft whole — and is removed when it becomes empty,
-   * so a layout never carries `values: {}`. Save lands it as one undo step with the rest of the draft.
-   */
-  private applyValueMapEdit(nodeId: string, path: string, key: string, target: string): void {
-    this.ctrl?.setDraftProperty(nodeId, path, valueMapWith(this.ctrl.draftProperty(nodeId, path), key, target));
-  }
-
-  /** "Match by order": the map the field offers (answer i to target i) replaces the draft's, in the one edit. */
-  private applyValueMapOrder(nodeId: string, path: string): void {
-    const field = this.ctrl
-      ?.inspectorModel(nodeId)
-      ?.sections.flatMap((section) => section.fields)
-      .find((entry) => entry.propertyPath === path && entry.control === "value-map");
-    const byOrder = field?.valueMap?.byOrder;
-    if (byOrder) {
-      this.ctrl?.setDraftProperty(nodeId, path, Object.keys(byOrder).length > 0 ? { ...byOrder } : undefined);
-    }
-  }
-
-  /**
-   * A choice in the Format box, or a click on its suggestion: the preset's pattern, and
-   * a default message where the component has none, go to the draft; "Any text" takes them away.
-   * Save lands the pair as one undo step with the rest of the draft, and nothing is written until
-   * the author chooses: the Email keyboard alone only makes the suggestion appear.
-   */
-  private applyPatternPreset(nodeId: string, choice: string): void {
-    const node = this.ctrl?.editedNode(nodeId);
-    if (!this.ctrl || !node) {
-      return;
-    }
-    for (const write of patternPresetWrites(node, choice)) {
-      this.ctrl.setDraftProperty(nodeId, write.path, write.value);
-    }
-  }
-
-  /**
-   * "Remove stale entries": the entries the field names as matching nothing now leave the draft's
-   * map in the one edit (the others stay; the map goes when none is left). Nothing else prunes
-   * them, and nothing here is deleted without the author pressing it.
-   */
-  private applyValueMapStale(nodeId: string, path: string): void {
-    const field = this.ctrl
-      ?.inspectorModel(nodeId)
-      ?.sections.flatMap((section) => section.fields)
-      .find((entry) => entry.propertyPath === path && entry.control === "value-map");
-    const stale = field?.valueMap?.stale;
-    if (stale && stale.length > 0) {
-      this.ctrl?.setDraftProperty(nodeId, path, valueMapWithout(this.ctrl.draftProperty(nodeId, path), stale));
-    }
-  }
-
-  private applyFileChoice(nodeId: string, path: string, select: HTMLSelectElement): void {
-    const value = select.value;
-    if (value === FILE_CHOICE_UPLOAD) {
-      // No repaint here: the picker's `change` must reach the input that opened the dialog,
-      // which a repaint would replace. The select goes back to what is set by itself.
-      select.value = [...select.options].find((option) => option.defaultSelected)?.value ?? FILE_CHOICE_NONE;
-      select.closest("[data-file-row]")?.querySelector<HTMLInputElement>('input[type="file"]')?.click();
-      return;
-    }
-    this.fileErrors(nodeId).delete(path);
-    if (value === FILE_CHOICE_NONE) {
-      this.ctrl?.setDraftProperty(nodeId, path, undefined);
-      return;
-    }
-    const field = this.ctrl
-      ?.inspectorModel(nodeId)
-      ?.sections.flatMap((section) => section.fields)
-      .find((entry) => entry.propertyPath === path);
-    const choice = field?.assetChoices?.find((entry) => entry.id === value);
-    if (choice) {
-      this.ctrl?.setDraftProperty(nodeId, path, { ...choice.source });
-    }
   }
 
   /**
@@ -1471,7 +1334,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
               ? {
                   expressionDrafts: this.expressions(committedId).texts,
                   expressionErrors: this.expressions(committedId).errors,
-                  fileErrors: this.fileErrors(committedId)
+                  fileErrors: this.fieldEdits.fileErrors(committedId)
                 }
               : {}),
             ...(committedId && controller && node && hasRules
@@ -2247,18 +2110,18 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
       const matchByOrder = target.closest<HTMLElement>("[data-value-map-order]")?.dataset.valueMapOrder;
       const orderNode = this.subjectId();
       if (matchByOrder !== undefined && orderNode) {
-        this.applyValueMapOrder(orderNode, matchByOrder);
+        this.fieldEdits.applyValueMapOrder(orderNode, matchByOrder);
         return;
       }
       // "Suggest: validate as email": the preset goes into the draft, as the Format box would.
       const presetApply = target.closest<HTMLElement>("[data-preset-apply]")?.dataset.presetApply;
       if (presetApply !== undefined && orderNode) {
-        this.applyPatternPreset(orderNode, presetApply);
+        this.fieldEdits.applyPatternPreset(orderNode, presetApply);
         return;
       }
       const removeStale = target.closest<HTMLElement>("[data-value-map-stale]")?.dataset.valueMapStale;
       if (removeStale !== undefined && orderNode) {
-        this.applyValueMapStale(orderNode, removeStale);
+        this.fieldEdits.applyValueMapStale(orderNode, removeStale);
         return;
       }
       const editOptions = target.closest<HTMLElement>("[data-options-edit]")?.dataset.optionsEdit;
@@ -2280,7 +2143,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
       const clearFile = target.closest<HTMLElement>("[data-file-clear]")?.dataset.fileClear;
       const clearNode = this.subjectId();
       if (clearFile !== undefined && clearNode) {
-        this.fileErrors(clearNode).delete(clearFile);
+        this.fieldEdits.fileErrors(clearNode).delete(clearFile);
         this.ctrl?.setDraftProperty(clearNode, clearFile, undefined);
         return;
       }
@@ -2521,11 +2384,11 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
       const input = target as HTMLInputElement;
       // The Format box is no property: its choice becomes a pattern and a message in the draft.
       if (path === PATTERN_PRESET_PATH) {
-        this.applyPatternPreset(nodeId, input.value);
+        this.fieldEdits.applyPatternPreset(nodeId, input.value);
         return;
       }
       if (control === "file") {
-        void this.applyFileEdit(nodeId, path, input);
+        void this.fieldEdits.applyFileEdit(nodeId, path, input);
         return;
       }
       if (control === "expression") {
@@ -2628,14 +2491,14 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
       const valueMapRow = target.dataset?.valueMapRow;
       if (valueMapRow !== undefined) {
         if (eventType === "change" && nodeId) {
-          this.applyValueMapEdit(nodeId, target.dataset.valueMapProp ?? "values", valueMapRow, (target as HTMLSelectElement).value);
+          this.fieldEdits.applyValueMapEdit(nodeId, target.dataset.valueMapProp ?? "values", valueMapRow, (target as HTMLSelectElement).value);
         }
         return;
       }
       const fileChoice = target.dataset?.fileChoice;
       if (fileChoice !== undefined) {
         if (eventType === "change" && nodeId) {
-          this.applyFileChoice(nodeId, fileChoice, target as HTMLSelectElement);
+          this.fieldEdits.applyFileChoice(nodeId, fileChoice, target as HTMLSelectElement);
         }
         return;
       }
