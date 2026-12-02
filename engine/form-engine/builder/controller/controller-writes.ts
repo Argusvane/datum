@@ -7,7 +7,6 @@
 import type { ComponentNode, ComponentRules } from "../../core/schema/types.js";
 import { ComponentTree } from "../../core/tree/component-tree.js";
 import { assertSafePropertyPath, isPrototypeName } from "../../core/tree/prototype-names.js";
-import { sweepConfigurationTexts, type RenamedTextId } from "./translation-rules.js";
 import { GRID_COMPONENT_TYPE, foldGridChildrenIntoColumns, gridColumnSlotIds } from "../../core/schema/grid.js";
 import { CompositeCommand, ReplaceChildrenCommand, SetPropertyCommand, SetRulesCommand } from "../tree-editor/tree-editor.js";
 import type { BuilderCommand } from "../history/command-history.js";
@@ -19,6 +18,7 @@ import { refuseReservedPageId, refuseRepeatedChromeId } from "./controller-probl
 import { canonicalJson, isPlainObject, writeRule, setNestedValue } from "./controller-property-paths.js";
 import { executeMovingData } from "./controller-renames.js";
 import { componentDepthProblem } from "./controller-tree-shape.js";
+import { sweepConfigurationTexts, type RenamedTextId } from "./translation-rules.js";
 
 /**
  * The re-filing a grid needs once `nextConfiguration` is its configuration: children in a

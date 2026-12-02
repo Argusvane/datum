@@ -10,16 +10,16 @@ import { normalizeLocaleTag } from "../../core/localization/localized-text.js";
 import { supportedLocaleCodes, supportedLocaleEntries } from "../../core/localization/supported-locales.js";
 import { isStale, makeDefaultLocale as swapDefaultTranslations, reconcileTranslation, removeLocale as removeLocaleTranslations, renameLocale as renameLocaleTranslations, readTranslation, writeTranslations, type FormTranslations, type TranslationEdit, type TextAddress } from "../../core/localization/translations.js";
 import { carryChange, carryLocalization, sameData, type OutsideDefaultEdit, type OutsideDocument } from "../../core/localization/locale-documents.js";
-import { defaultAfterRemoval, effectiveDefaultLocale, languageCodeProblem, languageRenameProblem, withDefaultLanguage, withLanguageAdded, withLanguageLabel, withLanguageRemoved, withLanguageRenamed } from "./language-edits.js";
-import { addressKey, writeTextInConfiguration, type RenamedTextId } from "./translation-rules.js";
 import { CompositeCommand, EditComponentCommand } from "../tree-editor/tree-editor.js";
 import type { BuilderCommand } from "../history/command-history.js";
 import { normalizeLocalizationConfiguration } from "./controller-form-settings.js";
 import type { ControllerInternals } from "./controller-internals.js";
 import { isPlainObject } from "./controller-property-paths.js";
 import { renameLayoutLanguage } from "./controller-renames.js";
-import type { DefaultSwapPlan } from "./controller-types.js";
 import { defaultsByAddress, allTexts } from "./controller-texts.js";
+import type { DefaultSwapPlan } from "./controller-types.js";
+import { defaultAfterRemoval, effectiveDefaultLocale, languageCodeProblem, languageRenameProblem, withDefaultLanguage, withLanguageAdded, withLanguageLabel, withLanguageRemoved, withLanguageRenamed } from "./language-edits.js";
+import { addressKey, writeTextInConfiguration, type RenamedTextId } from "./translation-rules.js";
 
 /**
  * One history command rewriting the outside documents `rewrite` changes, or `undefined` when

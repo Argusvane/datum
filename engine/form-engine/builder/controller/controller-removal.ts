@@ -5,13 +5,13 @@
  */
 import { CompositeCommand, RemoveComponentCommand, SetRulesCommand } from "../tree-editor/tree-editor.js";
 import type { BuilderCommand } from "../history/command-history.js";
-import { removalOf, rowKeysOf, rulesWithout, withoutDependents } from "./dependents.js";
 import { draftRulesCommand } from "./controller-drafts.js";
 import { pruneOwnersCommand } from "./controller-inserts.js";
 import type { ControllerInternals } from "./controller-internals.js";
 import { outsideCommand } from "./controller-languages.js";
 import { slotMinReason } from "./controller-placement.js";
 import { collectIds } from "./controller-tree-shape.js";
+import { removalOf, rowKeysOf, rulesWithout, withoutDependents } from "./dependents.js";
 
 /**
  * The commands that clear what names `componentId`: the rules of other components, and the

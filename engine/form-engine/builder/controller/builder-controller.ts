@@ -375,8 +375,8 @@ export class BuilderController {
   } = { change: new Set(), selection: new Set(), mutation: new Set(), drawing: new Set() };
 
   /**
-   * This controller as the modules that hold its checks, drafts, renames and moves read and write
-   * it ({@link ControllerInternals}): each member reaches this controller's own when it is used.
+   * This controller as the modules that hold parts of its work read and write it
+   * ({@link ControllerInternals}): each member reaches this controller's own when it is used.
    */
   private readonly internals: ControllerInternals = ((controller: BuilderController): ControllerInternals => ({
     allNodeIds: (...args) => controller.allNodeIds(...args),

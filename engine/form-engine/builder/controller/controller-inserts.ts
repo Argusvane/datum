@@ -11,7 +11,6 @@ import { normalizeDataGrids } from "../../core/schema/data-grid.js";
 import { DATA_KEY_PROPERTY, isDataScopeContainer } from "../../core/tree/data-scope.js";
 import { supportedLocaleCodes } from "../../core/localization/supported-locales.js";
 import { copyTranslations, listTranslations, pruneTranslations, readFormTranslations, writeTranslationEntry, type FormTranslations } from "../../core/localization/translations.js";
-import { addressKey, sweepConfigurationTexts, type RenamedTextId } from "./translation-rules.js";
 import { AddComponentCommand, CompositeCommand, RemoveComponentCommand, ReplaceChildrenCommand } from "../tree-editor/tree-editor.js";
 import type { BuilderCommand } from "../history/command-history.js";
 import { canAcceptInSlot } from "../tree-editor/slot-constraints.js";
@@ -26,6 +25,7 @@ import { repointRulePaths } from "./controller-renames.js";
 import { textsOf } from "./controller-texts.js";
 import { FORM_TOO_DEEP, reusedNodes, collectIds, collectNodes, isSeededSubmit } from "./controller-tree-shape.js";
 import type { AddComponentInit, InsertComponentEntry, InsertComponentsOptions, InsertComponentsResult } from "./controller-types.js";
+import { addressKey, sweepConfigurationTexts, type RenamedTextId } from "./translation-rules.js";
 
 /** {@link add} at `index` in the slot (the end when `undefined`); the new id, or `undefined` when refused. */
 export function addNode(controller: ControllerInternals, type: string, parentId: string | undefined, slotId: string | undefined, index: number | undefined, init?: AddComponentInit): string | undefined {

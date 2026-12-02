@@ -9,13 +9,13 @@ import type { AdapterEntry, LiveAssets, LiveBinding } from "../../render/live/co
 import type { DataSourceResolver } from "../../render/core/component-options.js";
 import type { LocaleOption } from "../../core/localization/supported-locales.js";
 import type { FormTranslations, TextAddress } from "../../core/localization/translations.js";
-import type { RenamedTextId } from "./translation-rules.js";
 import type { BuilderMutationEvent } from "../tree-editor/tree-editor.js";
 import type { BuilderCommand } from "../history/command-history.js";
 import type { ValuePathMove } from "../formula/rename.js";
 import type { NestedTreeNodeLabeler, NestedTreeNodeView } from "../tree-editor/nested-tree-view.js";
 import type { JourneyView } from "../../core/journey/journey-types.js";
 import type { HostValidationCode, InspectorChoice, InspectorModel } from "../property-editor/inspector-model.js";
+import type { RenamedTextId } from "./translation-rules.js";
 
 /**
  * One translatable text of the form as {@link BuilderController.translatableTexts} lists it: a string in the form's default language and the address its translations live at.

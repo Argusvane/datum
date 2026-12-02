@@ -11,12 +11,12 @@ import { TABS_COMPONENT_TYPE } from "../../render/core/tab-descriptors.js";
 import { isInlineOption } from "../../core/schema/inline-options.js";
 import { resolveLocalizedText } from "../../core/localization/localized-text.js";
 import { addressOf, addressOfPropertyPath, isSafeSegment, resolveText, type FormTranslations, type TextAddress } from "../../core/localization/translations.js";
-import { addressKey, chromeTextRows, tabLabelAddress } from "./translation-rules.js";
 import { FORM_ROOT_COMPONENT_TYPE } from "../property-editor/inspector-model.js";
 import { composePropertyEditor } from "../property-editor/editor-composer.js";
 import type { ControllerInternals } from "./controller-internals.js";
 import { isPlainObject, getNestedValue } from "./controller-property-paths.js";
 import type { TranslatableText } from "./controller-types.js";
+import { addressKey, chromeTextRows, tabLabelAddress } from "./translation-rules.js";
 
 /**
  * Where the text a component's editor declares at `propertyPath` is translated: the module's own

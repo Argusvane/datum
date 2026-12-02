@@ -7,11 +7,11 @@ import type { ComponentNode } from "../../core/schema/types.js";
 import { ComponentTree } from "../../core/tree/component-tree.js";
 import { buildDataPaths, holdsData, DATA_KEY_PROPERTY, dataKeyProblemOf, findDataKeyProblems, type DataKeyProblem } from "../../core/tree/data-scope.js";
 import { sameData } from "../../core/localization/locale-documents.js";
-import { isPlainObject } from "./controller-property-paths.js";
 import { isValidComponentId } from "../../core/tree/component-id.js";
 import { NESTING_MAX, nestsPast } from "../../core/tree/nesting.js";
-import { structureProblem } from "./controller-tree-shape.js";
 import type { ControllerInternals } from "./controller-internals.js";
+import { isPlainObject } from "./controller-property-paths.js";
+import { structureProblem } from "./controller-tree-shape.js";
 
 /** A container's switch between holding its children's answers in a record of its own and leaving them where it sits. */
 export const SCOPE_DATA_PROPERTY = "scopeData";

@@ -7,12 +7,10 @@
  */
 import type { ComponentRules } from "../../core/schema/types.js";
 import { renameIdInRuleSource, repointLeadingIds, unparsedFormulaNaming, moveValuePath, pluckKeyMovesOf, renamePluckKeysInRuleSource, renameRowKeysInRuleSource, rowKeyMoveOf, type ValuePathMove } from "../formula/rename.js";
-import { isPlainObject } from "./controller-property-paths.js";
 import { assertValidComponentId } from "../../core/tree/component-id.js";
 import { ComponentTree } from "../../core/tree/component-tree.js";
 import { buildDataPaths, buildRowCollections, holdsData } from "../../core/tree/data-scope.js";
 import { isSafeSegment, isStale, moveTranslations, readTranslation, writeTranslationEntry, sourceHash, type TextAddress } from "../../core/localization/translations.js";
-import { moveReviewLabelTexts, type RenamedTextId } from "./translation-rules.js";
 import { CompositeCommand, SetPropertyCommand, SetRulesCommand } from "../tree-editor/tree-editor.js";
 import type { BuilderCommand } from "../history/command-history.js";
 import { RenameStep } from "../history/rename-step.js";
@@ -20,11 +18,13 @@ import { rewritePlaceholders } from "../../core/text/placeholders.js";
 import { printSlotReadsAnswer } from "../../render/print/slot-text.js";
 import { DraftRenameCommand, renameNodeCommand } from "./controller-commands.js";
 import { scratchTreeOf, dataPlacesOf, renameDataProblem } from "./controller-data-paths.js";
+import { draftRulesCommand } from "./controller-drafts.js";
 import type { ControllerInternals } from "./controller-internals.js";
+import { translationsCommand } from "./controller-languages.js";
+import { isPlainObject } from "./controller-property-paths.js";
 import { collectNodes } from "./controller-tree-shape.js";
 import type { BuilderRenameNote } from "./controller-types.js";
-import { draftRulesCommand } from "./controller-drafts.js";
-import { translationsCommand } from "./controller-languages.js";
+import { moveReviewLabelTexts, type RenamedTextId } from "./translation-rules.js";
 
 /** `rules` with each rule's reads of a renamed node led by its new id ({@link repointLeadingIds}). */
 export function repointRulePaths(rules: ComponentRules, renames: ReadonlyMap<string, string>): ComponentRules {

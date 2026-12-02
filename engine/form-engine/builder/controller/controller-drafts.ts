@@ -4,26 +4,26 @@
  * open. Kept apart from the controller, which holds the drafts and the history.
  */
 import type { ComponentRules, ComponentNode } from "../../core/schema/types.js";
-import { canonicalJson, isPlainObject, writeRule, UNSET_WHEN_EMPTY, UNSET_WHEN_DEFAULT, removeNestedValue, setNestedValue, getNestedValue } from "./controller-property-paths.js";
-import type { FormIdentity, BuilderRootSetting } from "./controller-types.js";
 import { assertSafePropertyPath } from "../../core/tree/prototype-names.js";
 import { DATA_KEY_PROPERTY } from "../../core/tree/data-scope.js";
-import { sweepConfigurationTexts, type RenamedTextId } from "./translation-rules.js";
 import { CompositeCommand, EditComponentCommand } from "../tree-editor/tree-editor.js";
 import type { BuilderCommand } from "../history/command-history.js";
 import { RenameStep } from "../history/rename-step.js";
 import { buildInspectorModel } from "../property-editor/inspector-model.js";
+import { validateComponentCssClasses } from "../property-editor/css-classes.js";
 import { DraftRulesCommand } from "./controller-commands.js";
 import { SCOPE_DATA_PROPERTY, movesData, dataPlaceErrorFor, assertFitsAt } from "./controller-data-paths.js";
 import { normalizeFormIdentity } from "./controller-form-settings.js";
+import { releaseHeldAction } from "./controller-held-actions.js";
 import type { ControllerInternals } from "./controller-internals.js";
+import { translationsCommand } from "./controller-languages.js";
 import { validateId, nestingProblemsFor, chromeIdProblemsFor, pageIdProblemsFor, rowBoundProblemsFor, ruleProblemsFor, hookProblemsFor } from "./controller-problems.js";
+import { canonicalJson, isPlainObject, writeRule, UNSET_WHEN_EMPTY, UNSET_WHEN_DEFAULT, removeNestedValue, setNestedValue, getNestedValue } from "./controller-property-paths.js";
 import { renameWith, executeMovingData } from "./controller-renames.js";
 import { treeShape } from "./controller-tree-shape.js";
-import { validateComponentCssClasses } from "../property-editor/css-classes.js";
-import { translationsCommand } from "./controller-languages.js";
+import type { FormIdentity, BuilderRootSetting } from "./controller-types.js";
 import { gridColumnFoldFor } from "./controller-writes.js";
-import { releaseHeldAction } from "./controller-held-actions.js";
+import { sweepConfigurationTexts, type RenamedTextId } from "./translation-rules.js";
 
 /**
  * Uncommitted properties-panel edits for one component. The panel writes here on every

@@ -11,7 +11,6 @@ import { NESTING_MAX, nestsPast } from "../../core/tree/nesting.js";
 import { dataMoveCheck } from "../../core/tree/data-scope.js";
 import { TABS_COMPONENT_TYPE, readTabDescriptors } from "../../render/core/tab-descriptors.js";
 import { resolveText } from "../../core/localization/translations.js";
-import { tabLabelAddress } from "./translation-rules.js";
 import { moveRefusal } from "../drag-drop/move-legality.js";
 import { canAcceptInSlot, canLeaveSlot } from "../tree-editor/slot-constraints.js";
 import { buildNestedTreeView, type NestedTreeNodeView } from "../tree-editor/nested-tree-view.js";
@@ -21,6 +20,7 @@ import { newReservedPageId, reservedPageIdMessage } from "./controller-problems.
 import { isPlainObject } from "./controller-property-paths.js";
 import { componentDepth, structureProblem, componentLevels, collectNodes } from "./controller-tree-shape.js";
 import type { BuilderMoveTarget, BuilderMoveToResult } from "./controller-types.js";
+import { tabLabelAddress } from "./translation-rules.js";
 
 /**
  * Where a component goes when the caller names no parent or slot (the palette's click):

@@ -6,12 +6,12 @@
 import type { ComponentNode } from "../../core/schema/types.js";
 import { applyDropIntent, readDragPayload, toDropIntent, type BuilderDragPayload, type BuilderDropIntent, type DataTransferLike } from "../drag-drop/html5-drag-drop.js";
 import { dataPathProblemAfter } from "./controller-data-paths.js";
+import { holdUnlessClean, holdMoveUnlessClean } from "./controller-held-actions.js";
 import { beforeSeededSubmit } from "./controller-inserts.js";
 import type { ControllerInternals } from "./controller-internals.js";
 import { fixedMoveReason, isOwnPlace, moveIndexAfterRemoval } from "./controller-placement.js";
 import { isPlainObject } from "./controller-property-paths.js";
 import type { HeldRun } from "./controller-types.js";
-import { holdUnlessClean, holdMoveUnlessClean } from "./controller-held-actions.js";
 
 export function applyDrop(
   controller: ControllerInternals,

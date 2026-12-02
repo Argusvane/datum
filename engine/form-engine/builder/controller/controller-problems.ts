@@ -6,8 +6,6 @@
 import type { ComponentNode } from "../../core/schema/types.js";
 import { kernelStructureLimitsInverted, kernelStructureMessage, kernelStructureNameMax, kernelStructureVersionMax } from "../../core/expressions/definition-structure.js";
 import { isPrototypeName } from "../../core/tree/prototype-names.js";
-import { isPlainObject, canonicalJson, getNestedValue } from "./controller-property-paths.js";
-import type { FormIdentity, BuilderNote, BuilderProblem } from "./controller-types.js";
 import { validationCodesRaisedBy } from "../../validation/core/field-constraints.js";
 import { ENGINE_VALIDATION_CODES } from "../../core/localization/validation-messages.js";
 import { paperOnlyApplies, readComponentPrintSettings } from "../../render/core/print-options.js";
@@ -16,7 +14,6 @@ import { NESTING_MAX, nestsPast } from "../../core/tree/nesting.js";
 import { DATA_GRID_COMPONENT_TYPE, DATA_GRID_ROWS_CAP } from "../../core/schema/data-grid.js";
 import { DATA_KEY_PROPERTY } from "../../core/tree/data-scope.js";
 import { TABS_COMPONENT_TYPE, readTabDescriptors } from "../../render/core/tab-descriptors.js";
-import { newlyRepeatedChromeId } from "./translation-rules.js";
 import { FORM_ROOT_COMPONENT_TYPE } from "../property-editor/inspector-model.js";
 import { kernelParseFormula } from "../../core/expressions/formula.js";
 import { formulaFunctionSignatures } from "../../core/expressions/function-table.js";
@@ -24,7 +21,10 @@ import { ruleText } from "../property-editor/rule-source.js";
 import { formulaErrorText } from "../logic/builder-texts.js";
 import { SCOPE_DATA_PROPERTY, rowBoundOf, renameDataProblem, checkDataKeyFor, checkScopeDataFor } from "./controller-data-paths.js";
 import type { ControllerInternals } from "./controller-internals.js";
+import { isPlainObject, canonicalJson, getNestedValue } from "./controller-property-paths.js";
 import { ancestorsOf } from "./controller-tree-shape.js";
+import type { FormIdentity, BuilderNote, BuilderProblem } from "./controller-types.js";
+import { newlyRepeatedChromeId } from "./translation-rules.js";
 
 /**
  * What is wrong with an identity's id and version against the kernel's limits, in words, by field
