@@ -139,7 +139,9 @@ function collectionsIn(node: ComponentNode, found: Array<{ id: string; path: str
  * keeps a key per field of a drawn row, `undefined` where empty — and every other answer as
  * kernel JSON. A collection with no row drawn is an empty list when its answers are sent
  * (`submits`), else left out, as the form's runtime posts it. `root` is the builder's tree,
- * whose grids are in the container shape since the controller loaded it.
+ * whose grids are in the container shape since the controller loaded it. Try it hands `values`
+ * with the hidden-value policy applied (`BuilderPreviewRuntime.submissionValues`), so an answer
+ * the form's Submit leaves out is not here either.
  */
 export function previewSubmissionAnswers(
   root: ComponentNode,
@@ -644,9 +646,9 @@ export function createTryIt(options: TryItOptions & TryItWordsOptions): TryItCon
     if (!preview) {
       return {};
     }
-    // Rows as one list each, as the form posts them.
+    // Rows as one list each, as the form posts them, from the answers its hidden-value policy sends.
     const states = preview.effectiveStatesMap();
-    return previewSubmissionAnswers(preview.formRoot(), preview.state().values as Record<string, unknown>, (id) => {
+    return previewSubmissionAnswers(preview.formRoot(), preview.submissionValues(), (id) => {
       const state = states.get(id);
       return state === undefined || (state.submitValue && !state.clearValue);
     });

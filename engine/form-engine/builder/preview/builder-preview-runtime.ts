@@ -21,6 +21,7 @@ import { collectionPathOf } from "../../core/tree/data-scope.js";
 import { DATA_GRID_ROWS_CAP, dataGridSettingsOf, isDataGrid, normalizeDataGrids, rowOperationsOf } from "../../core/schema/data-grid.js";
 import { kernelRowFields } from "../../validation/wasm/portable-kernel.js";
 import { kernelOwn } from "../../core/state/submittable-fold.js";
+import { applyHiddenValuePolicy } from "../../core/state/hidden-value-policy.js";
 
 /** A collection-bound container the preview draws rows for: what its rows hold and allow. */
 interface PreviewCollection {
@@ -571,6 +572,24 @@ export class BuilderPreviewRuntime implements RenderHostRuntime {
    */
   public submittableValues(): Record<string, unknown> {
     return this.orchestrator.effectiveValues();
+  }
+
+  /**
+   * The answers as stored, form values only, with the hidden-value policy applied, as
+   * `FormRuntime.printableValues` reads them: a hidden answer the submission leaves out is not
+   * here, a cleared one holds `undefined`, and a drawn row's empty keys are kept. What Try it
+   * folds into the answers a submission carries, so its Submission data, its submit and the
+   * server's checks never carry an answer the form's Submit leaves out. Not named
+   * `printableValues`: the canvas's read-only view and the PDF designer's previews draw every
+   * answer, a hidden one's included.
+   */
+  public submissionValues(): Record<string, unknown> {
+    return applyHiddenValuePolicy(
+      this.orchestrator.formValues(this.store.readView().values),
+      this.orchestrator.effectiveStates(),
+      (path) => this.orchestrator.componentIdForPath(path),
+      (key) => this.orchestrator.collectionOwnerOf(key)
+    );
   }
 
   /**
