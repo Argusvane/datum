@@ -22,6 +22,7 @@ import type { PrintPageSize, PrintSlotPiece } from "../../render/print/index.js"
 import type { PreparedPrint } from "../../render/print/document.js";
 import type { PrintModel, PrintNode } from "../../render/print/model.js";
 import { estimatePageStarts, type PrintBlock, type PrintPagination } from "./print-breaks.js";
+import { hold } from "../held.js";
 
 /** The paper sizes the preview offers, in CSS px at 96 per inch. */
 export const PRINT_PAPERS: Readonly<Record<"letter" | "A4", { width: number; height: number }>> = {
@@ -288,7 +289,8 @@ export class PrintPreview {
    * show. A newer `show` supersedes an older one still waiting: the older one draws nothing.
    */
   public async show(prepared: PreparedPrint, paper: PrintPaper): Promise<PrintShown | undefined> {
-    const token = ++this.token;
+    this.token += 1;
+    const ticket = hold(() => this.token);
     const back = this.frames[1 - this.front]!;
     const doc = back.contentDocument;
     const win = back.contentWindow;
@@ -303,7 +305,7 @@ export class PrintPreview {
     this.applySize();
     writePrintDocument(doc, win, prepared.html, this.sheet.ownerDocument, this.options.prepare);
     await waitForPrintAssets(doc, 1500);
-    if (token !== this.token) {
+    if (!ticket()) {
       return undefined;
     }
     // The sheet is what the print will be: a theme whose own check fails once its sheets and fonts
@@ -317,7 +319,7 @@ export class PrintPreview {
       this.applySize();
       writePrintDocument(doc, win, basic.html, this.sheet.ownerDocument, this.options.prepare);
       await waitForPrintAssets(doc, 1500);
-      if (token !== this.token) {
+      if (!ticket()) {
         return undefined;
       }
     }

@@ -3501,3 +3501,77 @@ describe("a Check answers step in the mode", () => {
     expect(mode.journey?.pages[0]?.components).toEqual(["fullName", "contact"]);
   });
 });
+
+describe("a new journey asked for while the designer's chunk loads", () => {
+  afterEach(() => {
+    vi.doUnmock(DESIGNER_MODULE);
+    vi.resetModules();
+  });
+
+  /** A mode whose designer arrives only when `release` is called. */
+  async function gated() {
+    vi.resetModules();
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    vi.doMock(DESIGNER_MODULE, async () => {
+      await gate;
+      return await vi.importActual(DESIGNER_MODULE);
+    });
+    const fresh = await import("../form-engine/builder/journey-designer/journey-builder-mode.js");
+    const form = formController();
+    const changes: string[] = [];
+    const mode = fresh.createJourneyBuilderMode({ form, journey: seed(), onChange: (change) => changes.push(change.reason) });
+    return { mode, form, changes, release };
+  }
+
+  const ids = (configuration: JourneyConfiguration | undefined): string[] => (configuration?.journeys ?? []).map((journey) => journey.id);
+
+  it("is made in no mode the host removed meanwhile", async () => {
+    const { mode, form, changes, release } = await gated();
+    const made = mode.newJourney({ from: "blank", name: "Late" });
+    mode.dispose?.();
+    release();
+    await expect(made).rejects.toThrow();
+    expect(ids(mode.journeyConfiguration)).toEqual(["intake", "quick", "broken"]);
+    expect(form.canUndo()).toBe(false);
+    expect(changes).toEqual([]);
+  });
+
+  it("is made in no journeys the host loaded since", async () => {
+    const { mode, form, release } = await gated();
+    const made = mode.newJourney({ from: "blank", name: "Late" });
+    mode.reseed({ journeys: [{ id: "other", pages: [{ id: "p", components: ["notes"] }] }] });
+    release();
+    await expect(made).rejects.toThrow();
+    expect(ids(mode.journeyConfiguration)).toEqual(["other"]);
+    expect(form.canUndo()).toBe(false);
+  });
+});
+
+describe("Ask it here while the page-only fields load again", () => {
+  const AUTHORING_MODULE = "../form-engine/builder/journey-designer/journey-authoring.js";
+
+  afterEach(() => {
+    vi.doUnmock(AUTHORING_MODULE);
+    vi.resetModules();
+  });
+
+  it("places nothing in the journeys the host loaded since", async () => {
+    vi.resetModules();
+    vi.doMock(AUTHORING_MODULE, () => {
+      throw new Error("chunk missing");
+    });
+    const fresh = await import("../form-engine/builder/journey-designer/journey-builder-mode.js");
+    const form = formController();
+    const journeys = (): JourneyConfiguration => ({ journeys: [{ id: "a", pages: [{ id: "one", components: ["fullName"] }] }] });
+    const mode = fresh.createJourneyBuilderMode({ form, journey: journeys(), onError: () => undefined });
+    await mode.activate?.(context());
+    // The page-only fields failed once: the next ask loads them again, and waits.
+    vi.doUnmock(AUTHORING_MODULE);
+    const asked = mode.askUnassigned("notes");
+    mode.reseed(journeys());
+    expect(await asked).toBe(false);
+    const pages = (mode.journeyConfiguration?.journeys?.[0]?.pages ?? []) as Array<{ components?: string[] }>;
+    expect(pages.flatMap((page) => page.components ?? [])).not.toContain("notes");
+  });
+});

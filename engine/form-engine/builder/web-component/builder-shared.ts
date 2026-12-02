@@ -1865,26 +1865,48 @@ function sheetSchemeRules(): string {
  *
  * Loaded into `<datum-form-renderer>`'s shadow root via its `extraStyles`, so it reaches the
  * decorated markup while the form's own CSS isolation boundary still holds.
+ *
+ * What the rules are for, said here rather than in the stylesheet (which ships in the bundle):
+ *
+ * - `.db-handle, .db-tag, .db-empty`: The chrome is the *builder's* UI, so it wears the builder's
+ *   typography even though it lives inside the form's shadow root. --db-* custom properties inherit
+ *   across the boundary from the canvas panel, and the form now states its own font rather than passing
+ *   the host's down, so the two vocabularies stay separate in both directions.
+ *
+ * - `.db-leaf`: Edit mode: a field is one click target, so a click selects and never types. The
+ *   field's leaf (the binding's drawing) is HTML inert, which takes its controls out of the pointer's
+ *   reach, the Tab order and the selection; the leaf draws no box of its own. A container is never
+ *   inert: the step and tab controls stay live, since they choose what the canvas shows. Preview draws
+ *   the form with no canvas hooks at all.
+ *
+ * - `.db-selected`: The form root has no node of its own (it cannot be dragged): its selection outline
+ *   hangs on its drop zone (data-db-root), shown while the renderer says the root is selected.
+ *
+ * - `.db-node:hover`: Hover previews the selection, so what a click is about to select is visible
+ *   before the click. Thin and dashed so it never reads as "already selected"; on the element that *is*
+ *   selected the rule above wins on specificity.
+ *
+ * - `.db-node--container.db-selected`: A container is a different kind of thing from a field — it
+ *   holds components rather than a value, and selecting one means something different (drop target,
+ *   group label, its own layout). It gets a dashed outline with a wider offset that visibly encloses its
+ *   children, plus a type chip, so the two are never confused at a glance.
+ *
+ * - `.db-handle`: Revealed by opacity, never by display: the grip sits entirely outside its node's box
+ *   (in the gutter), so it must stay hit-testable while invisible — a display:none grip disappears the
+ *   instant the pointer leaves the field on its way over, and an element with no box cannot be hovered
+ *   to bring itself back. 24px square: WCAG 2.5.8's floor.
+ *
+ * - `.db-node--hidden`: A component the form is currently hiding, shown only because build mode asked
+ *   for it (see FormBodyOptions.includeHiddenComponents). Dimmed, ringed with a dashed line and
+ *   labelled, so it is never mistaken for something an end user would see. Its tag is in full ink: the
+ *   dimming takes the node's text down with it, and ink stays past 4.5:1.
  */
 export const CANVAS_CHROME_STYLES = `
   ${sheetSchemeRules()}
-  /*
-   * The chrome is the *builder's* UI, so it wears the builder's typography even though it
-   * lives inside the form's shadow root. --db-* custom properties inherit across the
-   * boundary from the canvas panel, and the form now states its own font rather than passing
-   * the host's down, so the two vocabularies stay separate in both directions.
-   */
   .db-handle, .db-tag, .db-empty {
     font-family: var(--db-font);
   }
   .db-node { position: relative; display: grid; }
-  /*
-   * Edit mode: a field is one click target, so a click selects and never
-   * types. The field's leaf (the binding's drawing) is HTML inert, which takes its controls out
-   * of the pointer's reach, the Tab order and the selection; the leaf draws no box of its own. A
-   * container is never inert: the step and tab controls stay live, since they choose what the
-   * canvas shows. Preview draws the form with no canvas hooks at all.
-   */
   .db-leaf { display: contents; }
   /* A choice field with no options: a link-like button under the empty control that opens the options editor. */
   .db-node > .db-no-options {
@@ -1895,35 +1917,14 @@ export const CANVAS_CHROME_STYLES = `
     text-decoration: underline; text-underline-offset: 2px;
   }
   .db-node > .db-no-options:hover { text-decoration-thickness: 2px; }
-  /*
-   * The form root has no node of its own (it cannot be dragged): its selection outline hangs
-   * on its drop zone (data-db-root), shown while the renderer says the root is selected.
-   */
   .db-selected { outline: 2px solid var(--db-accent); outline-offset: 4px; border-radius: 4px; }
-  /*
-   * Hover previews the selection, so what a click is about to select is visible before the
-   * click. Thin and dashed so it never reads as "already selected"; on the element that *is*
-   * selected the rule above wins on specificity.
-   */
   .db-node:hover { outline: 1px dashed var(--db-accent); outline-offset: 4px; border-radius: 4px; }
-  /*
-   * A container is a different kind of thing from a field — it holds components rather than a
-   * value, and selecting one means something different (drop target, group label, its own
-   * layout). It gets a dashed outline with a wider offset that visibly encloses its children,
-   * plus a type chip, so the two are never confused at a glance.
-   */
   .db-node--container.db-selected,
   .db-node--container:hover { outline-style: dashed; outline-offset: 6px; }
   /* Widest of all, and dashed: "the whole form", not one group inside it. */
   :host([data-db-root-selected]) [data-db-root] { outline: 2px dashed var(--db-accent); outline-offset: 8px; border-radius: 4px; }
   .db-node.db-dragging { opacity: .45; }
 
-  /*
-   * Revealed by opacity, never by display: the grip sits entirely outside its node's box
-   * (in the gutter), so it must stay hit-testable while invisible — a display:none grip
-   * disappears the instant the pointer leaves the field on its way over, and an element
-   * with no box cannot be hovered to bring itself back. 24px square: WCAG 2.5.8's floor.
-   */
   .db-handle {
     position: absolute; inset-inline-start: -28px; top: 0; width: 24px; height: 24px;
     display: flex; align-items: center; justify-content: center; opacity: 0;
@@ -1941,12 +1942,6 @@ export const CANVAS_CHROME_STYLES = `
   .db-handle:active { cursor: grabbing; }
   /* The grip glyph must never be the hit target — the drag and the hover belong to the span. */
   .db-handle > * { pointer-events: none; }
-  /*
-   * A component the form is currently hiding, shown only because build mode asked for it
-   * (see FormBodyOptions.includeHiddenComponents). Dimmed, ringed with a dashed line and
-   * labelled, so it is never mistaken for something an end user would see. Its tag is in
-   * full ink: the dimming takes the node's text down with it, and ink stays past 4.5:1.
-   */
   .db-node--hidden { opacity: .72; }
   .db-node--hidden:not(.db-selected):not(:hover) { outline: 1px dashed var(--db-line-input); outline-offset: 4px; border-radius: 4px; }
   /*

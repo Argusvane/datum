@@ -1035,6 +1035,20 @@ describe("suggestMappings and createFormFields for the assistant", () => {
     expect(stepsOf(mode.controller)).toBe(2);
   });
 
+  it("maps nothing, and says so, once the layout's designer was disposed while the pickers refreshed", async () => {
+    const form = new BuilderController({ initialRoot: structuredClone(MODE_FORM) });
+    const { mode, paper } = await templateOnPage(form);
+    const around = vi.fn((step: () => void) => step());
+    const pending = mode.createFormFields({ around });
+    // The host removes the PDF mode while the pickers are made again over the fields just added.
+    mode.dispose!();
+    const result = await pending;
+    expect(result.added).toHaveLength(1);
+    expect(result).toMatchObject({ mapped: 0, matched: 0 });
+    expect(around).toHaveBeenCalledTimes(1);
+    expect(paper().fields).toEqual([]);
+  });
+
   it("runs the form's insert and the layout's write through around, each whole, and nothing across the waits", async () => {
     const form = new BuilderController({ initialRoot: structuredClone(MODE_FORM) });
     const { mode, paper } = await templateOnPage(form);
@@ -1325,5 +1339,117 @@ describe("applyCatalogForAgent, openState and whenOpenReady", () => {
     const empty = await modeOnPage({ pdf: { layouts: [] } });
     expect(empty.mode.openState()).toEqual({ ready: false });
     expect(await empty.mode.whenOpenReady(10)).toBe("ready");
+  });
+});
+
+describe("the layout on the page started over while its field previews refresh", () => {
+  afterEach(() => {
+    document.body.innerHTML = "";
+  });
+
+  it("lets the activation land on the designer built again, without a throw", async () => {
+    let values: Record<string, unknown> = { firstName: "Ada" };
+    const { mode, context } = await modeOnPage({ pdf: { layouts: [modeLayout("a", "Summary")] }, values: () => values });
+    await untilTrue(() => mode.ready);
+    mode.deactivate!();
+    // New answers: the next activation refreshes the previews, and waits for that.
+    values = { firstName: "Grace" };
+    const activated = mode.activate!(context);
+    // Meanwhile the host replaces the layout: its designer is built again from scratch.
+    const replaced = modeLayout("a", "Summary");
+    replaced.root.configuration = { title: "Again" };
+    mode.replaceLayout("a", replaced);
+    await expect(activated).resolves.toBeUndefined();
+    await untilTrue(() => mode.ready && mode.designer !== undefined);
+  });
+});
+
+describe("an executor the host assigns while the last one still loads", () => {
+  afterEach(() => {
+    document.body.innerHTML = "";
+  });
+
+  it("is the one every later preview renders with", async () => {
+    const first = modeProvider();
+    const second = modeProvider();
+    let arrive!: () => void;
+    const loader = () => new Promise<{ provider: PdfRenderProvider }>((resolve) => (arrive = () => resolve({ provider: first })));
+    const { mode } = await modeOnPage({ pdf: { layouts: [modeLayout("a", "Summary")] }, support: loader });
+    await untilTrue(() => mode.ready);
+    const waiting = mode.previewPdf();
+    await untilTrue(() => arrive !== undefined);
+    mode.support = { provider: second };
+    arrive();
+    await waiting;
+    const before = first.requests.length;
+    await mode.previewPdf();
+    expect(second.requests.length).toBeGreaterThan(0);
+    expect(first.requests.length).toBe(before);
+  });
+});
+
+/** A kernel stand-in whose renders wait until `release` is called. */
+function slowProvider() {
+  const provider = modeProvider();
+  const render = provider.render.bind(provider);
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  let rendering = false;
+  provider.render = (async (request: Parameters<typeof render>[0]) => {
+    rendering = true;
+    await gate;
+    return render(request);
+  }) as typeof provider.render;
+  return { provider, release, rendering: () => rendering };
+}
+
+describe("a preview whose render finishes after the dialog left the page", () => {
+  let browser: ReturnType<typeof browserDialogMethods>;
+  afterEach(() => {
+    browser.restore();
+    document.body.innerHTML = "";
+  });
+
+  it("is dropped, without a throw, and does not open when the dialog is back", async () => {
+    browser = browserDialogMethods();
+    // As a browser: a dialog that is not in a document cannot be shown modally.
+    browser.showModal.mockImplementation(function (this: HTMLDialogElement) {
+      if (!this.isConnected) {
+        throw new DOMException("The element is not in a Document.", "InvalidStateError");
+      }
+      this.setAttribute("open", "");
+    });
+    const slow = slowProvider();
+    const { mode, context, dialog } = await modeOnPage({ pdf: { layouts: [modeLayout("a", "Summary")] }, provider: slow.provider });
+    await untilTrue(() => mode.ready);
+    const preview = mode.previewPdf();
+    await untilTrue(() => slow.rendering());
+    // The author leaves the PDF workspace: the shell takes the mode's chrome down.
+    mode.deactivate!();
+    dialog.remove();
+    slow.release();
+    await expect(preview).resolves.toBeUndefined();
+    expect(dialog.hasAttribute("open")).toBe(false);
+    context.root.append(dialog);
+    expect(dialog.hasAttribute("open")).toBe(false);
+  });
+});
+
+describe("a preview whose render finishes after another layout was opened", () => {
+  afterEach(() => {
+    document.body.innerHTML = "";
+  });
+
+  it("is titled by the layout it rendered", async () => {
+    const slow = slowProvider();
+    const { mode, dialog } = await modeOnPage({ pdf: { layouts: [modeLayout("a", "Summary"), modeLayout("b", "Full")], defaultLayoutId: "a" }, provider: slow.provider });
+    await untilTrue(() => mode.ready);
+    const preview = mode.previewPdf();
+    await untilTrue(() => slow.rendering());
+    await mode.selectLayout("b");
+    slow.release();
+    await preview;
+    expect(dialog.hasAttribute("open")).toBe(true);
+    expect(dialog.querySelector("h2")?.textContent).toContain("Summary");
   });
 });

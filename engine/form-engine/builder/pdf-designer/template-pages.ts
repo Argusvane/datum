@@ -18,6 +18,7 @@ import type { PdfPageRasterizer, PdfPageSet } from "../../render/pdf/pdf-pages.j
 import type { BuilderTextCatalog, BuilderTextOptions } from "../logic/builder-texts.js";
 import { builderPlural, builderText } from "./pdf-texts-en.js";
 import { clampAreaRect, templateFieldBoxesHtml, type PdfAreaRect } from "./template-mode.js";
+import { hold, type Ticket } from "../held.js";
 
 export type TemplatePageViewerStatus = "empty" | "loading" | "images" | "blank";
 
@@ -292,7 +293,7 @@ export function createTemplatePageViewer(options: TemplatePageViewerOptions): Te
   };
 
   /** Draws one page's picture at the current scale, unless one at that scale is already up or under way. */
-  const renderPage = async (page: PageEntry, token: number): Promise<void> => {
+  const renderPage = async (page: PageEntry, ticket: Ticket): Promise<void> => {
     const set = pageSet;
     if (!set || page.renderedScale === scale || page.rendering === scale) {
       return;
@@ -302,7 +303,7 @@ export function createTemplatePageViewer(options: TemplatePageViewerOptions): Te
     try {
       const ratio = typeof devicePixelRatio === "number" && devicePixelRatio > 0 ? devicePixelRatio : 1;
       const picture = await set.render(page.index, { scale: wanted * ratio });
-      if (token !== documentToken || wanted !== scale) {
+      if (!ticket() || wanted !== scale) {
         // Zoomed or swapped out meanwhile: the next render, if any, is already queued.
         return;
       }
@@ -336,7 +337,7 @@ export function createTemplatePageViewer(options: TemplatePageViewerOptions): Te
         setStatus("images", builderPlural("pdf.pages.count", pages.length, undefined, words()));
       }
     } catch (failure) {
-      if (token === documentToken && status === "loading") {
+      if (ticket() && status === "loading") {
         setStatus("blank", builderText("pdf.pages.unavailable", { reason: failure instanceof Error ? failure.message : String(failure) }, words()));
       }
     } finally {
@@ -346,7 +347,7 @@ export function createTemplatePageViewer(options: TemplatePageViewerOptions): Te
     }
   };
 
-  const renderVisible = (token: number): void => {
+  const renderVisible = (ticket: Ticket): void => {
     if (!pageSet) {
       return;
     }
@@ -358,7 +359,7 @@ export function createTemplatePageViewer(options: TemplatePageViewerOptions): Te
             if (entry.isIntersecting) {
               const page = pages.find((candidate) => candidate.element === entry.target);
               if (page) {
-                void renderPage(page, token);
+                void renderPage(page, ticket);
               }
             }
           }
@@ -372,7 +373,7 @@ export function createTemplatePageViewer(options: TemplatePageViewerOptions): Te
     }
     void (async () => {
       for (const page of pages) {
-        await renderPage(page, token);
+        await renderPage(page, ticket);
       }
     })();
   };
@@ -384,22 +385,22 @@ export function createTemplatePageViewer(options: TemplatePageViewerOptions): Te
     if (rerenderTimer !== undefined) {
       clearTimeout(rerenderTimer);
     }
-    const token = documentToken;
+    const ticket = hold(() => documentToken);
     rerenderTimer = setTimeout(() => {
       rerenderTimer = undefined;
-      if (token !== documentToken) {
+      if (!ticket()) {
         return;
       }
       // Pages with a picture are redrawn at the new scale; the rest render as they scroll in.
       for (const page of pages) {
         if (page.picture) {
-          void renderPage(page, token);
+          void renderPage(page, ticket);
         }
       }
     }, RERENDER_DELAY_MS);
   };
 
-  const openPictures = (bytes: Uint8Array | undefined, token: number): void => {
+  const openPictures = (bytes: Uint8Array | undefined, ticket: Ticket): void => {
     if (!options.rasterizer || !bytes) {
       setStatus("blank", builderText("pdf.pages.blank", undefined, words()));
       return;
@@ -408,7 +409,7 @@ export function createTemplatePageViewer(options: TemplatePageViewerOptions): Te
     void (async () => {
       try {
         const rasterizer = await options.rasterizer!();
-        if (token !== documentToken) {
+        if (!ticket()) {
           return;
         }
         if (!rasterizer) {
@@ -416,14 +417,14 @@ export function createTemplatePageViewer(options: TemplatePageViewerOptions): Te
           return;
         }
         const set = await rasterizer.open(bytes);
-        if (token !== documentToken) {
+        if (!ticket()) {
           set.close();
           return;
         }
         pageSet = set;
-        renderVisible(token);
+        renderVisible(ticket);
       } catch (failure) {
-        if (token === documentToken) {
+        if (ticket()) {
           setStatus("blank", builderText("pdf.pages.unavailable", { reason: failure instanceof Error ? failure.message : String(failure) }, words()));
         }
       }
@@ -644,7 +645,7 @@ export function createTemplatePageViewer(options: TemplatePageViewerOptions): Te
 
   const setDocument = (next: PdfTemplateInfo | undefined, bytes: Uint8Array | undefined): void => {
     closePageSet();
-    const token = documentToken;
+    const ticket = hold(() => documentToken);
     inspection = next;
     selected = undefined;
     drag = undefined;
@@ -656,7 +657,7 @@ export function createTemplatePageViewer(options: TemplatePageViewerOptions): Te
     applyScale();
     drawFields();
     drawAreas();
-    openPictures(bytes, token);
+    openPictures(bytes, ticket);
   };
 
   // The fit follows the viewer's width: a surface built before it is on the page has none (the

@@ -72,6 +72,7 @@ import { builderPlural, builderText } from "../form-tests/tests-panel-texts-en.j
 import { BuilderPanelElement, type FormulaFunctionsSource } from "./builder-panels.js";
 import { builderTokens, composingKey, esc, unsavedChangesPromptHtml } from "./builder-shared.js";
 import { showBuilderModal } from "./modal-place.js";
+import { hold } from "../held.js";
 
 // The rename seam: the shell loads this chunk and calls it when a component is renamed,
 // and when an edit moves where answers are stored (a data key).
@@ -832,7 +833,9 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
       this.skipOpeningRun = false;
     }
     if (reason === "init") {
-      // A different form: what the last one's tests made of it is not this one's.
+      // A different form: what the last one's tests made of it is not this one's, and a run of
+      // them still going lands nothing on it.
+      this.cancelRun();
       this.results.clear();
       this.resultAt.clear();
       this.stale.clear();
@@ -1081,7 +1084,7 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
     // working copy. Ending it here cut every recording short at the form's opening run.
     this.runToken += 1;
     this.runsStartedValue += 1;
-    const token = this.runToken;
+    const ticket = hold(() => this.runToken);
     const entries = this.entries;
     const key = this.formKey();
     const runnable = entries.filter((entry) => entry.scenario !== undefined);
@@ -1092,7 +1095,7 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
     const run = runner
       .run(entries, {
         onProgress: (entry, result) => {
-          if (token !== this.runToken) {
+          if (!ticket()) {
             return;
           }
           this.results.set(entry.id, result);
@@ -1105,7 +1108,7 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
       })
       .then(
         (outcome) => {
-          if (token !== this.runToken) {
+          if (!ticket()) {
             return;
           }
           this.runningId = undefined;
@@ -1120,7 +1123,7 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
           this.paint();
         },
         () => {
-          if (token === this.runToken) {
+          if (ticket()) {
             this.runningId = undefined;
             this.runningKey = undefined;
             this.paint();
@@ -1999,6 +2002,8 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
     this.working = undefined;
     this.addOpen = false;
     this.closeAsked = false;
+    // An entry asked for behind the Close prompt goes with the prompt: a later Close never opens it.
+    this.pendingOpen = undefined;
     this.regions.clear();
     this.dropGuard();
   }
@@ -2196,14 +2201,14 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
     this.endRecording(true);
     // A newer request, a close, a run, an edit or Stop showing while this replay runs wins.
     this.showToken += 1;
-    const token = this.showToken;
+    const ticket = hold(() => this.showToken);
     const steps = scenario.steps.length;
     const at = Math.min(Math.max(0, index), Math.max(0, steps - 1));
     this.stepTarget = at;
     const statement = scenario.steps[at];
     const line = statement?.line ?? scenario.line;
     const replay = await runner.replay(scenario, at);
-    if (token !== this.showToken) {
+    if (!ticket()) {
       return;
     }
     this.stepTarget = undefined;

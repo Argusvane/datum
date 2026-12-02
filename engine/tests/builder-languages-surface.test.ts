@@ -1324,3 +1324,15 @@ describe("Undo and Redo keys in the surface", () => {
     expect(steps).toEqual([]);
   });
 });
+
+describe("the Import dialog when the host loads another form", () => {
+  const importDialog = (root: ShadowRoot): HTMLDialogElement | null => root.querySelector<HTMLDialogElement>('dialog[data-languages-exchange-dialog="import"]');
+
+  it("closes: a preview read against the last form is never applied to the new one", () => {
+    const { surface, root, controller } = mount();
+    surface.openImport();
+    expect(importDialog(root)).not.toBeNull();
+    controller.setOptions({ initialRoot: languagesRoot() });
+    expect(importDialog(root)).toBeNull();
+  });
+});

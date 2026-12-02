@@ -28,6 +28,7 @@ import { activateMode } from "./modes-and-documents.js";
 import { deepActiveElement } from "./phone-tier.js";
 import { setPanel } from "./strip-panel-state.js";
 import { deliverLanguagesFocus } from "./workspaces.js";
+import { hold, holds, shellDom, whileHeld } from "./held-facts.js";
 
 /** A card the surface's host shows while its chunk loads or when it fails (Retry). */
 export function loadingCard(shell: ShellInternals, key: BuilderTextKey): string {
@@ -79,12 +80,9 @@ export function syncLogic(shell: ShellInternals): void {
   }
   shell.logicLoading = true;
   host.innerHTML = loadingCard(shell, "shell.load.logic");
-  const generation = shell.domGeneration;
+  const ticket = hold(shellDom(shell));
   loadLogicSurface().then(
-    (module) => {
-      if (generation !== shell.domGeneration) {
-        return;
-      }
+    whileHeld(ticket, (module) => {
       shell.logicLoading = false;
       try {
         const element = document.createElement(module.DATUM_BUILDER_LOGIC_TAG) as DatumBuilderLogicElement;
@@ -109,14 +107,11 @@ export function syncLogic(shell: ShellInternals): void {
         shell.logicEl = undefined;
         surfaceFailed(shell, host, "shell.load.failed.logic", "data-logic-retry", cause);
       }
-    },
-    (cause: unknown) => {
-      if (generation !== shell.domGeneration) {
-        return;
-      }
+    }),
+    whileHeld(ticket, (cause: unknown) => {
       shell.logicLoading = false;
       surfaceFailed(shell, host, "shell.load.failed.logic", "data-logic-retry", cause);
-    }
+    })
   );
 }
 
@@ -166,11 +161,7 @@ export function backToOverview(shell: ShellInternals): void {
   if (shell.activeMode.id === PRIMARY_BUILDER_MODE) {
     return;
   }
-  shell.activeController.requestLeave(() => {
-    if (shell.activeMode.id !== PRIMARY_BUILDER_MODE) {
-      bringFormBack(shell, true);
-    }
-  });
+  shell.activeController.requestLeave(whileHeld(hold(holds(() => shell.activeMode.id !== PRIMARY_BUILDER_MODE)), () => bringFormBack(shell, true)));
 }
 
 /** Whether `element` is drawn as far as the markup says: connected, with no `hidden` on it or above it, through shadow roots. */
@@ -274,12 +265,9 @@ export function syncOverview(shell: ShellInternals): void {
   shell.overviewLoading = true;
   const what = section === "pdf" ? "layouts" : "journeys";
   host.innerHTML = loadingCard(shell, `shell.load.${what}`);
-  const generation = shell.domGeneration;
+  const ticket = hold(shellDom(shell));
   loadOverviewSurface().then(
-    (module) => {
-      if (generation !== shell.domGeneration) {
-        return;
-      }
+    whileHeld(ticket, (module) => {
       shell.overviewLoading = false;
       try {
         const element = document.createElement(module.DATUM_BUILDER_OVERVIEW_TAG) as DatumBuilderOverviewElement;
@@ -303,14 +291,11 @@ export function syncOverview(shell: ShellInternals): void {
         shell.overviewEl = undefined;
         surfaceFailed(shell, host, `shell.load.failed.${what}`, "data-overview-retry", cause);
       }
-    },
-    (cause: unknown) => {
-      if (generation !== shell.domGeneration) {
-        return;
-      }
+    }),
+    whileHeld(ticket, (cause: unknown) => {
       shell.overviewLoading = false;
       surfaceFailed(shell, host, `shell.load.failed.${what}`, "data-overview-retry", cause);
-    }
+    })
   );
 }
 
@@ -326,6 +311,8 @@ export function syncData(shell: ShellInternals): void {
   const on = shell.workspaceValue === "data";
   host.hidden = !on;
   if (!on) {
+    // A modal Import dialog must not outlive its host's hiding, as Languages' exchange dialogs do not.
+    shell.dataEl?.closeImport();
     return;
   }
   if (shell.dataEl) {
@@ -337,12 +324,9 @@ export function syncData(shell: ShellInternals): void {
   }
   shell.dataLoading = true;
   host.innerHTML = loadingCard(shell, "shell.load.data");
-  const generation = shell.domGeneration;
+  const ticket = hold(shellDom(shell));
   loadDataSurface().then(
-    (module) => {
-      if (generation !== shell.domGeneration) {
-        return;
-      }
+    whileHeld(ticket, (module) => {
       shell.dataLoading = false;
       try {
         const element = document.createElement(module.DATUM_BUILDER_DATA_TAG) as DatumBuilderDataElement;
@@ -360,14 +344,11 @@ export function syncData(shell: ShellInternals): void {
         shell.dataEl = undefined;
         surfaceFailed(shell, host, "shell.load.failed.data", "data-data-retry", cause);
       }
-    },
-    (cause: unknown) => {
-      if (generation !== shell.domGeneration) {
-        return;
-      }
+    }),
+    whileHeld(ticket, (cause: unknown) => {
       shell.dataLoading = false;
       surfaceFailed(shell, host, "shell.load.failed.data", "data-data-retry", cause);
-    }
+    })
   );
 }
 
@@ -407,12 +388,9 @@ export function syncLanguages(shell: ShellInternals): void {
   }
   shell.languagesLoading = true;
   host.innerHTML = loadingCard(shell, "shell.load.languages");
-  const generation = shell.domGeneration;
+  const ticket = hold(shellDom(shell));
   loadLanguagesSurface().then(
-    (module) => {
-      if (generation !== shell.domGeneration) {
-        return;
-      }
+    whileHeld(ticket, (module) => {
       shell.languagesLoading = false;
       try {
         const element = document.createElement(module.DATUM_BUILDER_LANGUAGES_TAG) as DatumBuilderLanguagesElement;
@@ -435,14 +413,11 @@ export function syncLanguages(shell: ShellInternals): void {
         shell.languagesEl = undefined;
         surfaceFailed(shell, host, "shell.load.failed.languages", "data-languages-retry", cause);
       }
-    },
-    (cause: unknown) => {
-      if (generation !== shell.domGeneration) {
-        return;
-      }
+    }),
+    whileHeld(ticket, (cause: unknown) => {
       shell.languagesLoading = false;
       surfaceFailed(shell, host, "shell.load.failed.languages", "data-languages-retry", cause);
-    }
+    })
   );
 }
 
@@ -474,12 +449,9 @@ export function syncPrint(shell: ShellInternals): void {
   }
   shell.printLoading = true;
   host.innerHTML = loadingCard(shell, "shell.load.print");
-  const generation = shell.domGeneration;
+  const ticket = hold(shellDom(shell));
   loadPrintSurface().then(
-    (module) => {
-      if (generation !== shell.domGeneration) {
-        return;
-      }
+    whileHeld(ticket, (module) => {
       shell.printLoading = false;
       try {
         const element = document.createElement(module.DATUM_BUILDER_PRINT_TAG) as DatumBuilderPrintElement;
@@ -495,14 +467,11 @@ export function syncPrint(shell: ShellInternals): void {
         shell.printEl = undefined;
         surfaceFailed(shell, host, "shell.load.failed.print", "data-print-retry", cause);
       }
-    },
-    (cause: unknown) => {
-      if (generation !== shell.domGeneration) {
-        return;
-      }
+    }),
+    whileHeld(ticket, (cause: unknown) => {
       shell.printLoading = false;
       surfaceFailed(shell, host, "shell.load.failed.print", "data-print-retry", cause);
-    }
+    })
   );
 }
 

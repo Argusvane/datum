@@ -885,3 +885,19 @@ describe("a journey form in the Print workspace", () => {
     expect(canvas.querySelector("[data-try-panel] .try-card[data-try-journey]")).not.toBeNull();
   });
 });
+
+describe("a test page asked for while the sheet is still drawing", () => {
+  it("prints nothing once Print has left the page", async () => {
+    const element = await mount();
+    const { root, surface } = await openPrint(element);
+    const print = vi.spyOn(surface.previewRenderer!, "print").mockResolvedValue(undefined);
+    // A version chosen: the sheet is drawn again, and the test page waits for that.
+    root.querySelector<HTMLButtonElement>('[data-print-version="blank"]')!.click();
+    root.querySelector<HTMLButtonElement>("[data-print-test]")!.click();
+    element.builder!.setWorkspace("form");
+    await pause(50);
+    await surface.previewSettled();
+    await pause(50);
+    expect(print).not.toHaveBeenCalled();
+  });
+});

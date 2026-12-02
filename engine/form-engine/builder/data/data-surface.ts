@@ -155,6 +155,10 @@ export class DatumBuilderDataElement extends HTMLElementBase {
   public set importEnabled(value: boolean) {
     if (value !== this.importOn) {
       this.importOn = value;
+      // Taken away with the dialog open: what it would build is not offered any more.
+      if (!value) {
+        this.closeImport();
+      }
       this.paint();
     }
   }
@@ -800,7 +804,8 @@ export class DatumBuilderDataElement extends HTMLElementBase {
   }
 
   /** Closes Import; focus goes back to the Import button, which every view draws. */
-  private closeImport(): void {
+  /** Closes the Import dialog, if it is open; the shell calls it when Data leaves the page. */
+  public closeImport(): void {
     const dialog = this.importDialog();
     if (!dialog || !this.importOpen()) {
       return;

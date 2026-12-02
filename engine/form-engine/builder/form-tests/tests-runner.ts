@@ -50,6 +50,7 @@ import type {
   TestsRunOutcome,
   TestsRunSummary
 } from "./tests-model.js";
+import { hold } from "../held.js";
 
 /** How much of a source's first line names an entry that does not parse. */
 const NAME_LENGTH = 60;
@@ -250,7 +251,7 @@ export function createTestsRunner(options: TestsRunnerOptions): TestsRunner {
 
   const run: TestsRunner["run"] = async (entries, runOptions) => {
     token += 1;
-    const mine = token;
+    const ticket = hold(() => token);
     const startedAt = Date.now();
     const results = new Map<string, FormTestScenarioResult>();
     const summary = emptySummary(entries.length);
@@ -267,13 +268,13 @@ export function createTestsRunner(options: TestsRunnerOptions): TestsRunner {
         summary.invalid += 1;
         continue;
       }
-      if (token !== mine) {
+      if (!ticket()) {
         cancelled = true;
         break;
       }
       const result = definition === undefined ? failedResult(entry.scenario.name, definitionFailure) : await runOne(entry.scenario, definition);
       // A cancel that landed while this scenario ran ends the run here: what it found is not reported.
-      if (token !== mine) {
+      if (!ticket()) {
         cancelled = true;
         break;
       }

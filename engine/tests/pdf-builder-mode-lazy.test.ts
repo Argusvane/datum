@@ -265,3 +265,64 @@ describe("the designer's chunk failing to load", () => {
     expect(ended).toEqual(["none", "none"]);
   });
 });
+
+describe("a removed mode while the designer's chunk is still loading", () => {
+  const CHUNK = "../form-engine/builder/pdf-designer/pdf-designer-chunk.js";
+
+  afterEach(() => {
+    vi.doUnmock(CHUNK);
+    vi.resetModules();
+    document.body.innerHTML = "";
+  });
+
+  /** A mode whose chunk arrives only when `release` is called. */
+  async function gated() {
+    vi.resetModules();
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    vi.doMock(CHUNK, async () => {
+      await gate;
+      return await vi.importActual(CHUNK);
+    });
+    const fresh = await import("../form-engine/builder/pdf-designer/pdf-builder-mode.js");
+    const events: string[] = [];
+    const m = fresh.createPdfBuilderMode({
+      formRoot: () => FORM,
+      runtime: () => ({}) as RenderableRuntime,
+      pdf: { layouts: [generated("a", "A")] },
+      locale: () => "en",
+      onReady: () => events.push("ready"),
+      onError: (message) => events.push(message)
+    });
+    return { m, events, release };
+  }
+
+  it("builds no designer for the layout it was opening, and says nothing", async () => {
+    const { m, events, release } = await gated();
+    const activated = m.activate!(context(() => undefined));
+    m.deactivate?.();
+    m.dispose?.();
+    release();
+    await Promise.resolve(activated).catch(() => undefined);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(m.designer).toBeUndefined();
+    expect(m.ready).toBe(false);
+    expect(events).toEqual([]);
+  });
+
+  it("opens no Add popover, and ends the add flow", async () => {
+    const { m, release } = await gated();
+    const host = document.createElement("div");
+    host.append(...(m.overlays ?? []));
+    document.body.append(host);
+    const ended: string[] = [];
+    m.openAdd(undefined, { onEnd: (made) => ended.push(made ?? "none") });
+    m.dispose?.();
+    expect(ended).toEqual(["none"]);
+    release();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(overlay(m, 1).querySelector("[data-add-custom]")).toBeNull();
+    expect(ended).toEqual(["none"]);
+  });
+
+});

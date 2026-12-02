@@ -336,6 +336,81 @@ release across npm, Maven Central and PyPI. 0.1.0 is published to npm only. What
   never changed)". A delete never edits a test: with only tests listed the prompt offers no *Also remove references*
   box, and a note says tests stay as written even when it is ticked. The assistant's `get_component` lists them among
   the dependents, and `remove_components` reports them under `testsAffected` without refusing for them.
+- Builder: the inspector's Delete prompt goes for good when the host loads another form, another mode's controller takes
+  the panel or the inspector moves to another component, so it no longer comes back over the next selection and deletes
+  whatever then has the id.
+- Builder: the inspector's options dialog goes with its rows when the host loads another form or the inspector moves to
+  another component, so it no longer comes back over the next selection and its Apply no longer writes the old form's
+  options into the new one.
+- Builder: the canvas's Move to… dialog closes when the form under it changes what it lists (the host loads another
+  form, another mode takes the canvas, a component is added, moved or removed there), so its Move no longer lands a
+  component by places and positions the form no longer has.
+- Builder: a Tests run still going when the host loads another form is stopped, so its results no longer land on the new
+  form's tests of the same ids, its summary and the strip's failing count no longer describe the last form.
+- Builder: a test asked for in the Tests panel while another held an unapplied edit no longer opens by itself after a
+  later Close and Discard, once the editor was closed by another form loading or the panel going.
+- PDF builder: a PDF mode the host removes (`features="-pdf"`, `pdf="off"`) while the designer's chunk is still loading
+  no longer builds a designer for the layout it was opening when the chunk arrives, so it no longer fetches the PDF
+  executor or the template, nor sends `datum-pdf-designer-ready` for a side that is off.
+- PDF builder: an Add started while the designer's chunk was still loading ends with nothing made when the host removes
+  the PDF mode meanwhile, so its popover no longer opens over the Form workspace once the chunk arrives, and a layout
+  made from it no longer adds a step to the form's history and change events for a side that is off.
+- PDF builder: replacing the layout on the page (`replaceLayout`, an assistant's catalog change) while its field
+  previews refresh over new answers no longer throws when the refresh finishes, which refused the PDF workspace's
+  activation with `builder-mode-error` or left an unhandled rejection.
+- PDF builder: a PDF executor the host assigns (`pdfSupport`, a new `pdf` or `pdf-pages` address) while the previous one
+  is still loading is the one later previews use; the previous one no longer replaces it when it arrives, nor reports
+  its own failure to load.
+- PDF builder: a Preview PDF whose render finishes after its dialog left the page (the author switched workspace, or the
+  host removed the PDF mode) is dropped, instead of failing to open the dialog with an unhandled error, or, for an
+  assistant's preview, being reported as shown and popping up when the PDF workspace is entered again.
+- PDF builder: a Preview PDF of one layout that finishes after the author opened another is titled by the layout it
+  rendered, with its paper, instead of the one now open.
+- Builder: a new journey asked for while the designer's code is still loading (`newJourney`, an assistant's
+  `documents` new, the New journey popover after the page-only fields failed to load once) is refused when the host
+  removes the Journeys mode or loads other journeys meanwhile, instead of being added to the removed mode or to the
+  journeys loaded since, with a step in the form's history and change events.
+- Builder: a Journeys Add started while the designer's code was still loading ends with nothing made when the host
+  removes the Journeys mode meanwhile, so its popover no longer opens over the Form workspace for a mode that is gone.
+- Builder: a journey finding's "Ask it here" that waits for the page-only fields to load again places nothing once
+  another journey is opened or the host loads other journeys meanwhile, instead of putting the question in the journey
+  on the page by then.
+- Builder: a rule open in the Logic workspace, and the question its unapplied edit holds, go when the host loads another
+  form, as an inspector draft does, so its Apply no longer writes the last form's rule into the new one and the new
+  form's actions no longer ask about it.
+- Builder: the Languages workspace's Export and Import dialogs close when the host loads another form, so an Import's
+  preview, counted against the last form, is no longer applied to the new one.
+- Builder: the Data workspace's Import dialog closes when the host moves the page to another workspace or turns the data
+  model off (`features`), so a modal no longer stays up in a hidden workspace, and its Build, Add missing or Replace can
+  no longer build the form once Import is not offered.
+- Builder: a file picked for a component's file property in the inspector lands nowhere when the host loads another form
+  while it is read, instead of on the new form's component of the same id as an unapplied edit.
+- Builder: Try it's server checks stay off when the host lends another validator, or takes it away, while the one the
+  author turned on is loading, instead of turning back on when the first load arrives and loading the new validator
+  unasked, or reading as on with none lent.
+- Builder: Print a test page, pressed while the Print sheet is still being drawn, prints nothing once the page has moved
+  to another workspace, Print has been taken away (`features`) or another form has loaded by the time the sheet is
+  ready.
+- Builder: the first Move to… or M of a session, which waits for its code, opens nothing once Try it is turned on, the
+  selection moves or another form loads before the code arrives, so the dialog or the keyboard move no longer comes up
+  over Try it's preview or for another component.
+- Builder: Try it's Preview PDF on a page with no PDF mode makes no PDF when the host takes its PDF support away
+  (`tryPdf`) or lends another while the support loads, and no longer puts the withdrawn provider back on the canvas's
+  renderer.
+- Builder: a Try it Submit, Check now or server check still pending when the host loads another form is dropped
+  silently: no receipt, errors or server problems from the last form land on the new one, `builder-try-submit` is not
+  sent with the last form's answers, and the next Submit runs as usual. An assistant's check dropped this way is refused
+  with an error. The answers Try it carries across a load stay as they were.
+- PDF builder: Create form fields reports nothing mapped, and writes no mappings, when the layout's designer is disposed
+  or rebuilt while it runs (the host removed the PDF mode or replaced the layout); the fields it added to the form are
+  still listed under `added`.
+- Builder: a Data import held behind the unsaved-edits prompt is dropped when the host moves the builder in the page
+  (which builds its markup again), as after Stay: the draft stays, and the import no longer builds the form later while
+  its notice and `builder-data-model-apply` went to the Data surface no longer on the page.
+- Builder: in a mode whose inspector edits a form component (a journey's step), a canvas Delete or a mode's own action
+  held behind that component's unsaved-edits prompt is dropped when the host removes the mode while the prompt is up;
+  answering the prompt then settles only the draft, instead of also removing from, or acting on, the removed mode's
+  tree.
 
 ## [0.1.0] - 2026-11-26
 

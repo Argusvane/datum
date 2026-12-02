@@ -26,10 +26,11 @@ import type { FormTestConfiguration } from "../../../core/form-tests/form-test-t
 import { loadTestsPanel, testsPanelLoaded } from "../tests-panel-loader.js";
 import { featureOn } from "../builder-features.js";
 import type { ShellInternals } from "./shell-internals.js";
-import { enterOfferedWorkspace } from "./workspaces.js";
+import { enterWorkspace } from "./workspaces.js";
 import { setPanel, switchPanel, ensureLazyPanel } from "./strip-panel-state.js";
 import { panelOff } from "./features.js";
 import { reportFailure } from "./workspace-surfaces.js";
+import { hold, newest, offered, testsTurn, whileHeld } from "./held-facts.js";
 
 /** What a refusal says: an Error's (or a DOMException's) message, or the thrown value itself. */
 /** The node with this id in a tree, if any. */
@@ -77,12 +78,15 @@ export function showScenarioOnCanvas(shell: ShellInternals, showing: CanvasScena
       return;
     }
     let now = true;
-    const ran = shell.activeController.requestLeave(() => {
-      if (enterOfferedWorkspace(shell, "form") && now) {
-        setPanel(shell, "tests");
-        canvas?.showScenario?.(showing);
-      }
-    });
+    const ran = shell.activeController.requestLeave(
+      whileHeld(hold(offered(shell, "form")), () => {
+        enterWorkspace(shell, "form");
+        if (now) {
+          setPanel(shell, "tests");
+          canvas?.showScenario?.(showing);
+        }
+      })
+    );
     if (!ran) {
       now = false;
       showing.onStop();
@@ -281,10 +285,11 @@ export function feedTestsPins(shell: ShellInternals): void {
     logic.testsPins = memo.source;
     return;
   }
-  const request = ++shell.testsPinsRequest;
+  // An answer that lands after a newer request is dropped.
+  const ticket = hold(newest(shell, feedTestsPins));
   const stamp = shell.testsPinsStamp;
   const settle = (source: TestsPinsOf | undefined): void => {
-    if (request !== shell.testsPinsRequest) {
+    if (!ticket()) {
       return;
     }
     shell.testsPinsMemo = source ? { stamp, key, source } : undefined;
@@ -378,11 +383,11 @@ export function followDataMovedInTests(shell: ShellInternals, moves: readonly Va
   }
   // The row keys among the moves, with the sections that hold them as the form stands now.
   const pluckKeys = pluckKeyMovesOf(shell.ctrl.snapshot(), moves);
-  const generation = shell.testsGeneration;
+  const ticket = hold(testsTurn(shell));
   shell.testsRenameChain = shell.testsRenameChain.then(async () => {
     try {
       const module = await loadTestsPanel();
-      if (generation !== shell.testsGeneration) {
+      if (!ticket()) {
         return;
       }
       const signatures: readonly FormulaFunctionSignature[] = shell.formulaFunctionsValue?.signatures() ?? [];
@@ -423,11 +428,11 @@ export function followLocaleRenames(shell: ShellInternals): void {
 
 /** The same queue the component renames wait in, so a language rename and a component rename land in order. */
 export function queueLocaleRename(shell: ShellInternals, moves: ReadonlyArray<{ from: string; to: string }>): void {
-  const generation = shell.testsGeneration;
+  const ticket = hold(testsTurn(shell));
   shell.testsRenameChain = shell.testsRenameChain.then(async () => {
     try {
       const module = await loadTestsPanel();
-      if (generation !== shell.testsGeneration) {
+      if (!ticket()) {
         return;
       }
       const signatures: readonly FormulaFunctionSignature[] = shell.formulaFunctionsValue?.signatures() ?? [];
@@ -473,12 +478,12 @@ export function queueTestsRename(shell: ShellInternals,
     journeyId?: string,
     formulaReadsOnly = false,
     pluckKeys: readonly PluckKeyMove[] = []): void {
-  const generation = shell.testsGeneration;
+  const ticket = hold(testsTurn(shell));
   shell.testsRenameChain = shell.testsRenameChain.then(async () => {
     try {
       const module = await loadTestsPanel();
       // Another form opened while the chunk came: the rename was the last form's.
-      if (generation !== shell.testsGeneration) {
+      if (!ticket()) {
         return;
       }
       const current = shell.ctrl.tests();

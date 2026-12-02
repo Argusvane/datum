@@ -1688,3 +1688,43 @@ describe("the popovers fit the panel's scroller", () => {
     expect(onShadow).toHaveBeenCalledWith("scroll", scrollOn, true);
   });
 });
+
+describe("a run in flight when another form loads", () => {
+  it("lands nothing on the form loaded since: no dots, no summary, no failing count", async () => {
+    localStorage.setItem(TESTS_RUN_AS_I_EDIT_KEY, "false");
+    const { el, ctrl, shadow, statuses, definition } = mount();
+    click(shadow, "[data-tests-run-all]");
+    expect(shadow.querySelector("[data-tests-entry][data-status=\"running\"]")).not.toBeNull();
+    // The same scenarios over a form loaded afresh: their ids name this form's entries now.
+    ctrl.setOptions({ initialRoot: structuredClone(definition.root) });
+    ctrl.setTests(definition.tests, { silent: true });
+    const heard = statuses.length;
+    await idle(el);
+    await vi.advanceTimersByTimeAsync(1000);
+    for (const index of MAIN.keys()) {
+      expect(q(shadow, `[data-tests-entry="main-${index + 1}"]`).dataset.status).toBe("unrun");
+    }
+    expect(q(shadow, "[data-tests-summary]")?.textContent ?? "").not.toMatch(/^Ran /);
+    expect(statuses.slice(heard).some((status) => status.failed > 0)).toBe(false);
+    expect(el.runsStarted).toBe(1);
+  });
+});
+
+describe("an entry asked for behind the Close prompt when another form loads", () => {
+  it("is not opened by a later Discard on the form loaded since", () => {
+    const { el, ctrl, shadow, definition } = mount();
+    click(shadow, '[data-tests-entry="main-1"]');
+    type(shadow, `${textarea(shadow).value}\n  check`);
+    // Asked for while the edit is unapplied: the prompt goes up, the entry waits on it.
+    el.openEntry("main-2");
+    expect(shadow.querySelector("[data-unsaved-prompt]")).not.toBeNull();
+    ctrl.setOptions({ initialRoot: structuredClone(definition.root) });
+    expect(q(shadow, "[data-tests-view]").getAttribute("data-tests-view")).toBe("list");
+    // Later, on the new form: an edit, Close, Discard goes back to the list and opens nothing.
+    click(shadow, '[data-tests-entry="main-3"]');
+    type(shadow, `${textarea(shadow).value}\n  check`);
+    click(shadow, "[data-tests-close]");
+    click(shadow, "[data-unsaved-discard]");
+    expect(q(shadow, "[data-tests-view]").getAttribute("data-tests-view")).toBe("list");
+  });
+});

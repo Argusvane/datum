@@ -28,6 +28,7 @@ import { showBuilderModal } from "../modal-place.js";
 import type { InspectorInternals } from "./inspector-shared.js";
 import { captureFocus, restoreFocus } from "./inspector-focus.js";
 import { canonicalJson, isRecord } from "../../../core/util/values.js";
+import { formLoad, hold } from "../../held.js";
 
 /** A component's label as the panel names it: the string it stores, "" when it is not text. */
 function labelText(value: unknown): string {
@@ -236,6 +237,7 @@ export function startOptionsEditor(panel: InspectorInternals, path: string): voi
     title: panel.words.text("optionsEditor.titleOptions", { name: label && label.length > 0 ? label : nodeId }),
     rows,
     opened: structuredClone(rows),
+    held: hold(formLoad(() => panel.ctrl), () => panel.subjectId()),
     newValue: "",
     newLabel: "",
     error: undefined,
@@ -316,6 +318,7 @@ export function startMessagesEditor(panel: InspectorInternals, path: string): vo
     }),
     rows,
     opened: structuredClone(rows),
+    held: hold(formLoad(() => panel.ctrl), () => panel.subjectId()),
     newValue: "",
     newLabel: "",
     error: undefined,

@@ -16,6 +16,7 @@ import {
 } from "../../property-editor/inspector-model.js";
 import { FILE_CHOICE_NONE, FILE_CHOICE_UPLOAD } from "../builder-shared.js";
 import type { InspectorInternals } from "./inspector-shared.js";
+import { formLoad, hold } from "../../held.js";
 
 export function fileErrors(panel: InspectorInternals, nodeId: string): Map<string, string> {
   panel.followController();
@@ -48,11 +49,16 @@ export async function applyFileEdit(panel: InspectorInternals, nodeId: string, p
     refuse(`"${file.name}" is not a file this property takes (${accept.join(", ")}).`);
     return;
   }
+  // Picked for this form's component: another form loaded while the file is read gets none of it.
+  const ticket = hold(formLoad(() => panel.ctrl));
   let data: string;
   try {
     data = await encodeBase64(file);
   } catch (error) {
     refuse(`"${file.name}" could not be read: ${error instanceof Error ? error.message : String(error)}`);
+    return;
+  }
+  if (!ticket()) {
     return;
   }
   if (accept.some((token) => /icc/i.test(token)) && readIccColorSpace(base64ToBytes(data)) === undefined) {

@@ -6,6 +6,7 @@ import { drawnComponentId, zoneItems } from "../web-component/builder-shared.js"
 import { escapeHtml as esc } from "../../render/core/escape-html.js";
 import { areaWords } from "./move-texts-en.js";
 import { showBuilderModal } from "../web-component/modal-place.js";
+import { formLoad, hold, type Ticket } from "../held.js";
 
 /**
  * Moving a component to another place from the canvas: the selection bar's Move to...
@@ -48,8 +49,11 @@ interface MoveStop {
 export class CanvasMove {
   /** The keyboard move mode: the component, every legal place in order, and the one shown. */
   private moving: { componentId: string; name: string; stops: MoveStop[]; at: number } | undefined;
-  /** The open dialog: the component and its targets, by option value. */
-  private dialog: { componentId: string; targets: BuilderMoveTarget[] } | undefined;
+  /**
+   * The open dialog: the component and its targets, by option value, and what they were read
+   * from: the form under the canvas, and the places as they stood.
+   */
+  private dialog: { componentId: string; targets: BuilderMoveTarget[]; held: Ticket } | undefined;
 
   constructor(private readonly host: CanvasMoveHost) {}
 
@@ -123,7 +127,7 @@ export class CanvasMove {
       return;
     }
     const name = this.nameOf(controller, componentId);
-    this.dialog = { componentId, targets };
+    this.dialog = { componentId, targets, held: hold(formLoad(this.host.controller), () => JSON.stringify(controller.moveTargets(componentId))) };
     const nowhere = targets.length === 1 && targets[0]!.siblings.length === 0;
     const options = targets
       .map((target, index) => {
@@ -197,6 +201,13 @@ export class CanvasMove {
     if (warning) {
       warning.textContent = place !== undefined ? this.text("move.empties", { place }) : "";
       warning.hidden = place === undefined;
+    }
+  }
+
+  /** Closes the dialog once the form under it has changed what it lists (see {@link dialog}). */
+  public syncDialog(): void {
+    if (this.dialog && !this.dialog.held()) {
+      this.closeDialog();
     }
   }
 

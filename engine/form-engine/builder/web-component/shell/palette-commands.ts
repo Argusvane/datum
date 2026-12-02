@@ -16,6 +16,7 @@ import { modeLabel, addDocument } from "./modes-and-documents.js";
 import { setPanel } from "./strip-panel-state.js";
 import { canvasTryable, toggleTryIt } from "./try-it-wiring.js";
 import { textKey } from "./features.js";
+import { hold, shellDom } from "./held-facts.js";
 
 export async function openPalette(shell: ShellInternals): Promise<void> {
   // Without the `palette` feature there is no palette: a no-op, resolving with
@@ -24,13 +25,13 @@ export async function openPalette(shell: ShellInternals): Promise<void> {
     return;
   }
   const opener = (shell.rootNode.activeElement as HTMLElement | null) ?? (document.activeElement as HTMLElement | null);
-  const generation = shell.domGeneration;
+  const ticket = hold(shellDom(shell));
   if (!shell.paletteEl) {
     let module: Awaited<ReturnType<typeof loadCommandPalette>>;
     try {
       module = await loadCommandPalette();
     } catch (cause) {
-      if (generation !== shell.domGeneration) {
+      if (!ticket()) {
         return;
       }
       // Ctrl+K calls this with `void`: say it here, the next Ctrl+K retries.
@@ -39,7 +40,7 @@ export async function openPalette(shell: ShellInternals): Promise<void> {
     }
     // A reconnect while the chunk loaded: this call belongs to markup that is gone. The person
     // asks again (Ctrl+K), and the palette then lands in the live root.
-    if (generation !== shell.domGeneration) {
+    if (!ticket()) {
       return;
     }
     if (!shell.paletteEl) {

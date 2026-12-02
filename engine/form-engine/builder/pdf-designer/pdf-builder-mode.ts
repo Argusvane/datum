@@ -126,6 +126,7 @@ import { PdfModeModel, type PdfModeSeed } from "./pdf-mode-model.js";
 import type { PdfTemplateDesigner } from "./pdf-template-designer.js";
 import type { TemplateFormFieldsPlan } from "./template-mode.js";
 import type { TemplatePageViewer } from "./template-pages.js";
+import { hold, holds, whileHeld } from "../held.js";
 
 export const PDF_BUILDER_MODE = "pdf";
 
@@ -563,6 +564,8 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
   private context: BuilderModeContext | undefined;
   /** Whether the mode is the page's: the sheet's field previews only refresh then. */
   private active = false;
+  /** Set once the mode is disposed (the host removed it): work that was waiting lands nothing. */
+  private disposed = false;
   /** Where focus goes when the preview dialog closes: Try it's Preview PDF, or the bar's. */
   private previewOrigin: "bar" | "try" = "bar";
   private readonly entries = new Map<string, LayoutEntry>();
@@ -802,6 +805,7 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
   }
 
   public dispose(): void {
+    this.disposed = true;
     this.formMutationOff?.();
     this.formMutationOff = undefined;
     this.heardForm = undefined;
@@ -811,6 +815,8 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
     this.entries.clear();
     this.previewDialog?.close();
     this.addPopover?.close();
+    // An add flow still waiting for the chunk ends with nothing made: the shell takes its overlays down.
+    this.endAdd(undefined);
     this.context = undefined;
     this.active = false;
     // Mounted into the shell's root by a Preview PDF from another workspace: taken away with the mode.
@@ -855,15 +861,22 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
     if (!loader) {
       return Promise.reject(new Error("No PDF executor: assign the mode's support"));
     }
+    // The host may assign another executor while this one loads: the newer one is kept, and a
+    // failure of this one is no longer the mode's to report.
+    const ticket = hold(() => this.supportLoader);
     this.supportPromise ??= loader().then(
       (support) => {
-        this.supportValue = support;
-        this.syncControls();
+        if (ticket()) {
+          this.supportValue = support;
+          this.syncControls();
+        }
         return support;
       },
       (error: unknown) => {
-        this.supportPromise = undefined;
-        this.options.onError?.("The PDF executor could not load", error);
+        if (ticket()) {
+          this.supportPromise = undefined;
+          this.options.onError?.("The PDF executor could not load", error);
+        }
         throw error;
       }
     );
@@ -1523,15 +1536,9 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
       open();
       return;
     }
-    // The popover is the chunk's: opened as soon as it is in; a chunk that cannot load ends the add flow.
-    void this.ensureChunk().then(
-      () => {
-        if (this.addOptions === options) {
-          open();
-        }
-      },
-      () => this.endAdd(undefined)
-    );
+    // The popover is the chunk's: opened as soon as it is in, unless a newer Add or the mode's
+    // disposal ended this flow meanwhile; a chunk that cannot load ends the add flow.
+    void this.ensureChunk().then(whileHeld(hold(() => this.addOptions), open), () => this.endAdd(undefined));
   }
 
   /** The add flow ended: with the layout made, or none. */
@@ -1646,6 +1653,8 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
     // A field filled from a component the form no longer has (an undo on the Form tab, say)
     // prints nothing: it is built for again like a field nothing fills.
     const unmapped = this.unmappedTemplateFields(entry, designer, form.snapshot());
+    // The layout the fields are made for: its designer disposed or rebuilt across the waits below gets no mappings.
+    const ticket = hold(() => entry.token);
     let plan: TemplateFormFieldsPlan | undefined;
     let held = false;
     const inserted = await new Promise<InsertComponentsResult>((resolve) => {
@@ -1683,7 +1692,14 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
       return refuse(this.text("pdf.fill.refused", { reason: inserted.error ?? this.text("pdf.fill.refusedDefault") }), held ? "holding" : "refused");
     }
     // The pickers a widget is filled from list the fields just added before any names one.
-    await this.refreshTemplateComponents(entry, form.snapshot());
+    if (ticket()) {
+      await this.refreshTemplateComponents(entry, form.snapshot());
+    }
+    if (!ticket()) {
+      // The layout's designer went meanwhile (the mode removed, the layout replaced): the fields
+      // are in the form, and nothing on this layout is filled from them.
+      return { added: inserted.ids, mapped: 0, matched: 0, skipped: plan.skipped };
+    }
     const current = entry.template ?? designer;
     const tree = entry.controller.snapshot();
     const edits: Array<{ componentId: string; propertyPath: string; value: unknown }> = [];
@@ -1763,11 +1779,19 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
     }
     this.previewBusy = true;
     this.syncControls();
+    // The dialog shows the preview where it was asked for: taken off the page meanwhile (the
+    // workspace left, the mode removed), it shows nothing, and the preview is dropped.
+    const shown = hold(holds(() => this.previewDialogEl.isConnected));
     try {
       // The dialog is the chunk's: a Preview before any layout opened brings it in first.
       await this.ensureChunk();
       const result = await this.renderPdf({ runtime, byAnswers, ...(layoutId !== undefined ? { layoutId } : {}) });
-      const layout = byAnswers || layoutId !== undefined ? this.model.layouts.find((candidate) => candidate.id === result.layoutId) : this.currentLayout();
+      if (!shown()) {
+        return { error: "The preview dialog is not on the page." };
+      }
+      // Named by the layout rendered: the page may have opened another while it rendered.
+      const current = byAnswers || layoutId !== undefined ? undefined : this.currentLayout();
+      const layout = current?.id === result.layoutId ? current : this.model.layouts.find((candidate) => candidate.id === result.layoutId);
       const show = (): void =>
         this.previewDialog?.show(result, {
           layoutName: layout ? this.layoutName(layout) : undefined,
@@ -1775,7 +1799,7 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
           // Typed answers only: the host's sample values and calculated ones are not the author's.
           answers: typed ?? (runtime ? typedAnswers(runtime) : 0),
           // A layout named that is not the open one is said by its name, as one the answers chose.
-          byAnswers: byAnswers || (layoutId !== undefined && layoutId !== this.model.selected()?.id)
+          byAnswers: byAnswers || result.layoutId !== this.model.selected()?.id
         });
       if (this.opensQuietly(request.quietFocus)) {
         this.showWithoutFocus(show);
@@ -1786,6 +1810,9 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       if (this.previewDialog) {
+        if (!shown()) {
+          return { error: message };
+        }
         if (this.opensQuietly(request.quietFocus)) {
           this.showWithoutFocus(() => this.previewDialog?.showError(message));
         } else {
@@ -2461,6 +2488,8 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
     if (!this.model.selected()) {
       return;
     }
+    // A mode disposed while the chunk came (the host removed it) builds nothing.
+    const ticket = hold(() => this.disposed);
     if (!this.chunk) {
       // A layout is to be designed: the designers are the chunk's. A failed load was reported
       // (`ensureChunk`) and is tried again on the next visit.
@@ -2473,7 +2502,7 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
     }
     // Read after the wait: the page may have moved to another layout meanwhile.
     const selected = this.model.selected();
-    if (!selected) {
+    if (!selected || !ticket()) {
       return;
     }
     const entry = this.entryFor(selected.id);
@@ -2488,7 +2517,13 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
       }
       this.syncLocalization(entry);
       if (built.valuesJson !== valuesJson) {
+        // A designer started over while the previews refreshed (the host replaced the layout)
+        // is the rebuild's to finish: this refresh was of the one it replaced.
+        const refreshed = hold(() => entry.designer);
         await entry.designer.refresh(values);
+        if (!refreshed()) {
+          return;
+        }
         built.valuesJson = valuesJson;
         // A bare "preview" change leaves the canvas's renderer as it was when the tree is the
         // same (it repaints only on a new tree, theme or renderer set), so the sheet kept the old
@@ -2572,7 +2607,8 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
   }
 
   private async rebuildGenerated(entry: LayoutEntry, layout: PdfLayoutDocument & { kind: "generated" }, rootJson: string, valuesJson: string): Promise<void> {
-    const token = (entry.token += 1);
+    entry.token += 1;
+    const ticket = hold(() => entry.token);
     entry.designer = undefined;
     entry.template = undefined;
     entry.kind = "generated";
@@ -2594,7 +2630,7 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
         outputIntentProfiles: await this.hostProfiles(),
         formulaFunctions: this.formulaFunctionsValue
       });
-      if (token !== entry.token) {
+      if (!ticket()) {
         return;
       }
       // The catalog moved on while the designer was built: a form rename followed into the
@@ -2619,7 +2655,7 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
       this.syncControls();
       this.options.onReady?.({ layout: designer.layout });
     } catch (error) {
-      if (token === entry.token) {
+      if (ticket()) {
         entry.failed = true;
         this.options.onError?.("The PDF designer could not be built for this form", error);
       }
@@ -2655,11 +2691,11 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
     entry.failed = undefined;
     const run = this.buildTemplate(entry, requested, rootJson);
     // The build took its token before its first wait: a later one supersedes it.
-    const token = entry.token;
+    const ticket = hold(() => entry.token);
     try {
       await run;
     } catch (error) {
-      if (token === entry.token) {
+      if (ticket()) {
         entry.failed = true;
       }
       throw error;
@@ -2669,12 +2705,13 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
   }
 
   private async buildTemplate(entry: LayoutEntry, requested: PdfTemplateLayout, rootJson: string): Promise<void> {
-    const token = (entry.token += 1);
+    entry.token += 1;
+    const ticket = hold(() => entry.token);
     let layout = requested;
     entry.designer = undefined;
     entry.kind = "template";
     const kit = await this.ensureChunk();
-    if (token !== entry.token) {
+    if (!ticket()) {
       return;
     }
     this.ensureSurface(entry, kit);
@@ -2687,13 +2724,13 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
       } catch (error) {
         problem = error instanceof Error ? error.message : String(error);
       }
-      if (token !== entry.token) {
+      if (!ticket()) {
         return;
       }
     }
     const hostTemplates = await this.hostTemplates();
     const profiles = await this.hostProfiles();
-    if (token !== entry.token) {
+    if (!ticket()) {
       return;
     }
     // The layout as the catalog holds it now: a form rename may have been followed into its
