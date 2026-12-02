@@ -391,6 +391,9 @@ release across npm, Maven Central and PyPI. 0.1.0 is published to npm only. What
 - Builder: Print a test page, pressed while the Print sheet is still being drawn, prints nothing once the page has moved
   to another workspace, Print has been taken away (`features`) or another form has loaded by the time the sheet is
   ready.
+- Builder: the first Move to… or M of a session, which waits for its code, opens nothing once Try it is turned on, the
+  selection moves or another form loads before the code arrives, so the dialog or the keyboard move no longer comes up
+  over Try it's preview or for another component.
 
 ## [0.1.0] - 2026-11-26
 

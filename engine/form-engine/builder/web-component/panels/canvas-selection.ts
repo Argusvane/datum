@@ -13,6 +13,7 @@ import { describeDelete, DATUM_BUILDER_PROPERTIES_TAG } from "./panel-shared.js"
 import type { DatumBuilderPropertiesElement } from "./inspector-element.js";
 import type { CanvasInternals } from "./canvas-shared.js";
 import { clearDropIndicator, ensureMarker } from "./canvas-drop.js";
+import { formLoad, hold } from "../../held.js";
 
 /** The canvas's components in reading order (depth first, slot by slot), the root left out: what the arrow keys walk. */
 export function readingOrder(view: NestedTreeNodeView): NestedTreeNodeView[] {
@@ -212,10 +213,15 @@ export function withMover(canvas: CanvasInternals, run: (mover: CanvasMoveType) 
     run(canvas.mover);
     return;
   }
+  // Asked of the canvas as it stood: Try it turned on, the selection moved or another form loaded
+  // while the chunk came, and the ask is dropped.
+  const ticket = hold(formLoad(() => canvas.ctrl), () => canvas.ctrl?.selectedComponentId(), () => canvas.previewing);
   void loadMoveUi().then(
     (module) => {
       canvas.mover ??= new module.CanvasMove(moverHost(canvas));
-      run(canvas.mover);
+      if (ticket()) {
+        run(canvas.mover);
+      }
     },
     (error: unknown) => console.warn("datum-builder: the Move to… chunk did not load.", error)
   );
