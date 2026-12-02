@@ -1,10 +1,9 @@
 /**
  * The controller as the modules that hold parts of its work (its Save checks, drafts, renames,
  * languages, writes, inserts, removals, drops and the rest) read and write it: its own state and
- * the methods those modules call, each typed as the class declares it. The class builds the one
- * object of this shape it hands them; every member reads, writes or calls the controller's own at
- * the moment it is used, so the modules act on the controller as its methods did. Only those
- * modules take it: it is not part of the controller's API.
+ * the methods those modules call, each typed as the class declares it. The class hands them
+ * itself under this type, so a module reads, writes and calls the controller's own members just
+ * as its methods did. Only those modules take it: it is not part of the controller's API.
  */
 import type { BuilderController } from "./builder-controller.js";
 
