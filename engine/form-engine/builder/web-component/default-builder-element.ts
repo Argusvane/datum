@@ -24,7 +24,6 @@ import {
 } from "../controller/builder-controller.js";
 import type { BuilderMutationEvent } from "../tree-editor/tree-editor.js";
 import type { TranslationCatalog } from "../../core/schema/contracts.js";
-import { composingKey } from "./builder-shared.js";
 import { adoptBuilderHostControlStyles, isBuilderHostControlRoot } from "./host-control-styles.js";
 import { escapeHtml } from "../../render/core/escape-html.js";
 import { defaultIconSet, type IconSet } from "../../render/icons/icon-set.js";
@@ -104,16 +103,7 @@ import type {
 } from "./shell/element-types.js";
 import { type BuilderWorkspace, BUILDER_WORKSPACES, DESIGNER_WORKSPACES, type FormWorkspace, isDesignerWorkspace, isWorkspace } from "./shell/workspace-ids.js";
 import { fullWindowGlyph } from "./shell/glyphs-and-keys.js";
-import {
-  type ShellPanel,
-  SHELL_PANELS,
-  INITIAL_PANEL,
-  REMEMBERED_PANELS,
-  STRIP_PANEL_IDS,
-  type LazyPanelId,
-  panelLoader,
-  isLazyPanel
-} from "./shell/strip-panels.js";
+import { type ShellPanel, SHELL_PANELS, INITIAL_PANEL, REMEMBERED_PANELS, type LazyPanelId, panelLoader, isLazyPanel } from "./shell/strip-panels.js";
 import {
   MAX_OPEN_FILE_BYTES,
   suppliedFileActions,
@@ -251,6 +241,7 @@ import {
 import { openMenu, closeMenu, renderMenu, onMenuGo, type PhoneMenuDrawerHost } from "./shell/phone-menu-drawer.js";
 import { buildDom, syncHostSeparator, hostPanels, hostStripItems, renderAddRail, type ShellDomHost } from "./shell/shell-dom.js";
 import { bindBar, unbindBar, readHostValues, runSourceAction, listenModeHistory, syncBar, pickBinding, type BarControlsHost } from "./shell/bar-controls.js";
+import { onChange, onClick, onKeyDown, onFocusOut, type ShellEventsHost } from "./shell/shell-events.js";
 
 // The builder's `features` list is a pure model; a bundle's element reads it through
 // these, and a host can parse a list the way the builder will.
@@ -369,7 +360,8 @@ export class DatumBuilderElement
     PhoneTierHost,
     PhoneMenuDrawerHost,
     ShellDomHost,
-    BarControlsHost
+    BarControlsHost,
+    ShellEventsHost
 {
   readonly rootNode: ShadowRoot;
   readonly ctrl = new BuilderController();
@@ -1791,190 +1783,6 @@ export class DatumBuilderElement
 
   /** The mode whose `subscribeHistory` is heard, and the unsubscribe. */
   historySubscription: { mode: BuilderMode; off: () => void } | undefined;
-
-  onChange(event: Event): void {
-    const target = event.target as HTMLSelectElement;
-    const controller = this.activeMode.controller;
-    if (target?.closest?.("[data-preview-chrome]")) {
-      readPreviewChrome(this);
-      return;
-    }
-    if (target?.dataset?.showHidden !== undefined) {
-      controller.setShowHiddenComponents((target as unknown as HTMLInputElement).checked);
-      return;
-    }
-    if (target?.closest?.("[data-settings-submit]")) {
-      readTrySubmission(this, target);
-      return;
-    }
-    if (target?.dataset?.hostValues !== undefined) {
-      readHostValues(this, target as unknown as HTMLTextAreaElement);
-      return;
-    }
-    if (target?.dataset?.previewWidth !== undefined) {
-      // "custom" is a display state, not a choice — it is selected programmatically when the
-      // width matches no device, and choosing it by hand would mean nothing. Nor is there a
-      // choice to make while the tree fixes the width (the picker is hidden then).
-      if (target.value === "custom" || controller.sheetWidth() !== undefined) {
-        return;
-      }
-      controller.setPreviewWidth(target.value === "" ? undefined : Number(target.value));
-      return;
-    }
-    if (target?.dataset?.binding !== undefined) {
-      pickBinding(this, this.ctrl, target.value);
-    }
-  }
-
-  onClick(event: Event): void {
-    const path = event.composedPath() as HTMLElement[];
-    const has = (key: string): HTMLElement | undefined => path.find((el) => el?.dataset?.[key] !== undefined);
-    // A phone's own controls: the Menu button, the drawer, the sheets, the bottom bar's extras.
-    if (onPhoneClick(this, has)) {
-      return;
-    }
-    // The bar's icon buttons. Matched along the path, not on the target: the click usually
-    // lands on the icon's own SVG.
-    if (has("undo")) {
-      this.historyStep("undo");
-      return;
-    }
-    if (has("redo")) {
-      this.historyStep("redo");
-      return;
-    }
-    const workspaceTab = has("workspaceTab");
-    if (workspaceTab) {
-      const id = workspaceTab.dataset.workspaceTab;
-      if (isWorkspace(id)) {
-        this.setWorkspace(id);
-      }
-      return;
-    }
-    const source = has("sourceEdit") ?? has("sourceApply") ?? has("sourceCancel") ?? has("sourceClear");
-    if (source) {
-      runSourceAction(this, source);
-      return;
-    }
-    /*
-     * A strip item, not merely something carrying `data-panel`: a host's panel names itself
-     * the same way, and without this a click anywhere inside that panel read as a click on
-     * the item that opens it — and closed it. The shell's own items sit under `[data-strip]`;
-     * a host's are slotted into it, so they answer for their slot instead.
-     */
-    const strip = path.find(
-      (el) =>
-        el?.dataset?.panel !== undefined &&
-        (el.closest?.("[data-strip]") !== null || el.assignedSlot?.name === "strip")
-    );
-    if (strip) {
-      const panel = strip.dataset.panel;
-      if (panel !== undefined && (STRIP_PANEL_IDS.has(panel) || hostPanels(this).some((hosted) => hosted.dataset.panel === panel))) {
-        this.switchPanel(this.activePanel === panel ? undefined : panel);
-      }
-      return;
-    }
-    if (has("documentMenu")) {
-      toggleDocumentMenu(this);
-      return;
-    }
-    const action = has("documentAction");
-    if (action) {
-      runDocumentAction(this, action);
-      return;
-    }
-    if (has("documentRemoveKeep")) {
-      closeDocumentMenu(this);
-      focusDocumentLabel(this);
-      return;
-    }
-    if (has("documentRename")) {
-      // Typing in the rename box is not a click on the dropdown.
-      return;
-    }
-    if (!has("documentMenuPopover")) {
-      closeDocumentMenu(this);
-    }
-  }
-
-  onKeyDown(event: KeyboardEvent): void {
-    // An input method's own Enter and Escape: the rename box keeps the half-typed name, and a
-    // phone's sheet stays up over the box being typed in.
-    if (composingKey(event)) {
-      return;
-    }
-    const target = event.target as HTMLElement;
-    if (target?.dataset?.documentRename !== undefined) {
-      if (event.key === "Enter") {
-        event.preventDefault();
-        commitRename(this, (target as HTMLInputElement).value);
-        focusDocumentLabel(this);
-      } else if (event.key === "Escape") {
-        event.preventDefault();
-        this.renaming = undefined;
-        renderDocuments(this);
-        focusDocumentLabel(this);
-      }
-      return;
-    }
-    // A phone's sheet or drawer goes on Escape; a surface's own editor answers for itself.
-    if (event.key === "Escape" && this.phone && this.sheetKind !== undefined && this.sheetKind !== "surface") {
-      event.preventDefault();
-      closeSheet(this);
-      return;
-    }
-    if (event.key === "Escape" && !documentMenuEl(this).hidden) {
-      event.preventDefault();
-      // Focus goes back to the label that opened it.
-      closeDocumentMenu(this);
-      this.rootNode.querySelector<HTMLElement>("[data-document-menu]")?.focus();
-      return;
-    }
-    // The document's menu: the arrows walk its items,
-    // wrapping, and Home and End jump to the ends, as a menu's do.
-    if (
-      !documentMenuEl(this).hidden &&
-      target?.getAttribute?.("role") === "menuitem" &&
-      (event.key === "ArrowDown" || event.key === "ArrowUp" || event.key === "Home" || event.key === "End")
-    ) {
-      const items = [...documentMenuEl(this).querySelectorAll<HTMLElement>("[role=menuitem]:not([disabled])")];
-      const index = items.indexOf(target);
-      if (index >= 0) {
-        event.preventDefault();
-        const next =
-          event.key === "Home"
-            ? 0
-            : event.key === "End"
-              ? items.length - 1
-              : (index + (event.key === "ArrowDown" ? 1 : items.length - 1)) % items.length;
-        items[next]?.focus();
-      }
-      return;
-    }
-    // Arrow keys walk the strip and the tab strip; Enter/Space activate through the button.
-    if (target?.dataset?.panel !== undefined && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
-      // A host's items too, slotted after the shell's: the keydown reaches here through their slot.
-      const buttons = [
-        // Not an item another workspace owns: it is not drawn, so the keys pass it by.
-        ...this.rootNode.querySelectorAll<HTMLElement>("[data-strip] [data-panel]:not([hidden]):not([data-out-of-workspace])"),
-        ...hostStripItems(this).filter((item) => !item.hasAttribute("hidden") && !item.hasAttribute("data-out-of-workspace") && !item.matches(":disabled"))
-      ];
-      const index = buttons.indexOf(target);
-      if (index >= 0) {
-        event.preventDefault();
-        buttons[(index + (event.key === "ArrowDown" ? 1 : buttons.length - 1)) % buttons.length]?.focus();
-      }
-      return;
-    }
-  }
-
-  onFocusOut(event: FocusEvent): void {
-    const target = event.target as HTMLElement;
-    if (target?.dataset?.documentRename !== undefined && this.renaming) {
-      // Leaving the box commits what was typed, like a spreadsheet cell.
-      commitRename(this, (target as HTMLInputElement).value);
-    }
-  }
 
   // --- the activity strip -------------------------------------------
 
@@ -4186,12 +3994,32 @@ export class DatumBuilderElement
     renderDocuments(this);
   }
 
+  documentMenuEl(): HTMLElement {
+    return documentMenuEl(this);
+  }
+
+  toggleDocumentMenu(): void {
+    toggleDocumentMenu(this);
+  }
+
   closeDocumentMenu(): void {
     closeDocumentMenu(this);
   }
 
+  runDocumentAction(button: HTMLElement): void {
+    runDocumentAction(this, button);
+  }
+
   removeNoteHtml(mode: BuilderMode, document: BuilderDocument, deleteAttribute: string, keepAttribute: string): string {
     return removeNoteHtml(this, mode, document, deleteAttribute, keepAttribute);
+  }
+
+  focusDocumentLabel(): void {
+    focusDocumentLabel(this);
+  }
+
+  commitRename(value: string): void {
+    commitRename(this, value);
   }
 
   activateMode(mode: BuilderMode, documentId?: string): Promise<void> {
@@ -4343,8 +4171,16 @@ export class DatumBuilderElement
     syncPreviewChrome(this);
   }
 
+  readPreviewChrome(): void {
+    readPreviewChrome(this);
+  }
+
   syncTrySubmission(): void {
     syncTrySubmission(this);
+  }
+
+  readTrySubmission(target: HTMLElement): void {
+    readTrySubmission(this, target);
   }
 
   toggleTryIt(): void {
@@ -4405,6 +4241,10 @@ export class DatumBuilderElement
     closeSheet(this);
   }
 
+  onPhoneClick(has: (key: string) => HTMLElement | undefined): boolean {
+    return onPhoneClick(this, has);
+  }
+
   setResults(open: boolean): void {
     setResults(this, open);
   }
@@ -4452,8 +4292,37 @@ export class DatumBuilderElement
   }
 
   // shell/bar-controls.ts
+  readHostValues(box: HTMLTextAreaElement): void {
+    readHostValues(this, box);
+  }
+
+  runSourceAction(button: HTMLElement): void {
+    runSourceAction(this, button);
+  }
+
   syncBar(): void {
     syncBar(this);
+  }
+
+  pickBinding(controller: BuilderController, id: string | undefined): void {
+    pickBinding(this, controller, id);
+  }
+
+  // shell/shell-events.ts
+  onChange(event: Event): void {
+    onChange(this, event);
+  }
+
+  onClick(event: Event): void {
+    onClick(this, event);
+  }
+
+  onKeyDown(event: KeyboardEvent): void {
+    onKeyDown(this, event);
+  }
+
+  onFocusOut(event: FocusEvent): void {
+    onFocusOut(this, event);
   }
 }
 

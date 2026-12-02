@@ -85,6 +85,8 @@ export interface ModesAndDocumentsHost extends HTMLElement {
   modeTabLabel(mode: BuilderMode): string;
   isTabSelected(tab: { mode: BuilderMode; document?: BuilderDocument }): boolean;
   renderDocuments(): void;
+  documentMenuEl(): HTMLElement;
+  toggleDocumentMenu(): void;
   closeDocumentMenu(): void;
   readonly onWindowClick: (event: MouseEvent) => void;
   removeNoteHtml(mode: BuilderMode, document: BuilderDocument, deleteAttribute: string, keepAttribute: string): string;
@@ -620,7 +622,7 @@ export function renderDocuments(shell: ModesAndDocumentsHost): void {
   const inner = `<span class="document-face-name" data-document-picker-name title="${escapeHtml(activeLabel)}">${escapeHtml(activeLabel)}</span>${kind ? `<span class="document-face-type" data-document-kind title="${escapeHtml(kind)}">${escapeHtml(kind)}</span>` : ""}${badges
       .map((badge) => `<span class="document-face-badge" title="${escapeHtml(badge)}">${escapeHtml(badge)}</span>`)
       .join("")}`;
-  const open = shell.documentMenuOpener === "menu" && !documentMenuEl(shell).hidden;
+  const open = shell.documentMenuOpener === "menu" && !shell.documentMenuEl().hidden;
   wrap.innerHTML = renaming
     ? `<input class="document-rename" data-document-rename value="${escapeHtml(activeLabel)}" aria-label="${escapeHtml(shell.words.text("shell.doc.name", { noun: activeNoun }))}" />`
     : hasOptions
@@ -649,7 +651,7 @@ export function documentMenuEl(shell: ModesAndDocumentsHost): HTMLElement {
 }
 
 export function toggleDocumentMenu(shell: ModesAndDocumentsHost): void {
-  const menu = documentMenuEl(shell);
+  const menu = shell.documentMenuEl();
   if (!menu.hidden) {
     shell.closeDocumentMenu();
     return;
@@ -690,7 +692,7 @@ export function toggleDocumentMenu(shell: ModesAndDocumentsHost): void {
 }
 
 export function closeDocumentMenu(shell: ModesAndDocumentsHost): void {
-  const menu = documentMenuEl(shell);
+  const menu = shell.documentMenuEl();
   if (!menu || menu.hidden) {
     return;
   }
@@ -733,9 +735,9 @@ export function runDocumentAction(shell: ModesAndDocumentsHost, button: HTMLElem
       // The menu comes back on the same item, so a document can go several places in a row,
       // from the keyboard too. At an end the item is off, and focus takes the other move item
       // rather than the first one on — a repeated Enter there would start a rename.
-      toggleDocumentMenu(shell);
+      shell.toggleDocumentMenu();
       const opposite = action === "move-up" ? "move-down" : "move-up";
-      const menu = documentMenuEl(shell);
+      const menu = shell.documentMenuEl();
       (
         menu.querySelector<HTMLElement>(`[data-document-action="${action}"]:not([disabled])`) ??
         menu.querySelector<HTMLElement>(`[data-document-action="${opposite}"]:not([disabled])`)
@@ -746,7 +748,7 @@ export function runDocumentAction(shell: ModesAndDocumentsHost, button: HTMLElem
       // Undo brings a removed document back (one step of the form's history), so the menu asks
       // in place, as every such confirmation does: the warning note, Cancel first.
       if (button.dataset.confirm === undefined) {
-        const menu = documentMenuEl(shell);
+        const menu = shell.documentMenuEl();
         menu.removeAttribute("role");
         menu.removeAttribute("aria-label");
         menu.innerHTML = shell.removeNoteHtml(mode, active.document, "data-document-action=\"remove\"", "data-document-remove-keep");
