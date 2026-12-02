@@ -10,12 +10,10 @@ import { areaText } from "../logic/builder-texts.js";
 export const FORMULA_EN = {
   // Formula parse errors, one per `FormulaErrorCode` (`core/expressions/formula-types.ts`); the
   // `.end` form words the same code at the end of the formula, where there is no token.
-  "formula.err.pattern.risky": "The pattern {pattern} repeats a repeat (or a back-reference), which can take very long on some text; the form refuses it unless the host allows risky patterns.",
   "formula.lint.reversedRange": "This range is never true: the lower bound is above the upper one.",
   "formula.lint.mixedRange": "This range mixes {low} and {high} bounds, so it is never true.",
   "formula.lint.backslash": "A backslash before the letter {letter} is not an escape; only \\n, \\t and \\r are.",
   "formula.lint.decimalEquals": "A calculated number is rarely exactly {value}; wrap the calculation in roundTo(..., 2) before comparing.",
-  "formula.lint.notBoolean": "A condition holds only when it comes to yes. This one comes to a number or text, so it never holds; compare it, for example with > 0 or = \"yes\".",
   // The formula editor's words.
   "editor.field": "Field",
   "editor.function": "Function",

@@ -309,6 +309,8 @@ const EN = {
   "formula.unknownField": "No field is called {name}.",
   "formula.unknownField.hint": "Did you mean {suggestion}?",
   "formula.hyphenHint": "Write {left} - {right} with spaces to subtract.",
+  "formula.err.pattern.risky": "The pattern {pattern} repeats a repeat (or a back-reference), which can take very long on some text; the form refuses it unless the host allows risky patterns.",
+  "formula.lint.notBoolean": "A condition holds only when it comes to yes. This one comes to a number or text, so it never holds; compare it, for example with > 0 or = \"yes\".",
   // The formula editor's words.
   "editor.readsAs": "Reads as",
   "editor.placeholder": "Type a field name, or pick one with + Field",

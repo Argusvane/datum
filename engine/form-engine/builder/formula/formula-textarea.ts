@@ -13,7 +13,9 @@
  * or refreshes live); `onCommit` fires on blur, on Enter in a single-line box and on
  * Ctrl/Cmd+Enter in a multiline one. `setText` is not an edit: neither callback fires.
  */
+import { kernelConditionKind, kernelRegexRisky } from "../../core/expressions/compile.js";
 import { isScopedExpressionPath } from "../../core/expressions/condition-shape.js";
+import type { Expression } from "../../core/expressions/expression.js";
 import { kernelParseFormula } from "../../core/expressions/formula.js";
 import type { FormulaFunctionSignature, FormulaParseResult } from "../../core/expressions/formula-types.js";
 import { builderText, formulaErrorText, type BuilderTextCatalog, type BuilderTextKey, type BuilderTextOptions } from "../logic/builder-texts.js";
@@ -51,6 +53,17 @@ export interface FormulaEditorOptions {
   signatures: FormulaFunctionSignature[];
   /** Value rules: cases one per line. */
   multiline?: boolean;
+  /**
+   * The formula is a condition (`visibleWhen`, `requiredWhen`, `enabledWhen`, `readonlyWhen`,
+   * `navigationGating`, a journey or PDF `when`), which holds only for a yes-or-no `true`: the
+   * editor then warns when its result is provably something else. Absent: a value formula.
+   */
+  condition?: boolean;
+  /**
+   * `"allow"` when the host lets a `matches` pattern of a catastrophic shape run
+   * (`riskyPatterns`); the editor then does not warn about one. Absent or `"refuse"`: it does.
+   */
+  riskyPatterns?: "refuse" | "allow";
   locale?: string;
   catalog?: BuilderTextCatalog;
   /** Every edit; the host refreshes live or writes a draft, never paints. */
@@ -79,6 +92,10 @@ export interface FormulaStateOptions {
   scopes?: readonly string[] | undefined;
   locale?: string | undefined;
   catalog?: BuilderTextCatalog | undefined;
+  /** As the editor's option: a condition whose result is provably no yes-or-no is reported. */
+  condition?: boolean | undefined;
+  /** As the editor's option: a risky `matches` pattern is reported unless this is `"allow"`. */
+  riskyPatterns?: "refuse" | "allow" | undefined;
 }
 
 /** Whether `path` reads a scope the editor accepts without a field: `row.`, `ancestor.`, `host.`, `component`. */
@@ -116,7 +133,9 @@ function hyphenSplit(path: string, fields: readonly FormulaField[]): { left: str
  * The parse result and the problems of `text`: the parse error (one at most, first in the
  * text), then every path that names no field and no accepted scope, each with the nearest
  * field as a suggestion, or the "write with spaces" hint when a hyphenated name splits into
- * two fields. Problems come in text order.
+ * two fields; then what the compile refuses or never runs: a condition whose result is
+ * provably no yes-or-no, and each risky `matches` pattern, over the whole text (the CodeMirror
+ * lint puts a pattern over its own). Problems come in text order.
  */
 export function formulaEditorState(text: string, options: FormulaStateOptions): FormulaEditorState {
   const words: BuilderTextOptions = { locale: options.locale, catalog: options.catalog };
@@ -160,9 +179,67 @@ export function formulaEditorState(text: string, options: FormulaStateOptions): 
     }
     problems.push(problem);
   }
+  const expression = parsed.expression;
+  if (expression !== undefined && options.condition === true && kernelConditionKind(expression) === "other") {
+    problems.push({ kind: "lint", message: builderText("formula.lint.notBoolean", undefined, words), start: 0, end: text.length });
+  }
+  if (expression !== undefined && options.riskyPatterns !== "allow") {
+    for (const pattern of riskyLiteralsIn(expression)) {
+      problems.push({ kind: "lint", message: builderText("formula.err.pattern.risky", { pattern }, words), start: 0, end: text.length });
+    }
+  }
   problems.sort((a, b) => a.start - b.start);
   return { parsed, problems };
 }
+
+/**
+ * Every literal pattern of a `matches(text, "pattern")` call in `expression` that the compile
+ * refuses as risky, in document order ({@link kernelRiskyMatchesIn} stops at the first). A pattern
+ * read from a field is not a literal and is not looked at. Explicit stack, so a long chain is no
+ * recursion.
+ */
+export function riskyLiteralsIn(expression: Expression): string[] {
+  const found: string[] = [];
+  const stack: Expression[] = [expression];
+  while (stack.length > 0) {
+    const node = stack.pop() as Expression;
+    switch (node.kind) {
+      case "unary":
+        stack.push(node.operand);
+        break;
+      case "binary":
+      case "logical":
+      case "arithmetic":
+        stack.push(node.right, node.left);
+        break;
+      case "call": {
+        if (node.name === "matches" && node.args.length === 2) {
+          const pattern = node.args[1] as Expression;
+          if (pattern.kind === "literal" && typeof pattern.value === "string" && kernelRegexRisky(pattern.value)) {
+            found.push(pattern.value);
+          }
+        }
+        for (let a = node.args.length - 1; a >= 0; a -= 1) {
+          stack.push(node.args[a] as Expression);
+        }
+        break;
+      }
+      case "if":
+        if (node.else !== undefined) {
+          stack.push(node.else);
+        }
+        for (let c = node.cases.length - 1; c >= 0; c -= 1) {
+          const entry = node.cases[c] as { when: Expression; then: Expression };
+          stack.push(entry.then, entry.when);
+        }
+        break;
+      default:
+        break;
+    }
+  }
+  return found;
+}
+
 
 const BLANK = /\$\{(\d+)\}/g;
 
@@ -269,7 +346,9 @@ export function mountFormulaTextarea(parent: HTMLElement, options: FormulaEditor
       signatures: options.signatures,
       scopes: options.scopes,
       locale: options.locale,
-      catalog: options.catalog
+      catalog: options.catalog,
+      condition: options.condition,
+      riskyPatterns: options.riskyPatterns
     });
 
   const show = (current: FormulaEditorState): void => {

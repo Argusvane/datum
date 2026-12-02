@@ -145,6 +145,13 @@ describe("a rule that reads its own field", () => {
     expect(feedback.textContent).not.toContain("No field is called");
   });
 
+  it("says under the box what the compile refuses and a condition that never holds, as the editor's lint does", () => {
+    // The words under the box are all the author sees while the editor's chunk loads, or when it never does.
+    const { root } = mountOn({ validWhen: 'matches(email, "(a+)+$")', visibleWhen: "len(email) + 1" });
+    expect(root.querySelector<HTMLElement>('[data-rule-feedback="validWhen"]')!.textContent).toContain("repeats a repeat");
+    expect(root.querySelector<HTMLElement>('[data-rule-feedback="visibleWhen"]')!.textContent).toContain("never holds");
+  });
+
   it("still offers no Try one example that reads the field itself", () => {
     const { root } = mountOn({});
     root.querySelector<HTMLElement>('[data-rule="visibleWhen"][data-rule-mode="formula"]')!.click();

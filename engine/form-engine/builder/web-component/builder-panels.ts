@@ -6714,14 +6714,18 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     return context;
   }
 
-  /** The parse and the problems of `text` for a rule on `nodeId`, as the editor's lint words them. */
-  private analyseFormula(nodeId: string, text: string): FormulaEditorState {
+  /**
+   * The parse and the problems of `text` for a rule on `nodeId`, as the editor's lint words them;
+   * `condition` for a rule that holds only for a yes-or-no, as the box is mounted for one.
+   */
+  private analyseFormula(nodeId: string, text: string, condition = false): FormulaEditorState {
     const context = this.formulaContext(nodeId);
     return formulaEditorState(text, {
       fields: context.fields,
       signatures: context.signatures,
       scopes: context.scopes,
-      locale: context.locale
+      locale: context.locale,
+      condition
     });
   }
 
@@ -8725,7 +8729,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     }
     // Said under the box whenever the text does not parse, the author's own typing (a Save
     // problem, see ruleSaveProblems) and a formula stored unparseable elsewhere alike.
-    const analysis = this.analyseFormula(nodeId, state.text);
+    const analysis = this.analyseFormula(nodeId, state.text, descriptor.kind === "condition");
     const parseProblem = analysis.problems.find((problem) => problem.kind === "parse");
     const expression = analysis.parsed.ok ? analysis.parsed.expression : undefined;
     return {
