@@ -93,8 +93,11 @@ export interface PhoneTierHost extends HTMLElement {
   syncPhone(): void;
   syncTopRow(): void;
   syncSheets(): void;
+  disposeSheetGestures(): void;
   deepActiveElement(): HTMLElement | undefined;
+  closeSheet(): void;
   toggleTryIt(): void;
+  setResults(open: boolean): void;
   fitDesignerSoon(): void;
   closeMore(): void;
   openMenu(): void;
@@ -674,11 +677,11 @@ export function syncSheetGestures(shell: PhoneTierHost, kind: PhoneSheet | undef
   if (kind === shell.sheetGestureKind) {
     return;
   }
-  disposeSheetGestures(shell);
+  shell.disposeSheetGestures();
   shell.sheetGestureKind = kind;
   const root = shell.rootNode;
   const off = shell.sheetGestureOff;
-  const dismiss = (): void => closeSheet(shell);
+  const dismiss = (): void => shell.closeSheet();
   if (kind === "side" || kind === "props") {
     const head = root.querySelector<HTMLElement>("[data-sheet-head]");
     const panel = kind === "side" ? root.querySelector<HTMLElement>("[data-side]") : shell.propertiesEl;
@@ -789,7 +792,7 @@ export function closeSheet(shell: PhoneTierHost): void {
       shell.closeMore();
       return;
     case "results":
-      setResults(shell, false);
+      shell.setResults(false);
       return;
     case "side":
       shell.switchPanel(undefined);
@@ -829,7 +832,7 @@ export function onPhoneClick(shell: PhoneTierHost, has: (key: string) => HTMLEle
     return true;
   }
   if (has("scrim")) {
-    closeSheet(shell);
+    shell.closeSheet();
     return true;
   }
   if (has("documentBack")) {
@@ -842,7 +845,7 @@ export function onPhoneClick(shell: PhoneTierHost, has: (key: string) => HTMLEle
     return true;
   }
   if (has("sheetClose")) {
-    closeSheet(shell);
+    shell.closeSheet();
     return true;
   }
   if (has("moreClose")) {
@@ -862,7 +865,7 @@ export function onPhoneClick(shell: PhoneTierHost, has: (key: string) => HTMLEle
     return true;
   }
   if (has("bottomResults")) {
-    setResults(shell, !shell.resultsOpen);
+    shell.setResults(!shell.resultsOpen);
     return true;
   }
   if (has("bottomMore")) {

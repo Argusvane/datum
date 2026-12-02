@@ -47,8 +47,11 @@ export interface FeaturesHost {
   availableWorkspaces(): BuilderWorkspace[];
   featureEnabled(feature: BuilderFeature): boolean;
   textKey(key: BuilderTextKey): BuilderTextKey;
+  panelOff(id: string | undefined): boolean;
   findingsMode: BuilderMode | undefined;
   findingsOff: (() => void) | undefined;
+  syncStripItems(): void;
+  syncFeatureParts(): void;
   leaveRemovedWorkspace(target: BuilderWorkspace): void;
   renderAddRail(): void;
   applyWorkspace(): void;
@@ -98,16 +101,16 @@ export function panelOff(shell: FeaturesHost, id: string | undefined): boolean {
 
 /** The panel to open for the one asked: itself, or the workspace's own when it is left off (none when that is too). */
 export function usablePanel(shell: FeaturesHost, panel: DatumBuilderPanel | undefined): DatumBuilderPanel | undefined {
-  if (!panelOff(shell, panel) && !(panel === "fields" && !fieldsOffered(shell))) {
+  if (!shell.panelOff(panel) && !(panel === "fields" && !fieldsOffered(shell))) {
     return panel;
   }
   const fallback = WORKSPACE_DEFAULT_PANEL[shell.workspaceValue];
-  return fallback !== undefined && !panelOff(shell, fallback) ? fallback : undefined;
+  return fallback !== undefined && !shell.panelOff(fallback) ? fallback : undefined;
 }
 
 /** Whether the strip's item for a shell panel is put away: the panel is left off, or the tab offers no such panel. */
 export function stripItemHidden(shell: FeaturesHost, panel: ShellPanel): boolean {
-  if (panelOff(shell, panel.id)) {
+  if (shell.panelOff(panel.id)) {
     return true;
   }
   // The header and footer are the form's: another mode's document has none.
@@ -165,7 +168,7 @@ export function syncFieldsOffer(shell: FeaturesHost): void {
   if (!shell.wrapEl) {
     return;
   }
-  syncStripItems(shell);
+  shell.syncStripItems();
   const open = usablePanel(shell, shell.activePanel);
   if (open !== shell.activePanel) {
     shell.setPanel(open);
@@ -201,12 +204,12 @@ export function syncFeatures(shell: FeaturesHost): void {
   if (!available.includes(shell.lastFormWorkspace)) {
     shell.lastFormWorkspace = "form";
   }
-  syncStripItems(shell);
+  shell.syncStripItems();
   const open = usablePanel(shell, shell.activePanel);
   if (open !== shell.activePanel) {
     shell.setPanel(open);
   }
-  syncFeatureParts(shell);
+  shell.syncFeatureParts();
   shell.applyWorkspace();
   shell.renderAddRail();
 }

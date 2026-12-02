@@ -1,6 +1,7 @@
 import type { ComponentNode, FormDefinition, LocalizationConfiguration } from "../../core/schema/types.js";
 import { parseSimulatedOptions } from "../controller/simulated-options.js";
 import { findJourney, readJourneys } from "../../core/schema/journey.js";
+import type { PdfConfiguration } from "../../core/schema/pdf-layout.js";
 import { kernelJsonAnswers } from "../../core/state/submittable-fold.js";
 import type { DefinitionBudget } from "../definition-budget.js";
 import { BuilderWords, type BuilderTextCatalog, type BuilderTextKey, type BuilderTextOptions } from "../logic/builder-texts.js";
@@ -24,47 +25,37 @@ import {
   type TranslatableText
 } from "../controller/builder-controller.js";
 import type { BuilderMutationEvent } from "../tree-editor/tree-editor.js";
-import { BUILDER_DRAG_MIME_TYPE, writeDragPayload } from "../drag-drop/html5-drag-drop.js";
 import type { TranslationCatalog } from "../../core/schema/contracts.js";
-import { composingKey, paletteIconHtml } from "./builder-shared.js";
+import { composingKey } from "./builder-shared.js";
 import { adoptBuilderHostControlStyles, isBuilderHostControlRoot } from "./host-control-styles.js";
 import { escapeHtml } from "../../render/core/escape-html.js";
 import { plainHostContext } from "../../core/state/host-context.js";
 import { defaultIconSet, type IconSet } from "../../render/icons/icon-set.js";
 import {
-  DATUM_LOCALE_SELECT_TAG,
   type DatumLocaleSelectElement
 } from "../../render/web-component/locale-select-element.js";
-import { adoptRootStyles, rootStyleMarkup, setRootStyles } from "../../render/web-component/root-styles.js";
+import { setRootStyles } from "../../render/web-component/root-styles.js";
 import {
   PRIMARY_BUILDER_MODE,
   type BuilderDocument,
   type BuilderMode,
   type BuilderModeFormFields,
   type BuilderModeInspection,
-  type CanvasSurfaceOptions,
-  type BuilderOpenModeDetail
+  type CanvasSurfaceOptions
 } from "./builder-modes.js";
 import { declaredDefaultLocale, localeDisplayName, supportedLocaleCodes } from "../../core/localization/supported-locales.js";
 import {
-  DATUM_BUILDER_CANVAS_TAG,
-  DATUM_BUILDER_FORM_PANEL_TAG,
-  DATUM_BUILDER_PROPERTIES_TAG,
-  DATUM_BUILDER_TOOLBAR_TAG,
   defineBuilderPanels,
   DatumBuilderCanvasElement,
   DatumBuilderFormPanelElement,
-  type BuilderOpenPanelDetail,
   DatumBuilderPropertiesElement,
   DatumBuilderToolbarElement
 } from "./builder-panels.js";
 import {
-  DATUM_BUILDER_OUTLINE_TAG,
   defineBuilderOutline,
   DatumBuilderOutlineElement
 } from "./builder-outline.js";
 import {
-  DATUM_BUILDER_FORM_FIELDS_TAG,
   defineBuilderFormFields,
   DatumBuilderFormFieldsElement
 } from "./builder-form-fields-panel.js";
@@ -74,8 +65,6 @@ import type { DatumBuilderChromePanelElement } from "./builder-chrome-panel.js";
 import type { DatumBuilderVariablesPanelElement } from "./builder-variables-panel.js";
 import type { DatumBuilderTestsPanelElement } from "./builder-tests-panel.js";
 import type {
-  BuilderLogicOpenTestDetail,
-  BuilderLogicWriteTestDetail,
   BuilderTestsOpenRuleDetail,
   BuilderTestsStatusDetail,
   CanvasScenarioShowing,
@@ -88,12 +77,9 @@ import type {
 } from "../form-tests/tests-model.js";
 import type { FormulaFunctionSignature } from "../../core/expressions/formula-types.js";
 import type { FormTestConfiguration } from "../../core/form-tests/form-test-types.js";
-import { CHROME_PANEL_TAG as DATUM_BUILDER_CHROME_PANEL_TAG } from "./chrome-panel-loader.js";
-import { VARIABLES_PANEL_TAG as DATUM_BUILDER_VARIABLES_PANEL_TAG } from "./variables-panel-loader.js";
-import { TESTS_PANEL_TAG as DATUM_BUILDER_TESTS_PANEL_TAG, loadTestsPanel, testsPanelLoaded } from "./tests-panel-loader.js";
+import { loadTestsPanel, testsPanelLoaded } from "./tests-panel-loader.js";
 import { PROPS_MAX, PROPS_MIN, SIDE_MAX, SIDE_MIN, readPanelMemory, writePanelMemory, type PanelMemory, readSchemeMemory, writeSchemeMemory, type BuilderScheme } from "./panel-memory.js";
 import { DATUM_DARK_BUILDER_THEME } from "./studio-dark-theme.js";
-import { PHONE_MENU_ICONS } from "./phone-menu.js";
 import {
   featureOn,
   normalizeBuilderFeatures,
@@ -104,12 +90,12 @@ import {
 } from "./builder-features.js";
 import type { DatumBuilderPaletteElement } from "../palette/command-palette.js";
 import type { BuilderCommand, BuilderCommandSource } from "../palette/palette-filter.js";
-import type { DatumBuilderOverviewElement, OverviewAddDetail, OverviewOpenDetail } from "../overview/overview-surface.js";
+import type { DatumBuilderOverviewElement } from "../overview/overview-surface.js";
 import type { DatumBuilderDataElement } from "../data/data-surface.js";
 import type { BuilderLanguagesGotoDetail, DatumBuilderLanguagesElement } from "../languages/languages-surface.js";
 import type { DatumBuilderPrintElement, PrintWorkspaceSources } from "../print/print-surface.js";
 import type { PrintTheme } from "../../render/print/theme.js";
-import type { DatumBuilderLogicElement, LogicOpenDocumentDetail } from "../logic/logic-surface.js";
+import type { DatumBuilderLogicElement } from "../logic/logic-surface.js";
 import type {
   DatumBuilderOptions,
   DatumBuilderChangeDetail,
@@ -123,8 +109,7 @@ import type {
   BuilderAgentLanguageInputs
 } from "./shell/element-types.js";
 import { type BuilderWorkspace, BUILDER_WORKSPACES, DESIGNER_WORKSPACES, type FormWorkspace, isDesignerWorkspace, isWorkspace } from "./shell/workspace-ids.js";
-import { wrapperStyles } from "./shell/shell-styles.js";
-import { glyphSlot, saveGlyph, fullWindowGlyph } from "./shell/glyphs-and-keys.js";
+import { fullWindowGlyph } from "./shell/glyphs-and-keys.js";
 import {
   type ShellPanel,
   SHELL_PANELS,
@@ -133,8 +118,7 @@ import {
   STRIP_PANEL_IDS,
   type LazyPanelId,
   panelLoader,
-  isLazyPanel,
-  stripItems
+  isLazyPanel
 } from "./shell/strip-panels.js";
 import {
   MAX_OPEN_FILE_BYTES,
@@ -271,6 +255,7 @@ import {
   type PhoneTierHost
 } from "./shell/phone-tier.js";
 import { openMenu, closeMenu, renderMenu, onMenuGo, type PhoneMenuDrawerHost } from "./shell/phone-menu-drawer.js";
+import { buildDom, syncHostSeparator, hostPanels, hostStripItems, renderAddRail, type ShellDomHost } from "./shell/shell-dom.js";
 
 // The builder's `features` list is a pure model; a bundle's element reads it through
 // these, and a host can parse a list the way the builder will.
@@ -311,28 +296,6 @@ export { type BuilderWorkspace, BUILDER_WORKSPACES, type BuilderWorkspaceChangeD
  *: its hold is answered through the inspector's own prompt, never drawn by a surface.
  */
 const INSPECTED_LEAVE_GUARD = "inspected-elsewhere";
-
-/**
- * Widths the bar offers, named for the devices they stand for, so "does this form work on a
- * phone" is one click; any other width is a drag of the sheet's edge away (or a host calling
- * `BuilderController.setPreviewWidth` directly), and shows as the Custom entry.
- *
- * The empty value is the sheet's own default width (see --db-sheet-w), not the width of the
- * canvas — a form is a column on a page, and authoring it edge-to-edge would be authoring
- * against a width nobody fills it in at.
- */
-const PREVIEW_WIDTHS: ReadonlyArray<{ value: string; label: string }> = [
-  { value: "", label: "Fit page" },
-  { value: "360", label: "Galaxy S24 (360)" },
-  { value: "375", label: "iPhone SE (375)" },
-  { value: "393", label: "iPhone 16 (393)" },
-  { value: "430", label: "iPhone 16 Pro Max (430)" },
-  { value: "768", label: "iPad Mini (768)" },
-  { value: "834", label: "iPad Air (834)" },
-  { value: "1024", label: "iPad Pro (1024)" },
-  { value: "1280", label: "Laptop (1280)" },
-  { value: "1440", label: "Desktop (1440)" }
-];
 
 /** What a refusal says: an Error's (or a DOMException's) message, or the thrown value itself. */
 /** The node with this id in a tree, if any. */
@@ -376,11 +339,6 @@ const PHONE_SHORT_MAX = 500;
 const PHONE_SMALL_WIDTH = 360;
 const PHONE_SMALL_HEIGHT = 600;
 
-/** The rail's types, most used first: the ones the form offers, in this order. */
-const RAIL_ORDER: readonly string[] = ["text", "textarea", "number", "date", "select", "radio", "checkboxes", "checkbox", "file", "signature", "fieldset", "panel"];
-/** How many types the rail shows before All components. */
-const RAIL_SIZE = 9;
-
 /**
  * The builder shell: one bar, an activity strip that opens one panel at a time
  * (the component palette, the outline), the canvas, and the properties panel docked beside
@@ -414,7 +372,8 @@ export class DatumBuilderElement
     TryItWiringHost,
     WordsAndGlyphsHost,
     PhoneTierHost,
-    PhoneMenuDrawerHost
+    PhoneMenuDrawerHost,
+    ShellDomHost
 {
   readonly rootNode: ShadowRoot;
   readonly ctrl = new BuilderController();
@@ -441,8 +400,8 @@ export class DatumBuilderElement
   fieldsSource: BuilderModeFormFields | undefined;
   fieldsOff: (() => void) | undefined;
   canvasEl!: DatumBuilderCanvasElement;
-  private serverChecksValue: TryItServerChecksSource | undefined;
-  private tryPdfValue: TryItPdfSource | undefined;
+  serverChecksValue: TryItServerChecksSource | undefined;
+  tryPdfValue: TryItPdfSource | undefined;
   propertiesEl!: DatumBuilderPropertiesElement;
   /** The strip's Form panel: the inspector, fixed to the controller's root. */
   formSettingsEl!: DatumBuilderFormPanelElement;
@@ -496,9 +455,9 @@ export class DatumBuilderElement
   /** Moved by every request for pins, so an answer that lands after a newer request is dropped. */
   private testsPinsRequest = 0;
   /** Set while Try it takes the side column away, so that is not the Tests panel being closed (a showing ends on a close, not on that). */
-  private enteringTry = false;
+  enteringTry = false;
   /** A lazy panel's load in flight, per panel, for the host element it was asked for. */
-  private lazyPanelLoads = new Map<LazyPanelId, { host: HTMLElement; promise: Promise<void> }>();
+  lazyPanelLoads = new Map<LazyPanelId, { host: HTMLElement; promise: Promise<void> }>();
   /**
    * Moved by every buildDom. A re-connect replaces the shadow DOM, so a surface or palette load
    * that was in flight for the old markup must land nowhere: each loader captures this before it
@@ -506,18 +465,18 @@ export class DatumBuilderElement
    */
   domGeneration = 0;
   /** Ends the listeners buildDom put on the shadow root and on the host, before the next build adds its own. */
-  private shellListeners: AbortController | undefined;
+  shellListeners: AbortController | undefined;
   /** The strip's View panel: the canvas controls — preview width, render theme, show hidden. */
-  private viewPanelEl!: HTMLElement;
-  private settingsPanelEl!: HTMLElement;
+  viewPanelEl!: HTMLElement;
+  settingsPanelEl!: HTMLElement;
   /** The data source whose simulated list is open for editing in the Settings panel, and what its box held. */
   private editingSource: { id: string; text: string; error?: string | undefined } | undefined;
   /** What the Settings panel's source list last drew, so a change that moved nothing in it repaints nothing. */
   sourcesSignature: string | undefined;
   /** Why the host values box was not taken (the box keeps its text, the last good values stay applied); `undefined` when it was. */
-  private hostValuesProblem: string | undefined;
+  hostValuesProblem: string | undefined;
   /** The form's rule text the "reads host values" line was last worked out from, so a change that moved nothing costs no scan. */
-  private hostReadsSignature: string | undefined;
+  hostReadsSignature: string | undefined;
   /** What the documents dropdown last drew, so a controller change that moves none of it repaints nothing. */
   documentsSignature: string | undefined;
   wrapEl!: HTMLDivElement;
@@ -541,7 +500,7 @@ export class DatumBuilderElement
   /** Which bar button opened the shared menu popover: the document's menu or the +. */
   documentMenuOpener: "menu" | undefined;
   /** The controller the panels and the bar are pointed at, so a re-point is only done on a change. */
-  private pointedController: BuilderController | undefined;
+  pointedController: BuilderController | undefined;
   private barUnsub: Array<() => void> = [];
   activePanel: DatumBuilderPanel | undefined = INITIAL_PANEL;
   /**
@@ -572,7 +531,7 @@ export class DatumBuilderElement
   /** The document whose name is being edited in place, in the dropdown's face. */
   renaming: { mode: BuilderMode; id: string } | undefined;
 
-  private drag: { kind: "side" | "props"; startX: number; startW: number } | undefined;
+  drag: { kind: "side" | "props"; startX: number; startW: number } | undefined;
   private unsub: Array<() => void> = [];
   /** The `persist-panels` key the panels are remembered under; none, nothing is remembered. */
   private persistKey: string | undefined;
@@ -581,15 +540,15 @@ export class DatumBuilderElement
   /** Set once the shell is up and any remembered layout applied: only then are changes written back. */
   private panelsReady = false;
   /** Whether the shell is narrow: the side column and the inspector are drawers. */
-  private narrow = false;
+  narrow = false;
   /** Whether the shell is medium: 900px up to 1280px, where one drawer sits beside the canvas. */
-  private medium = false;
+  medium = false;
   /** Set while the palette or another panel drawer has put the inspector away at the medium tier; session only, never written to panel memory. */
-  private yieldedProps = false;
+  yieldedProps = false;
   /** Set while the shell closes a drawer on its own (a selection opening the inspector at the medium tier): not remembered. */
   private passing = false;
   /** Set while the shell settles its own palette at connect: the panel changes without announcing it. */
-  private quietPanel = false;
+  quietPanel = false;
   /** The panels as they stood before the shell went narrow, restored when it widens again. */
   private wideState: { panel: DatumBuilderPanel | undefined; propsCollapsed: boolean } | undefined;
   /** Logic's surface, once its chunk has loaded. */
@@ -710,7 +669,7 @@ export class DatumBuilderElement
     if (isBuilderHostControlRoot(hostRoot)) {
       adoptBuilderHostControlStyles(hostRoot);
     }
-    this.buildDom();
+    buildDom(this);
     this.wireController();
     // A re-connect rebuilds the DOM: the active mode's chrome comes back with it.
     if (this.activeMode.id !== PRIMARY_BUILDER_MODE) {
@@ -1244,106 +1203,6 @@ export class DatumBuilderElement
     }
   }
 
-  /**
-   * The component rail (the left rail): up to {@link RAIL_SIZE} of the
-   * types the form offers, in {@link RAIL_ORDER}, then All components. Form on the form only;
-   * a PDF layout or a journey has its own palette.
-   */
-  renderAddRail(): void {
-    const rail = this.rootNode?.querySelector<HTMLElement>("[data-add-rail]");
-    if (!rail) {
-      return;
-    }
-    const show = this.workspaceValue === "form" && this.activeMode.id === PRIMARY_BUILDER_MODE;
-    rail.hidden = !show;
-    if (!show) {
-      return;
-    }
-    const types = this.activeMode.controller.componentTypes();
-    // All components opens the palette panel: without that panel (`hidden-panels`) there is nothing to open.
-    const allComponents = !panelOff(this, "components");
-    const picked = RAIL_ORDER.map((type) => types.find((entry) => entry.type === type)).filter(
-      (entry): entry is NonNullable<typeof entry> => entry !== undefined
-    );
-    const shown = (picked.length > 0 ? picked : types).slice(0, RAIL_SIZE);
-    const icons = this.iconSet();
-    const markup =
-      shown
-        .map(
-          (entry, rank) =>
-            `<button type="button" class="strip-btn rail-btn" data-rail-add="${escapeHtml(entry.type)}" data-rail-rank="${rank}" draggable="true" aria-label="${escapeHtml(this.words.text("shell.rail.add", { type: entry.label }))}" data-tip="${escapeHtml(this.words.text("shell.rail.addTitle", { type: entry.label }))}" data-tip-side="end" tabindex="-1">${paletteIconHtml(entry, icons)}</button>`
-        )
-        .join("") +
-      (!allComponents
-        ? ""
-        : `<button type="button" class="strip-btn rail-btn rail-more" data-rail-more aria-label="${escapeHtml(this.words.text("shell.rail.all"))}" data-tip="${escapeHtml(this.words.text("shell.rail.all"))}" data-tip-side="end" aria-pressed="${this.activePanel === "components"}" tabindex="-1"><span class="glyph"><svg class="rail-more-dots" viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="19" cy="12" r="1.8"></circle></svg><svg class="rail-more-plus" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"></path></svg></span><span class="strip-label" aria-hidden="true">${escapeHtml(this.words.text("shell.rail.allShort"))}</span></button>`);
-    if (rail.dataset.markup !== markup) {
-      rail.innerHTML = markup;
-      rail.dataset.markup = markup;
-    }
-    // One Tab stop: the button last used, else the first.
-    const buttons = [...rail.querySelectorAll<HTMLElement>("button")];
-    if (!buttons.some((button) => button.tabIndex === 0)) {
-      buttons[0]?.setAttribute("tabindex", "0");
-    }
-  }
-
-  /** A rail button's click: the type added after the selection (or at the end), or the palette. */
-  private onRailClick(event: Event): void {
-    const button = (event.target as HTMLElement | null)?.closest?.<HTMLElement>("[data-rail-add], [data-rail-more]");
-    if (!button) {
-      return;
-    }
-    this.roveRail(button);
-    if (button.dataset.railMore !== undefined) {
-      // A toggle, as the strip's items are: a second press puts the palette away.
-      this.switchPanel(this.activePanel === "components" ? undefined : "components");
-      return;
-    }
-    const controller = this.activeMode.controller;
-    const selected = controller.selectedComponentId();
-    controller.requestAddAfter(button.dataset.railAdd!, selected !== undefined && selected !== controller.rootId() ? selected : undefined);
-  }
-
-  /**
-   * A rail button dragged: the same drag the palette's rows start, so a type can be dropped where
-   * it belongs instead of added after the selection. The rail shows the palette's glyphs, and an
-   * author who has dragged from the palette expects the rail to drag too.
-   */
-  private onRailDragStart(event: DragEvent): void {
-    const button = (event.target as HTMLElement | null)?.closest?.<HTMLElement>("[data-rail-add]");
-    const type = button?.dataset.railAdd;
-    const dt = event.dataTransfer;
-    if (!button || !type || !dt) {
-      return;
-    }
-    writeDragPayload(dt, this.activeMode.controller.dragPayloadForType(type));
-    if (typeof dt.setDragImage === "function") {
-      dt.setDragImage(button, 12, 12);
-    }
-  }
-
-  private onRailKey(event: KeyboardEvent): void {
-    const rail = event.currentTarget as HTMLElement;
-    const buttons = [...rail.querySelectorAll<HTMLElement>("button")].filter((button) => getComputedStyle(button).display !== "none");
-    const at = buttons.indexOf(event.target as HTMLElement);
-    const next =
-      event.key === "ArrowDown" ? at + 1 : event.key === "ArrowUp" ? at - 1 : event.key === "Home" ? 0 : event.key === "End" ? buttons.length - 1 : undefined;
-    if (next === undefined || at < 0) {
-      return;
-    }
-    event.preventDefault();
-    const target = buttons[(next + buttons.length) % buttons.length]!;
-    this.roveRail(target);
-    target.focus();
-  }
-
-  private roveRail(stop: HTMLElement): void {
-    for (const button of this.rootNode.querySelectorAll<HTMLElement>("[data-add-rail] button")) {
-      button.setAttribute("tabindex", button === stop ? "0" : "-1");
-    }
-  }
-
   /** The controller behind the panels right now: the form's, or the active mode's (its selected document's). */
   public get activeController(): BuilderController {
     return this.activeMode.controller;
@@ -1465,7 +1324,7 @@ export class DatumBuilderElement
   }
 
   /** The side panel Try it put away, to open again on Back to editing. */
-  private panelBeforeTrying: DatumBuilderPanel | undefined;
+  panelBeforeTrying: DatumBuilderPanel | undefined;
 
   /** The window's own scroll, held while the builder covers it, given back when it leaves. */
   private heldDocumentOverflow: string | undefined;
@@ -1870,7 +1729,7 @@ export class DatumBuilderElement
     this.syncEmbedBudget();
   }
 
-  private syncEmbedBudget(): void {
+  syncEmbedBudget(): void {
     for (const panel of [this.propertiesEl, this.formSettingsEl]) {
       if (panel) {
         panel.embedBudget = this.embedBudgetValue;
@@ -1912,32 +1771,6 @@ export class DatumBuilderElement
     return texts;
   }
 
-  /** The host's own panels in the side column, each naming the strip item that opens it. */
-  hostPanels(): HTMLElement[] {
-    const slot = this.rootNode?.querySelector<HTMLSlotElement>('slot[name="panel"]');
-    // Flattened: a wrapper that forwards its own panel slot (datum-form-builder) hands on a slot, not the panels.
-    return (slot?.assignedElements({ flatten: true }) ?? []).filter((el): el is HTMLElement => el instanceof HTMLElement);
-  }
-
-  /**
-   * The host's own strip items, in the order it slotted them: what is assigned to the strip's
-   * slot naming a panel in `data-panel`. They come after the shell's own, in the keyboard's
-   * walk and in the selected state, as they do on screen.
-   */
-  /** Marks the host's strip items against the open panel, as {@link setPanel} marks the shell's. */
-  private markHostStripItems(): void {
-    for (const item of this.hostStripItems()) {
-      item.setAttribute("aria-selected", String(item.dataset.panel === this.activePanel));
-    }
-  }
-
-  hostStripItems(): HTMLElement[] {
-    const slot = this.rootNode?.querySelector<HTMLSlotElement>('[data-strip] slot[name="strip"]');
-    return (slot?.assignedElements({ flatten: true }) ?? []).filter(
-      (el): el is HTMLElement => el instanceof HTMLElement && el.dataset.panel !== undefined
-    );
-  }
-
   /**
    * The net change to the form's languages since it was loaded or last saved: what a host
    * keeping a translation catalog applies to it when it saves. The File menu's
@@ -1952,836 +1785,6 @@ export class DatumBuilderElement
   public markLocalesSaved(): void {
     this.ctrl.markLocalesSaved();
     this.localeTargets = new Map();
-  }
-
-  // --- internals ---------------------------------------------------
-
-  private buildDom(): void {
-    this.domGeneration += 1;
-    const icons = this.iconSet();
-    // Fresh markup has no phone parts up yet: the width observer applies the tier to it.
-    this.phone = false;
-    this.phoneTouched = false;
-    this.menuOpen = false;
-    this.moreOpen = false;
-    this.resultsOpen = false;
-    this.sheetKind = undefined;
-    disposeSheetGestures(this);
-    this.hostSlotHomes = [];
-    this.surfaceSheets.clear();
-    // Adopted sheets, not <style> elements, so the shell draws under a style-src without 'unsafe-inline'.
-    // The shell's rules first and the icon set's after them, as the two elements stood.
-    const shellStyles = rootStyleMarkup(this.rootNode, "shell", wrapperStyles());
-    const iconStyles = adoptRootStyles(this.rootNode, "icons", icons.css) ? "" : `<style data-icon-css>${icons.css ?? ""}</style>`;
-    this.rootNode.innerHTML = `
-      ${shellStyles}
-      ${iconStyles}
-      <div class="wrap" part="wrap" data-shell="wrap">
-        <div class="bar" part="bar" data-shell="bar">
-          <div class="bar-lead" data-bar-lead>
-          <!-- A phone's top row: Menu opens the drawer; in a designer the back title returns to its overview. -->
-          <button type="button" class="menu-open" data-menu-open aria-haspopup="dialog" aria-expanded="false" aria-controls="menu-drawer"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h16"></path></svg><span class="menu-open-label" data-menu-open-label>Form</span><span class="menu-open-count" data-menu-open-count aria-hidden="true" hidden></span></button>
-          <button type="button" class="document-back" data-document-back hidden><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M15 18l-6-6 6-6"></path></svg><span class="document-back-text"><span class="document-back-name" data-document-back-name></span> <span class="document-back-kind" data-document-back-kind></span></span><span class="sr-only" data-document-back-place></span></button>
-          <div class="bar-start" part="bar-start">
-            <slot name="toolbar-start"></slot>
-            <span class="bar-sep" data-host-sep hidden></span>
-            <span class="bar-history" data-bar-history>
-            <button type="button" class="bar-btn" data-undo aria-label="Undo" data-tip="Undo (Cmd/Ctrl+Z)" data-t-attr="aria-label:shell.bar.undo;data-tip:shell.bar.undo.tip" disabled>${glyphSlot(icons, "undo")}</button>
-            <button type="button" class="bar-btn" data-redo aria-label="Redo" data-tip="Redo (Cmd/Ctrl+Shift+Z)" data-t-attr="aria-label:shell.bar.redo;data-tip:shell.bar.redo.tip" disabled>${glyphSlot(icons, "redo")}</button>
-            </span>
-            <!-- The command palette: every command, filtered as you type. -->
-            <button type="button" class="bar-btn" data-palette-open aria-label="Search commands" data-tip="Search commands (Cmd/Ctrl+K)" data-t-attr="aria-label:shell.bar.search;data-tip:shell.bar.search.tip"
-              aria-keyshortcuts="Control+K Meta+K"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="6.5"></circle><path d="M20 20l-4.2-4.2"></path></svg></button>
-          </div>
-          <!-- The workspaces: tabs on a wide bar, a menu on a narrow one (container query). -->
-          <nav class="workspaces" part="workspaces" data-workspaces-nav aria-label="Workspace" data-t-attr="aria-label:shell.bar.workspace">
-            <div class="workspace-tabs" role="tablist" aria-label="Workspace" data-t-attr="aria-label:shell.bar.workspace">${BUILDER_WORKSPACES.map(
-              (id) => `<button type="button" class="workspace-tab" role="tab" data-workspace-tab="${id}" aria-selected="${id === "form"}" tabindex="${id === "form" ? 0 : -1}"><span data-t="shell.workspace.${id}">${escapeHtml(workspaceLabel(this, id))}</span></button>`
-            ).join("")}</div>
-            <select class="workspace-menu" data-workspace-menu aria-label="Workspace" data-t-attr="aria-label:shell.bar.workspace">${BUILDER_WORKSPACES.map(
-              (id) => `<option value="${id}" data-t="shell.workspace.${id}">${escapeHtml(workspaceLabel(this, id))}</option>`
-            ).join("")}</select>
-          </nav>
-          </div>
-          <!-- The document on the page, by name and kind (its language is in Settings). -->
-          <div class="bar-centre" data-bar-centre>
-            <div class="documents" part="documents" data-documents hidden>
-              <!-- In a journey's or a PDF layout's designer: the way back to the workspace's overview, leading the document's pill. -->
-              <button type="button" class="bar-btn bar-back" data-overview-back hidden></button>
-              <span class="bar-sep" data-overview-back-sep hidden></span>
-              <div class="document-picker" data-document-picker-wrap></div>
-              <div class="menu document-menu" role="menu" data-document-menu-popover hidden></div>
-            </div>
-          </div>
-          <div class="bar-end" part="bar-end">
-            <div class="bar-group mode-actions" data-mode-actions></div>
-            <!-- Full window: the builder over the whole page it is embedded in. -->
-            <button type="button" class="bar-btn tool-toggle" data-full-window aria-pressed="false" aria-label="Full window" data-tip="Full window">${fullWindowGlyph(false)}</button>
-            <slot name="canvas-actions"></slot>
-            <slot name="toolbar"></slot>
-            <!-- Whether the form is unsaved: the shell's own, from saveState; the history slot below stays the host's. -->
-            <span class="save-cue" data-save-cue hidden title="Changes not saved"><span class="save-cue-dot" aria-hidden="true"></span><span class="save-cue-text" data-save-cue-text>Changes not saved</span></span>
-            <!-- A host's named places on the bar: each drawn only when filled. -->
-            <slot name="history"></slot>
-            <slot name="comments"></slot>
-            <slot name="publish"></slot>
-            <slot name="account"></slot>
-            <!--
-              The file menu, last on the bar: New, Open, Download and the host's Save,
-              each there only when the host supplies it (fileActions). A message about a file
-              shows beside it, outside the menu, so it stays in view once the menu is put away.
-            -->
-            <span class="file-actions" data-file-actions hidden>
-              <span class="file-error" role="alert" data-file-error hidden><span class="file-error-message" data-file-error-message></span><button
-                type="button" class="bar-btn file-error-dismiss" data-file-error-dismiss data-t="shell.file.dismiss">Dismiss</button></span>
-              <button type="button" class="bar-btn file-menu-toggle" data-file-menu aria-haspopup="menu" aria-expanded="false" aria-controls="file-menu" aria-label="Menu" data-tip="Menu" data-t-attr="aria-label:shell.file.menu;data-tip:shell.file.menu"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true" focusable="false"><circle cx="12" cy="5" r="1.9"></circle><circle cx="12" cy="12" r="1.9"></circle><circle cx="12" cy="19" r="1.9"></circle></svg></button>
-              <span class="menu file-menu" id="file-menu" role="menu" aria-label="Menu" data-t-attr="aria-label:shell.file.menu" data-file-menu-list hidden>
-                <button type="button" class="menu-item file-item" role="menuitem" tabindex="-1" data-file-save hidden><span class="glyph">${saveGlyph()}</span><span class="file-item-label">Save</span><kbd class="file-item-key" data-file-save-key></kbd></button>
-                <span class="file-sep" role="separator" data-file-save-sep hidden></span>
-                <button type="button" class="menu-item file-item" role="menuitem" tabindex="-1" data-file-new hidden><span class="glyph">${glyphSlot(icons, "new-form")}</span><span class="file-item-label" data-t="shell.file.new">New form</span></button>
-                <button type="button" class="menu-item file-item" role="menuitem" tabindex="-1" data-file-open hidden><span class="glyph">${glyphSlot(icons, "open-form")}</span><span class="file-item-label" data-t="shell.file.open">Open form file…</span></button>
-                <button type="button" class="menu-item file-item" role="menuitem" tabindex="-1" data-file-download hidden><span class="glyph">${glyphSlot(icons, "download-form")}</span><span class="file-item-label" data-t="shell.file.download">Download form</span></button>
-                <!-- Dark mode: the shell's own colour scheme, at the menu's foot, naming the scheme it would switch to (a moon for dark, a sun for light); a rule above it only when a file item sits above. -->
-                <span class="file-sep" role="separator" data-file-scheme-sep hidden></span>
-                <button type="button" class="menu-item file-item" role="menuitem" tabindex="-1" data-file-scheme hidden><span class="glyph" data-file-scheme-moon><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z"></path></svg></span><span class="glyph" data-file-scheme-sun hidden><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 4V2M12 22v-2M4 12H2M22 12h-2M5.6 5.6L4.2 4.2M19.8 19.8l-1.4-1.4M5.6 18.4l-1.4 1.4M19.8 4.2l-1.4 1.4"></path><circle cx="12" cy="12" r="4.5"></circle></svg></span><span class="file-item-label" data-file-scheme-label>Dark mode</span></button>
-              </span>
-            </span>
-          </div>
-        </div>
-        <div class="body">
-          <div class="rails" data-rails>
-          <!-- The component rail: the most used types, a click adding one after the
-               selection, and All components for the palette. Form, on the form, only. -->
-          <div class="add-rail" role="toolbar" aria-orientation="vertical" aria-label="Add a component" data-t-attr="aria-label:shell.rail.label" data-add-rail hidden></div>
-          <div class="strip" data-strip-card>
-            <div class="strip-tabs" role="tablist" aria-orientation="vertical" aria-label="Panels" data-t-attr="aria-label:shell.strip.panels" data-strip>
-            ${stripItems(icons, this.words)}
-            <!-- The host's own strip items: launchers for what the page wires around the
-                 builder, sized here and styled by the host, like its bar slots. -->
-            <slot name="strip"></slot>
-            </div>
-          </div>
-          <!-- A phone's bottom bar: Try it, Try it's results, and More for the items past four. -->
-          <button type="button" class="bottom-btn" data-bottom-try aria-pressed="false" hidden><span class="glyph"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="${PHONE_MENU_ICONS.try}"></path></svg></span><span class="strip-label" data-t="shell.bottom.try">Try it</span></button>
-          <button type="button" class="bottom-btn" data-bottom-results aria-haspopup="dialog" aria-expanded="false" hidden><span class="glyph"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 11l3 3 8-8M20 12v7a1 1 0 01-1 1H5a1 1 0 01-1-1V5a1 1 0 011-1h11"></path></svg></span><span class="strip-label" data-t="shell.bottom.results">Results</span></button>
-          <button type="button" class="bottom-btn" data-bottom-more aria-haspopup="dialog" aria-expanded="false" hidden><span class="glyph"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="1.9"></circle><circle cx="12" cy="12" r="1.9"></circle><circle cx="19" cy="12" r="1.9"></circle></svg></span><span class="strip-label" data-t="shell.bottom.more">More</span></button>
-          </div>
-          <div class="side" id="side" role="tabpanel" data-side tabindex="-1">
-            <${DATUM_BUILDER_TOOLBAR_TAG} class="slot toolbar" data-floating></${DATUM_BUILDER_TOOLBAR_TAG}>
-            <${DATUM_BUILDER_OUTLINE_TAG} class="slot outline" data-floating hidden></${DATUM_BUILDER_OUTLINE_TAG}>
-            <${DATUM_BUILDER_FORM_FIELDS_TAG} class="slot fields" data-floating hidden></${DATUM_BUILDER_FORM_FIELDS_TAG}>
-            <${DATUM_BUILDER_FORM_PANEL_TAG} class="slot form-settings" data-floating hidden></${DATUM_BUILDER_FORM_PANEL_TAG}>
-            <${DATUM_BUILDER_CHROME_PANEL_TAG} class="slot chrome-settings" data-floating hidden></${DATUM_BUILDER_CHROME_PANEL_TAG}>
-            <${DATUM_BUILDER_VARIABLES_PANEL_TAG} class="slot variables" data-floating hidden></${DATUM_BUILDER_VARIABLES_PANEL_TAG}>
-            <${DATUM_BUILDER_TESTS_PANEL_TAG} class="slot tests" data-floating hidden></${DATUM_BUILDER_TESTS_PANEL_TAG}>
-            <!-- A host's own panels, each named by the data-panel its strip item carries. -->
-            <slot name="panel"></slot>
-            <div class="slot view-panel" data-view-panel data-floating hidden>
-              <div class="panel card-stack">
-                <div class="card"><h2 class="card-title" data-t="view.title">View</h2></div>
-                <div class="card view-group">
-                <label class="view-row" data-width-field>
-                  <span class="view-label" data-t="view.width.label">Preview width</span>
-                  <select data-preview-width aria-label="Preview width" data-t-attr="aria-label:view.width.label">${PREVIEW_WIDTHS.map(
-                    (option) => `<option value="${option.value}"${option.value === "" ? ' data-t="view.width.fit"' : ""}>${escapeHtml(option.label)}</option>`
-                  ).join("")}<option value="custom" hidden data-t="view.width.custom">Custom</option></select>
-                  <span class="view-note" data-width-readout hidden></span>
-                </label>
-                <label class="view-row" data-binding-field hidden>
-                  <span class="view-label" data-t="view.theme.label">Design system</span>
-                  <select data-binding aria-label="Design system" data-t-attr="aria-label:view.theme.label"></select>
-                </label>
-                </div>
-                <!-- What a rule hides, drawn on the canvas or left out (shown unless turned off). -->
-                <div class="card view-group" data-show-hidden-field>
-                  <label class="view-check"><input type="checkbox" data-show-hidden checked aria-describedby="show-hidden-note"> <span data-t="view.showHidden.label">Show components a rule hides</span></label>
-                  <p class="view-note" id="show-hidden-note" data-t="view.showHidden.note">Drawn faded while their rule hides them, so you can reach and edit them. Try it shows the form as a person sees it.</p>
-                </div>
-                <!-- The host's chrome, for the preview only: what the page showing the form sets. -->
-                <div class="card view-group" role="group" aria-labelledby="preview-chrome-title" data-preview-chrome>
-                  <h3 class="card-heading" id="preview-chrome-title" data-t="view.chrome.legend">Form chrome</h3>
-                  <p class="view-note" id="preview-chrome-note" data-t="view.chrome.note">As the page showing the form sets it. For the preview only: the form keeps its own settings.</p>
-                  <label class="view-row">
-                    <span class="view-label" data-t="view.chrome.frame">The page's frame</span>
-                    <select data-preview-chrome-frame aria-describedby="preview-chrome-note"></select>
-                  </label>
-                  <label class="view-check"><input type="checkbox" data-preview-chrome-fixed> <span data-t="view.chrome.fixed">The page fixes its frame</span></label>
-                  <label class="view-check"><input type="checkbox" data-preview-chrome-parts checked> <span data-t="view.chrome.parts">Show the form's header and footer</span></label>
-                  <label class="view-check"><input type="checkbox" data-preview-chrome-switcher checked> <span data-t="view.chrome.switcher">Show the form's language switcher</span></label>
-                </div>
-              </div>
-            </div>
-            <div class="slot view-panel settings-panel" data-settings-panel data-floating hidden>
-              <div class="panel card-stack">
-                <div class="card"><h2 class="card-title" data-t="settings.title">Settings</h2></div>
-                <!-- The language the form is shown in while you build. -->
-                <section class="card settings-section" aria-labelledby="settings-language-title" data-settings-language>
-                  <h3 class="card-heading" id="settings-language-title" data-t="settings.language.title">Language</h3>
-                  <p class="view-note" data-settings-language-note data-t="settings.language.note">The language the canvas shows the form in. The form's languages and translations are in Languages.</p>
-                  <${DATUM_LOCALE_SELECT_TAG} data-locale-select show-label label="Show the form in" data-t-attr="label:settings.language.select"></${DATUM_LOCALE_SELECT_TAG}>
-                  <p class="view-note" data-settings-language-none hidden data-t="settings.language.none">The form is in one language. Add others in Languages.</p>
-                </section>
-                <!-- What Submit does in Try it: a stand-in for the page's server, for this session. -->
-                <section class="card settings-section" aria-labelledby="settings-submit-title" data-settings-submit>
-                  <h3 class="card-heading" id="settings-submit-title" data-t="settings.submit.title">Submitting in Try it</h3>
-                  <p class="view-note" data-t="settings.submit.hint">These values are what Try it uses, in Form, Logic, Journeys and PDF.</p>
-                  <p class="view-note" data-t="settings.submit.note">What Submit does while you try the form: a stand-in for the page's server. The form keeps none of it.</p>
-                  <label class="view-row">
-                    <span class="view-label" data-t="settings.submit.outcome.label">What the server does</span>
-                    <select data-try-setting="outcome">
-                      <option value="accept" data-t="settings.submit.outcome.accept">Accepts the form</option>
-                      <option value="refuse" data-t="settings.submit.outcome.refuse">Refuses the form</option>
-                      <option value="fail" data-t="settings.submit.outcome.fail">Cannot be reached</option>
-                    </select>
-                  </label>
-                  <label class="view-row">
-                    <span class="view-label" data-t="settings.submit.delay.label">How long it takes (milliseconds)</span>
-                    <input type="number" min="0" max="10000" step="100" inputmode="numeric" data-try-setting="delayMs" aria-describedby="settings-submit-delay-note">
-                    <span class="view-note" id="settings-submit-delay-note" data-t="settings.submit.delay.note">From 0 to 10000.</span>
-                  </label>
-                  <fieldset class="view-set" data-try-placement="statusPlacement">
-                    <legend class="view-label" data-t="settings.submit.status.legend">Where "Submitting…" shows</legend>
-                    <label class="view-check"><input type="checkbox" value="top"> <span data-t="settings.placement.top">Top</span></label>
-                    <label class="view-check"><input type="checkbox" value="bottom"> <span data-t="settings.placement.bottom">Bottom</span></label>
-                  </fieldset>
-                  <label class="view-row">
-                    <span class="view-label" data-t="settings.submit.statusText.label">Status text</span>
-                    <input type="text" data-try-setting="statusText" placeholder="Submitting…" data-t-attr="placeholder:settings.submit.statusText.placeholder" aria-describedby="settings-submit-status-note">
-                    <span class="view-note" id="settings-submit-status-note" data-t="settings.submit.statusText.note">Blank uses the form's own wording.</span>
-                  </label>
-                  <fieldset class="view-set">
-                    <legend class="view-label" data-t="settings.receipt.legend">The receipt, when the server accepts</legend>
-                    <label class="view-row">
-                      <span class="view-label" data-t="settings.receipt.kind">Kind</span>
-                      <select data-try-setting="receipt.kind">
-                        <option value="success" data-t="settings.receipt.kind.success">Success</option>
-                        <option value="info" data-t="settings.receipt.kind.info">Information</option>
-                      </select>
-                    </label>
-                    <label class="view-row"><span class="view-label" data-t="settings.receipt.title">Title</span><input type="text" data-try-setting="receipt.title"></label>
-                    <label class="view-row"><span class="view-label" data-t="settings.receipt.message">Message</span><input type="text" data-try-setting="receipt.message"></label>
-                    <label class="view-row"><span class="view-label" data-t="settings.receipt.detailLabel">Reference label</span><input type="text" data-try-setting="receipt.detailLabel"></label>
-                    <label class="view-row">
-                      <span class="view-label" data-t="settings.receipt.reference">Reference</span>
-                      <input type="text" data-try-setting="receipt.referencePattern" aria-describedby="settings-submit-reference-note">
-                      <span class="view-note" id="settings-submit-reference-note" data-t="settings.receipt.reference.note">{n} becomes six random digits. Blank, the receipt shows no reference.</span>
-                    </label>
-                    <fieldset class="view-set" data-try-placement="receipt.placement">
-                      <legend class="view-label" data-t="settings.receipt.placement">Where the receipt shows</legend>
-                      <label class="view-check"><input type="checkbox" value="top"> <span data-t="settings.placement.top">Top</span></label>
-                      <label class="view-check"><input type="checkbox" value="bottom"> <span data-t="settings.placement.bottom">Bottom</span></label>
-                    </fieldset>
-                  </fieldset>
-                  <label class="view-row">
-                    <span class="view-label" data-t="settings.refusal.label">Refusal message</span>
-                    <input type="text" data-try-setting="refusalMessage">
-                  </label>
-                  <label class="view-row">
-                    <span class="view-label" data-t="settings.afterAccept.label">After the server accepts</span>
-                    <select data-try-setting="afterAccept">
-                      <option value="editable" data-t="settings.afterAccept.editable">Keep the answers editable</option>
-                      <option value="readonly" data-t="settings.afterAccept.readonly">Show the answers read only</option>
-                    </select>
-                  </label>
-                </section>
-                <!-- Host values: what the rules read under host., for this session; preview state the form never keeps. -->
-                <section class="card settings-section" aria-labelledby="settings-host-title" data-settings-host>
-                  <h3 class="card-heading" id="settings-host-title" data-t="settings.host.title">Host values</h3>
-                  <p class="view-note" data-t="settings.host.note">What the page gives the form under host., for example host.role. Give some here to try a rule that reads them; the form and the page keep none of it.</p>
-                  <p class="view-note" data-settings-host-reads data-t="settings.host.reads" hidden>A rule or calculation in this form reads host values.</p>
-                  <label class="view-row">
-                    <span class="view-label" data-t="settings.host.label">Host values (a JSON object)</span>
-                    <textarea data-host-values rows="4" spellcheck="false" autocomplete="off" placeholder='{ "role": "admin" }' data-t-attr="placeholder:settings.host.placeholder" aria-describedby="settings-host-problem"></textarea>
-                  </label>
-                  <p class="source-error" id="settings-host-problem" role="alert" data-host-problem hidden></p>
-                </section>
-                <!-- Simulated data sources: lists to try the form with, for this session. -->
-                <section class="card settings-section" aria-labelledby="settings-sources-title">
-                  <h3 class="card-heading" id="settings-sources-title" data-t="settings.sources.title">Data sources</h3>
-                  <p class="view-note" data-t="settings.sources.note">The lists the form's choices come from. Give one a list of your own to try the form with it; the form and the page keep theirs.</p>
-                  <div data-settings-sources></div>
-                </section>
-              </div>
-            </div>
-          </div>
-          <div class="resizer" data-resizer="side"></div>
-          <${DATUM_BUILDER_CANVAS_TAG} class="slot canvas"></${DATUM_BUILDER_CANVAS_TAG}>
-          <!-- Logic's surface, in the canvas's place while Logic is on; its chunk loads then. -->
-          <div class="logic-host" data-logic-host hidden></div>
-          <!-- Data's surface, likewise. -->
-          <div class="logic-host" data-data-host hidden></div>
-          <div class="logic-host" data-languages-host hidden></div>
-          <div class="logic-host" data-print-host hidden></div>
-          <!-- The Journeys and PDF overviews, while that workspace has no document open. -->
-          <div class="logic-host" data-overview-host hidden></div>
-          <div class="resizer" data-resizer="props"></div>
-          <${DATUM_BUILDER_PROPERTIES_TAG} class="slot props" data-floating></${DATUM_BUILDER_PROPERTIES_TAG}>
-        </div>
-        <!-- A phone's overlays: the scrim, the sheets' handle row, More, and the menu drawer. -->
-        <div class="db-scrim" data-scrim aria-hidden="true"></div>
-        <div class="sheet-head" data-sheet-head hidden>
-          <button type="button" class="sheet-grab" data-sheet-grab aria-expanded="false" aria-label="Drag to close or tap to expand" data-t-attr="aria-label:shell.sheet.grab"></button>
-          <button type="button" class="sheet-close" data-sheet-close aria-label="Close" data-t-attr="aria-label:shell.sheet.close"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
-        </div>
-        <section class="more-sheet" role="dialog" aria-modal="true" aria-labelledby="more-title" data-more-sheet hidden>
-          <div class="more-head"><h2 id="more-title" tabindex="-1" data-more-title data-t="shell.more.title">More panels</h2><button type="button" class="sheet-close" data-more-close aria-label="Close" data-t-attr="aria-label:shell.sheet.close"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
-          <div class="more-list" data-more-list></div>
-        </section>
-        <div class="menu-drawer" id="menu-drawer" role="dialog" aria-modal="true" aria-labelledby="menu-title" data-menu-drawer hidden>
-          <div class="menu-head">
-            <div class="menu-head-text"><div class="menu-title" id="menu-title" tabindex="-1" data-menu-title></div><div class="menu-state" data-menu-state></div></div>
-            <button type="button" class="menu-close" data-menu-close aria-label="Close menu" data-t-attr="aria-label:shell.menu.close"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
-          </div>
-          <div class="menu-body">
-            <div data-menu-sections></div>
-            <section class="menu-section" aria-labelledby="menu-heading-host" data-menu-host-section hidden>
-              <h2 class="menu-heading" id="menu-heading-host" data-t="shell.menu.host">From the page</h2>
-              <div class="menu-host" data-menu-host></div>
-            </section>
-          </div>
-        </div>
-      </div>
-      <dialog class="db-confirm" role="alertdialog" aria-labelledby="file-confirm-title"
-        aria-describedby="file-confirm-message" data-file-confirm>
-        <h4 id="file-confirm-title" data-file-confirm-title></h4>
-        <p id="file-confirm-message" data-file-confirm-message></p>
-        <div class="db-confirm-actions">
-          <button type="button" class="btn" data-file-confirm-cancel autofocus data-t="shell.file.cancel">Cancel</button>
-          <button type="button" class="btn danger" data-file-confirm-ok></button>
-        </div>
-      </dialog>
-      <input type="file" accept="application/json,.json" hidden data-file-input aria-label="Form file" data-t-attr="aria-label:shell.file.input" />`;
-
-    // Found by its data hook, not its class: the class is styling and the studio look renames it.
-    this.wrapEl = this.rootNode.querySelector("[data-shell=wrap]") as HTMLDivElement;
-    this.toolbarEl = this.rootNode.querySelector(".toolbar") as DatumBuilderToolbarElement;
-    this.outlineEl = this.rootNode.querySelector(".outline") as DatumBuilderOutlineElement;
-    this.fieldsEl = this.rootNode.querySelector(".fields") as DatumBuilderFormFieldsElement;
-    this.canvasEl = this.rootNode.querySelector(".canvas") as DatumBuilderCanvasElement;
-    // What a host lent Try it before the shell drew.
-    this.canvasEl.serverChecks = this.serverChecksValue;
-    this.canvasEl.tryPdf = this.tryPdfValue;
-    // Submit in Try it follows the form's Submitting in Try it settings, whichever tree is on the canvas.
-    this.canvasEl.trySettingsController = this.ctrl;
-    this.canvasEl.printTheme = this.printThemeValue;
-    // Try it's Preview PDF goes through the PDF mode from every workspace; a page with
-    // none falls back to the canvas's renderer, which picks by the answers from a host mode's catalog.
-    this.canvasEl.tryPdfMode = () => pdfTryMode(this);
-    // Try it asks, when it would call the form unsubmittable, whether the form opens as a journey: a journey's
-    // last page draws its own Submit, so the root tree having no Submit button is no fault then.
-    this.canvasEl.addEventListener("builder-query-opens-as-journey", (event) => {
-      (event as CustomEvent<{ journey: boolean }>).detail.journey = opensAsJourney(this);
-    });
-    this.canvasEl.pdfConfigurationSource = () => (pdfTryMode(this) || this.modeMap.has(DESIGNER_WORKSPACES.pdf) ? undefined : definitionPdf(this));
-    const addRail = this.rootNode.querySelector<HTMLElement>("[data-add-rail]");
-    addRail?.addEventListener("click", (event) => this.onRailClick(event));
-    addRail?.addEventListener("keydown", (event) => this.onRailKey(event as KeyboardEvent));
-    addRail?.addEventListener("dragstart", (event) => this.onRailDragStart(event as DragEvent));
-    this.propertiesEl = this.rootNode.querySelector(".props") as DatumBuilderPropertiesElement;
-    this.formSettingsEl = this.rootNode.querySelector(".form-settings") as DatumBuilderFormPanelElement;
-    this.syncEmbedBudget();
-    this.propertiesEl.formulaReferenceHref = this.formulaReferenceHrefValue;
-    this.formSettingsEl.formulaReferenceHref = this.formulaReferenceHrefValue;
-    // The Header & footer and Variables panels: the bare elements until their chunk is
-    // asked for by opening them; a chunk already on the page (an earlier open, any shell) wires
-    // them now, so only the first open on a page waits.
-    this.chromePanelHost = this.rootNode.querySelector<HTMLElement>(".chrome-settings") ?? undefined;
-    this.variablesPanelHost = this.rootNode.querySelector<HTMLElement>(".variables") ?? undefined;
-    this.testsPanelHost = this.rootNode.querySelector<HTMLElement>(".slot.tests") ?? undefined;
-    this.wireTestsPanelHost();
-    this.chromePanelEl = undefined;
-    this.variablesPanelEl = undefined;
-    this.testsPanelEl = undefined;
-    this.lazyPanelLoads.clear();
-    // The workspace surfaces and the palette lived in the markup just replaced: drop them and
-    // let the next visit load them into the new hosts (never carry the old elements over).
-    this.logicEl = undefined;
-    this.dataEl = undefined;
-    this.languagesEl = undefined;
-    this.printEl = undefined;
-    this.overviewEl = undefined;
-    this.paletteEl = undefined;
-    this.logicLoading = false;
-    this.dataLoading = false;
-    this.languagesLoading = false;
-    this.printLoading = false;
-    this.overviewLoading = false;
-    this.lazyPanelNotes.clear();
-    for (const id of ["chrome", "variables", "tests"] as const) {
-      const host = this.lazyPanelHost(id);
-      if (host && !panelOff(this, id) && panelLoader(id)?.loaded()) {
-        this.adoptLazyPanelSafely(id, host, false);
-      }
-    }
-    applyFormulaFunctions(this);
-    this.viewPanelEl = this.rootNode.querySelector("[data-view-panel]") as HTMLElement;
-    this.settingsPanelEl = this.rootNode.querySelector("[data-settings-panel]") as HTMLElement;
-    this.sourcesSignature = undefined;
-    this.hostValuesProblem = undefined;
-    this.hostReadsSignature = undefined;
-    if (this.textLocaleValue !== undefined || this.textCatalogValue !== undefined) {
-      // Words set before the markup was drawn (a host sets them on creation): the English in the markup gives way.
-      applyShellTexts(this);
-    }
-    this.documentsEl = this.rootNode.querySelector("[data-documents]") as HTMLDivElement;
-    // Fresh markup: whatever the tabs last drew is gone with it.
-    this.documentsSignature = undefined;
-    this.modeActionsEl = this.rootNode.querySelector("[data-mode-actions]") as HTMLElement;
-    // The workspace tabs: one Tab stop, arrows between the tabs, Enter or Space to open one.
-    const tablist = this.rootNode.querySelector<HTMLElement>(".workspace-tabs");
-    tablist?.addEventListener("keydown", (event: KeyboardEvent) => {
-      const tabs = [...tablist.querySelectorAll<HTMLElement>("[data-workspace-tab]:not([hidden])")];
-      const at = tabs.indexOf(event.target as HTMLElement);
-      if (at < 0) {
-        return;
-      }
-      const next = event.key === "ArrowRight" ? tabs[(at + 1) % tabs.length] : event.key === "ArrowLeft" ? tabs[(at - 1 + tabs.length) % tabs.length] : event.key === "Home" ? tabs[0] : event.key === "End" ? tabs[tabs.length - 1] : undefined;
-      if (next) {
-        event.preventDefault();
-        for (const tab of tabs) tab.tabIndex = tab === next ? 0 : -1;
-        next.focus();
-      }
-    });
-    // The narrow bar's menu: a switch the guard holds puts the menu back until it goes through.
-    const workspaceMenu = this.rootNode.querySelector<HTMLSelectElement>("[data-workspace-menu]");
-    workspaceMenu?.addEventListener("change", () => {
-      const id = workspaceMenu.value;
-      if (isWorkspace(id) && !this.setWorkspace(id)) {
-        workspaceMenu.value = this.workspaceValue;
-      }
-    });
-    // The outline marks the components the canvas is hiding, so it stays an index of the whole form.
-    this.outlineEl.hiddenIds = () => this.canvasEl.hiddenComponentIds();
-    // The canvas's and the outline's Undo and Redo keys go through the shell's one Undo.
-    this.outlineEl.historyStep = this.surfaceHistoryStep;
-    this.fieldsEl.historyStep = this.surfaceHistoryStep;
-    this.canvasEl.historyStep = this.surfaceHistoryStep;
-    // Host controls arriving on, or leaving, the leading slot decide whether the divider between
-    // them and undo/redo shows.
-    this.rootNode.querySelectorAll("slot").forEach((slot) => {
-      slot.addEventListener("slotchange", () => {
-        // A host's strip items arrive or go: they follow the workspace like the shell's own.
-        this.applyWorkspace();
-        this.syncHostSeparator();
-        syncMenuHostSection(this);
-        // A host item slotted after a panel opened shows its state at once, not at the next change.
-        if (slot.name === "strip") {
-          this.markHostStripItems();
-        }
-      });
-    });
-    this.syncHostSeparator();
-    this.translationsSource = this.translationsSourceValue;
-    wireFileActions(this);
-    this.fileActions = this.fileActionsValue;
-    // The `features` list and `hidden-panels`: the strip and the parts of the bar, the
-    // canvas and the inspector they leave out, before any panel is pointed at a controller or opened.
-    syncStripItems(this);
-    syncFeatureParts(this);
-
-    // Fresh panels have no controller and no Form fields yet, and the bar has heard no controller
-    // since a disconnect unbound it: the re-point below is made in full, whatever was pointed before.
-    this.pointedController = undefined;
-    this.fieldsSource = undefined;
-    renderDocuments(this);
-    this.applyPanelControllers();
-    this.applyTheme();
-    this.applyLayout();
-    // The first draw of the panel state is the shell's own, not a move a host is told of.
-    this.quietPanel = true;
-    try {
-      this.setPanel(this.activePanel);
-    } finally {
-      this.quietPanel = false;
-    }
-    this.syncInspector();
-
-    // The shadow root and the host outlive a rebuild of the markup, so these listeners are tied to one
-    // controller per build: a reconnect rebuilds the DOM and would otherwise stack a second copy of each
-    // (Full window toggled twice, Cmd+S saved twice).
-    this.shellListeners?.abort();
-    const shellListeners = new AbortController();
-    this.shellListeners = shellListeners;
-    const listen = (target: EventTarget, type: string, listener: (event: Event) => void): void => {
-      target.addEventListener(type, listener, { signal: shellListeners.signal });
-    };
-    listen(this.rootNode, "click", (event) => this.onClick(event));
-    listen(this.rootNode, "change", (event) => this.onChange(event));
-    listen(this.rootNode, "keydown", (event) => this.onKeyDown(event as KeyboardEvent));
-    listen(this.rootNode, "focusout", (event) => this.onFocusOut(event as FocusEvent));
-    // The bar's locale switcher moves the form's locale; the event is composed, so it is heard here.
-    listen(this.rootNode, "locale-change", (event) => {
-      this.followBarLocale((event as CustomEvent<{ locale: string }>).detail?.locale);
-    });
-    // Languages: a text's component in Form, the Header & footer panel. Leaving goes
-    // through the guard, so typed translations not applied are asked about first. The same event
-    // goes the other way: a panel's "Open in Languages" line names the
-    // component, and Languages opens filtered to it. The surface's own copy comes from the surface.
-    listen(this.rootNode, "builder-languages-goto", (event) => {
-      const detail = (event as CustomEvent<BuilderLanguagesGotoDetail>).detail;
-      if (detail?.kind === "chrome") {
-        if (detail.partId) {
-          openLanguagesFor(this, { kind: "chrome", partId: detail.partId });
-        }
-        return;
-      }
-      const id = detail?.componentId;
-      if (!id) {
-        return;
-      }
-      if (this.languagesEl !== undefined && event.composedPath().includes(this.languagesEl)) {
-        leaveLanguagesFor(this, () => this.activeMode.controller.select(id));
-      } else {
-        openLanguagesFor(this, { componentId: id });
-      }
-    });
-    // A panel asks for a workspace by name.
-    listen(this.rootNode, "builder-open-workspace", (event) => {
-      const workspace = (event as CustomEvent<{ workspace: string }>).detail?.workspace;
-      if (isWorkspace(workspace)) {
-        this.setWorkspace(workspace);
-      }
-    });
-    // The Form panel's Header and Footer rows open the Header & footer panel on that region;
-    // the event is composed, so it is heard here from the panel's own root.
-    listen(this.rootNode, "builder-open-panel", (event) => {
-      const detail = (event as CustomEvent<BuilderOpenPanelDetail>).detail;
-      if (detail?.panel === "chrome" && !this.chromeItemHidden()) {
-        this.setPanel("chrome");
-        // At once when the panel's chunk is on the page; else once it has loaded, if the panel is still the one open.
-        const region = detail.region ?? "header";
-        if (this.chromePanelEl) {
-          this.chromePanelEl.focusRegion(region);
-        } else {
-          const host = this.chromePanelHost;
-          void this.ensureLazyPanel("chrome").then(() => {
-            if (this.chromePanelEl && this.chromePanelHost === host && this.activePanel === "chrome") {
-              this.chromePanelEl.focusRegion(region);
-            }
-          });
-        }
-      } else if (detail?.panel === "form") {
-        // The Header & footer panel's Save held back by a problem of the root's draft, whose box is here.
-        this.setPanel("form");
-        this.formSettingsEl.showProblem(detail.problem);
-      }
-    });
-    // A Form panel row's button opens the mode that owns the row; the event is composed.
-    listen(this.rootNode, "builder-open-mode", (event) => {
-      const detail = (event as CustomEvent<BuilderOpenModeDetail>).detail;
-      if (!detail || !this.modeMap.has(detail.mode)) {
-        return;
-      }
-      if (detail.document !== undefined) {
-        this.selectDocument(detail.mode, detail.document);
-      } else {
-        this.setMode(detail.mode);
-      }
-    });
-
-    // The command palette: its bar button, and Ctrl+K / Cmd+K anywhere in the builder.
-    listen(this.rootNode, "click", (event) => {
-      if ((event.target as HTMLElement | null)?.closest?.("[data-palette-open]")) {
-        void this.openPalette();
-      }
-      if ((event.target as HTMLElement | null)?.closest?.("[data-full-window]")) {
-        this.fullWindow = !this.fullWindow;
-      }
-    });
-    listen(this, "keydown", (raw) => {
-      const event = raw as KeyboardEvent;
-      // Without the `palette` feature the key is the page's.
-      if ((event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "k" && this.featureEnabled("palette")) {
-        event.preventDefault();
-        void this.openPalette();
-      }
-      // Save: the host's, when it lends one; otherwise the key is the page's.
-      if ((event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "s" && suppliedFileActions(this).save) {
-        event.preventDefault();
-        fileSave(this);
-      }
-    });
-    // Logic's read-only rules open their document's designer; its failure card retries.
-    listen(this.rootNode, "logic-open-document", (event) => {
-      const detail = (event as CustomEvent<LogicOpenDocumentDetail>).detail;
-      if (detail && this.modeMap.has(detail.mode)) {
-        this.selectDocument(detail.mode, detail.documentId);
-      }
-    });
-    // The rule editor's Pinned-by line asks for a test to open, or one to be written for the rule.
-    listen(this.rootNode, "builder-logic-open-test", (event) => {
-      const detail = (event as CustomEvent<BuilderLogicOpenTestDetail>).detail;
-      if (detail && typeof detail.entryId === "string" && detail.entryId !== "") {
-        void this.withTestsPanel((panel) => panel.openEntry?.(detail.entryId));
-      }
-    });
-    // The Journeys mode tells the shell itself when a page or a journey takes another id, so a host that
-    // wires the mode by hand needs no forwarding; it takes the path `followJourneyChange` takes.
-    listen(this.rootNode, "builder-journey-rename", (event) => {
-      const detail = (event as CustomEvent<{ kind?: unknown; journeyId?: unknown; from?: unknown; to?: unknown }>).detail;
-      if (detail?.kind !== "page" && detail?.kind !== "journey") {
-        return;
-      }
-      this.followJourneyChange({ reason: detail.kind === "page" ? "page-rename" : "journey-rename", renamed: { journeyId: detail.journeyId, from: detail.from, to: detail.to } });
-    });
-    // The canvas ends a recording by itself (the bar's Stop, Clear answers, Back to editing); the panel hears it here at
-    // once instead of at its next paint. `stopRecording` is idempotent, so the panel's own stop echoing back is harmless.
-    listen(this.rootNode, "canvas-record-change", (event) => {
-      const detail = (event as CustomEvent<{ recording?: boolean; ready?: boolean }>).detail;
-      const recording = detail?.recording === true;
-      this.wrapEl?.toggleAttribute("data-tests-recording", recording);
-      const panel = this.testsPanelHost as (HTMLElement & { stopRecording?: () => void; recordingReady?: () => void }) | undefined;
-      if (detail?.recording === false) {
-        panel?.stopRecording?.();
-      } else if (recording && detail?.ready === true) {
-        // The Try it chunk arrived after Record started: the panel takes the form as it was before the first step.
-        panel?.recordingReady?.();
-      }
-    });
-    listen(this.rootNode, "builder-logic-write-test", (event) => {
-      const detail = (event as CustomEvent<BuilderLogicWriteTestDetail>).detail;
-      if (detail && typeof detail.ruleId === "string" && detail.ruleId !== "") {
-        void this.withTestsPanel((panel) => panel.writeTestFor?.(detail.ruleId));
-      }
-    });
-    listen(this.rootNode, "click", (event) => {
-      if ((event.target as HTMLElement | null)?.closest?.("[data-logic-retry]")) {
-        syncLogic(this);
-      }
-      if ((event.target as HTMLElement | null)?.closest?.("[data-languages-retry]")) {
-        syncLanguages(this);
-      }
-      if ((event.target as HTMLElement | null)?.closest?.("[data-print-retry]")) {
-        syncPrint(this);
-      }
-      if ((event.target as HTMLElement | null)?.closest?.("[data-data-retry]")) {
-        syncData(this);
-      }
-      if ((event.target as HTMLElement | null)?.closest?.("[data-overview-retry]")) {
-        syncOverview(this);
-      }
-      // A lazy strip panel's failure card.
-      const panelRetry = (event.target as HTMLElement | null)?.closest?.<HTMLElement>("[data-panel-retry]")?.dataset.panelRetry;
-      if (panelRetry === "chrome" || panelRetry === "variables") {
-        void this.ensureLazyPanel(panelRetry);
-      }
-    });
-    // An overview's cards: Open puts the document's designer on the page; New starts the mode's add flow.
-    listen(this.rootNode, "overview-open", (event) => {
-      const detail = (event as CustomEvent<OverviewOpenDetail>).detail;
-      if (!detail) {
-        return;
-      }
-      if (detail.documentId !== undefined && this.modeMap.has(detail.mode)) {
-        this.selectDocument(detail.mode, detail.documentId);
-      } else if (this.modeMap.has(detail.mode)) {
-        this.setMode(detail.mode);
-      }
-    });
-    listen(this.rootNode, "overview-add", (event) => {
-      const detail = (event as CustomEvent<OverviewAddDetail>).detail;
-      const mode = detail ? this.modeMap.get(detail.mode) : undefined;
-      if (mode?.documents?.add) {
-        // The popover opens under the overview's own New (the event comes from the overview element itself).
-        const anchor = this.overviewEl?.shadowRoot?.querySelector<HTMLElement>(`[data-overview-add="${mode.id}"]`) ?? undefined;
-        void addFromOverview(this, mode, anchor);
-      }
-    });
-    // "‹ Journeys" / "‹ Layouts" on the bar in a designer: the form back on the page, the workspace kept, on its overview.
-    listen(this.rootNode, "click", (event) => {
-      if ((event.target as HTMLElement | null)?.closest?.("[data-overview-back]")) {
-        backToOverview(this);
-      }
-    });
-    // A click on empty canvas puts the side panel away with the selection (the canvas has asked about unsaved edits).
-    listen(this.rootNode, "canvas-background", () => {
-      if (this.activePanel !== undefined) {
-        this.setPanel(undefined);
-      }
-    });
-    // Try it's panel takes the inspector's place: the drawer steps aside while the
-    // canvas previews, the selection kept, so Back to editing brings the inspector back.
-    listen(this.rootNode, "canvas-preview-change", (event) => {
-      const trying = (event as CustomEvent<{ previewing: boolean }>).detail?.previewing === true;
-      this.wrapEl?.toggleAttribute("data-trying", trying);
-      // Try it in a designer's workspace tries the FORM: said before the canvas paints
-      // (the setter dispatches this first), so its paint draws the form in the designer's place.
-      // A host's own mode in the Form workspace tries its own tree.
-      if (this.canvasEl && event.target === this.canvasEl) {
-        const designer = isDesignerWorkspace(this.workspaceValue) && this.activeMode.id !== PRIMARY_BUILDER_MODE;
-        this.canvasEl.tryForm = trying && designer ? { controller: this.ctrl, mode: this.activeMode, workspace: this.workspaceValue } : undefined;
-      }
-      // Back to editing: a mode previewing the answers (a PDF layout's field previews) catches up,
-      // once the canvas's paint has put the tried answers back in its store.
-      if (!trying) {
-        queueMicrotask(() => {
-          // What was typed in Try it is not the form's: the answers go with it, so the
-          // edit canvas draws the form's defaults and the next Try it starts empty. After the paint, which hands a session's answers back first.
-          if (this.canvasEl &&!this.canvasEl.previewing && Object.keys(this.triedAnswers()).length > 0) {
-            this.canvasEl.clearTriedAnswers();
-          }
-          for (const mode of this.modeMap.values()) {
-            mode.valuesChanged?.();
-          }
-        });
-      }
-      // A phone's results sheet goes with the preview.
-      if (!trying && this.resultsOpen) {
-        setResults(this, false);
-      }
-      // The side column goes too: the page makes room for Try it's panel at the end, and a
-      // drawer at the start would then lie over the form. It comes back on Back to editing,
-      // unless the author opened another meanwhile.
-      if (trying) {
-        this.panelBeforeTrying = this.activePanel;
-        // Record keeps the Tests drawer beside the form it writes from:
-        // its live lines, Assert this and Stop stay in reach, and the
-        // canvas keeps clear of it (data-tests-recording). A phone's sheet or a narrow drawer
-        // would cover the form, so there it folds as any panel does and the bar keeps Stop recording.
-        const recordingHere = this.activePanel === "tests" && !this.phone && !this.narrow && this.testsPanelRecording();
-        if (this.activePanel !== undefined && !recordingHere) {
-          this.enteringTry = true;
-          try {
-            this.setPanel(undefined);
-          } finally {
-            this.enteringTry = false;
-          }
-        }
-      } else {
-        // Back to editing ends a showing the Tests panel handed the canvas; the canvas ends its own, this is the shell's say.
-        this.showScenarioOnCanvas(undefined);
-        const before = this.panelBeforeTrying;
-        this.panelBeforeTrying = undefined;
-        if (before !== undefined && this.activePanel === undefined && !this.phone) {
-          this.setPanel(before);
-        }
-      }
-      syncPhone(this);
-    });
-    // A surface's own editor up as a sheet on a phone: the shell dims and stills the bars.
-    listen(this.rootNode, "builder-sheet-change", (event) => {
-      const surface = event.target as Element | null;
-      if (!surface) {
-        return;
-      }
-      if ((event as CustomEvent<{ open: boolean }>).detail?.open === true) {
-        this.surfaceSheets.add(surface);
-      } else {
-        this.surfaceSheets.delete(surface);
-      }
-      syncPhone(this);
-    });
-    // Try it's results sheet asks to go (its close, a problem's Go to).
-    listen(this.rootNode, "canvas-results-close", () => setResults(this, false));
-    // Its scrim is drawn inside the canvas, over the form: a tap anywhere but on the sheet puts the sheet away.
-    this.canvasEl.addEventListener(
-      "click",
-      (event) => {
-        if (this.resultsOpen && !event.composedPath().some((node) => node instanceof Element && node.hasAttribute("data-try-panel"))) {
-          event.stopPropagation();
-          closeSheet(this);
-        }
-      },
-      true
-    );
-    // Working on the form (a click on the canvas or a component's handle) puts away a palette the shell opened.
-    this.canvasEl.addEventListener("click", () => this.dismissAutoPalette());
-    // The canvas's Enter and the selection bar's Add logic open the inspector.
-    listen(this.rootNode, "canvas-edit-selection", () => {
-      this.openInspector();
-      this.propertiesEl.focusFirstField();
-    });
-    listen(this.rootNode, "canvas-add-logic", () => {
-      this.openInspector();
-      this.propertiesEl.inspectorTab = "rules";
-      this.propertiesEl.focusFirstField();
-    });
-
-    // The sheet's edge being dragged: the readout follows it live, before the width is committed.
-    listen(this.rootNode, "canvas-sheet-resize", (event) => {
-      const width = (event as CustomEvent<{ width: number }>).detail?.width;
-      const readout = this.rootNode.querySelector<HTMLElement>("[data-width-readout]");
-      if (readout && typeof width === "number") {
-        readout.hidden = false;
-        readout.textContent = `${width}px`;
-      }
-    });
-
-    // Collapse state of the properties panel -> the wrapper.
-    listen(this.rootNode, "panel-toggle", (event) => {
-      const source = (event.composedPath()[0] as HTMLElement)?.closest?.(DATUM_BUILDER_PROPERTIES_TAG);
-      if (source) {
-        this.wrapEl.toggleAttribute("data-props-collapsed", this.propertiesEl.collapsed);
-        // Narrow: the inspector opening as a drawer puts the side column's drawer away.
-        if (!this.propertiesEl.collapsed) {
-          this.yieldedProps = false;
-        }
-        if ((this.narrow || this.medium) && !this.propertiesEl.collapsed && this.activePanel !== undefined) {
-          this.setPanel(undefined);
-        }
-        this.savePanels();
-      }
-    });
-
-    // Resizers.
-    listen(this.rootNode, "mousedown", (event) => {
-      const target = event.target as HTMLElement;
-      const kind = target.dataset?.resizer;
-      if (kind !== "side" && kind !== "props") {
-        return;
-      }
-      const varName = kind === "side" ? "--db-side-w" : "--db-props-w";
-      const measured = (kind === "side" ? this.rootNode.querySelector<HTMLElement>("[data-side]") : this.propertiesEl)?.getBoundingClientRect?.().width;
-      const current =
-        measured && measured > 0
-          ? measured
-          : parseInt(getComputedStyle(this.wrapEl).getPropertyValue(varName), 10) || (kind === "side" ? 240 : 300);
-      this.drag = { kind, startX: (event as MouseEvent).clientX, startW: current };
-      this.wrapEl.toggleAttribute("data-resizing", true);
-      event.preventDefault();
-    });
-
-    /*
-     * Keeps a builder drag "live" everywhere inside the shell.
-     *
-     * A `dragover` that does not `preventDefault()` means "cannot drop here", and the browser
-     * answers by replacing the copy badge with the no-entry cursor. Only the canvas has real
-     * drop targets, so a palette drag would lose its green "+" the moment it left the
-     * palette button — before it had gone anywhere. Accepting the drag at the wrapper keeps
-     * the badge for the whole gesture; the canvas still decides where anything actually lands,
-     * and a drop that never reached it simply does nothing.
-     */
-    listen(this.rootNode, "dragover", (event) => {
-      const dragEvent = event as DragEvent;
-      const transfer = dragEvent.dataTransfer;
-      if (!transfer || !Array.from(transfer.types ?? []).includes(BUILDER_DRAG_MIME_TYPE)) {
-        return;
-      }
-      dragEvent.preventDefault();
-      transfer.dropEffect = transfer.effectAllowed === "copy" ? "copy" : "move";
-    });
-    // Since the wrapper accepts the drag, it must also swallow a drop that lands on its own
-    // chrome — an unhandled drop is a navigation in some browsers.
-    listen(this.rootNode, "drop", (event) => event.preventDefault());
-
-    window.addEventListener("mousemove", this.onMouseMove);
-    window.addEventListener("mouseup", this.onMouseUp);
-  }
-
-  /**
-   * The divider between the leading controls and undo/redo shows only when there is
-   * something before it: the file actions, or whatever the host slotted.
-   */
-  syncHostSeparator(): void {
-    const slot = this.rootNode.querySelector<HTMLSlotElement>('slot[name="toolbar-start"]');
-    const sep = this.rootNode.querySelector<HTMLElement>("[data-host-sep]");
-    if (!slot || !sep) {
-      return;
-    }
-    const slotted = slot
-      .assignedNodes({ flatten: true })
-      .some((node) => node.nodeType === Node.ELEMENT_NODE || (node.nodeType === Node.TEXT_NODE && (node.textContent ?? "").trim() !== ""));
-    sep.hidden = !slotted;
   }
 
   // --- the bar's file actions ---------------------------------------
@@ -3157,7 +2160,7 @@ export class DatumBuilderElement
     return [...lead, ...options];
   }
 
-  private onChange(event: Event): void {
+  onChange(event: Event): void {
     const target = event.target as HTMLSelectElement;
     const controller = this.activeMode.controller;
     if (target?.closest?.("[data-preview-chrome]")) {
@@ -3213,7 +2216,7 @@ export class DatumBuilderElement
     );
   }
 
-  private onClick(event: Event): void {
+  onClick(event: Event): void {
     const path = event.composedPath() as HTMLElement[];
     const has = (key: string): HTMLElement | undefined => path.find((el) => el?.dataset?.[key] !== undefined);
     // A phone's own controls: the Menu button, the drawer, the sheets, the bottom bar's extras.
@@ -3256,7 +2259,7 @@ export class DatumBuilderElement
     );
     if (strip) {
       const panel = strip.dataset.panel;
-      if (panel !== undefined && (STRIP_PANEL_IDS.has(panel) || this.hostPanels().some((hosted) => hosted.dataset.panel === panel))) {
+      if (panel !== undefined && (STRIP_PANEL_IDS.has(panel) || hostPanels(this).some((hosted) => hosted.dataset.panel === panel))) {
         this.switchPanel(this.activePanel === panel ? undefined : panel);
       }
       return;
@@ -3284,7 +2287,7 @@ export class DatumBuilderElement
     }
   }
 
-  private onKeyDown(event: KeyboardEvent): void {
+  onKeyDown(event: KeyboardEvent): void {
     // An input method's own Enter and Escape: the rename box keeps the half-typed name, and a
     // phone's sheet stays up over the box being typed in.
     if (composingKey(event)) {
@@ -3344,7 +2347,7 @@ export class DatumBuilderElement
       const buttons = [
         // Not an item another workspace owns: it is not drawn, so the keys pass it by.
         ...this.rootNode.querySelectorAll<HTMLElement>("[data-strip] [data-panel]:not([hidden]):not([data-out-of-workspace])"),
-        ...this.hostStripItems().filter((item) => !item.hasAttribute("hidden") && !item.hasAttribute("data-out-of-workspace") && !item.matches(":disabled"))
+        ...hostStripItems(this).filter((item) => !item.hasAttribute("hidden") && !item.hasAttribute("data-out-of-workspace") && !item.matches(":disabled"))
       ];
       const index = buttons.indexOf(target);
       if (index >= 0) {
@@ -3355,7 +2358,7 @@ export class DatumBuilderElement
     }
   }
 
-  private onFocusOut(event: FocusEvent): void {
+  onFocusOut(event: FocusEvent): void {
     const target = event.target as HTMLElement;
     if (target?.dataset?.documentRename !== undefined && this.renaming) {
       // Leaving the box commits what was typed, like a spreadsheet cell.
@@ -3432,7 +2435,7 @@ export class DatumBuilderElement
       }
     }
     let hostFloating = false;
-    for (const hosted of this.hostPanels()) {
+    for (const hosted of hostPanels(this)) {
       hosted.hidden = hosted.dataset.panel !== panel;
       hostFloating ||= !hosted.hidden && hosted.hasAttribute("data-floating");
     }
@@ -3443,7 +2446,7 @@ export class DatumBuilderElement
       void this.ensureLazyPanel(panel);
     }
     // A host's items are marked as the shell's are, so one item shows selected whichever opened it.
-    for (const button of [...this.rootNode.querySelectorAll<HTMLElement>("[data-strip] [role=tab]"), ...this.hostStripItems()]) {
+    for (const button of [...this.rootNode.querySelectorAll<HTMLElement>("[data-strip] [role=tab]"), ...hostStripItems(this)]) {
       const selected = button.dataset.panel === panel;
       button.setAttribute("aria-selected", String(selected));
     }
@@ -3515,7 +2518,7 @@ export class DatumBuilderElement
   }
 
   /** A click on the canvas puts away a palette the shell opened itself; one the author opened stays. */
-  private dismissAutoPalette(): void {
+  dismissAutoPalette(): void {
     if (!this.autoPalette || this.activePanel !== "components") {
       return;
     }
@@ -3534,7 +2537,7 @@ export class DatumBuilderElement
    * the canvas role's (`showScenario`); until it exists the call is a no-op, and ending a showing
    * asks nothing of a canvas that never showed one.
    */
-  private showScenarioOnCanvas(showing: CanvasScenarioShowing | undefined): void {
+  showScenarioOnCanvas(showing: CanvasScenarioShowing | undefined): void {
     const canvas = this.canvasEl as unknown as { showScenario?(value: CanvasScenarioShowing | undefined): void; scenarioShowing?: CanvasScenarioShowing } | undefined;
     if (showing === undefined) {
       const current = canvas?.scenarioShowing;
@@ -3634,7 +2637,7 @@ export class DatumBuilderElement
   };
 
   /** Whether the Tests panel is recording (its `recording` getter); false before its chunk is wired. */
-  private testsPanelRecording(): boolean {
+  testsPanelRecording(): boolean {
     return (this.testsPanelEl as unknown as { recording?: unknown } | undefined)?.recording === true;
   }
   private readonly assertSnapshotForTests = (): TestsAssertSnapshot | undefined => this.recordingCanvas()?.assertSnapshot();
@@ -3654,7 +2657,7 @@ export class DatumBuilderElement
   }
 
   /** Listens to the panel's events on its host, which outlives the upgrade; the markup redraw makes a new host and listens again. */
-  private wireTestsPanelHost(): void {
+  wireTestsPanelHost(): void {
     const host = this.testsPanelHost;
     if (!host) {
       return;
@@ -3748,7 +2751,7 @@ export class DatumBuilderElement
    * Nothing happens where the Tests panel is off; a drawer switch the unsaved-edits prompt holds
    * back drops the call, which should not fire later when the panel opens for another reason.
    */
-  private async withTestsPanel(call: (panel: { openEntry?(id: string): void; writeTestFor?(ruleId: string): void }) => void): Promise<void> {
+  async withTestsPanel(call: (panel: { openEntry?(id: string): void; writeTestFor?(ruleId: string): void }) => void): Promise<void> {
     if (panelOff(this, "tests")) {
       return;
     }
@@ -4075,7 +3078,7 @@ export class DatumBuilderElement
     }
   }
 
-  private lazyPanelHost(id: LazyPanelId): HTMLElement | undefined {
+  lazyPanelHost(id: LazyPanelId): HTMLElement | undefined {
     return id === "chrome" ? this.chromePanelHost : id === "variables" ? this.variablesPanelHost : this.testsPanelHost;
   }
 
@@ -4091,7 +3094,7 @@ export class DatumBuilderElement
    * the markup was redrawn while it was in flight: the new markup asks for itself). One load
    * per panel at a time; the loaders fetch each chunk once per page.
    */
-  private ensureLazyPanel(id: LazyPanelId): Promise<void> {
+  ensureLazyPanel(id: LazyPanelId): Promise<void> {
     const host = this.lazyPanelHost(id);
     const loader = panelLoader(id);
     if (!host || !loader || this.lazyPanelElement(id)) {
@@ -4141,7 +3144,7 @@ export class DatumBuilderElement
    * Adopts a loaded panel; a throw (a panel setter, its resume paint) is the failure card and a
    * datum-error, never an unhandled rejection. The focus the card held moves into the panel.
    */
-  private adoptLazyPanelSafely(id: LazyPanelId, host: HTMLElement, hadFocus: boolean): void {
+  adoptLazyPanelSafely(id: LazyPanelId, host: HTMLElement, hadFocus: boolean): void {
     try {
       this.adoptLazyPanel(id);
     } catch (cause) {
@@ -4187,7 +3190,7 @@ export class DatumBuilderElement
     this.lazyPanelNotes.set(id, host.previousElementSibling as HTMLElement);
   }
 
-  private readonly lazyPanelNotes = new Map<LazyPanelId, HTMLElement>();
+  readonly lazyPanelNotes = new Map<LazyPanelId, HTMLElement>();
 
   /** Keeps a wired panel's failure note in step with which panel is open. */
   private syncLazyPanelNotes(): void {
@@ -4291,7 +3294,7 @@ export class DatumBuilderElement
    * The root is not an inspector subject. Selecting it (the outline's first row, the canvas's
    * root) opens the Form panel instead, so form-level settings are edited in one place.
    */
-  private syncInspector(): void {
+  syncInspector(): void {
     if (!this.wrapEl) {
       return;
     }
@@ -4327,7 +3330,7 @@ export class DatumBuilderElement
   }
 
   /** Opens the inspector; Narrow shows one drawer at a time, so the side drawer goes. */
-  private openInspector(): void {
+  openInspector(): void {
     this.yieldedProps = false;
     this.foldInspector(false);
     if ((this.narrow || this.medium) && this.activePanel !== undefined) {
@@ -4643,7 +3646,7 @@ export class DatumBuilderElement
    * form's for {@link setPreviewLocale}), and Languages with it. The person's `locale-change`
    * listener keeps the default: it can also hear a composed `locale-change` from inside the canvas.
    */
-  private followBarLocale(locale: string | undefined, controller: BuilderController = this.activeMode.controller): void {
+  followBarLocale(locale: string | undefined, controller: BuilderController = this.activeMode.controller): void {
     if (locale) {
       controller.setOptions({ locale });
       if (this.languagesEl) {
@@ -5267,7 +4270,7 @@ export class DatumBuilderElement
       if (this.chromePanelEl) {
         this.chromePanelEl.controller = controller;
       }
-      this.renderAddRail();
+      renderAddRail(this);
       if (this.logicEl) {
         this.logicEl.controller = this.modeMap.get(PRIMARY_BUILDER_MODE)!.controller;
       }
@@ -5284,7 +4287,7 @@ export class DatumBuilderElement
   }
 
   /** Whether the strip is offering the Header & footer item: not on another mode's tab. */
-  private chromeItemHidden(): boolean {
+  chromeItemHidden(): boolean {
     return Boolean(this.rootNode.querySelector<HTMLElement>("[data-chrome-panel-item]")?.hidden ?? true);
   }
 
@@ -5293,7 +4296,7 @@ export class DatumBuilderElement
   }
 
   /** Mirrors {@link layout} onto the wrap, which the stylesheet keys its contained rules on. */
-  private applyLayout(): void {
+  applyLayout(): void {
     if (this.isContained()) {
       this.wrapEl.dataset.layout = "contained";
     } else {
@@ -5306,7 +4309,7 @@ export class DatumBuilderElement
    * (inline style outranks a shadow root's own stylesheet), and survive that panel's
    * `render()` calls since those only touch `this.root.innerHTML`, not `this.style`.
    */
-  private applyTheme(): void {
+  applyTheme(): void {
     const targets = this.themeTargets();
     for (const name of this.appliedThemeVars) {
       for (const el of targets) {
@@ -5472,7 +4475,7 @@ export class DatumBuilderElement
     );
   }
 
-  private readonly onMouseMove = (event: MouseEvent): void => {
+  readonly onMouseMove = (event: MouseEvent): void => {
     const drag = this.drag;
     if (!drag) {
       return;
@@ -5485,7 +4488,7 @@ export class DatumBuilderElement
     this.wrapEl.style.setProperty(drag.kind === "side" ? "--db-side-w" : "--db-props-w", `${Math.round(next)}px`);
   };
 
-  private readonly onMouseUp = (): void => {
+  readonly onMouseUp = (): void => {
     if (this.drag) {
       this.wrapEl.toggleAttribute("data-resizing", false);
       this.drag = undefined;
@@ -5520,6 +4523,10 @@ export class DatumBuilderElement
     return runSave(this, trigger);
   }
 
+  wireFileActions(): void {
+    wireFileActions(this);
+  }
+
   fileNew(opener: HTMLElement): void {
     fileNew(this, opener);
   }
@@ -5535,6 +4542,10 @@ export class DatumBuilderElement
   // shell/modes-and-documents.ts
   addDocument(mode: BuilderMode, kind?: string): void {
     addDocument(this, mode, kind);
+  }
+
+  addFromOverview(mode: BuilderMode, anchor: HTMLElement | undefined, kind?: string): Promise<void> {
+    return addFromOverview(this, mode, anchor, kind);
   }
 
   modeLabel(mode: BuilderMode): string {
@@ -5602,8 +4613,16 @@ export class DatumBuilderElement
     leaveRemovedWorkspace(this, target);
   }
 
+  openLanguagesFor(focus: BuilderLanguagesGotoDetail): void {
+    openLanguagesFor(this, focus);
+  }
+
   deliverLanguagesFocus(): void {
     deliverLanguagesFocus(this);
+  }
+
+  leaveLanguagesFor(then: () => void): void {
+    leaveLanguagesFor(this, then);
   }
 
   enterWorkspace(id: BuilderWorkspace, options: { fromMode?: boolean } = {}): void {
@@ -5617,6 +4636,18 @@ export class DatumBuilderElement
   // shell/features.ts
   textKey(key: BuilderTextKey): BuilderTextKey {
     return textKey(this, key);
+  }
+
+  panelOff(id: string | undefined): boolean {
+    return panelOff(this, id);
+  }
+
+  syncStripItems(): void {
+    syncStripItems(this);
+  }
+
+  syncFeatureParts(): void {
+    syncFeatureParts(this);
   }
 
   // shell/workspace-surfaces.ts
@@ -5672,6 +4703,10 @@ export class DatumBuilderElement
     syncPrint(this);
   }
 
+  opensAsJourney(): boolean {
+    return opensAsJourney(this);
+  }
+
   // shell/palette-commands.ts
   paletteCommands(): BuilderCommand[] {
     return paletteCommands(this);
@@ -5686,11 +4721,23 @@ export class DatumBuilderElement
     return canvasTryable(this);
   }
 
+  pdfTryMode(): BuilderMode | undefined {
+    return pdfTryMode(this);
+  }
+
+  definitionPdf(): PdfConfiguration | undefined {
+    return definitionPdf(this);
+  }
+
   toggleTryIt(): void {
     toggleTryIt(this);
   }
 
   // shell/words-and-glyphs.ts
+  applyShellTexts(): void {
+    applyShellTexts(this);
+  }
+
   applyPanelTexts(): void {
     applyPanelTexts(this);
   }
@@ -5728,8 +4775,20 @@ export class DatumBuilderElement
     syncSheets(this);
   }
 
+  disposeSheetGestures(): void {
+    disposeSheetGestures(this);
+  }
+
   deepActiveElement(): HTMLElement | undefined {
     return deepActiveElement(this);
+  }
+
+  closeSheet(): void {
+    closeSheet(this);
+  }
+
+  setResults(open: boolean): void {
+    setResults(this, open);
   }
 
   fitDesignerSoon(): void {
@@ -5755,6 +4814,23 @@ export class DatumBuilderElement
 
   onMenuGo(row: HTMLElement): void {
     onMenuGo(this, row);
+  }
+
+  // shell/shell-dom.ts
+  renderAddRail(): void {
+    renderAddRail(this);
+  }
+
+  hostPanels(): HTMLElement[] {
+    return hostPanels(this);
+  }
+
+  hostStripItems(): HTMLElement[] {
+    return hostStripItems(this);
+  }
+
+  syncHostSeparator(): void {
+    syncHostSeparator(this);
   }
 }
 

@@ -60,6 +60,7 @@ export interface ModesAndDocumentsHost extends HTMLElement {
   shellWidth: number;
   phone: boolean;
   setMode(id: string): boolean;
+  addFromOverview(mode: BuilderMode, anchor: HTMLElement | undefined, kind?: string): Promise<void>;
   workspaceLabel(id: BuilderWorkspace): string;
   modeLabel(mode: BuilderMode): string;
   availableWorkspaces(): BuilderWorkspace[];
@@ -342,7 +343,7 @@ export function addDocument(shell: ModesAndDocumentsHost, mode: BuilderMode, kin
         return;
       }
       shell.enterWorkspace(workspace);
-      void addFromOverview(shell, mode, undefined, kind);
+      void shell.addFromOverview(mode, undefined, kind);
     });
     return;
   }

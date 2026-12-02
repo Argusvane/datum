@@ -66,6 +66,7 @@ export interface WorkspaceSurfacesHost extends HTMLElement {
   syncOverviewBack(): void;
   shownDeep(element: Element | undefined): boolean;
   shownFocus(): HTMLElement | undefined;
+  opensAsJourney(): boolean;
   hostCatalogTick: { catalog: TranslationCatalog | undefined } | undefined;
   languagesFed: { element: DatumBuilderLanguagesElement; modes: string; visiting: boolean } | undefined;
   readonly languagesDefinition: () => FormDefinition | undefined;
@@ -571,7 +572,7 @@ export function feedPrint(shell: WorkspaceSurfacesHost, element: DatumBuilderPri
     tryAnswers: () => shell.canvasEl?.previewRuntime()?.state().values,
     hasJourney: () => Array.isArray(journeysBlock(shell)?.journeys) && (journeysBlock(shell)!.journeys as unknown[]).length > 0,
     // A print's own session, never Try it's: the journey Try it runs in Journeys is left as it is.
-    journeySession: (answers) => (opensAsJourney(shell) ? shell.modeMap.get(DESIGNER_WORKSPACES.journeys)?.printSession?.(answers) : undefined),
+    journeySession: (answers) => (shell.opensAsJourney() ? shell.modeMap.get(DESIGNER_WORKSPACES.journeys)?.printSession?.(answers) : undefined),
     configureRenderer: (renderer) => shell.canvasEl?.configurePrintRenderer(renderer)
   };
   element.controller = shell.modeMap.get(PRIMARY_BUILDER_MODE)!.controller;
