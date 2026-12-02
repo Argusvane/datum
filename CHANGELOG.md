@@ -388,6 +388,9 @@ release across npm, Maven Central and PyPI. 0.1.0 is published to npm only. What
 - Builder: Try it's server checks stay off when the host lends another validator, or takes it away, while the one the
   author turned on is loading, instead of turning back on when the first load arrives and loading the new validator
   unasked, or reading as on with none lent.
+- Builder: Print a test page, pressed while the Print sheet is still being drawn, prints nothing once the page has moved
+  to another workspace, Print has been taken away (`features`) or another form has loaded by the time the sheet is
+  ready.
 
 ## [0.1.0] - 2026-11-26
 

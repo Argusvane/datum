@@ -92,7 +92,7 @@ import {
 import { readPastedAnswers, readReceiptData, readSampleSourceValue, sampleSourceValue, type PastedReading, type PrintSampleSource } from "./print-samples.js";
 import { PRINT_PAPERS, PrintPreview, measurePrintDocument, type PrintMeasurer, type PrintPaper, type PrintShown } from "./print-preview.js";
 import { isRecord } from "../../core/util/values.js";
-import { hold } from "../held.js";
+import { formLoad, hold, holds } from "../held.js";
 
 /** The zoom's minus and plus, the strokes the canvas bar draws its own with. */
 const zoomIcon = (path: string): string =>
@@ -1984,9 +1984,12 @@ export class DatumBuilderPrintElement extends HTMLElementBase {
 
   /** "Print a test page": the version, paper and language on show, through the renderer's own print. */
   private async printTestPage(): Promise<void> {
+    // Asked of the sheet on show: hidden (the workspace left, Print taken away) or another form
+    // loaded while it was still drawing, there is no test page to print.
+    const ticket = hold(holds(() => this.shownValue), formLoad(() => this.ctrl));
     await this.previewSettled();
     const renderer = this.rendererEl;
-    if (!renderer?.runtime) {
+    if (!renderer?.runtime || !ticket()) {
       return;
     }
     try {
