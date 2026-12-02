@@ -20,7 +20,7 @@ import { componentDrawingOf, isEmptyDrawing, type ComponentAdapterContext, type 
 import type { DataSourceResolver } from "../../render/core/component-options.js";
 import type { DataSourceResult, DataSourceSet } from "../../core/schema/contracts.js";
 import type { FormChromeConfiguration } from "../../core/schema/form-chrome.js";
-import { assertValidComponentId, componentIdProblem, isValidComponentId } from "../../core/tree/component-id.js";
+import { componentIdProblem, isValidComponentId } from "../../core/tree/component-id.js";
 import { ComponentTree } from "../../core/tree/component-tree.js";
 import { kernelMaxComponentDepth } from "../../core/expressions/compile.js";
 import { NESTING_MAX, nestsPast } from "../../core/tree/nesting.js";
@@ -29,7 +29,6 @@ import { DATA_GRID_COMPONENT_TYPE, normalizeDataGrids } from "../../core/schema/
 import {
   DATA_KEY_PROPERTY,
   buildDataPaths,
-  buildRowCollections,
   dataMoveCheck,
   findDataKeyProblems,
   holdsData,
@@ -54,7 +53,6 @@ import {
   isStale,
   listTranslations,
   makeDefaultLocale as swapDefaultTranslations,
-  moveTranslations,
   pruneTranslations,
   reconcileTranslation,
   removeLocale as removeLocaleTranslations,
@@ -66,7 +64,6 @@ import {
   writeTranslation,
   writeTranslationEntry,
   writeTranslations,
-  sourceHash,
   type DroppedTranslations,
   type FormTranslations,
   type TranslationEdit,
@@ -88,7 +85,6 @@ import {
 import {
   addressKey,
   chromeTextRows,
-  moveReviewLabelTexts,
   sweepConfigurationTexts,
   tabLabelAddress,
   writeTextInConfiguration,
@@ -126,15 +122,8 @@ import type { BuilderCommand } from "../history/command-history.js";
 import { RenameStep } from "../history/rename-step.js";
 import {
   mapRuleSourcePaths,
-  moveValuePath,
-  pluckKeyMovesOf,
-  renamePluckKeysInRuleSource,
-  renameRowKeysInRuleSource,
-  rowKeyMoveOf,
   type ValuePathMove
 } from "../formula/rename.js";
-import { rewritePlaceholders } from "../../core/text/placeholders.js";
-import { printSlotReadsAnswer } from "../../render/print/slot-text.js";
 import { canAcceptInSlot, canLeaveSlot, type ParentConstraintsResolver } from "../tree-editor/slot-constraints.js";
 import { buildNestedTreeView, type NestedTreeNodeLabeler, type NestedTreeNodeView } from "../tree-editor/nested-tree-view.js";
 import type { JourneyView } from "../../core/journey/journey-types.js";
@@ -154,15 +143,15 @@ import { composePropertyEditor } from "../property-editor/editor-composer.js";
 import { normalizeTrySubmission, type TrySubmissionSettings, type TrySubmissionUpdate } from "./try-submission.js";
 import { dependentsOf, removalOf, rowKeysOf, rulesWithout, withoutDependents, type Dependent, type DependentsSource } from "./dependents.js";
 import { slotChildren } from "../../core/tree/slots.js";
-import { DraftRulesCommand, DraftRenameCommand, renameNodeCommand } from "./controller-commands.js";
-import { SCOPE_DATA_PROPERTY, scratchTreeOf, followCollectionPath, dataPlacesOf, replaceScratchConfiguration, movesData, renameDataProblem, dataPlaceErrorFor, assertFitsAt, dataPathProblemAfter, scratchAfter } from "./controller-data-paths.js";
+import { DraftRulesCommand } from "./controller-commands.js";
+import { SCOPE_DATA_PROPERTY, followCollectionPath, replaceScratchConfiguration, movesData, dataPlaceErrorFor, assertFitsAt, dataPathProblemAfter, scratchAfter } from "./controller-data-paths.js";
 import { type ComponentDraft, restoreTouchedPaths } from "./controller-drafts.js";
 import { normalizeFormIdentity, normalizeTestsConfiguration, normalizeLocalizationConfiguration } from "./controller-form-settings.js";
 import type { ControllerInternals } from "./controller-internals.js";
 import { typesOf, DEFAULT_TYPES } from "./controller-palette.js";
 import { identityLimitProblems, newReservedPageId, reservedPageIdMessage, validateId, problemsOf, nestingProblemsFor, chromeIdProblemsFor, pageIdProblemsFor, refuseReservedPageId, refuseRepeatedChromeId, rowBoundProblemsFor, ruleProblemsFor, hookProblemsFor, notesOf } from "./controller-problems.js";
 import { canonicalJson, isPlainObject, writeRule, UNSET_WHEN_EMPTY, UNSET_WHEN_DEFAULT, removeNestedValue, setNestedValue, getNestedValue } from "./controller-property-paths.js";
-import { repointRulePaths, renameRules, renameLayoutLanguage } from "./controller-renames.js";
+import { repointRulePaths, renameLayoutLanguage, renameWith, executeMovingData, followRename } from "./controller-renames.js";
 import { defaultRoot, FORM_TOO_DEEP, assertOpenable, normalizeRoot, reusedNodes, collectIds, componentDepth, structureProblem, componentDepthProblem, componentLevels, collectNodes, treeShape, isSeededSubmit } from "./controller-tree-shape.js";
 import type { TranslatableText, LocalizationActions, DefaultSwapPlan, BuilderComponentType, BuilderTypeInfo, BuilderLocaleOption, BuilderBindingOption, BuilderBindingChoice, FormIdentity, BuilderControllerOptions, BuilderNote, BuilderIdRow, BuilderRootSetting, BuilderChangeReason, AddComponentInit, InsertComponentEntry, InsertComponentsOptions, BuilderProblem, CanvasRegionOwner, CanvasStepper, InsertComponentsResult, BuilderMoveTarget, BuilderMoveToResult, HeldActionKind, HeldRun, UnsavedChangesPrompt, UnsavedChangesDecision, LeaveGuard, BuilderRename, BuilderRenameStepped, BuilderRenameNote, LocaleChanges, BuilderChangeEvent, BuilderControllerEventMap, Listener } from "./controller-types.js";
 
@@ -210,12 +199,6 @@ export { paletteEntriesOf } from "./controller-palette.js";
 export { normalizeFormIdentity, normalizeTestsConfiguration, normalizeLocalizationConfiguration } from "./controller-form-settings.js";
 import { bindingClassChoices, bindingClassVocabulary, clearCssClassGroup, toggleCssClass, validateComponentCssClasses, type CssClassChoice } from "../property-editor/css-classes.js";
 import { PANEL_LOOK_CLASSES } from "../../render/live/look-classes.js";
-
-/**
- * How many of the latest renames and moves of data a late follow-up may name. A follow-up lands
- * a moment after its step (a chunk's load), so a few dozen steps back is far more than enough.
- */
-const RECENT_STEPS_KEPT = 32;
 
 /**
  * Where the text a component's editor declares at `propertyPath` is translated: the module's own
@@ -485,7 +468,14 @@ export class BuilderController {
     chosenBindingObject: (...args) => controller.chosenBindingObject(...args),
     claimedIdError: (...args) => controller.claimedIdError(...args),
     composeInspectorModel: (...args) => controller.composeInspectorModel(...args),
+    get dataMovedToAnnounce() {
+      return controller.dataMovedToAnnounce;
+    },
+    set dataMovedToAnnounce(value: ControllerInternals["dataMovedToAnnounce"]) {
+      controller.dataMovedToAnnounce = value;
+    },
     draftProperty: (...args) => controller.draftProperty(...args),
+    draftRulesCommand: (...args) => controller.draftRulesCommand(...args),
     get drafts() {
       return controller.drafts;
     },
@@ -497,11 +487,31 @@ export class BuilderController {
     get editor() {
       return controller.editor;
     },
+    emit: (...args) => controller.emit(...args),
+    emitChange: (...args) => controller.emitChange(...args),
     getProperty: (...args) => controller.getProperty(...args),
     identityProblems: (...args) => controller.identityProblems(...args),
+    get idError() {
+      return controller.idError;
+    },
+    set idError(value: ControllerInternals["idError"]) {
+      controller.idError = value;
+    },
     kindsOffered: (...args) => controller.kindsOffered(...args),
+    get lateJoin() {
+      return controller.lateJoin;
+    },
+    set lateJoin(value: ControllerInternals["lateJoin"]) {
+      controller.lateJoin = value;
+    },
     get notesHook() {
       return controller.notesHook;
+    },
+    get openRename() {
+      return controller.openRename;
+    },
+    set openRename(value: ControllerInternals["openRename"]) {
+      controller.openRename = value;
     },
     get problemCache() {
       return controller.problemCache;
@@ -512,12 +522,58 @@ export class BuilderController {
     get problemsHook() {
       return controller.problemsHook;
     },
+    get recentSteps() {
+      return controller.recentSteps;
+    },
+    get redoneStep() {
+      return controller.redoneStep;
+    },
+    set redoneStep(value: ControllerInternals["redoneStep"]) {
+      controller.redoneStep = value;
+    },
+    get renamedIdsToAnnounce() {
+      return controller.renamedIdsToAnnounce;
+    },
+    set renamedIdsToAnnounce(value: ControllerInternals["renamedIdsToAnnounce"]) {
+      controller.renamedIdsToAnnounce = value;
+    },
+    get renamedToAnnounce() {
+      return controller.renamedToAnnounce;
+    },
+    set renamedToAnnounce(value: ControllerInternals["renamedToAnnounce"]) {
+      controller.renamedToAnnounce = value;
+    },
+    get renameFollowsRulesOption() {
+      return controller.renameFollowsRulesOption;
+    },
+    get renameNotesValue() {
+      return controller.renameNotesValue;
+    },
+    set renameNotesValue(value: ControllerInternals["renameNotesValue"]) {
+      controller.renameNotesValue = value;
+    },
+    get renameSteppedToAnnounce() {
+      return controller.renameSteppedToAnnounce;
+    },
+    set renameSteppedToAnnounce(value: ControllerInternals["renameSteppedToAnnounce"]) {
+      controller.renameSteppedToAnnounce = value;
+    },
     get revision() {
       return controller.revision;
     },
     rootId: (...args) => controller.rootId(...args),
     get ruleTargetsOption() {
       return controller.ruleTargetsOption;
+    },
+    get selectedId() {
+      return controller.selectedId;
+    },
+    set selectedId(value: ControllerInternals["selectedId"]) {
+      controller.selectedId = value;
+    },
+    translationsCommand: (...args) => controller.translationsCommand(...args),
+    get translationsValue() {
+      return controller.translationsValue;
     }
   }))(this);
 
@@ -3314,7 +3370,7 @@ export class BuilderController {
       edit = commands.length === 1 && first ? first : new CompositeCommand(first?.id ?? "EDIT_COMPONENT", commands);
       // Saved with a new id, the edit is the first part of the rename's entry: one Save, one Undo.
       if (nextId === componentId) {
-        moved = treeChanged && movesData(node?.configuration, nextConfiguration) ? this.executeMovingData(edit) : (this.editor.execute(edit), undefined);
+        moved = treeChanged && movesData(node?.configuration, nextConfiguration) ? executeMovingData(this.internals, edit) : (this.editor.execute(edit), undefined);
       }
       this.announceRenames(renamedTexts);
     }
@@ -3336,7 +3392,7 @@ export class BuilderController {
     this.releaseHeldAction(componentId);
     if (nextId !== componentId) {
       // `renameId` re-seats the node and moves the selection; it emits its own change.
-      if (!this.renameWith(componentId, nextId, edit, nextConfiguration) && edit) {
+      if (!renameWith(this.internals, componentId, nextId, edit, nextConfiguration) && edit) {
         this.editor.execute(edit);
         this.emitChange("edit");
       }
@@ -5144,7 +5200,7 @@ export class BuilderController {
     if (clash) {
       throw new Error(clash);
     }
-    const moved = moving ? this.executeMovingData(command) : (this.editor.execute(command), undefined);
+    const moved = moving ? executeMovingData(this.internals, command) : (this.editor.execute(command), undefined);
     this.announceRenames(renamedTexts);
     this.keepDraftsInStep([{ componentId, propertyPath, value }]);
     this.idError = undefined;
@@ -5333,7 +5389,7 @@ export class BuilderController {
     if (clash) {
       throw new Error(clash);
     }
-    const moved = options.unrecorded ? (this.editor.executeUnrecorded(command), undefined) : moving ? this.executeMovingData(command) : (this.editor.execute(command), undefined);
+    const moved = options.unrecorded ? (this.editor.executeUnrecorded(command), undefined) : moving ? executeMovingData(this.internals, command) : (this.editor.execute(command), undefined);
     this.announceRenames(renamedTexts);
     this.keepDraftsInStep(edits);
     this.idError = undefined;
@@ -5387,311 +5443,7 @@ export class BuilderController {
    * {@link BuilderChangeEvent.renamed}; an Undo or Redo of it, {@link BuilderChangeEvent.renameStepped}.
    */
   public renameId(currentId: string, nextIdRaw: string): void {
-    this.renameWith(currentId, nextIdRaw, undefined, undefined);
-  }
-
-  /**
-   * {@link renameId}, with `edit` (an edit of the component made against `currentId`, a Save's)
-   * as the first part of the rename's entry, and `configuration` the component's configuration
-   * once it has run. Whether the rename was made: when it is not, `edit` has not run and is the
-   * caller's to make.
-   */
-  private renameWith(currentId: string, nextIdRaw: string, edit: BuilderCommand | undefined, configuration: unknown): boolean {
-    const tree = this.editor.componentTree();
-    const node = tree.find(currentId);
-    if (!node) {
-      return false;
-    }
-    const nextId = nextIdRaw.trim();
-    if (nextId === currentId) {
-      this.idError = undefined;
-      return false;
-    }
-    if (nextId.length === 0) {
-      this.idError = "ID is required.";
-      this.emitChange("edit");
-      return false;
-    }
-    const taken = tree.find(nextId) ? `ID "${nextId}" already exists.` : this.claimedIdError(nextId);
-    if (taken) {
-      this.idError = taken;
-      this.emitChange("edit");
-      return false;
-    }
-    try {
-      assertValidComponentId(nextId);
-      // The form's root is the definition, not a component: its id is never re-seated.
-      if (currentId === tree.rootId()) {
-        this.idError = this.builderWords().text("controller.renameFailed");
-        this.emitChange("edit");
-        return false;
-      }
-      const clash = renameDataProblem(this.internals, currentId, nextId, edit ? configuration : undefined);
-      if (clash) {
-        this.idError = clash;
-        this.emitChange("edit");
-        return false;
-      }
-      const original = tree.find(currentId)!;
-      // Where every component sits before the step: the rules inside a row read by key, so they
-      // follow the keys the step moved (this component's own, when it has no data key, and those
-      // under it), measured, never the id.
-      const pathsBefore = buildDataPaths(tree.getRoot());
-      // Where its data sits, for a reference that reads answers by path. A grouping node holds none.
-      const dataPathBefore = holdsData(original) ? pathsBefore.get(currentId) : undefined;
-      // Saved with other edits (a new data key with the new id), the data may move further than
-      // the id alone moves it: where each answer sits now, and where the rename alone would put it.
-      let placesBefore: Map<string, string> | undefined;
-      let renamedOnly: Map<string, string> | undefined;
-      if (edit) {
-        placesBefore = dataPlacesOf(tree);
-        const scratch = scratchTreeOf(this.editor.snapshot());
-        renameNodeCommand(scratch, currentId, nextId).execute();
-        renamedOnly = dataPlacesOf(scratch);
-      }
-      // The rename and every follow-up below are one entry of the history:
-      // Undo takes the id back with the rules, translations and row fields that
-      // followed it, and whatever a listener rewrites as it hears of the rename joins too.
-      const step = new RenameStep({ from: currentId, to: nextId }, [...(edit ? [edit] : []), renameNodeCommand(tree, currentId, nextId)], (by) => this.historyStepped(step, by));
-      this.editor.execute(step);
-      this.openRename = step;
-      this.remember(step);
-      // A draft left under the new id belonged to a component gone since: it is not this one's.
-      this.drafts.delete(nextId);
-      const draft = this.drafts.get(currentId);
-      if (draft) {
-        this.drafts.delete(currentId);
-        draft.id = nextId;
-        this.drafts.set(nextId, draft);
-      }
-      // The selection follows only when it was this component's: another one's rename (an agent's, a
-      // host's) leaves what the author is editing, and its unsaved draft, where they are.
-      if (this.selectedId === currentId) {
-        this.selectedId = nextId;
-      }
-      this.idError = undefined;
-      step.join(() => {
-        // Its translations move to the new id (renames move); the change reports the
-        // move for a host keeping entries under the same address.
-        // A Check answers step's row wording is keyed by the component's id too, and moves with it.
-        const renamedIds: RenamedTextId[] = [{ kind: "components", from: currentId, to: nextId }];
-        if (this.translationsValue && isSafeSegment(nextId)) {
-          const moved = this.translationsCommand(
-            this.translationsValue,
-            moveReviewLabelTexts(
-              moveTranslations(this.translationsValue, { kind: "components", owner: currentId }, { kind: "components", owner: nextId }),
-              currentId,
-              nextId,
-              renamedIds
-            )
-          );
-          if (moved) {
-            this.editor.execute(moved);
-          }
-        }
-        this.renamedIdsToAnnounce = renamedIds;
-        // The tree's own rules follow, unless the tree's owner does that itself. Then announced
-        // like removed locales, for whoever keeps references of its own (journeys, PDF layouts).
-        // What the Save's other edits moved past what the new id alone moves: each such answer's
-        // place before and after the Save. The change carries them for whoever reads answers by
-        // value path (a reader that follows the rename by id skips a component with a data key).
-        const moves: ValuePathMove[] = [];
-        if (placesBefore && renamedOnly) {
-          for (const [id, now] of dataPlacesOf(tree)) {
-            const was = placesBefore.get(id === nextId ? currentId : id);
-            if (was !== undefined && was !== now && renamedOnly.get(id) !== now) {
-              moves.push({ from: was, to: now });
-            }
-          }
-        }
-        if (moves.length > 0) {
-          this.dataMovedToAnnounce = moves;
-          step.moved = moves[0];
-          step.dataMoved = moves;
-        }
-        // The rules inside a row follow every key the step moved, the id's part included; a tree
-        // whose owner follows the id itself still has the moves the id does not explain followed.
-        const keyMoves: ValuePathMove[] = [];
-        if (this.renameFollowsRulesOption === false) {
-          keyMoves.push(...moves);
-        } else {
-          for (const [id, now] of buildDataPaths(tree.getRoot())) {
-            const was = pathsBefore.get(id === nextId ? currentId : id);
-            if (was !== undefined && was !== now) {
-              keyMoves.push({ from: was, to: now });
-            }
-          }
-        }
-        const rowRules = this.followRowKeys(tree, keyMoves);
-        // The print header and footer read answers by value path: they follow every path the step moved.
-        const pathsAfter = buildDataPaths(tree.getRoot());
-        this.followPrintSlots(
-          tree,
-          [...pathsBefore].flatMap(([id, was]) => {
-            const now = pathsAfter.get(id === currentId ? nextId : id);
-            return now !== undefined && now !== was ? [{ from: was, to: now }] : [];
-          })
-        );
-        const followedById = this.renameFollowsRulesOption === false ? { rules: [], unparsed: [] } : this.followRenameInRules(tree, currentId, nextId);
-        const followed = { rules: [...new Set([...followedById.rules, ...rowRules])], unparsed: followedById.unparsed };
-        this.renameNotesValue = followed.unparsed;
-        const dataPathAfter = dataPathBefore === undefined ? undefined : buildDataPaths(tree.getRoot()).get(nextId);
-        this.renamedToAnnounce = {
-          from: currentId,
-          to: nextId,
-          ...(dataPathBefore !== undefined && dataPathAfter !== undefined && (dataPathBefore !== currentId || dataPathAfter !== nextId) && dataPathBefore !== dataPathAfter
-            ? { dataPath: { from: dataPathBefore, to: dataPathAfter } }
-            : {}),
-          ...(followed.rules.length > 0 ? { rules: followed.rules } : {}),
-          ...(followed.unparsed.length > 0 ? { unparsed: followed.unparsed } : {})
-        };
-        // Heard inside the step: a mode that rewrites a document of the form's own (a PDF
-        // layout's condition, the scenarios) as it hears of the rename writes into this entry.
-        this.emitChange("edit");
-      });
-      return true;
-    } catch (error) {
-      this.idError = error instanceof Error ? error.message : this.builderWords().text("controller.idInvalid");
-      this.emitChange("edit");
-      return false;
-    }
-  }
-
-  /**
-   * Runs `command` (an edit that may move where answers are stored) as a step of the history.
-   * When it moved a data-holding component's value path, the step stays open to the follow-ups
-   * like a rename's ({@link followRename}): the rules inside a grid row that read a moved row
-   * key follow at once, the moves are announced ({@link BuilderChangeEvent.dataMoved}), and the
-   * step is returned so the caller announces its change inside it. `undefined` otherwise.
-   */
-  private executeMovingData(command: BuilderCommand): RenameStep | undefined {
-    const tree = this.editor.componentTree();
-    const before = dataPlacesOf(tree);
-    const step: RenameStep = new RenameStep({ from: "", to: "" }, [command], (by) => this.historyStepped(step, by), "MOVE_DATA");
-    this.editor.execute(step);
-    const after = dataPlacesOf(tree);
-    const moves: ValuePathMove[] = [];
-    for (const [id, path] of before) {
-      const now = after.get(id);
-      if (now !== undefined && now !== path) {
-        moves.push({ from: path, to: now });
-      }
-    }
-    const [first] = moves;
-    if (!first) {
-      return undefined;
-    }
-    step.rename = first;
-    step.dataMoved = moves;
-    this.openRename = step;
-    this.remember(step);
-    step.join(() => {
-      this.followRowKeys(tree, moves);
-      this.followPrintSlots(tree, moves);
-      this.dataMovedToAnnounce = moves;
-    });
-    return step;
-  }
-
-  /**
-   * The print header and footer slots (`configuration.print.header.start` and the rest) read
-   * answers by value path, so their placeholders follow the paths one edit moved, as one map,
-   * and so do their translations: a translation as fresh as its default before stays fresh. Run
-   * inside the step that moved them, so its Undo takes them back.
-   */
-  private followPrintSlots(tree: ComponentTree, moves: readonly ValuePathMove[]): void {
-    const rootId = tree.rootId();
-    const configuration = tree.find(rootId)?.configuration;
-    const print = isPlainObject(configuration) && isPlainObject(configuration.print) ? configuration.print : undefined;
-    if (moves.length === 0 || !print) {
-      return;
-    }
-    const follow = (text: string): string => rewritePlaceholders(text, (path) => (printSlotReadsAnswer(path) ? moveValuePath(path, moves) : path));
-    let nextPrint: Record<string, unknown> | undefined;
-    let translations = this.translationsValue;
-    for (const band of ["header", "footer"] as const) {
-      const region = print[band];
-      for (const slot of ["start", "end"] as const) {
-        const text = isPlainObject(region) ? region[slot] : undefined;
-        if (typeof text !== "string") {
-          continue;
-        }
-        const followed = follow(text);
-        if (followed !== text) {
-          nextPrint ??= structuredClone(print);
-          (nextPrint[band] as Record<string, unknown>)[slot] = followed;
-        }
-        const address: TextAddress = { kind: "form", path: ["print", band, slot] };
-        for (const locale of Object.keys(translations ?? {})) {
-          const entry = readTranslation(translations, locale, address);
-          const worded = entry ? follow(entry.text) : undefined;
-          if (entry && worded !== undefined && (worded !== entry.text || followed !== text)) {
-            translations = writeTranslationEntry(translations, locale, address, { text: worded, source: isStale(entry, text) ? entry.source : sourceHash(followed) });
-          }
-        }
-      }
-    }
-    if (nextPrint) {
-      this.editor.execute(new SetPropertyCommand(tree, rootId, "print", nextPrint));
-    }
-    const translated = this.translationsCommand(this.translationsValue, translations);
-    if (translated) {
-      this.editor.execute(translated);
-    }
-  }
-
-  /**
-   * The rules inside a grid row read its fields by key (`row.<key>`), so they follow the keys
-   * that moved in that row's collection, in the tree and in the open drafts: all of one edit's
-   * keys as one map, so a swap stays a swap. So does a rule anywhere that reads a column of the
-   * section by key (`pluck(items, "<key>")`). Run inside the step that moved them. The ids of the
-   * components whose rules in the tree it rewrote.
-   */
-  private followRowKeys(tree: ComponentTree, moves: readonly ValuePathMove[]): string[] {
-    const keysByCollection = new Map<string, { from: string; to: string }[]>();
-    for (const move of moves) {
-      const row = rowKeyMoveOf(move);
-      if (row) {
-        keysByCollection.set(row.collection, [...(keysByCollection.get(row.collection) ?? []), { from: row.from, to: row.to }]);
-      }
-    }
-    const commands: BuilderCommand[] = [];
-    const rewritten: string[] = [];
-    if (keysByCollection.size > 0) {
-      // A component's row is the innermost collection it sits in; a grid nested in a row reads that row.
-      const rows = buildRowCollections(tree.getRoot());
-      const plucked = pluckKeyMovesOf(tree.getRoot(), moves);
-      const follow = (id: string, current: ComponentRules): ComponentRules => {
-        const collection = rows.get(id);
-        const keys = collection === undefined ? undefined : keysByCollection.get(collection);
-        if (!keys && plucked.length === 0) {
-          return current;
-        }
-        return Object.fromEntries(
-          Object.entries(current).map(([key, rule]) => [key, renamePluckKeysInRuleSource(keys ? renameRowKeysInRuleSource(rule, keys) : rule, plucked)])
-        ) as ComponentRules;
-      };
-      for (const node of collectNodes(tree.getRoot())) {
-        if (isPlainObject(node.rules)) {
-          const current = node.rules as ComponentRules;
-          const next = follow(node.id, current);
-          if (Object.entries(next).some(([key, rule]) => rule !== (current as Record<string, unknown>)[key])) {
-            commands.push(new SetRulesCommand(tree, node.id, next));
-            rewritten.push(node.id);
-          }
-        }
-      }
-      // The drafts' rules follow as a part of the step too, so its Undo takes them back.
-      const drafted = this.draftRulesCommand((id, rules) => follow(id, rules));
-      if (drafted) {
-        this.editor.execute(drafted);
-      }
-    }
-    const [one] = commands;
-    if (one) {
-      this.editor.execute(commands.length === 1 ? one : new CompositeCommand("MOVE_ROW_KEY_RULES", commands));
-    }
-    return rewritten;
+    renameWith(this.internals, currentId, nextIdRaw, undefined, undefined);
   }
 
   /**
@@ -5706,82 +5458,7 @@ export class BuilderController {
    * the builder does not know, `run` writes a step of its own. Whether it joined.
    */
   public followRename(rename: { from: string; to: string }, run: () => void): boolean {
-    // `rename` is the rename's ids, or the first value path an edit moved (`dataMoved[0]`), a
-    // rename's Save included.
-    const names = (step: RenameStep): boolean => [step.rename, step.moved].some((handle) => handle !== undefined && handle.from === rename.from && handle.to === rename.to);
-    const open = this.openRename;
-    if (open !== undefined && names(open)) {
-      open.join(run);
-      return true;
-    }
-    // The newest step of that name: a rename made again after its Undo is a step of its own.
-    let known: RenameStep | undefined;
-    for (let at = this.recentSteps.length - 1; at >= 0 && known === undefined; at -= 1) {
-      const step = this.recentSteps[at]!;
-      known = names(step) ? step : undefined;
-    }
-    if (known?.isUndone()) {
-      return false;
-    }
-    // Below the top behind later renames and moves of data only, the step still takes it: those
-    // write no scenarios but through follow-ups of their own, which land in the order the steps
-    // were made, after this one. So each Undo takes one rename's scenarios back with its id. Any
-    // other step since (an edit of the scenarios among them) makes it a step of its own.
-    const since = known === undefined ? undefined : this.editor.entriesAfter(known);
-    if (known !== undefined && since !== undefined && since.length > 0 && since.every((entry) => entry instanceof RenameStep)) {
-      this.lateJoin = known;
-      try {
-        this.editor.offerTo(known, () => known.join(run));
-      } finally {
-        this.lateJoin = undefined;
-      }
-      return true;
-    }
-    run();
-    return false;
-  }
-
-  /** Keeps `step` among the latest renames and moves of data, for {@link followRename} to know. */
-  private remember(step: RenameStep): void {
-    this.recentSteps.push(step);
-    if (this.recentSteps.length > RECENT_STEPS_KEPT) {
-      this.recentSteps.shift();
-    }
-  }
-
-  /**
-   * An Undo or a Redo (`by`) took a rename or a move of data back or made it again. A step that
-   * moved data announces its moves, reversed on an Undo and as at first on a Redo, and a Redo
-   * leaves the step open to follow-ups once it is through.
-   */
-  private historyStepped(step: RenameStep, by: "undo" | "redo"): void {
-    if (step.id === "RENAME_COMPONENT") {
-      this.renameStepped(step, by);
-    }
-    // An edit that turned out to move no data is a plain step: nothing follows it.
-    const moved = step.dataMoved !== undefined && step.dataMoved.length > 0;
-    if (moved) {
-      // An Undo moves the answers back, so its moves run the other way; a Redo's are the first run's.
-      this.dataMovedToAnnounce = step.dataMoved!.map((move) => (by === "undo" ? { from: move.to, to: move.from } : { from: move.from, to: move.to }));
-    }
-    if (by === "redo" && (step.id === "RENAME_COMPONENT" || moved)) {
-      this.redoneStep = step;
-    }
-  }
-
-  /**
-   * An Undo or a Redo moved a rename's ids (`by`): the change says which way
-   * ({@link BuilderChangeEvent.renameStepped}), the translations' hosts hear the ids move as at
-   * the rename, and a selection on the id it left goes with it.
-   */
-  private renameStepped(step: RenameStep, by: "undo" | "redo"): void {
-    const { from, to } = by === "undo" ? { from: step.rename.to, to: step.rename.from } : step.rename;
-    this.renameSteppedToAnnounce = { from, to, by };
-    this.renamedIdsToAnnounce = [...(this.renamedIdsToAnnounce ?? []), { kind: "components", from, to }];
-    if (this.selectedId === from) {
-      this.selectedId = to;
-      this.emit("selection", { selectedComponentId: to });
-    }
+    return followRename(this.internals, rename, run);
   }
 
   /**
@@ -5791,52 +5468,6 @@ export class BuilderController {
    */
   public renameNotes(): readonly BuilderRenameNote[] {
     return this.renameNotesValue;
-  }
-
-  /**
-   * Every rule of every component that reads `from` rewritten to read `to` (a string formula
-   * over the parser's spans, the object form through its formula) in
-   * the tree and in the open drafts alike, whatever the rule's key (`visibleWhen`, `value`,
-   * `defaultValue`, `filter`, `navigationGating` and the rest). A read of a grid row's key
-   * (`row.sku`) is not the id's and is left to {@link followRowKeys}. Written to the tree as one
-   * command, which {@link renameId} runs inside the rename's own history entry. A rule that is
-   * left byte for byte is not written at all. A formula the parser rejects is left as it stands and reported in
-   * `unparsed`, once per component and rule.
-   */
-  private followRenameInRules(tree: ComponentTree, from: string, to: string): { rules: string[]; unparsed: BuilderRenameNote[] } {
-    const rules: string[] = [];
-    const unparsed: BuilderRenameNote[] = [];
-    const report = (componentId: string, notes: ReadonlyArray<{ rule: string; formula: string }>): void => {
-      for (const note of notes) {
-        if (!unparsed.some((entry) => entry.componentId === componentId && entry.rule === note.rule && entry.formula === note.formula)) {
-          unparsed.push({ componentId, rule: note.rule, from, to, formula: note.formula });
-        }
-      }
-    };
-    const commands: BuilderCommand[] = [];
-    for (const node of collectNodes(tree.getRoot())) {
-      if (!isPlainObject(node.rules)) {
-        continue;
-      }
-      const followed = renameRules(node.rules as ComponentRules, from, to);
-      report(node.id, followed.unparsed);
-      if (followed.rules !== node.rules) {
-        commands.push(new SetRulesCommand(tree, node.id, followed.rules));
-        rules.push(node.id);
-      }
-    }
-    const [first] = commands;
-    if (first) {
-      this.editor.execute(commands.length === 1 ? first : new CompositeCommand("RENAME_RULES", commands));
-    }
-    // The drafts' rules follow as a part of the rename's entry, so its Undo takes them back.
-    for (const [draftId, draft] of this.drafts) {
-      if (isPlainObject(draft.rules)) {
-        report(draftId, renameRules(draft.rules, from, to).unparsed);
-      }
-    }
-    this.editor.execute(new DraftRenameCommand(this.drafts, from, to));
-    return { rules, unparsed };
   }
 
   /**
