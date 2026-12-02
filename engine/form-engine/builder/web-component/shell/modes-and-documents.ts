@@ -59,6 +59,7 @@ export interface ModesAndDocumentsHost extends HTMLElement {
   reflectingMode: boolean;
   shellWidth: number;
   phone: boolean;
+  modeSettingsGroups(): FormPanelModeSettings[];
   setMode(id: string): boolean;
   addFromOverview(mode: BuilderMode, anchor: HTMLElement | undefined, kind?: string): Promise<void>;
   workspaceLabel(id: BuilderWorkspace): string;
@@ -263,7 +264,7 @@ export function modeSettingsGroups(shell: ModesAndDocumentsHost): FormPanelModeS
 /** Hands the Form panel the modes' rows as they stand; it draws them on the form's own tab. */
 export function applyModeSettings(shell: ModesAndDocumentsHost): void {
   if (shell.formSettingsEl) {
-    shell.formSettingsEl.modeSettings = modeSettingsGroups(shell);
+    shell.formSettingsEl.modeSettings = shell.modeSettingsGroups();
   }
 }
 

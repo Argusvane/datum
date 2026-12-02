@@ -16,7 +16,6 @@ import {
   BuilderController,
   type BuilderChangeReason,
   type FormIdentity,
-  type LeaveGuard,
   type LocaleChanges,
   type TranslatableText
 } from "../controller/builder-controller.js";
@@ -36,6 +35,7 @@ import {
   defineBuilderPanels,
   DatumBuilderCanvasElement,
   DatumBuilderFormPanelElement,
+  type FormPanelModeSettings,
   DatumBuilderPropertiesElement,
   DatumBuilderToolbarElement
 } from "./builder-panels.js";
@@ -274,6 +274,7 @@ import {
   syncDocumentLock,
   type LayoutAndSchemeHost
 } from "./shell/layout-and-scheme.js";
+import { applyPanelControllers, syncInspection, holdInspected, type InspectionHost } from "./shell/inspection.js";
 
 // The builder's `features` list is a pure model; a bundle's element reads it through
 // these, and a host can parse a list the way the builder will.
@@ -308,12 +309,6 @@ export {
   type BuilderAgentLanguageInputs
 } from "./shell/element-types.js";
 export { type BuilderWorkspace, BUILDER_WORKSPACES, type BuilderWorkspaceChangeDetail } from "./shell/workspace-ids.js";
-
-/**
- * The leave guard's id for a component the inspector edits on another controller than the mode's
- *: its hold is answered through the inspector's own prompt, never drawn by a surface.
- */
-const INSPECTED_LEAVE_GUARD = "inspected-elsewhere";
 
 /**
  * The builder shell: one bar, an activity strip that opens one panel at a time
@@ -354,7 +349,8 @@ export class DatumBuilderElement
     ShellEventsHost,
     StripPanelStateHost,
     TestsWiringHost,
-    LayoutAndSchemeHost
+    LayoutAndSchemeHost,
+    InspectionHost
 {
   readonly rootNode: ShadowRoot;
   readonly ctrl = new BuilderController();
@@ -1373,7 +1369,7 @@ export class DatumBuilderElement
     this.optionsState = { ...this.optionsState, ...value };
     this.ctrl.setOptions(value);
     if (this.wrapEl) {
-      this.applyPanelControllers();
+      applyPanelControllers(this);
       paintIcons(this);
     }
     // A form put in place (the host's definition, File > Open or New all arrive here with an
@@ -1447,7 +1443,7 @@ export class DatumBuilderElement
     this.optionsState = { ...this.optionsState, [key]: value };
     this.ctrl.setOptions({ [key]: value } as Pick<DatumBuilderOptions, K>);
     if (this.wrapEl) {
-      this.applyPanelControllers();
+      applyPanelControllers(this);
     }
   }
 
@@ -2115,38 +2111,6 @@ export class DatumBuilderElement
     }
   };
 
-  /** Points the panels and the bar at the mode on the page (its selected document's controller). */
-  applyPanelControllers(): void {
-    const controller = this.activeMode.controller;
-    /*
-     * Each of the assignments below is a paint on its own — a panel repaints for its
-     * controller, its icon set, its primary flag and its label in turn, and a mount would
-     * cost nineteen paints across five panels where five do. Holding them here
-     * makes each panel draw once, for the whole of what this says rather than each part of
-     * it. Synchronous: every panel is painted by the time this returns.
-     */
-    // The lazy panels only once their chunk has loaded; until then there is nothing to paint.
-    const panels = [this.toolbarEl, this.outlineEl, this.fieldsEl, this.canvasEl, this.propertiesEl, this.formSettingsEl, ...(this.chromePanelEl ? [this.chromePanelEl] : []), ...(this.variablesPanelEl ? [this.variablesPanelEl] : [])];
-    for (const panel of panels) {
-      panel.suspendPaints();
-    }
-    try {
-      this.applyPanelControllersInner(controller);
-      // Where the inspector edits, in the same paint: the mode's say, once it is on the page.
-      this.listenModeInspect();
-      this.syncInspection();
-      // What Undo and Redo go through: the bar follows the mode's history too.
-      listenModeHistory(this);
-    } finally {
-      for (const panel of panels) {
-        panel.resumePaints();
-      }
-    }
-    syncBar(this);
-    // A move between documents brings another selection with it.
-    syncInspector(this);
-  }
-
   // --- the inspector on another controller ----------
 
   /**
@@ -2155,351 +2119,24 @@ export class DatumBuilderElement
    * controller. `via` is what the mode's controller had selected then, put back by Keep editing
    * after a move that did not ask first. `undefined`: the inspector is on the mode's controller.
    */
-  private inspected: (BuilderModeInspection & { via: string | undefined }) | undefined;
+  inspected: (BuilderModeInspection & { via: string | undefined }) | undefined;
   /**
    * A move waiting on the inspected component's unsaved edits (see {@link holdInspected}): `next`
    * once Apply or Discard settles them, `stay` on Keep editing (or a refused Apply).
    */
-  private inspectHold: { held: BuilderModeInspection; next: () => void; stay: () => void } | undefined;
+  inspectHold: { held: BuilderModeInspection; next: () => void; stay: () => void } | undefined;
   /**
    * Set by Keep editing after a move that did not ask, when what the mode's controller had
    * selected is gone (taken away by the outline, an agent): the inspector stays on the draft
    * until it is applied or discarded, rather than asking again at once.
    */
-  private inspectPinned = false;
+  inspectPinned = false;
   /** The mode whose `subscribeInspection` is heard, and the unsubscribe. */
-  private inspectSubscription: { mode: BuilderMode; off: () => void } | undefined;
+  inspectSubscription: { mode: BuilderMode; off: () => void } | undefined;
   /** The controller the inspected component lives on, heard for the prompt's answer. */
-  private inspectListened: { controller: BuilderController; off: () => void } | undefined;
+  inspectListened: { controller: BuilderController; off: () => void } | undefined;
   /** The leave guard on the mode's controller while the inspector is on another (see {@link syncInspectGuard}). */
-  private inspectGuard: { controller: BuilderController; off: () => void } | undefined;
-
-  /** Hears the mode on the page say its inspection moved; the previous mode is no longer heard. */
-  private listenModeInspect(): void {
-    const mode = this.activeMode;
-    if (this.inspectSubscription?.mode === mode) {
-      return;
-    }
-    this.inspectSubscription?.off();
-    this.inspectSubscription = undefined;
-    const off = mode.subscribeInspection?.(() => {
-      if (this.activeMode === mode) {
-        this.syncInspection();
-      }
-    });
-    if (off) {
-      this.inspectSubscription = { mode, off };
-    }
-  }
-
-  /**
-   * Points the inspector where the mode on the page says, in one paint: on another
-   * controller, with the component selected there and the form's tabs; else back on the mode's
-   * own. The mode's buttons go to the inspector's about card, and the one standing in for
-   * Delete to the canvas's selection bar, each behind {@link holdInspected}. A move away from a
-   * component holding unsaved edits that did not ask first (the outline, a host, an agent) is
-   * held here: the inspector stays on it with the prompt up. A shell whose modes say nothing of
-   * this (the form, the PDF designer) is left exactly as it was.
-   */
-  syncInspection(): void {
-    if (!this.propertiesEl || !this.canvasEl) {
-      return;
-    }
-    const mode = this.activeMode;
-    const props = this.propertiesEl;
-    const canvas = this.canvasEl as DatumBuilderCanvasElement;
-    if (!mode.inspection && !mode.inspectorActions && !this.inspected && props.modeActions.length === 0 && !canvas.deleteAction && !canvas.selectionGuard) {
-      return;
-    }
-    // While a move waits on the prompt, it takes the latest say once the prompt is answered.
-    if (this.inspectHold) {
-      return;
-    }
-    const own = mode.controller;
-    const said = mode.inspection?.();
-    const routed = said && said.controller !== own ? said : undefined;
-    const current = this.inspected;
-    const moved = !current || !routed || current.controller !== routed.controller || current.componentId !== routed.componentId;
-    if (current && current.controller.hasPendingChanges(current.componentId) && (moved || this.inspectPinned)) {
-      if (this.inspectPinned) {
-        return;
-      }
-      // Moved by a path that did not ask: asked now, the inspector still on the draft.
-      this.holdInspected(
-        () => this.syncInspection(),
-        () => {
-          const back = current.via;
-          if (own.selectedComponentId() === back) {
-            // The selection is where it was, yet the mode no longer routes the inspector to the
-            // draft (a journey's Step view put away): kept in view until settled, never asked again in a loop.
-            const still = mode.inspection?.();
-            if (still?.controller !== current.controller || still.componentId !== current.componentId) {
-              this.inspectPinned = true;
-            }
-            return;
-          }
-          if (back !== undefined && own.editedNode(back) !== undefined) {
-            own.select(back);
-          } else {
-            this.inspectPinned = true;
-          }
-        }
-      );
-      return;
-    }
-    this.inspectPinned = false;
-    const wasRouted = current !== undefined;
-    props.suspendPaints();
-    try {
-      if (routed) {
-        // Selected where it is edited, directly: the guard has had its say before this.
-        if (routed.controller.selectedComponentId() !== routed.componentId) {
-          routed.controller.select(routed.componentId);
-        }
-        if (props.controller !== routed.controller) {
-          props.controller = routed.controller;
-        }
-        // Every time: the panels' re-pointing sets the mode's own (each setter paints only on a change).
-        this.applyInspectorSettings(this.modeOwning(routed.controller));
-        this.inspected = { controller: routed.controller, componentId: routed.componentId, via: own.selectedComponentId() };
-      } else {
-        if (wasRouted) {
-          if (props.controller !== own) {
-            props.controller = own;
-          }
-          this.applyInspectorSettings(mode);
-        }
-        this.inspected = undefined;
-      }
-      const actions = (mode.inspectorActions?.() ?? []).map((action) => ({
-        ...action,
-        run: () => {
-          this.holdInspected(() => action.run());
-        }
-      }));
-      props.modeActions = actions;
-      const standIn = actions.find((action) => action.deleteLabel !== undefined);
-      const selected = own.selectedComponentId();
-      canvas.deleteAction = standIn && selected !== undefined ? { componentId: selected, label: standIn.deleteLabel!, run: standIn.run } : undefined;
-    } finally {
-      props.resumePaints();
-    }
-    canvas.selectionGuard = mode.inspection ? (run) => this.holdInspected(run) : undefined;
-    this.listenInspected(this.inspected?.controller);
-    this.syncInspectGuard(this.inspected ? own : undefined);
-  }
-
-  /** The mode whose controller `controller` is (the form's for the builder's own), for the inspector's settings. */
-  private modeOwning(controller: BuilderController): BuilderMode {
-    return [...this.modeMap.values()].find((mode) => mode.controller === controller) ?? this.modeMap.get(PRIMARY_BUILDER_MODE)!;
-  }
-
-  /** The inspector's settings for a tree of `mode`'s, as {@link applyPanelControllersInner} sets them for the mode on the page. */
-  private applyInspectorSettings(mode: BuilderMode): void {
-    this.propertiesEl.primary = mode.id === PRIMARY_BUILDER_MODE;
-    const rules = mode.inspector?.rules;
-    this.propertiesEl.showRulesTab = rules !== false && this.featureEnabled("logic");
-    this.propertiesEl.ruleSource = typeof rules === "object" ? rules : undefined;
-  }
-
-  /**
-   * Runs `run` once the component the inspector edits on another controller holds no unsaved
-   * edits: at once when it holds none (or the inspector is on the mode's own). Else the
-   * inspector puts up its unsaved-edits prompt for it (asked on that controller as a move away
-   * from it, so the panel showing it draws it); Apply or Discard runs `run`, Keep editing runs
-   * `stay`. A newer move replaces one still waiting: the latest is the one that counts. Answers
-   * whether `run` ran now.
-   */
-  holdInspected(run: () => void, stay: () => void = () => undefined): boolean {
-    const held = this.inspected;
-    if (!held || !held.controller.hasPendingChanges(held.componentId)) {
-      run();
-      return true;
-    }
-    if (held.controller.selectedComponentId() !== held.componentId) {
-      held.controller.select(held.componentId);
-    }
-    this.inspectHold = { held: { controller: held.controller, componentId: held.componentId }, next: run, stay };
-    // The controller's own prompt: a move away from its selection, which holds for its draft.
-    held.controller.requestSelect(undefined);
-    return false;
-  }
-
-  /** Hears the controller the inspected component is on: the prompt's answer goes on, or stays. */
-  private listenInspected(controller: BuilderController | undefined): void {
-    if (this.inspectListened?.controller === controller) {
-      return;
-    }
-    this.inspectListened?.off();
-    this.inspectListened = undefined;
-    if (!controller) {
-      return;
-    }
-    const offSelection = controller.on("selection", () => {
-      const hold = this.inspectHold;
-      // Apply or Discard settled the draft and let the move away from it through: the move now.
-      if (hold && hold.held.controller === controller && controller.selectedComponentId() !== hold.held.componentId) {
-        this.inspectHold = undefined;
-        hold.next();
-        this.syncInspection();
-      }
-    });
-    const offChange = controller.on("change", (event) => {
-      const hold = this.inspectHold;
-      if (hold && hold.held.controller === controller) {
-        // Keep editing, or an Apply refused: no prompt, the draft still there, the selection kept.
-        if (!controller.unsavedChangesPrompt() && controller.selectedComponentId() === hold.held.componentId && controller.hasPendingChanges(hold.held.componentId)) {
-          this.inspectHold = undefined;
-          hold.stay();
-        }
-        return;
-      }
-      // A draft kept in view after its selection went (Keep editing) follows the mode once settled.
-      if (this.inspectPinned && !event.live && this.inspected && !controller.hasPendingChanges(this.inspected.componentId)) {
-        this.syncInspection();
-      }
-    });
-    this.inspectListened = {
-      controller,
-      off: () => {
-        offSelection();
-        offChange();
-      }
-    };
-  }
-
-  /**
-   * While the inspector edits on another controller, the mode's controller holds a leave guard
-   * for that component's unsaved edits: every departure the shell makes through
-   * `requestLeave` — leaving the workspace or the document, Try it, New and Open, a click on
-   * empty canvas — and a mode's own, wait for them. The prompt is the inspector's: the guard's
-   * hold is answered through {@link holdInspected}.
-   */
-  private syncInspectGuard(controller: BuilderController | undefined): void {
-    if (this.inspectGuard?.controller === controller) {
-      return;
-    }
-    this.inspectGuard?.off();
-    this.inspectGuard = undefined;
-    if (!controller) {
-      return;
-    }
-    const pendingNow = (): BuilderModeInspection | undefined => {
-      const inspected = this.inspected;
-      return inspected && inspected.controller.hasPendingChanges(inspected.componentId) ? inspected : undefined;
-    };
-    const guard: LeaveGuard = {
-      pending: () => pendingNow() !== undefined,
-      subject: () => ({ id: INSPECTED_LEAVE_GUARD, label: this.inspected?.componentId ?? "", blocked: false }),
-      save: () => {
-        const inspected = pendingNow();
-        return !inspected || inspected.controller.commitDraft(inspected.componentId);
-      },
-      discard: () => {
-        const inspected = pendingNow();
-        inspected?.controller.discardDraft(inspected.componentId);
-      }
-    };
-    const offGuard = controller.pushLeaveGuard(guard);
-    const offChange = controller.on("change", () => {
-      // The guard's hold, asked as the inspector's own prompt; its answer answers the hold.
-      if (controller.unsavedChangesPrompt()?.external?.id === INSPECTED_LEAVE_GUARD && this.inspectHold === undefined) {
-        this.holdInspected(
-          () => controller.answerUnsavedChangesPrompt("save"),
-          () => controller.answerUnsavedChangesPrompt("stay")
-        );
-      }
-    });
-    this.inspectGuard = {
-      controller,
-      off: () => {
-        offGuard();
-        offChange();
-      }
-    };
-  }
-
-  private applyPanelControllersInner(controller: BuilderController): void {
-    // Whether the form-level controls (the Localization section, the locale switcher) apply
-    // is settled before the panels paint for the controller.
-    const primary = this.activeMode.id === PRIMARY_BUILDER_MODE;
-    this.canvasEl.primary = primary;
-    this.propertiesEl.primary = primary;
-    this.formSettingsEl.primary = primary;
-    if (this.chromePanelEl) {
-      this.chromePanelEl.primary = primary;
-    }
-    // The Form fields panel is the mode's (a journey's Step view): pointed at it, or at nothing on a mode with none.
-    watchFormFields(this);
-    // The Journey panel's findings card is the mode's too.
-    watchFindings(this);
-    // The Variables panel lists the Rules tab's paths on the form, and the placeholders a PDF text reads on any other mode.
-    if (this.variablesPanelEl) {
-      this.variablesPanelEl.primary = primary;
-    }
-    if (this.testsPanelEl) {
-      this.testsPanelEl.primary = primary;
-    }
-    // The header and footer are the form's: another mode's document has none, so
-    // its tab has no Header & footer item, and a shell left on that panel moves to Form.
-    const chromeItem = this.rootNode.querySelector<HTMLElement>("[data-chrome-panel-item]");
-    if (chromeItem) {
-      // Also away when the `features` list or `hidden-panels` leave the panel off.
-      chromeItem.hidden = !primary || panelOff(this, "chrome");
-    }
-    if (!primary && this.activePanel === "chrome") {
-      setPanel(this, "form");
-    }
-    // Whether the Rules tab is offered is the mode's to say: a PDF layout's nodes carry none the
-    // PDF reads; a journey's offer their own, stored in their configuration.
-    const rules = this.activeMode.inspector?.rules;
-    const ruleSource = typeof rules === "object" ? rules : undefined;
-    // Rules are Logic's: without the `logic` feature there is no Rules tab on any mode.
-    this.propertiesEl.showRulesTab = rules !== false && this.featureEnabled("logic");
-    this.formSettingsEl.showRulesTab = rules !== false && this.featureEnabled("logic");
-    this.propertiesEl.ruleSource = ruleSource;
-    this.formSettingsEl.ruleSource = ruleSource;
-    if (this.variablesPanelEl) {
-      // What the Variables panel lists is the mode's to say too; unset, it follows `primary`.
-      this.variablesPanelEl.modeSyntax = this.activeMode.variables;
-      // In the Journeys workspace the journey's own tree (pages, its own nodes) feeds the condition paths.
-      this.variablesPanelEl.journeyController = this.activeMode.id === DESIGNER_WORKSPACES.journeys ? controller : undefined;
-    }
-    // Other modes' rows on the form's settings, drawn on the form's own tab.
-    this.formSettingsEl.modeSettings = modeSettingsGroups(this);
-    // What the Form panel calls what it edits: the form, or the mode's own word for a document.
-    this.formSettingsEl.settingsLabel =
-      this.activeMode.inspector?.settingsLabel ?? (primary ? workspaceLabel(this, "form") : modeLabel(this, this.activeMode));
-    applyPanelIcons(this);
-    if (this.pointedController !== controller) {
-      this.pointedController = controller;
-      bindBar(this, controller);
-      this.toolbarEl.controller = controller;
-      // The canvas before the outline: the outline reads which components the canvas is
-      // hiding, so it must paint after the canvas has.
-      this.canvasEl.controller = controller;
-      this.outlineEl.controller = controller;
-      this.fieldsEl.controller = controller;
-      this.propertiesEl.controller = controller;
-      this.formSettingsEl.controller = controller;
-      if (this.chromePanelEl) {
-        this.chromePanelEl.controller = controller;
-      }
-      renderAddRail(this);
-      if (this.logicEl) {
-        this.logicEl.controller = this.modeMap.get(PRIMARY_BUILDER_MODE)!.controller;
-      }
-      if (this.dataEl) {
-        this.dataEl.controller = this.modeMap.get(PRIMARY_BUILDER_MODE)!.controller;
-      }
-      if (this.languagesEl) {
-        this.languagesEl.controller = this.modeMap.get(PRIMARY_BUILDER_MODE)!.controller;
-      }
-      if (this.printEl) {
-        this.printEl.controller = this.modeMap.get(PRIMARY_BUILDER_MODE)!.controller;
-      }
-    }
-  }
+  inspectGuard: { controller: BuilderController; off: () => void } | undefined;
 
   /** Whether the strip is offering the Header & footer item: not on another mode's tab. */
   chromeItemHidden(): boolean {
@@ -2742,6 +2379,10 @@ export class DatumBuilderElement
   }
 
   // shell/modes-and-documents.ts
+  modeSettingsGroups(): FormPanelModeSettings[] {
+    return modeSettingsGroups(this);
+  }
+
   addDocument(mode: BuilderMode, kind?: string): void {
     addDocument(this, mode, kind);
   }
@@ -2872,6 +2513,14 @@ export class DatumBuilderElement
     return usablePanel(this, panel);
   }
 
+  watchFindings(): void {
+    watchFindings(this);
+  }
+
+  watchFormFields(): void {
+    watchFormFields(this);
+  }
+
   syncStripItems(): void {
     syncStripItems(this);
   }
@@ -3000,6 +2649,10 @@ export class DatumBuilderElement
     feedVariablesFunctions(this, panel);
   }
 
+  applyPanelIcons(): void {
+    applyPanelIcons(this);
+  }
+
   // shell/phone-tier.ts
   putPhoneSheetsAway(): void {
     putPhoneSheetsAway(this);
@@ -3096,12 +2749,20 @@ export class DatumBuilderElement
   }
 
   // shell/bar-controls.ts
+  bindBar(controller: BuilderController): void {
+    bindBar(this, controller);
+  }
+
   readHostValues(box: HTMLTextAreaElement): void {
     readHostValues(this, box);
   }
 
   runSourceAction(button: HTMLElement): void {
     runSourceAction(this, button);
+  }
+
+  listenModeHistory(): void {
+    listenModeHistory(this);
   }
 
   syncBar(): void {
@@ -3226,6 +2887,19 @@ export class DatumBuilderElement
 
   applyLayout(): void {
     applyLayout(this);
+  }
+
+  // shell/inspection.ts
+  applyPanelControllers(): void {
+    applyPanelControllers(this);
+  }
+
+  syncInspection(): void {
+    syncInspection(this);
+  }
+
+  holdInspected(run: () => void, stay: () => void = () => undefined): boolean {
+    return holdInspected(this, run, stay);
   }
 }
 
