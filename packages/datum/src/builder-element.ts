@@ -1061,9 +1061,10 @@ export class DatumFormBuilderElement extends ElementBase {
       if (name in ORIGIN_BOUND_ATTRIBUTES) {
         this.seenUrlAttributes.add(name);
       }
-      // A module URL is resolved once, here: the origin check judges the absolute URL, and the
-      // element stores and later loads that same URL, whatever the page's base becomes.
-      if (value !== null && (name === "wasm" || name === "pdf" || name === "pdf-pages" || name === "pdf-manifest")) {
+      // A module URL, and Save's address, is resolved once, here: the origin check judges the
+      // absolute URL, and the element stores and later loads (or sends to) that same URL, whatever
+      // the page's base becomes. A bare `save` names no address and stays as it is.
+      if (value !== null && (name === "wasm" || name === "pdf" || name === "pdf-pages" || name === "pdf-manifest" || name === "save")) {
         value = absoluteModuleAttribute(value);
       }
       if (value !== null && name in ORIGIN_BOUND_ATTRIBUTES && !this.originAllows(name, value)) {
@@ -2577,8 +2578,10 @@ export class DatumFormBuilderElement extends ElementBase {
    * or an empty string) for a Save and Ctrl/Cmd+S that fire `datum-builder-save` and send
    * nothing, the page storing the form in its listener; an address for the same, with the
    * element then sending the definition there as JSON by `saveMethod` and taking any 2xx answer
-   * as saved. Relative addresses read against the page. The attribute's address is held to the
-   * page's origin unless `allow-origins` lists another; the property may name any. A
+   * as saved. Relative addresses read against the page: the attribute's as it is set (reading
+   * the property back gives the absolute URL), so a `<base>` added later does not move it. The
+   * attribute's address is held to the page's origin unless `allow-origins` lists another; the
+   * property may name any. A
    * `fileActions.save` function wins over it.
    */
   public get save(): string | boolean {

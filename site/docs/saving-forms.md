@@ -29,7 +29,7 @@ Every route puts Save in the builder's ⋮ menu and on Ctrl/Cmd+S inside the bui
 
 About the address:
 
-- A relative address reads against the page.
+- A relative address reads against the page once, as the attribute is set, and the `save` property then gives the absolute address. A `<base>` element added to the page later does not move it.
 - The address in the attribute is held to the page's own origin: one on another origin is reported as `datum-error` and the attribute is treated as absent, unless `allow-origins` lists that origin.
 - The `save` property is a script's own choice and may name any address.
 - The `save` property takes the same three states as the attribute: `false` for no Save, `true` for a bare `save`, or an address.
