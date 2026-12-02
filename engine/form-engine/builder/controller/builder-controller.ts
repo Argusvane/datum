@@ -33,7 +33,6 @@ import {
   DATA_KEY_PROPERTY,
   buildDataPaths,
   buildRowCollections,
-  dataKeyProblemOf,
   dataMoveCheck,
   findDataKeyProblems,
   holdsData,
@@ -163,9 +162,10 @@ import { normalizeTrySubmission, type TrySubmissionSettings, type TrySubmissionU
 import { dependentsOf, removalOf, rowKeysOf, rulesWithout, withoutDependents, type Dependent, type DependentsSource } from "./dependents.js";
 import { slotChildren } from "../../core/tree/slots.js";
 import { DraftRulesCommand, DraftRenameCommand, renameNodeCommand } from "./controller-commands.js";
-import { SCOPE_DATA_PROPERTY, scratchTreeOf, followCollectionPath, dataPlacesOf, replaceScratchConfiguration, movesData, rowBoundOf } from "./controller-data-paths.js";
+import { SCOPE_DATA_PROPERTY, scratchTreeOf, followCollectionPath, dataPlacesOf, replaceScratchConfiguration, movesData, rowBoundOf, renameDataProblem, checkDataKeyFor, checkScopeDataFor, dataPlaceErrorFor, assertFitsAt, dataPathProblemAfter, scratchAfter } from "./controller-data-paths.js";
 import { type ComponentDraft, restoreTouchedPaths } from "./controller-drafts.js";
 import { normalizeFormIdentity, normalizeTestsConfiguration, normalizeLocalizationConfiguration } from "./controller-form-settings.js";
+import type { ControllerInternals } from "./controller-internals.js";
 import { typesOf, DEFAULT_TYPES } from "./controller-palette.js";
 import { identityLimitProblems, newReservedPageId, reservedPageIdMessage, invertedLimitNotes } from "./controller-problems.js";
 import { canonicalJson, isPlainObject, writeRule, UNSET_WHEN_EMPTY, UNSET_WHEN_DEFAULT, removeNestedValue, setNestedValue, getNestedValue } from "./controller-property-paths.js";
@@ -481,6 +481,21 @@ export class BuilderController {
   private readonly listeners: {
     [K in keyof BuilderControllerEventMap]: Set<Listener<BuilderControllerEventMap[K]>>;
   } = { change: new Set(), selection: new Set(), mutation: new Set(), drawing: new Set() };
+
+  /**
+   * This controller as the modules that hold its checks, drafts, renames and moves read and write
+   * it ({@link ControllerInternals}): each member reaches this controller's own when it is used.
+   */
+  private readonly internals: ControllerInternals = ((controller: BuilderController): ControllerInternals => ({
+    draftProperty: (...args) => controller.draftProperty(...args),
+    get drafts() {
+      return controller.drafts;
+    },
+    get editor() {
+      return controller.editor;
+    },
+    getProperty: (...args) => controller.getProperty(...args)
+  }))(this);
 
   constructor(options: BuilderControllerOptions = {}) {
     this.setOptions(options, { silent: true });
@@ -2992,7 +3007,7 @@ export class BuilderController {
    */
   public setDraftProperty(componentId: string, propertyPath: string, value: unknown, meta: { live?: boolean } = {}): void {
     assertSafePropertyPath(propertyPath);
-    this.assertFitsAt(componentId, propertyPath.split(".").length, value, `The value for "${propertyPath}"`);
+    assertFitsAt(this.internals, componentId, propertyPath.split(".").length, value, `The value for "${propertyPath}"`);
     const draft = this.ensureDraft(componentId);
     if (!draft) {
       return;
@@ -3027,7 +3042,7 @@ export class BuilderController {
     }
     if (propertyPath === DATA_KEY_PROPERTY || propertyPath === SCOPE_DATA_PROPERTY) {
       // Checked while typing too: the author learns the key clashes before Save refuses it.
-      this.dataKeyError = this.dataPlaceErrorFor(componentId);
+      this.dataKeyError = dataPlaceErrorFor(this.internals, componentId);
     }
     this.emitChange("edit", meta);
   }
@@ -3064,7 +3079,7 @@ export class BuilderController {
    * parseable or not; {@link problemsOf} says when it does not parse).
    */
   public setDraftRules(componentId: string, rules: ComponentRules | undefined, meta: { live?: boolean } = {}): void {
-    this.assertFitsAt(componentId, 0, rules, "The rules");
+    assertFitsAt(this.internals, componentId, 0, rules, "The rules");
     const draft = this.ensureDraft(componentId);
     if (!draft) {
       return;
@@ -3114,27 +3129,7 @@ export class BuilderController {
     }
     // A Save writes the draft's configuration with the id: a data key it clears or sets moves
     // the answer as much as the id does, so the two are checked together.
-    return this.renameDataProblem(currentId, nextId, this.drafts.get(currentId)?.configuration);
-  }
-
-  /**
-   * Whether re-seating `currentId` under `nextId` would put its answer where another component's
-   * is: a component with no data key of its own is stored under its id, so a new id moves its
-   * answer. With `configuration`, the component holds that one as well, as when a Save writes an
-   * edited data key with the new id. The Save's checks ({@link validateId},
-   * {@link checkDataKeyFor}) and {@link renameId}'s.
-   */
-  private renameDataProblem(currentId: string, nextId: string, configuration?: unknown): string | undefined {
-    return this.dataPathProblemAfter((tree) => {
-      const node = tree.find(currentId);
-      if (node) {
-        if (configuration !== undefined) {
-          node.configuration = structuredClone(configuration) as ComponentNode["configuration"];
-        }
-        node.id = nextId;
-        followCollectionPath(node, currentId, nextId);
-      }
-    });
+    return renameDataProblem(this.internals, currentId, nextId, this.drafts.get(currentId)?.configuration);
   }
 
   /**
@@ -3174,11 +3169,11 @@ export class BuilderController {
     if (cssProblem) {
       problems.push({ target: "cssClass", message: cssProblem });
     }
-    const keyProblem = this.checkDataKeyFor(componentId);
+    const keyProblem = checkDataKeyFor(this.internals, componentId);
     if (keyProblem) {
       problems.push({ target: DATA_KEY_PROPERTY, message: keyProblem });
     } else {
-      const scopeProblem = this.checkScopeDataFor(componentId);
+      const scopeProblem = checkScopeDataFor(this.internals, componentId);
       if (scopeProblem) {
         problems.push({ target: SCOPE_DATA_PROPERTY, message: scopeProblem });
       }
@@ -3538,113 +3533,6 @@ export class BuilderController {
   }
 
   /**
-   * Why `componentId`'s edited data key cannot be saved — not usable, or its answer would land
-   * where another component's is — or `undefined`, including while the draft leaves the key as
-   * committed (see {@link dataKeyError}).
-   */
-  private checkDataKeyFor(componentId: string): string | undefined {
-    if (!this.drafts.has(componentId)) {
-      return undefined;
-    }
-    const edited = this.draftProperty(componentId, DATA_KEY_PROPERTY);
-    const committed = this.getProperty(componentId, DATA_KEY_PROPERTY);
-    const blank = (value: unknown): boolean => value === undefined || value === null || value === "";
-    if (edited === committed || (blank(edited) && blank(committed))) {
-      return undefined;
-    }
-    const problem = dataKeyProblemOf(edited);
-    if (problem) {
-      return problem;
-    }
-    const node = this.editor.componentTree().find(componentId);
-    const configuration = isPlainObject(node?.configuration) ? (node.configuration as Record<string, unknown>) : {};
-    return this.renameDataProblem(componentId, this.seatAfterSave(componentId), { ...configuration, [DATA_KEY_PROPERTY]: blank(edited) ? undefined : edited });
-  }
-
-  /**
-   * Why `componentId`'s edited Scope data switch cannot be saved: the answers under the container
-   * would move where another component's already is. `undefined` while the draft leaves the
-   * switch as committed. Checked with the rest of the draft and the id the Save will take, as the
-   * Save writes them together.
-   */
-  private checkScopeDataFor(componentId: string): string | undefined {
-    const draft = this.drafts.get(componentId);
-    if (!draft) {
-      return undefined;
-    }
-    const read = (configuration: unknown): unknown => (isPlainObject(configuration) ? configuration[SCOPE_DATA_PROPERTY] : undefined) ?? null;
-    if (sameData(read(draft.configuration), read(this.editor.componentTree().find(componentId)?.configuration))) {
-      return undefined;
-    }
-    return this.renameDataProblem(componentId, this.seatAfterSave(componentId), draft.configuration);
-  }
-
-  /** Why the draft's data key or Scope data switch cannot be saved (see {@link dataKeyError}). */
-  private dataPlaceErrorFor(componentId: string): string | undefined {
-    return this.checkDataKeyFor(componentId) ?? this.checkScopeDataFor(componentId);
-  }
-
-  /**
-   * The id `componentId` will have once its draft is saved: the draft's, when the Save can take
-   * it. A component with no data key stores its answer under its id, so a draft's data checks
-   * use the id it will have, as the id box checks the id with the draft's data key.
-   */
-  private seatAfterSave(componentId: string): string {
-    const nextId = (this.drafts.get(componentId)?.id ?? componentId).trim();
-    return nextId !== componentId && isValidComponentId(nextId) && !this.editor.componentTree().find(nextId) ? nextId : componentId;
-  }
-
-  /**
-   * Throws, in words, when `value` would nest the form past {@link NESTING_MAX} once written
-   * under `componentId`. The limit is the form's, counted from its root as Open counts it, so a
-   * value is measured where it lands, not on its own: the same rule tree fits on a field near the
-   * top and not on one deep in containers. `levels` is how many records stand between the
-   * component's own record and the value: a setting's path segments (`configuration` and the
-   * records its dots make), one for a single rule, none for the whole `rules` or `children`.
-   */
-  private assertFitsAt(componentId: string, levels: number, value: unknown, what: string): void {
-    // A component's record sits three levels under its parent's: `children`, the slot's list, itself.
-    const holder = 3 * this.editor.componentTree().ancestorsOf(componentId).length + 1 + levels;
-    if (holder > NESTING_MAX || nestsPast(value, NESTING_MAX - holder)) {
-      throw new Error(`${what} nests more than ${NESTING_MAX} levels deep, counted from the form's root (rules, settings and components together).`);
-    }
-  }
-
-  /**
-   * Whether an edit to the committed tree would give two components one place in the data, or
-   * file a place under one that cannot hold it: `mutate` makes the edit on a scratch
-   * copy, and the first problem it adds is returned in words. Problems the form already had are
-   * not the edit's, so they never hold it up; the Data workspace lists those. An edit that nests
-   * components past the server's depth is a problem too ({@link componentDepthProblem}).
-   */
-  private dataPathProblemAfter(mutate: (tree: ComponentTree) => void): string | undefined {
-    const committed = this.editor.snapshot();
-    const keyOf = (problem: DataKeyProblem): string => `${problem.code}:${problem.path}`;
-    const before = new Set(findDataKeyProblems(committed).map(keyOf));
-    const after = this.scratchAfter(committed, mutate);
-    if (!after) {
-      return undefined;
-    }
-    return (
-      structureProblem(committed, after) ??
-      findDataKeyProblems(after).find(
-        (problem) => problem.code !== "invalid-key" && !before.has(keyOf(problem))
-      )?.message
-    );
-  }
-
-  /** The committed tree with `mutate` made on a scratch copy; `undefined` when the edit itself is refused, and the real attempt reports why. */
-  private scratchAfter(committed: ComponentNode, mutate: (tree: ComponentTree) => void): ComponentNode | undefined {
-    const scratch = scratchTreeOf(committed);
-    try {
-      mutate(scratch);
-    } catch {
-      return undefined;
-    }
-    return scratch.getRoot();
-  }
-
-  /**
    * The re-filing a grid needs once `nextConfiguration` is its configuration: children in a
    * column it will no longer declare move into its last column (see
    * `foldGridChildrenIntoColumns`), so reducing the count never loses a field. `undefined`
@@ -3701,7 +3589,7 @@ export class BuilderController {
       this.emitChange("edit");
       return false;
     }
-    const dataKeyError = this.dataPlaceErrorFor(componentId);
+    const dataKeyError = dataPlaceErrorFor(this.internals, componentId);
     this.dataKeyError = dataKeyError;
     if (dataKeyError) {
       this.emitChange("edit");
@@ -4351,7 +4239,7 @@ export class BuilderController {
     // binding does not declare is worth flagging the moment the component is selected.
     this.refreshCssClassChecks();
     // The data key only while a draft changes it (see dataKeyError).
-    this.dataKeyError = draft && componentId ? this.dataPlaceErrorFor(componentId) : undefined;
+    this.dataKeyError = draft && componentId ? dataPlaceErrorFor(this.internals, componentId) : undefined;
     this.emit("selection", { selectedComponentId: componentId });
     this.emitChange("select");
   }
@@ -4389,7 +4277,7 @@ export class BuilderController {
     // that Submit stays last as fields are added. A named index, a
     // drop, a move, or a Submit the author changed or moved off the end places it where asked, or at the end.
     const position = index ?? this.beforeSeededSubmit(target);
-    const clash = this.dataPathProblemAfter((tree) => tree.insert(node, target.parentId, target.slotId, position));
+    const clash = dataPathProblemAfter(this.internals, (tree) => tree.insert(node, target.parentId, target.slotId, position));
     if (clash) {
       this.dropError = clash;
       this.emitChange("edit");
@@ -4476,7 +4364,7 @@ export class BuilderController {
         return this.refuseInsert(slotProblem);
       }
     }
-    const clash = this.dataPathProblemAfter((scratch) => {
+    const clash = dataPathProblemAfter(this.internals, (scratch) => {
       for (const { node, target, index } of placed) {
         scratch.insert(node, target.parentId, target.slotId, index);
       }
@@ -4599,7 +4487,7 @@ export class BuilderController {
       }
     }
     // Checked against an empty form, not the one being replaced: what goes may clash freely.
-    const clash = this.dataPathProblemAfter((scratch) => scratch.replaceChildren(root.id, nextChildren));
+    const clash = dataPathProblemAfter(this.internals, (scratch) => scratch.replaceChildren(root.id, nextChildren));
     if (clash) {
       return this.refuseInsert(clash);
     }
@@ -4688,7 +4576,7 @@ export class BuilderController {
     }
     const problem =
       this.subtreeSlotProblem(fresh) ??
-      this.dataPathProblemAfter((scratch) => {
+      dataPathProblemAfter(this.internals, (scratch) => {
         scratch.remove(componentId);
         scratch.insert(fresh, parentId, slotId, index);
       });
@@ -5324,7 +5212,7 @@ export class BuilderController {
       const prefix = data?.prefixIn(parentId);
       const level = levels.get(parentId);
       if (data === undefined || prefix === undefined || level === undefined) {
-        return this.dataPathProblemAfter(move) === undefined;
+        return dataPathProblemAfter(this.internals, move) === undefined;
       }
       let deep = tooDeep.get(level);
       if (deep === undefined) {
@@ -5333,7 +5221,7 @@ export class BuilderController {
         if (fits && moving !== undefined && level + height <= kernelMaxComponentDepth() && !nestsPast(moving, NESTING_MAX - 3 * level)) {
           deep = false;
         } else {
-          const after = this.scratchAfter(root, move);
+          const after = scratchAfter(this.internals, root, move);
           deep = after !== undefined && structureProblem(root, after) !== undefined;
         }
         tooDeep.set(level, deep);
@@ -5561,7 +5449,7 @@ export class BuilderController {
    * {@link setDraftRules} instead; this is the direct path for a host driving the builder.
    */
   public setRules(componentId: string, rules: ComponentRules | undefined): void {
-    this.assertFitsAt(componentId, 0, rules, "The rules");
+    assertFitsAt(this.internals, componentId, 0, rules, "The rules");
     // Rules the component already has are no edit: no undo entry for the author to step through.
     // A rules object with no rule in it (none, or only `undefined` ones) is no rules at all.
     const next = rules && Object.values(rules).some((rule) => rule !== undefined) ? rules : undefined;
@@ -5594,7 +5482,7 @@ export class BuilderController {
     if (!node) {
       throw new Error(`Component not found: ${componentId}`);
     }
-    this.assertFitsAt(componentId, propertyPath.split(".").length, value, `The value for "${propertyPath}"`);
+    assertFitsAt(this.internals, componentId, propertyPath.split(".").length, value, `The value for "${propertyPath}"`);
     const set = new SetPropertyCommand(tree, componentId, propertyPath, value);
     // What the configuration will be once `set` runs — a grid's column fold is decided from
     // it, and joins the same undo entry (see commitDraft).
@@ -5626,7 +5514,7 @@ export class BuilderController {
     // A key that moves where answers are stored takes what reads them by path along, in one step,
     // and is refused when it would put the answer where another component's is.
     const moving = movesData(node.configuration, nextConfiguration);
-    const clash = moving ? this.dataPathProblemAfter((scratch) => replaceScratchConfiguration(scratch, componentId, nextConfiguration)) : undefined;
+    const clash = moving ? dataPathProblemAfter(this.internals, (scratch) => replaceScratchConfiguration(scratch, componentId, nextConfiguration)) : undefined;
     if (clash) {
       throw new Error(clash);
     }
@@ -5656,7 +5544,7 @@ export class BuilderController {
     if (!node) {
       throw new Error(`Component not found: ${componentId}`);
     }
-    this.assertFitsAt(componentId, propertyPath.split(".").length, value, `The value for "${propertyPath}"`);
+    assertFitsAt(this.internals, componentId, propertyPath.split(".").length, value, `The value for "${propertyPath}"`);
     const nextConfiguration: Record<string, unknown> = isPlainObject(node.configuration) ? structuredClone(node.configuration) : {};
     setNestedValue(nextConfiguration, propertyPath, value);
     this.refuseReservedPageId(node.configuration, nextConfiguration);
@@ -5704,7 +5592,7 @@ export class BuilderController {
       // A rule sits one level under `rules`, a children map is the node's own `children`, a
       // setting as deep under `configuration` as its path goes.
       const levels = edit.target === "rules" ? 1 : edit.target === "children" ? 0 : edit.propertyPath.split(".").length;
-      this.assertFitsAt(edit.componentId, levels, edit.value, `The value for "${edit.propertyPath}"`);
+      assertFitsAt(this.internals, edit.componentId, levels, edit.value, `The value for "${edit.propertyPath}"`);
       if (edit.target === "rules") {
         if (isPrototypeName(edit.propertyPath)) {
           throw new Error(`Invalid rule name "${edit.propertyPath}": it is a reserved name.`);
@@ -5805,7 +5693,7 @@ export class BuilderController {
     // moves, or a children map whose components store their answers anywhere. An unrecorded batch
     // follows a step already made elsewhere, and is not this write's to refuse.
     const clash = (moving || edits.some((edit) => edit.target === "children")) && !options.unrecorded
-      ? this.dataPathProblemAfter((scratch) => {
+      ? dataPathProblemAfter(this.internals, (scratch) => {
           for (const edit of edits) {
             if (edit.target === "children") {
               scratch.replaceChildren(edit.componentId, structuredClone(edit.value) as Record<string, ComponentNode[]>);
@@ -5912,7 +5800,7 @@ export class BuilderController {
         this.emitChange("edit");
         return false;
       }
-      const clash = this.renameDataProblem(currentId, nextId, edit ? configuration : undefined);
+      const clash = renameDataProblem(this.internals, currentId, nextId, edit ? configuration : undefined);
       if (clash) {
         this.idError = clash;
         this.emitChange("edit");
@@ -6627,7 +6515,7 @@ export class BuilderController {
 
   /** Places the drop; whether it landed (a refusal sets {@link dropError}). */
   private performDrop(intent: BuilderDropIntent): boolean {
-    const clash = this.dataPathProblemAfter((tree) => {
+    const clash = dataPathProblemAfter(this.internals, (tree) => {
       if (intent.kind === "move-existing") {
         tree.move(intent.componentId, intent.target.parentId, intent.target.slotId, intent.target.index);
       } else {
