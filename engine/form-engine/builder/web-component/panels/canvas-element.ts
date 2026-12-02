@@ -7,8 +7,9 @@
  * stepper (canvas-bar.ts).
  */
 import { BuilderController, type BuilderChangeEvent, type BuilderChangeReason, type CanvasRegionOwner } from "../../controller/builder-controller.js";
-import type { BuilderMode, CanvasSurfaceOptions } from "../builder-modes.js";
+import type { BuilderMode, BuilderTrySession, CanvasSurfaceOptions } from "../builder-modes.js";
 import type { PdfConfiguration } from "../../../core/schema/pdf-layout.js";
+import type { ComponentNode } from "../../../core/schema/types.js";
 import { BuilderWords, type BuilderTextCatalog, type BuilderTextKey, type BuilderTextOptions } from "../../logic/builder-texts.js";
 import { SEAMLESS_FRAME_ID, readFormChromeConfiguration, resolveFrame, type FormChromeConfiguration } from "../../../core/schema/form-chrome.js";
 import { adoptRootStyles, rootStyleMarkup } from "../../../render/web-component/root-styles.js";
@@ -35,8 +36,10 @@ import { formulaSignatures } from "../../formula/feel-functions.js";
 import { FormEventType } from "../../../core/events/event-types.js";
 import type {
   TryCheckOutcome,
+  TryItController,
   TryItPdfSource,
   TryItServerChecksSource,
+  TryShowingGiven,
   TrySubmitOutcome
 } from "../try-it-types.js";
 import {
@@ -52,12 +55,63 @@ import { kernelJsonAnswers } from "../../../core/state/submittable-fold.js";
 import { guardRemoteImages, isRemoteContentConfirmed, newRemoteLoadToken, remoteImageCreationScope } from "../remote-images.js";
 import { removesReferences, type FormulaFunctionsSource } from "./panel-shared.js";
 import { BuilderPanelElement } from "./panel-element.js";
-import { CanvasTry, type CanvasTryHost } from "./canvas-try.js";
-import { writeText } from "./canvas-shared.js";
-import { CanvasPanZoom, CANVAS_ZOOM_STEP, CANVAS_ZOOM_MAX, PAN_STEP, type CanvasPanZoomHost } from "./canvas-pan-zoom.js";
-import { CanvasDrop, type CanvasDropHost } from "./canvas-drop.js";
-import { CanvasSelection, readingOrder, SELECTION_ACTIONS, type CanvasSelectionHost } from "./canvas-selection.js";
-import { CanvasBar, type CanvasBarHost } from "./canvas-bar.js";
+import {
+  agentTryIt,
+  applyTryHostContext,
+  clearTriedAnswers,
+  endRecording,
+  endShowing,
+  endTrySession,
+  followShowingRoot,
+  onTryClick,
+  recordTry,
+  renderTryPanel,
+  showScenario,
+  startTry,
+  syncTryDay,
+  tryChunkState,
+  tryRefresh,
+  tryingForm,
+  watchSession
+} from "./canvas-try.js";
+import { writeText, type CanvasInternals } from "./canvas-shared.js";
+import {
+  applyPan,
+  applyZoom,
+  bindGestures,
+  centerSheetScroll,
+  endPan,
+  fitIfOverflowing,
+  measureLayout,
+  observeFit,
+  onPanEnd,
+  onPanMove,
+  onSheetDrag,
+  onSheetDragEnd,
+  panTo,
+  syncSheetRoom,
+  zoomTo,
+  CANVAS_ZOOM_STEP,
+  CANVAS_ZOOM_MAX,
+  PAN_STEP,
+  type PanRange
+} from "./canvas-pan-zoom.js";
+import { bindDragDrop, markZones } from "./canvas-drop.js";
+import {
+  closeDeleteConfirm,
+  editOptionsOf,
+  openOptionsEditorOn,
+  runSelectionAction,
+  selectAway,
+  stepSelection,
+  syncDeleteConfirm,
+  syncDeleteLabel,
+  withMover,
+  readingOrder,
+  SELECTION_ACTIONS,
+  type CanvasMoveType
+} from "./canvas-selection.js";
+import { goStep, placeModeActions, setModeActions, syncStepper, toggleCanvasMore } from "./canvas-bar.js";
 
 /**
  * The id of the row of a Check answers step's list a press on the step's heading region landed
@@ -234,9 +288,18 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
    * Measures the sheet and the room it has: the sheet at its own size, the page's content box.
    * A seam: jsdom has no layout, so a test replaces it with fixed numbers.
    */
-  public measureFit: () => { sheetWidth: number; sheetHeight: number; roomWidth: number; roomHeight: number } = () => this.panZoom.measureLayout();
-  /** Drag and drop over the sheet: its zones, the marker, the drop (canvas-drop.ts). */
-  private readonly drop = new CanvasDrop(this.dropHost());
+  public measureFit: () => { sheetWidth: number; sheetHeight: number; roomWidth: number; roomHeight: number } = () => measureLayout(this.internals);
+  // Drag and drop over the sheet: its zones, the marker, the drop (canvas-drop.ts).
+  /** Reused insertion marker; positioned imperatively during a drag (no innerHTML churn). */
+  private marker: HTMLElement | undefined;
+  private activeZone: HTMLElement | undefined;
+  /** Each drawn component's place in its slot, read off the tree while a drag is over a zone. */
+  private dragPlaces: Map<string, number> | undefined;
+  private dropTarget: { parentId: string; slotId: string; index: number } | undefined;
+  /** The node whose drag is in flight; the `.db-dragging` class lands on it a tick after
+   * `dragstart` (see below), so this must outlive the handler — and be cleared on `dragend`
+   * so a drag the browser aborted cannot mark the node after the fact. */
+  private dragSourceNode: HTMLElement | undefined;
   /**
    * Where the author has moved the sheet from its centred place, in screen pixels (a drag on
    * empty canvas, a middle-button drag, Shift with an arrow key), and the drag in flight. A
@@ -265,8 +328,48 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
   private previewingValue = false;
   /** Which optional parts of the canvas exist (the builder's `features`); all of them unless the shell says otherwise. */
   private canvasFeaturesValue = { tryIt: true, logic: true };
-  /** Try it's panel and chunk, a mode's session, Show me and a recording (canvas-try.ts). */
-  private readonly trial = new CanvasTry(this.tryHost());
+  // Try it's panel and chunk, a mode's session, Show me and a recording (canvas-try.ts).
+  /** How the Try it panel shows the form; the panel's other state lives in the chunk. */
+  private tryMode: "interactive" | "readonly" = "interactive";
+  private serverChecksValue: TryItServerChecksSource | undefined;
+  private tryPdfValue: TryItPdfSource | undefined;
+  /** The Try it chunk's controller once the chunk is in, the load in flight, and whether the last load failed. */
+  private tryIt: TryItController | undefined;
+  private tryLoading: Promise<TryItController | undefined> | undefined;
+  private tryLoadFailed = false;
+  /** The chunk's CSS, kept so a rebuilt shadow root gets it again (see {@link ensureTryStyles}). */
+  private tryCss: string | undefined;
+  /** A Try again was pressed: focus moves to the panel's first control when the chunk arrives. */
+  private tryRetried = false;
+  private trySettingsControllerValue: BuilderController | undefined;
+  /** Try it in a mode's workspace: what the shell says is tried there; see {@link tryForm}. */
+  private tryFormValue: CanvasTryForm | undefined;
+  /** The mode's session while Try it runs one (`BuilderModeTryIt.session`). */
+  private trySession: BuilderTrySession | undefined;
+  /** Whether the renderer was handed the form's data sources for a session's runtime, so they come off after. */
+  private sessionSources = false;
+  /** The session's runtime whose changes the Try panel follows, and the way to stop following. */
+  private sessionWatch: { runtime: BuilderTrySession["runtime"]; stop: () => void } | undefined;
+  /** The mode whose session would not start this Try it: said once, the shared preview tried instead. */
+  private sessionFailedFor: BuilderMode | undefined;
+  private tryPdfModeValue: (() => BuilderMode | undefined) | undefined;
+  /** The zoom of a self-zooming surface (a template's page viewer) as Try it started over it, put back after. */
+  private trySurfaceZoom: number | undefined;
+  /** The test's step on show, handed by the Tests panel; see {@link showScenario}. */
+  private showingValue: CanvasScenarioShowing | undefined;
+  /** The tree the showing was set on: an edit replaces it, and the state shown is then not what the test saw. */
+  private showingRoot: ComponentNode | undefined;
+  /** Set while a paint ends a showing, so {@link restoreShowingGivens} waits for the paint to finish. */
+  private givensLater = false;
+  /**
+   * The givens of the showing on the canvas, as applied: what put them there is undone in
+   * reverse when the showing goes, and what the canvas has no seam for is named in the bar.
+   */
+  private showingGivens: { key: string; unapplied: TryShowingGiven[]; locale?: string | undefined; hostContext?: Record<string, unknown> | undefined; restores: Array<() => void> } | undefined;
+  /** The Tests panel's listener while the canvas records what is done in Try it. */
+  private recordingListener: TestsRecordListener | undefined;
+  /** Puts back the preview's day after Try it lent it one; see {@link syncTryDay}. */
+  private tryDayUndo: (() => void) | undefined;
   /** The plugin formula functions the host wired; see {@link formulaFunctions}. */
   private formulaFunctionsValue: FormulaFunctionsSource | undefined;
   private pdfConfigurationValue: (() => PdfConfiguration | undefined) | undefined;
@@ -274,10 +377,22 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
   private appliedChrome: FormChromeConfiguration | undefined;
   /** The sheet's zoom: 1 is the form at its own size. The canvas's for the session, never the definition's. */
   private zoomValue = 1;
-  /** The sheet's zoom and pan, its gestures and the bar's zoom readout (canvas-pan-zoom.ts). */
-  private readonly panZoom = new CanvasPanZoom(this.panZoomHost());
-  /** A mode's actions in the bar, its folded tools and the stepper (canvas-bar.ts). */
-  private readonly bar = new CanvasBar(this.barHost());
+  // The sheet's zoom and pan, its gestures and the bar's zoom readout (canvas-pan-zoom.ts).
+  private fitObserver: ResizeObserver | undefined;
+  private fitObserved: Element | undefined;
+  private sheetDrag: { edge: "left" | "right"; startX: number; startW: number; lastW?: number } | undefined;
+  private panDrag: { pointerId: number; startX: number; startY: number; originX: number; originY: number; moved: boolean; range: PanRange | undefined } | undefined;
+  private readonly onPanMove = (event: PointerEvent): void => onPanMove(this.internals, event);
+  private readonly onPanEnd = (event: PointerEvent): void => onPanEnd(this.internals, event);
+  private readonly onSheetDrag = (event: MouseEvent): void => onSheetDrag(this.internals, event);
+  private readonly onSheetDragEnd = (): void => onSheetDragEnd(this.internals);
+  // A mode's actions in the bar, its folded tools and the stepper (canvas-bar.ts).
+  /** The active mode's worded actions in the bar (see {@link setModeActions}), and the mode's name for their folded card. */
+  private modeActionsValue: HTMLElement[] = [];
+  private modeActionsLabel: string | undefined;
+  private modeActionsObserver: MutationObserver | undefined;
+  /** Which step the stepper shows, per steps container, until the preview's markup says otherwise. */
+  private stepperAt = new Map<string, number>();
   /** Watches the preview's markup so a repaint's fields are taken out of the Tab order again in edit mode. */
   private inertWatch: MutationObserver | undefined;
   /** Stops the remote-picture guard on the renderer's shadow root. */
@@ -310,187 +425,40 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
   };
   /** What the inspector last read of the selection's drawing, so a draw that moved nothing wakes nothing. */
   private drawingSignal: string | undefined;
-  /** The selection's actions, the Delete prompt, Move to... and the arrow keys' walk (canvas-selection.ts). */
-  private readonly selection = new CanvasSelection(this.selectionHost());
+  // The selection's actions, the Delete prompt, Move to... and the arrow keys' walk (canvas-selection.ts).
+  /** The Move to... dialog and the keyboard move mode, once their chunk is in. */
+  private mover: CanvasMoveType | undefined;
+  /**
+   * What the Delete prompt on the page names, as it was put up: the controller and what
+   * describeDelete said then. The prompt is static markup, so a change under it is checked
+   * against this (see {@link syncDeleteConfirm}).
+   */
+  private deleteConfirmFor: { controller: BuilderController; componentId: string; described: string } | undefined;
+  /** See {@link deleteAction}. */
+  private deleteActionValue: { componentId: string; label: string; run(): void } | undefined;
+  /** Whether the bar's Delete button carries {@link deleteAction}'s words, to be put back when it goes. */
+  private deleteRelabelled = false;
+  /** The component whose "No options yet" was clicked while the unsaved prompt held the selection. */
+  private pendingEditOptions: string | undefined;
 
   constructor() {
     super();
     defineDatumFormRendererElement();
   }
 
-  /** What {@link selection} reads of this canvas, read when it is needed. */
-  private selectionHost(): CanvasSelectionHost {
-    const canvas = this;
-    return {
-      canvas,
-      get root() {
-        return canvas.root;
-      },
-      get ctrl() {
-        return canvas.ctrl;
-      },
-      get rendererEl() {
-        return canvas.rendererEl;
-      },
-      get words() {
-        return canvas.words;
-      },
-      get canvasFeaturesValue() {
-        return canvas.canvasFeaturesValue;
-      },
-      get drop() {
-        return canvas.drop;
-      },
-      wordsFor: (fallbackLocale) => canvas.wordsFor(fallbackLocale),
-      guarded: (run) => canvas.guarded(run),
-      announce: (text) => canvas.announce(text)
-    };
-  }
-
-  /** What {@link drop} reads of this canvas, read when it is needed. */
-  private dropHost(): CanvasDropHost {
-    const canvas = this;
-    return {
-      get root() {
-        return canvas.root;
-      },
-      get ctrl() {
-        return canvas.ctrl;
-      },
-      get rendererEl() {
-        return canvas.rendererEl;
-      },
-      get previewingValue() {
-        return canvas.previewingValue;
-      },
-      get words() {
-        return canvas.words;
-      },
-      sheetController: () => canvas.sheetController()
-    };
-  }
-
-  /** What {@link bar} reads of this canvas, read when it is needed. */
-  private barHost(): CanvasBarHost {
-    const canvas = this;
-    return {
-      get root() {
-        return canvas.root;
-      },
-      get words() {
-        return canvas.words;
-      },
-      get rendererEl() {
-        return canvas.rendererEl;
-      },
-      get panZoom() {
-        return canvas.panZoom;
-      },
-      get syncCanvasTools() {
-        return canvas.syncCanvasTools;
-      },
-      sheetController: () => canvas.sheetController()
-    };
-  }
-
-  /** What {@link panZoom} reads and writes of this canvas, read when it is needed. */
-  private panZoomHost(): CanvasPanZoomHost {
-    const canvas = this;
-    return {
-      canvas,
-      get root() {
-        return canvas.root;
-      },
-      get words() {
-        return canvas.words;
-      },
-      get zoomValue() {
-        return canvas.zoomValue;
-      },
-      set zoomValue(value) {
-        canvas.zoomValue = value;
-      },
-      get panX() {
-        return canvas.panX;
-      },
-      set panX(value) {
-        canvas.panX = value;
-      },
-      get panY() {
-        return canvas.panY;
-      },
-      set panY(value) {
-        canvas.panY = value;
-      },
-      get zoomChosen() {
-        return canvas.zoomChosen;
-      },
-      set zoomChosen(value) {
-        canvas.zoomChosen = value;
-      },
-      get appliedSheetWidth() {
-        return canvas.appliedSheetWidth;
-      },
-      set appliedSheetWidth(value) {
-        canvas.appliedSheetWidth = value;
-      },
-      get panEndedAt() {
-        return canvas.panEndedAt;
-      },
-      set panEndedAt(value) {
-        canvas.panEndedAt = value;
-      },
-      get modeActionsValue() {
-        return canvas.bar.modeActionsValue;
-      },
-      get modeActionsLabel() {
-        return canvas.bar.modeActionsLabel;
-      },
-      get previewingValue() {
-        return canvas.previewingValue;
-      },
-      shownSurface: () => canvas.shownSurface(),
-      sheetController: () => canvas.sheetController(),
-      syncCanvasBarShown: () => canvas.bar.syncCanvasBarShown(),
-      announce: (text) => canvas.announce(text)
-    };
-  }
-
-  /** What {@link trial} reads of this canvas, read when it is needed. */
-  private tryHost(): CanvasTryHost {
-    const canvas = this;
-    return {
-      canvas,
-      get root() {
-        return canvas.root;
-      },
-      get ctrl() {
-        return canvas.ctrl;
-      },
-      get preview() {
-        return canvas.preview;
-      },
-      get previewingValue() {
-        return canvas.previewingValue;
-      },
-      get canvasFeaturesValue() {
-        return canvas.canvasFeaturesValue;
-      },
-      get rendererEl() {
-        return canvas.rendererEl;
-      },
-      get words() {
-        return canvas.words;
-      },
-      sheetController: () => canvas.sheetController(),
-      syncCanvasChrome: (controller) => canvas.syncCanvasChrome(controller)
-    };
+  /**
+   * This canvas as the modules that hold parts of its work read and write it
+   * ({@link CanvasInternals}): the canvas itself, with the private members they use open to
+   * them, so every read, write and call reaches this canvas's own.
+   */
+  private get internals(): CanvasInternals {
+    return this as unknown as CanvasInternals;
   }
 
   public override set controller(controller: BuilderController | undefined) {
     super.controller = controller;
     // Another controller's tree under the prompt (a mode switch): it named a component of the old one.
-    this.selection.syncDeleteConfirm();
+    syncDeleteConfirm(this.internals);
   }
 
   public override get controller(): BuilderController | undefined {
@@ -508,16 +476,16 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       this.addedSincePaint = true;
     }
     // A form loaded from scratch is another form, even where an id and its label are the same.
-    this.selection.syncDeleteConfirm(reason === "init");
-    if (this.selection.pendingEditOptions !== undefined && !this.ctrl?.unsavedChangesPrompt()) {
+    syncDeleteConfirm(this.internals, reason === "init");
+    if (this.pendingEditOptions !== undefined && !this.ctrl?.unsavedChangesPrompt()) {
       // The prompt that held the hint's selection is gone. Apply and Discard follow with a
       // selection event (which settles the target); Keep editing and a refused Apply send none,
       // so a target still unselected a microtask on is stale and would open the options editor
       // on some later, ordinary selection of that field.
-      const target = this.selection.pendingEditOptions;
+      const target = this.pendingEditOptions;
       queueMicrotask(() => {
-        if (this.selection.pendingEditOptions === target && this.ctrl?.selectedComponentId() !== target) {
-          this.selection.pendingEditOptions = undefined;
+        if (this.pendingEditOptions === target && this.ctrl?.selectedComponentId() !== target) {
+          this.pendingEditOptions = undefined;
         }
       });
     }
@@ -552,18 +520,18 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
     super.disconnectedCallback();
     // A sheet drag in flight when the canvas leaves the document must not leave its window
     // listeners behind.
-    window.removeEventListener("mousemove", this.panZoom.onSheetDrag);
-    window.removeEventListener("mouseup", this.panZoom.onSheetDragEnd);
-    this.panZoom.sheetDrag = undefined;
-    this.panZoom.fitObserver?.disconnect();
-    this.panZoom.fitObserver = undefined;
-    this.panZoom.fitObserved = undefined;
+    window.removeEventListener("mousemove", this.onSheetDrag);
+    window.removeEventListener("mouseup", this.onSheetDragEnd);
+    this.sheetDrag = undefined;
+    this.fitObserver?.disconnect();
+    this.fitObserver = undefined;
+    this.fitObserved = undefined;
     this.remoteImageGuard?.();
     this.remoteImageGuard = undefined;
     this.watchedRoot = undefined;
-    this.panZoom.endPan();
+    endPan(this.internals);
     // A mode's session goes with the canvas: its answers kept, its runtime disposed.
-    this.trial.endTrySession();
+    endTrySession(this.internals);
   }
 
   /** How far the sheet is moved from its centred place, in screen pixels. */
@@ -573,7 +541,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
 
   /** Moves the sheet to an offset from its centred place, in screen pixels; `(0, 0)` centres it again. */
   public panTo(x: number, y: number): void {
-    this.panZoom.panTo(x, y);
+    panTo(this.internals, x, y);
   }
 
   /**
@@ -583,7 +551,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
    * mode's own, moved here, never copied; `modeLabel` names the folded card.
    */
   public setModeActions(controls: readonly HTMLElement[], modeLabel?: string): void {
-    this.bar.setModeActions(controls, modeLabel);
+    setModeActions(this.internals, controls, modeLabel);
   }
 
   /** The canvas's zoom, 1 at the form's own size. */
@@ -598,7 +566,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
    * canvas measures, when asked.
    */
   public zoomTo(value: number | "fit" | "fit-width"): void {
-    this.panZoom.zoomTo(value);
+    zoomTo(this.internals, value);
   }
 
   /**
@@ -607,7 +575,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
    * when the room allows. A surface (the PDF's pages, the journey map) fits itself.
    */
   public fitIfOverflowing(): void {
-    this.panZoom.fitIfOverflowing();
+    fitIfOverflowing(this.internals);
   }
 
   /** Says a change in the canvas's live region (the zoom's level, where the selection landed). */
@@ -649,10 +617,10 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
     this.previewingValue = value;
     if (!value) {
       // Back to editing ends a recording, what it held back sent first.
-      this.trial.endRecording();
-      this.trial.tryIt?.clearSubmit();
+      endRecording(this.internals);
+      this.tryIt?.clearSubmit();
       // Back to editing ends a test's step on show, the panel told once.
-      this.trial.endShowing();
+      endShowing(this.internals);
     }
     this.dispatchEvent(new CustomEvent<{ previewing: boolean }>("canvas-preview-change", { detail: { previewing: value }, bubbles: true, composed: true }));
     this.paint();
@@ -684,19 +652,19 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
    * the panel says the page provides none and checks in the browser alone.
    */
   public get serverChecks(): TryItServerChecksSource | undefined {
-    return this.trial.serverChecksValue;
+    return this.serverChecksValue;
   }
 
   public set serverChecks(value: TryItServerChecksSource | undefined) {
-    if (value === this.trial.serverChecksValue) {
+    if (value === this.serverChecksValue) {
       return;
     }
-    this.trial.serverChecksValue = value;
+    this.serverChecksValue = value;
     // The validator's state is the chunk's: a controller already made starts over, one not yet made reads the value when it is.
-    if (this.trial.tryIt) {
-      this.trial.tryIt.serverChecksChanged();
+    if (this.tryIt) {
+      this.tryIt.serverChecksChanged();
     } else {
-      this.trial.renderTryPanel();
+      renderTryPanel(this.internals);
     }
   }
 
@@ -705,11 +673,11 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
    * the form's own); unset, the canvas's.
    */
   public get trySettingsController(): BuilderController | undefined {
-    return this.trial.trySettingsControllerValue;
+    return this.trySettingsControllerValue;
   }
 
   public set trySettingsController(value: BuilderController | undefined) {
-    this.trial.trySettingsControllerValue = value;
+    this.trySettingsControllerValue = value;
   }
 
   /**
@@ -719,11 +687,11 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
    * setter's paint draws the form in the mode's tree's place, and the mode's tree again after.
    */
   public get tryForm(): CanvasTryForm | undefined {
-    return this.trial.tryFormValue;
+    return this.tryFormValue;
   }
 
   public set tryForm(value: CanvasTryForm | undefined) {
-    this.trial.tryFormValue = value;
+    this.tryFormValue = value;
   }
 
   /**
@@ -742,11 +710,11 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
 
   /** The mode lending `tryIt.pdf` (the PDF designer), read on every Preview PDF: it prints from every workspace. Set by the shell. */
   public set tryPdfMode(value: (() => BuilderMode | undefined) | undefined) {
-    this.trial.tryPdfModeValue = value;
+    this.tryPdfModeValue = value;
   }
 
   public get tryPdfMode(): (() => BuilderMode | undefined) | undefined {
-    return this.trial.tryPdfModeValue;
+    return this.tryPdfModeValue;
   }
 
   /**
@@ -754,7 +722,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
    * Try panel is drawn again, and the renderer takes the session's runtime when it is a new one.
    */
   public tryRefresh(): void {
-    this.trial.tryRefresh();
+    tryRefresh(this.internals);
   }
 
   /**
@@ -762,7 +730,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
    * panel's own when its chunk is in, else the shared store emptied and a session started over.
    */
   public clearTriedAnswers(): void {
-    this.trial.clearTriedAnswers();
+    clearTriedAnswers(this.internals);
   }
 
   // --- An agent's way into Try it ------------------------------------------
@@ -776,7 +744,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
    * @internal
    */
   public triedRuntime(): RenderHostRuntime | undefined {
-    return this.previewingValue ? (this.trial.trySession?.runtime ?? this.preview) : undefined;
+    return this.previewingValue ? (this.trySession?.runtime ?? this.preview) : undefined;
   }
 
   /**
@@ -786,7 +754,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
    * @internal
    */
   public async tryReady(): Promise<void> {
-    await this.trial.trySession?.ready?.();
+    await this.trySession?.ready?.();
     await this.rendererEl?.painted();
   }
 
@@ -797,7 +765,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
    * @internal
    */
   public tryPageIdOf(nodeId: string): string | undefined {
-    return this.trial.trySession?.pageIdOf?.(nodeId);
+    return this.trySession?.pageIdOf?.(nodeId);
   }
 
   /**
@@ -807,7 +775,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
    * @internal
    */
   public tryNodeIdOf(pageId: string): string | undefined {
-    return this.trial.trySession?.nodeIdOf?.(pageId);
+    return this.trySession?.nodeIdOf?.(pageId);
   }
 
   /**
@@ -818,7 +786,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
    * @internal
    */
   public async agentTryCheck(): Promise<TryCheckOutcome> {
-    const tryIt = await this.trial.agentTryIt("check");
+    const tryIt = await agentTryIt(this.internals, "check");
     return tryIt.check();
   }
 
@@ -831,7 +799,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
    * @internal
    */
   public async agentTrySubmit(): Promise<TrySubmitOutcome | { state: "busy" }> {
-    const tryIt = await this.trial.agentTryIt("Submit");
+    const tryIt = await agentTryIt(this.internals, "Submit");
     return tryIt.submitForAgent();
   }
 
@@ -878,7 +846,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
    * @internal
    */
   public tryRecording(): boolean {
-    return this.trial.recordingListener !== undefined;
+    return this.recordingListener !== undefined;
   }
 
   /**
@@ -887,7 +855,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
    * @internal
    */
   public tryShowing(): boolean {
-    return this.trial.showingValue !== undefined;
+    return this.showingValue !== undefined;
   }
 
   /**
@@ -896,7 +864,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
    * @internal
    */
   public tryServerChecks(): "off" | "on" {
-    return this.trial.tryIt?.serverChecksOn() === true ? "on" : "off";
+    return this.tryIt?.serverChecksOn() === true ? "on" : "off";
   }
 
   /**
@@ -922,12 +890,12 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
    * @internal
    */
   public tryChunkState(): "ready" | "loading" | "failed" | "off" {
-    return this.trial.tryChunkState();
+    return tryChunkState(this.internals);
   }
 
   /** The test's step on show on the canvas, if any (Show me). */
   public get scenarioShowing(): CanvasScenarioShowing | undefined {
-    return this.trial.showingValue;
+    return this.showingValue;
   }
 
   /**
@@ -939,12 +907,12 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
    * its `onStop`, on Back to editing and on an edit of the form under it.
    */
   public showScenario(showing: CanvasScenarioShowing | undefined): void {
-    this.trial.showScenario(showing);
+    showScenario(this.internals, showing);
   }
 
   /** Whether the canvas records for the Tests panel (Record). */
   public get recording(): boolean {
-    return this.trial.recordingListener !== undefined;
+    return this.recordingListener !== undefined;
   }
 
   /**
@@ -956,12 +924,12 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
    * recording replaces the first.
    */
   public recordTry(listener: TestsRecordListener): () => void {
-    return this.trial.recordTry(listener);
+    return recordTry(this.internals, listener);
   }
 
   /** Assert this: the tried runtime's fields, page and last Submit now; `undefined` while Try it is off. */
   public assertSnapshot(): TestsAssertSnapshot | undefined {
-    return this.previewingValue ? this.trial.tryIt?.assertSnapshot() : undefined;
+    return this.previewingValue ? this.tryIt?.assertSnapshot() : undefined;
   }
 
   /**
@@ -969,22 +937,22 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
    * asks on every paint whether to offer Assert this, and a snapshot is every field's state.
    */
   public get assertReady(): boolean {
-    return this.previewingValue && this.trial.tryIt !== undefined && (this.trial.trySession?.runtime ?? this.preview) !== undefined;
+    return this.previewingValue && this.tryIt !== undefined && (this.trySession?.runtime ?? this.preview) !== undefined;
   }
 
   /** The controller whose tree the sheet draws: the form's while a mode's workspace is tried, else the canvas's. */
   private sheetController(): BuilderController | undefined {
-    return this.trial.tryingForm()?.controller ?? this.ctrl;
+    return tryingForm(this.internals)?.controller ?? this.ctrl;
   }
 
   /** The surface in the sheet's place, as the bar's tools see it: none while the form is tried over a mode's. */
   private shownSurface(): typeof this.surfaceShown {
-    return this.trial.tryingForm() ? undefined : this.surfaceShown;
+    return tryingForm(this.internals) ? undefined : this.surfaceShown;
   }
 
   /** What the Try it panel's Preview PDF renders with; unset, the panel offers no PDF. */
   public get tryPdf(): TryItPdfSource | undefined {
-    return this.trial.tryPdfValue;
+    return this.tryPdfValue;
   }
 
   /**
@@ -1041,13 +1009,13 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
   }
 
   public set tryPdf(value: TryItPdfSource | undefined) {
-    this.trial.tryPdfValue = value;
+    this.tryPdfValue = value;
     if (this.rendererEl) {
       // Support in hand goes to the renderer now; a loader, on the first Preview PDF.
       this.rendererEl.pdfProvider = typeof value === "object" ? value.provider : undefined;
       this.rendererEl.pdfFonts = typeof value === "object" ? value.fonts : undefined;
     }
-    this.trial.renderTryPanel();
+    renderTryPanel(this.internals);
   }
 
   /** Component ids the preview is currently hiding, for the properties panel's Tree tab. */
@@ -1063,13 +1031,13 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
 
   protected render(): void {
     // A change from anywhere else (an edit, an undo, a click, Try it) ends a keyboard move.
-    this.selection.mover?.end(true);
+    this.mover?.end(true);
     if (!this.ctrl) {
       this.root.innerHTML = `${rootStyleMarkup(this.root, "panel", builderTokens())}<div class="panel"><p class="empty">${esc(this.words.text("shell.noController"))}</p></div>`;
       this.rendererEl = undefined;
       this.watchRenderer();
       this.preview = undefined;
-      this.trial.endTrySession();
+      endTrySession(this.internals);
       return;
     }
     /*
@@ -1078,7 +1046,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
      * from the one painted last is what takes the renderer off its runtime below, so the form
      * arrives whole, and the mode's tree comes back whole after.
      */
-    const trying = this.trial.tryingForm();
+    const trying = tryingForm(this.internals);
     const controller = trying?.controller ?? this.ctrl;
     /*
      * Another kind of tree on the sheet — another mode's controller (the form's, a PDF
@@ -1118,28 +1086,28 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       const ownZoom = this.surfaceShown?.zoom;
       if (otherTree && !trying && !ownZoom) {
         // Try it ended with no such viewer left to give its zoom back to.
-        this.trial.trySurfaceZoom = undefined;
+        this.trySurfaceZoom = undefined;
       }
-      if (otherTree && trying && ownZoom && this.trial.trySurfaceZoom === undefined) {
+      if (otherTree && trying && ownZoom && this.trySurfaceZoom === undefined) {
         // Try it over a page viewer that zooms itself: its zoom is kept for after, and
         // the form drawn at as near it as the sheet's own zoom goes.
-        this.trial.trySurfaceZoom = this.zoomValue;
+        this.trySurfaceZoom = this.zoomValue;
         this.zoomValue = Math.min(this.zoomValue, CANVAS_ZOOM_MAX);
-        this.panZoom.applyZoom();
-      } else if (otherTree && !trying && ownZoom && this.trial.trySurfaceZoom !== undefined) {
+        applyZoom(this.internals);
+      } else if (otherTree && !trying && ownZoom && this.trySurfaceZoom !== undefined) {
         // Back to editing: the viewer and the readout agree on the zoom it had.
-        this.zoomValue = this.trial.trySurfaceZoom;
-        this.trial.trySurfaceZoom = undefined;
-        this.panZoom.applyZoom();
+        this.zoomValue = this.trySurfaceZoom;
+        this.trySurfaceZoom = undefined;
+        applyZoom(this.internals);
         ownZoom(this.zoomValue);
       } else if (otherTree && this.zoomValue !== 1) {
         // At its own size too: a PDF page's zoom (a phone's Fit) never carries into the form,
         // whose phone canvas has no zoom to take it back with. A designer fits its
         // own page again once drawn.
         this.zoomValue = 1;
-        this.panZoom.applyZoom();
+        applyZoom(this.internals);
       } else {
-        this.panZoom.applyPan();
+        applyPan(this.internals);
       }
     }
 
@@ -1207,7 +1175,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       this.syncCanvasTools = rovingToolbar(this.root.querySelector<HTMLElement>("[data-canvas-bar]")!, "button", true);
       this.syncSelectionTools = rovingToolbar(this.root.querySelector<HTMLElement>("[data-selection-bar]")!);
       // A mode's actions handed over before the bar was drawn.
-      this.bar.placeModeActions();
+      placeModeActions(this.internals);
       this.rendererEl.printTheme = this.printThemeValue;
       // The drag grips are drawn inside the renderer's shadow root, so the set's CSS goes there too.
       this.rendererEl.extraStyles = CANVAS_CHROME_STYLES + CANVAS_HOOK_STYLES + (icons.css ?? "");
@@ -1233,12 +1201,12 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       });
       this.rendererEl.runtime = this.preview;
       // Try it's Preview PDF renders through the host's provider.
-      if (typeof this.trial.tryPdfValue === "object") {
-        this.rendererEl.pdfProvider = this.trial.tryPdfValue.provider;
-        this.rendererEl.pdfFonts = this.trial.tryPdfValue.fonts;
+      if (typeof this.tryPdfValue === "object") {
+        this.rendererEl.pdfProvider = this.tryPdfValue.provider;
+        this.rendererEl.pdfFonts = this.tryPdfValue.fonts;
       }
       // The Try it panel follows the answers as they are typed.
-      this.preview.events().subscribe(FormEventType.COMPONENT_CHANGED, () => this.trial.tryIt?.answersChanged());
+      this.preview.events().subscribe(FormEventType.COMPONENT_CHANGED, () => this.tryIt?.answersChanged());
       this.bind();
     }
     this.watchRenderer();
@@ -1255,8 +1223,8 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
     // A mode's session runs the form its own way while it is tried, ended as Try it
     // ends: its answers land while the store still holds the form's tree, before the designer's.
     if (!trying) {
-      this.trial.endTrySession();
-      this.trial.sessionFailedFor = undefined;
+      endTrySession(this.internals);
+      this.sessionFailedFor = undefined;
     }
     if (preview) {
       // Keeps the design-time values the author typed; only the tree and locale change. The
@@ -1264,32 +1232,32 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       // The journey page the tree is drawn as, from the controller drawn (never a tried form's
       // mode's): taken with the tree, so a change of either is drawn once.
       preview.setFormRoot(previewRoot, { journeyView });
-      this.trial.followShowingRoot(otherTree);
+      followShowingRoot(this.internals, otherTree);
       // A test shown with its own `given locale` keeps that language while it is shown.
-      preview.setLocale(this.trial.showingGivens?.locale ?? this.ctrl.currentLocale());
+      preview.setLocale(this.showingGivens?.locale ?? this.ctrl.currentLocale());
       preview.setDataSourceResolver(controller.dataSourceResolver());
       preview.setDataSources(controller.dataSources());
       // A Languages Apply or a wording edit replaces the map: the canvas follows without a tree reset.
       preview.setTranslations(controller.translations());
       preview.setTranslationCatalog(controller.translationCatalog());
       // The host values Try it's Settings gave (preview state, never in the form): what `host.` rules read.
-      this.trial.applyTryHostContext(preview);
+      applyTryHostContext(this.internals, preview);
     }
     // Made as Try it starts, seeded from the one set of answers. One that will not start is said
     // once, and the shared preview is tried instead.
-    if (trying && !this.trial.trySession && preview && this.trial.sessionFailedFor !== trying.mode && trying.mode.tryIt?.session) {
+    if (trying && !this.trySession && preview && this.sessionFailedFor !== trying.mode && trying.mode.tryIt?.session) {
       try {
         const seed = preview.state();
-        this.trial.trySession = trying.mode.tryIt.session(kernelJsonAnswers(seed.values as Record<string, unknown>), seed.dirty);
-        this.trial.watchSession(this.trial.trySession);
-        this.trial.applyTryHostContext(preview);
+        this.trySession = trying.mode.tryIt.session(kernelJsonAnswers(seed.values as Record<string, unknown>), seed.dirty);
+        watchSession(this.internals, this.trySession);
+        applyTryHostContext(this.internals, preview);
       } catch (error) {
-        this.trial.sessionFailedFor = trying.mode;
+        this.sessionFailedFor = trying.mode;
         console.warn(`datum-builder: the "${trying.mode.id}" mode's Try it did not start; the form is tried on the canvas's preview.`, error);
       }
     }
     if (preview) {
-      this.trial.syncTryDay(preview);
+      syncTryDay(this.internals, preview);
     }
     // Each of the renderer's inputs only when it changed: every assignment draws again (a binding
     // or its files mount the form again), and a commit whose draft the canvas already previewed
@@ -1344,14 +1312,14 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
     }
     // A session's runtime knows no data sources of the builder's: the form's go on the renderer
     // (as the journey preview's did), and come off again with the session.
-    const sessionSources = this.trial.trySession !== undefined ? controller.dataSources() : undefined;
-    if (this.trial.trySession !== undefined || this.trial.sessionSources) {
+    const sessionSources = this.trySession !== undefined ? controller.dataSources() : undefined;
+    if (this.trySession !== undefined || this.sessionSources) {
       if (renderer.dataSources !== sessionSources) {
         renderer.dataSources = sessionSources;
       }
-      this.trial.sessionSources = this.trial.trySession !== undefined;
+      this.sessionSources = this.trySession !== undefined;
     }
-    const runtime = this.trial.trySession?.runtime ?? preview;
+    const runtime = this.trySession?.runtime ?? preview;
     if (runtime && (detaching || renderer.runtime !== runtime)) {
       this.rendererEl.runtime = runtime;
     }
@@ -1419,8 +1387,8 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       surface.style.maxWidth = width === undefined ? "" : "none";
       if (width !== this.appliedSheetWidth) {
         this.appliedSheetWidth = width;
-        this.panZoom.syncSheetRoom(surface);
-        this.panZoom.centerSheetScroll();
+        syncSheetRoom(this.internals, surface);
+        centerSheetScroll(this.internals);
       }
       for (const grip of surface.querySelectorAll<HTMLElement>("[data-sheet-grip]")) {
         grip.hidden = fixedWidth !== undefined || !controller.previewWidths();
@@ -1440,7 +1408,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
         readFormChromeConfiguration((journeyView !== undefined ? previewRoot : controller.snapshot()).configuration)
       );
       surface.classList.toggle("canvas-surface--flush", frame !== SEAMLESS_FRAME_ID);
-      this.panZoom.observeFit();
+      observeFit(this.internals);
       if (refit) {
         this.fitIfOverflowing();
       }
@@ -1500,7 +1468,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       // A fixed page (a PDF layout) has no devices to try it on, nor has a surface in the sheet's place.
       devices.hidden = previewing || fixedSheet || surface !== undefined || !controller.previewWidths();
     }
-    this.panZoom.applyZoom();
+    applyZoom(this.internals);
     // Try it's panel: shown while trying, unless the surface in the sheet's place has no Try it,
     // or the `try-it` feature is left out: the form is then previewed with no panel, and no chunk asked for.
     const showTry = previewing && tryable && this.canvasFeaturesValue.tryIt;
@@ -1509,13 +1477,13 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       tryPanel.hidden = !showTry;
       canvasPane?.toggleAttribute("data-try-shown", showTry);
       if (!showTry) {
-        this.trial.tryIt?.clearSubmit();
+        this.tryIt?.clearSubmit();
       }
-      this.trial.renderTryPanel();
+      renderTryPanel(this.internals);
     }
     // The column's width follows the workspace tried (the Journeys one draws the map in its card).
-    canvasPane?.toggleAttribute("data-try-journeys", showTry && this.trial.tryingForm()?.workspace === "journeys");
-    const mode = showTry ? this.trial.tryMode : "interactive";
+    canvasPane?.toggleAttribute("data-try-journeys", showTry && tryingForm(this.internals)?.workspace === "journeys");
+    const mode = showTry ? this.tryMode : "interactive";
     if (this.rendererEl && this.rendererEl.mode !== mode) {
       this.rendererEl.mode = mode;
     }
@@ -1533,7 +1501,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
     }
     this.root.querySelector(".panel--canvas")?.toggleAttribute("data-previewing", previewing);
     // The stepper walks the tree drawn: the form's while it is tried over a mode's.
-    this.bar.syncStepper(this.sheetController() ?? controller);
+    syncStepper(this.internals, this.sheetController() ?? controller);
 
     // The phone tier: the renderer hides the drag grips, the selection bar gains Edit.
     const phone = this.hasAttribute("data-phone");
@@ -1581,7 +1549,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
     disable("duplicate", fixedNode);
     disable("delete", fixedNode);
     // A mode's action standing in for Delete words the button ("Take off this step").
-    this.selection.syncDeleteLabel();
+    syncDeleteLabel(this.internals);
     // Keep the bar's one Tab stop on an enabled button, the one last used where it still is.
     this.syncSelectionTools?.();
   }
@@ -1671,11 +1639,11 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
     queueMicrotask(() => {
       this.inertQueued = false;
       this.applyEditInertness();
-      this.drop.markZones();
+      markZones(this.internals);
       this.syncSheetColour();
       const controller = this.sheetController();
       if (controller) {
-        this.bar.syncStepper(controller);
+        syncStepper(this.internals, controller);
         this.syncDrawing(controller);
       }
     });
@@ -1687,7 +1655,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
    * command palette: the same guarded paths, Delete's confirmation included.
    */
   public runAction(action: "up" | "down" | "move" | "duplicate" | "logic" | "delete"): void {
-    this.selection.runSelectionAction(action);
+    runSelectionAction(this.internals, action);
   }
 
   /** See {@link selectionGuard}. */
@@ -1730,25 +1698,25 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
    * paints nothing: the bar's button is reworded in place.
    */
   public get deleteAction(): { componentId: string; label: string; run(): void } | undefined {
-    return this.selection.deleteActionValue;
+    return this.deleteActionValue;
   }
 
   public set deleteAction(value: { componentId: string; label: string; run(): void } | undefined) {
-    this.selection.deleteActionValue = value;
-    this.selection.syncDeleteLabel();
+    this.deleteActionValue = value;
+    syncDeleteLabel(this.internals);
   }
 
   protected override onSelectionChange(): void {
     super.onSelectionChange();
-    const pending = this.selection.pendingEditOptions;
+    const pending = this.pendingEditOptions;
     if (pending === undefined) {
       return;
     }
-    this.selection.pendingEditOptions = undefined;
+    this.pendingEditOptions = undefined;
     // Only the selection the click asked for; any other (Keep editing, another click) drops it.
     // A microtask on: the inspector hears the same selection and takes its subject first.
     if (this.ctrl?.selectedComponentId() === pending) {
-      queueMicrotask(() => this.selection.openOptionsEditorOn(pending));
+      queueMicrotask(() => openOptionsEditorOn(this.internals, pending));
     }
   }
 
@@ -1803,11 +1771,11 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       return;
     }
     const surface = this.surfaceEl;
-    if (surface && this.trial.tryingForm()) {
+    if (surface && tryingForm(this.internals)) {
       // The form is tried in the surface's place: the surface stays put, out of sight, to come back as it was.
       host.hidden = true;
       page.toggleAttribute("data-surface", false);
-      this.panZoom.applyZoom();
+      applyZoom(this.internals);
       return;
     }
     // The surface's styles are the canvas root's to adopt where it can; a <style> beside the surface where it cannot.
@@ -1817,7 +1785,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       }
       host.hidden = false;
       page.toggleAttribute("data-surface", true);
-      this.panZoom.applyZoom();
+      applyZoom(this.internals);
       return;
     }
     if (surface) {
@@ -1839,14 +1807,14 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       }
       host.hidden = false;
       page.toggleAttribute("data-surface", true);
-      this.panZoom.applyZoom();
+      applyZoom(this.internals);
       return;
     }
     host.replaceChildren();
     adoptRootStyles(this.root, "surface", undefined);
     host.hidden = true;
     page.toggleAttribute("data-surface", false);
-    this.panZoom.applyZoom();
+    applyZoom(this.internals);
   }
 
   /**
@@ -2096,7 +2064,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       if (this.previewingValue && detail?.action === "submit" && panel && !panel.hidden) {
         // Pressed before the chunk is in (a click straight after Try it): it runs once it is.
         // Not if the author left Try it meanwhile: a Submit queued on the load dies with the panel.
-        void this.trial.startTry().then((tryIt) => {
+        void startTry(this.internals).then((tryIt) => {
           const shown = this.root.querySelector<HTMLElement>("[data-try-panel]");
           if (tryIt && this.previewingValue && shown && !shown.hidden) {
             void tryIt.submit();
@@ -2111,7 +2079,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       event.stopPropagation();
       const locale = (event as CustomEvent<{ locale: string }>).detail?.locale;
       // Not while the form is tried over a designer: the switch is the tried form's own.
-      if (locale && !this.trial.tryingForm() && locale !== this.ctrl?.currentLocale()) {
+      if (locale && !tryingForm(this.internals) && locale !== this.ctrl?.currentLocale()) {
         this.ctrl?.setOptions({ locale });
       }
     });
@@ -2136,14 +2104,14 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       // anywhere else puts them away again.
       const more = this.root.querySelector<HTMLElement>("[data-canvas-more]");
       if (path.some((el) => el?.dataset?.canvasMore !== undefined)) {
-        this.bar.toggleCanvasMore(more?.getAttribute("aria-expanded") !== "true");
+        toggleCanvasMore(this.internals, more?.getAttribute("aria-expanded") !== "true");
         return;
       }
       if (more?.getAttribute("aria-expanded") === "true") {
         // A click outside the card puts it away; a mode's action run from it too, focus back on the button.
         const action = path.some((el) => el?.dataset?.canvasActions !== undefined);
         if (action || !path.some((el) => el?.dataset?.canvasMorePop !== undefined)) {
-          this.bar.toggleCanvasMore(false, action);
+          toggleCanvasMore(this.internals, false, action);
         }
       }
       // The canvas bar and the selection bar.
@@ -2154,7 +2122,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
         return;
       }
       if (path.some((el) => el?.dataset?.tryPanel !== undefined)) {
-        this.trial.onTryClick(path);
+        onTryClick(this.internals, path);
         return;
       }
       const zoomGo = path.find((el) => el?.dataset?.canvasZoomGo !== undefined);
@@ -2165,7 +2133,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       }
       const stepperGo = path.find((el) => el?.dataset?.stepperGo !== undefined);
       if (stepperGo) {
-        this.bar.goStep(Number(stepperGo.dataset.stepperGo));
+        goStep(this.internals, Number(stepperGo.dataset.stepperGo));
         return;
       }
       if (path.some((el) => el?.dataset?.tryIt !== undefined)) {
@@ -2182,7 +2150,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       }
       const action = path.find((el) => el?.dataset?.selectionAction !== undefined);
       if (action) {
-        this.selection.runSelectionAction(action.dataset.selectionAction!);
+        runSelectionAction(this.internals, action.dataset.selectionAction!);
         return;
       }
       // A phone's Edit: the inspector's sheet, on the selection.
@@ -2191,14 +2159,14 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
         return;
       }
       if (path.some((el) => el?.dataset?.confirmCancel !== undefined)) {
-        this.selection.closeDeleteConfirm();
+        closeDeleteConfirm(this.internals);
         return;
       }
       const confirmDelete = path.find((el) => el?.dataset?.confirmDelete !== undefined);
       if (confirmDelete) {
         const id = confirmDelete.dataset.confirmDelete!;
         const cascade = removesReferences(confirmDelete.closest("dialog"));
-        this.selection.closeDeleteConfirm();
+        closeDeleteConfirm(this.internals);
         const controller = this.ctrl;
         // Through the unsaved-edits guard, with the references when ticked as one
         // step. A draft of the component going (the selection deleted from its own bar) goes
@@ -2211,11 +2179,11 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       }
       // The Move to... dialog.
       if (path.some((el) => el?.dataset?.moveCancel !== undefined)) {
-        this.selection.mover?.closeDialog();
+        this.mover?.closeDialog();
         return;
       }
       if (path.some((el) => el?.dataset?.moveConfirm !== undefined)) {
-        this.selection.mover?.confirmDialog();
+        this.mover?.confirmDialog();
         return;
       }
       if (path.some((el) => el?.dataset?.selectionBar !== undefined || el?.dataset?.canvasBar !== undefined || el?.tagName === "DIALOG")) {
@@ -2258,7 +2226,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
         // A row of a Check answers step's list is in the heading's region: which row says what the step's Wording opens on.
         const row = buttons ? undefined : pressedReviewRow(region, path, event as MouseEvent);
         // Through the inspector's guard when it edits on another controller: Keep editing opens nothing.
-        this.selection.selectAway(owner, () => pressed?.onPress?.(buttons ? "buttons" : "heading", row));
+        selectAway(this.internals, owner, () => pressed?.onPress?.(buttons ? "buttons" : "heading", row));
         return;
       }
 
@@ -2310,7 +2278,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       // A choice field's "No options yet": its options editor, on it.
       const noOptions = path.find((el) => el?.dataset?.noOptions !== undefined);
       if (noOptions) {
-        this.selection.editOptionsOf(noOptions.dataset.noOptions!);
+        editOptionsOf(this.internals, noOptions.dataset.noOptions!);
         return;
       }
       const node = path.find((el) => el?.classList?.contains?.("db-node"));
@@ -2328,7 +2296,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
         // Asks first when the selection has unsaved edits — the prompt shows in the
         // properties panel, where Apply and Discard live; so does the inspector's guard when it
         // edits on another controller.
-        this.selection.selectAway(id);
+        selectAway(this.internals, id);
         return;
       }
       const controller = this.ctrl;
@@ -2341,15 +2309,15 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       });
     });
 
-    this.panZoom.bindGestures();
+    bindGestures(this.internals);
 
-    this.drop.bindDragDrop();
+    bindDragDrop(this.internals);
 
     this.root.addEventListener("keydown", (event) => {
       const keyEvent = event as KeyboardEvent;
       // The keyboard move mode has every key while it is on.
-      if (this.selection.mover?.active) {
-        this.selection.mover.key(keyEvent);
+      if (this.mover?.active) {
+        this.mover.key(keyEvent);
         return;
       }
       const undoKey = (keyEvent.metaKey || keyEvent.ctrlKey) && (keyEvent.key.toLowerCase() === "z" || keyEvent.key.toLowerCase() === "y");
@@ -2372,7 +2340,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       if (keyEvent.key === "Escape" && this.root.querySelector("[data-canvas-more]")?.getAttribute("aria-expanded") === "true") {
         keyEvent.preventDefault();
         keyEvent.stopPropagation();
-        this.bar.toggleCanvasMore(false, true);
+        toggleCanvasMore(this.internals, false, true);
         return;
       }
       // The selection bar is one Tab stop, its arrows roved by rovingToolbar; Escape goes back to the canvas.
@@ -2407,28 +2375,28 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       }
       if (keyEvent.altKey && (key === "ArrowUp" || key === "ArrowDown")) {
         keyEvent.preventDefault();
-        this.selection.runSelectionAction(key === "ArrowUp" ? "up" : "down");
+        runSelectionAction(this.internals, key === "ArrowUp" ? "up" : "down");
       } else if (key === "ArrowDown" || key === "ArrowUp") {
         keyEvent.preventDefault();
-        this.selection.stepSelection(key === "ArrowDown" ? "next" : "previous");
+        stepSelection(this.internals, key === "ArrowDown" ? "next" : "previous");
       } else if (key === "ArrowRight" || key === "ArrowLeft") {
         // Into a container's first component, or out to the container; the
         // inline direction flips them in a right-to-left page.
         keyEvent.preventDefault();
         const rtl = getComputedStyle(this).direction === "rtl";
-        this.selection.stepSelection((key === "ArrowRight") !== rtl ? "in" : "out");
+        stepSelection(this.internals, (key === "ArrowRight") !== rtl ? "in" : "out");
       } else if (key === "Home" || key === "End") {
         keyEvent.preventDefault();
-        this.selection.stepSelection(key === "Home" ? "first" : "last");
+        stepSelection(this.internals, key === "Home" ? "first" : "last");
       } else if ((key === "m" || key === "M") && !keyEvent.altKey && !keyEvent.metaKey && !keyEvent.ctrlKey) {
         // Move mode: the arrows choose any place it may go, Enter moves it there.
         keyEvent.preventDefault();
-        this.guarded(() => this.selection.withMover((mover) => mover.start()));
+        this.guarded(() => withMover(this.internals, (mover) => mover.start()));
       } else if (key === "Delete" || key === "Backspace") {
         keyEvent.preventDefault();
-        this.selection.runSelectionAction("delete");
+        runSelectionAction(this.internals, "delete");
       } else if (key === "Escape") {
-        this.selection.selectAway(undefined);
+        selectAway(this.internals, undefined);
       } else if (key === "Enter" && this.ctrl?.selectedComponentId() !== undefined) {
         keyEvent.preventDefault();
         this.dispatchEvent(new CustomEvent("canvas-edit-selection", { bubbles: true, composed: true }));
@@ -2438,15 +2406,15 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       // Escape in the delete prompt: the browser closes the dialog; the canvas takes focus back.
       if ((event.target as HTMLElement | null)?.dataset?.deletePrompt !== undefined) {
         event.preventDefault();
-        this.selection.closeDeleteConfirm();
+        closeDeleteConfirm(this.internals);
       }
       // Escape in the Move to... dialog: nothing moves, the canvas takes focus back.
       if ((event.target as HTMLElement | null)?.dataset?.movePrompt !== undefined) {
         event.preventDefault();
-        this.selection.mover?.closeDialog();
+        this.mover?.closeDialog();
       }
     }, true);
     // The Move to... dialog's selects: another place lists its positions; a position turns Move on or off.
-    this.root.addEventListener("change", (event) => this.selection.mover?.changed(event.target as HTMLElement | null));
+    this.root.addEventListener("change", (event) => this.mover?.changed(event.target as HTMLElement | null));
   }
 }
