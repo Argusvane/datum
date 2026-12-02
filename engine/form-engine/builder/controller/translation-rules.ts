@@ -331,6 +331,37 @@ export function sweepConfigurationTexts(
           moved.add(old.value);
         }
       }
+      // Values kept but traded among the options (two values swapped, each label where it was):
+      // neither value vanished, so neither rule above sees it, yet each label now stands at
+      // another value its words must follow. A label is followed only when it is the one option
+      // carrying it, before and after. The words go through a stand-in key first, so a swap
+      // never writes one option's words over the other's before those have moved.
+      const swaps: Array<[string, string]> = [];
+      for (const old of wasOptions) {
+        if (moved.has(old.value) || old.label === "" || !now.includes(old.value) || nowOptions.find((option) => option.value === old.value)?.label === old.label) {
+          continue;
+        }
+        const twins = nowOptions.filter((option) => option.label === old.label);
+        const to = twins.length === 1 && wasOptions.filter((option) => option.label === old.label).length === 1 ? twins[0]!.value : undefined;
+        if (to !== undefined && to !== old.value && was.includes(to) && wasOptions.find((option) => option.value === to)?.label !== old.label) {
+          swaps.push([old.value, to]);
+        }
+      }
+      const standIns = swaps.map((_, index) => {
+        let key = `swap-${index}`;
+        while (was.includes(key) || now.includes(key)) {
+          key = `${key}-`;
+        }
+        return key;
+      });
+      swaps.forEach(([from], index) => {
+        next = moveTranslations(next, inComponent(["options", from]), inComponent(["options", standIns[index]!]));
+      });
+      swaps.forEach(([from, to], index) => {
+        next = moveTranslations(next, inComponent(["options", standIns[index]!]), inComponent(["options", to]));
+        renamed?.push({ kind: "components", owner: ownerId, within: "options", from, to });
+        moved.add(from);
+      });
       for (const value of was) {
         if (!now.includes(value) && !moved.has(value)) {
           next = pruneTranslations(next, inComponent(["options", value]));

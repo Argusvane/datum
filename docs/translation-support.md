@@ -352,6 +352,7 @@ The builder keeps the map in step with the form, one undo step each time:
 | Delete a component, an option, a message, a header part, a journey page or a PDF layout | loses its entries in every language |
 | Duplicate or paste a component (or a subtree) | copies the entries to the new ids; pasting from another form carries what the clipboard holds |
 | Rename a component id, an option value, a part id or a page id | moves the entries to the new key |
+| Swap two options' values, each label staying where it was | moves each option's entries to the value its label now has |
 | Rename or remove a language, or make another the default | follows (section 1) |
 
 When a component's id is renamed, the builder's change event reports `renamedIds`

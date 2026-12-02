@@ -480,6 +480,43 @@ describe("renames inside a configuration move their entries ", () => {
   });
 });
 
+describe("two options' values swapped", () => {
+  it("moves each option's words to the value its label now has, and one Undo moves them back", () => {
+    const ctrl = controller();
+    const before = ctrl.translations();
+    const events: BuilderChangeEvent[] = [];
+    ctrl.on("change", (event) => events.push(event));
+    ctrl.setProperty("contact", "options", [
+      { value: "phone", label: "Email" },
+      { value: "email", label: "Phone", description: "Weekdays only" },
+      { value: "sms", label: "Text message" }
+    ]);
+    expect(entry(ctrl, "fr-CA", addressOf.option("contact", "phone", "label"))?.text).toBe("Courriel");
+    expect(entry(ctrl, "es", addressOf.option("contact", "phone", "label"))?.text).toBe("Correo electrónico");
+    expect(entry(ctrl, "fr-CA", addressOf.option("contact", "email", "label"))?.text).toBe("Téléphone");
+    expect(entry(ctrl, "fr-CA", addressOf.option("contact", "email", "description"))?.text).toBe("En semaine seulement");
+    expect(entry(ctrl, "fr-CA", addressOf.option("contact", "phone", "description"))).toBeUndefined();
+    expect(entry(ctrl, "es", addressOf.option("contact", "email", "label"))).toBeUndefined();
+    expect(events.at(-1)?.renamedIds).toEqual([
+      { kind: "components", owner: "contact", within: "options", from: "email", to: "phone" },
+      { kind: "components", owner: "contact", within: "options", from: "phone", to: "email" }
+    ]);
+    ctrl.undo();
+    expect(ctrl.translations()).toEqual(before);
+  });
+
+  it("leaves the words where they are when a label changes in place", () => {
+    const ctrl = controller();
+    ctrl.setProperty("contact", "options", [
+      { value: "email", label: "E-mail" },
+      { value: "phone", label: "Phone", description: "Weekdays only" },
+      { value: "sms", label: "Text message" }
+    ]);
+    expect(entry(ctrl, "fr-CA", addressOf.option("contact", "email", "label"))?.text).toBe("Courriel");
+    expect(entry(ctrl, "fr-CA", addressOf.option("contact", "phone", "label"))?.text).toBe("Téléphone");
+  });
+});
+
 describe("an option list rewritten whole does not carry words to unrelated options", () => {
   it("moves nothing when a same-length write changes both value and label at every place", () => {
     const ctrl = controller();
