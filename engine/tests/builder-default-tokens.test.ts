@@ -11,6 +11,13 @@ import { PUBLIC_STUDIO_TOKENS, STUDIO_TOKENS, studioTokenDeclarations, studioTok
 const BUILDER_SOURCES = ["builder-shared.ts", "shell/shell-styles.ts", "json-viewer.ts", "builder-outline.ts", "builder-chrome-panel.ts", "builder-variables-panel.ts", "phone-styles.ts"].map((name) =>
   fileURLToPath(new URL(`../form-engine/builder/web-component/${name}`, import.meta.url))
 );
+/** The modules under shared/ that builder-shared.ts re-exports, where the panels' tokens and rules are written. */
+const SHARED_DIR = fileURLToPath(new URL("../form-engine/builder/web-component/shared/", import.meta.url));
+const SHARED_SOURCES = readdirSync(SHARED_DIR)
+  .filter((name) => name.endsWith(".ts"))
+  .map((name) => `${SHARED_DIR}${name}`);
+/** builder-shared.ts and the modules it re-exports, as one text. */
+const sharedChromeSource = (): string => [BUILDER_SOURCES[0]!, ...SHARED_SOURCES].map((path) => readFileSync(path, "utf8")).join("\n");
 /**
  * The workspace surfaces, the palette and the editors: each prints the token
  * defaults on its own host and reads --db-* all over its styles, so a read the studio list does not
@@ -104,7 +111,7 @@ describe("a host-registered builder theme", () => {
 });
 
 describe("the builder's geometry tokens", () => {
-  const panelSource = readFileSync(BUILDER_SOURCES[0]!, "utf8");
+  const panelSource = sharedChromeSource();
   const wrapperSource = readFileSync(BUILDER_SOURCES[1]!, "utf8");
 
   /**
@@ -125,7 +132,7 @@ describe("the builder's geometry tokens", () => {
     // one of the shell's own layout values (never a theme's), so nothing resolves to nothing.
     const declared = new Set(STUDIO_TOKENS.map((entry) => entry.name));
     const read = new Set<string>();
-    for (const path of [...BUILDER_SOURCES, PDF_MODE_SOURCE, ...JOURNEY_SOURCES, MOVE_UI_SOURCE, ...SURFACE_SOURCES]) {
+    for (const path of [...BUILDER_SOURCES, ...SHARED_SOURCES, PDF_MODE_SOURCE, ...JOURNEY_SOURCES, MOVE_UI_SOURCE, ...SURFACE_SOURCES]) {
       for (const match of readFileSync(path, "utf8").matchAll(/var\(--(db-[a-z0-9-]+)/g)) read.add(match[1]!);
     }
     const undeclared = [...read].filter((name) => !declared.has(name) && !SHELL_LAYOUT_VARS.has(name)).sort();
@@ -229,7 +236,7 @@ describe("the shell's drawn marks", () => {
 describe("the studio look's dark palette", () => {
   const light = Object.fromEntries(STUDIO_TOKENS.map((entry) => [entry.name, entry.value]));
   const dark = STUDIO_DARK_TOKENS;
-  const panelSource = readFileSync(BUILDER_SOURCES[0]!, "utf8");
+  const panelSource = sharedChromeSource();
   const wrapperSource = readFileSync(BUILDER_SOURCES[1]!, "utf8");
 
   it("redraws the colour and elevation tokens only, every one a studio token, and sets the colour scheme", () => {
