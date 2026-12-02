@@ -658,6 +658,9 @@ export class DatumBuilderLanguagesElement extends HTMLElementBase {
 
   /** Drops what was typed, asked about or narrowed to for the document the controller held before. */
   private forgetDocument(): void {
+    // An Export or Import dialog was read against the last document: an Import's preview would
+    // write what it counted there into this one.
+    this.closeExchange();
     this.pending.clear();
     this.lastTyped = undefined;
     this.askingImport = false;

@@ -378,6 +378,8 @@ release across npm, Maven Central and PyPI. 0.1.0 is published to npm only. What
 - Builder: a rule open in the Logic workspace, and the question its unapplied edit holds, go when the host loads another
   form, as an inspector draft does, so its Apply no longer writes the last form's rule into the new one and the new
   form's actions no longer ask about it.
+- Builder: the Languages workspace's Export and Import dialogs close when the host loads another form, so an Import's
+  preview, counted against the last form, is no longer applied to the new one.
 
 ## [0.1.0] - 2026-11-26
 
