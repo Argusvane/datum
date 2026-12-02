@@ -6,7 +6,8 @@ import { describe, expect, it } from "vitest";
 
 import { collectReferences } from "../../form-engine/builder/references/collect.js";
 import { collectTestReferences } from "../../form-engine/builder/references/collect-tests.js";
-import { REFERENCE_KINDS } from "../../form-engine/builder/references/registry.js";
+import { REFERENCE_KINDS as BUILDER_KINDS } from "../../form-engine/builder/references/registry.js";
+import { TEST_REFERENCE_KINDS } from "../../form-engine/builder/references/registry-tests.js";
 import { REFERENCE_KIND_FIELDS } from "../../form-engine/builder/references/registry-fields.js";
 import type { PropertyEditorField } from "../../form-engine/core/schema/contracts.js";
 import { pdfComponentDefinitions } from "../../form-engine/render/pdf/pdf-components.js";
@@ -203,6 +204,7 @@ function descriptorFields(): string[] {
   return out;
 }
 
+const REFERENCE_KINDS = [...BUILDER_KINDS, ...TEST_REFERENCE_KINDS];
 const COVERED = new Set(Object.values(REFERENCE_KIND_FIELDS).flat());
 
 describe("the reference index covers the schema", () => {

@@ -10,7 +10,7 @@
  */
 import type { ReferenceKind, ReferenceKindId } from "./reference-types.js";
 
-/** Every kind the index knows, by document: the form's own, the journeys', the layouts', the translations', the tests'. */
+/** The kinds the builder reads on every edit, by document: the form's own, the journeys', the layouts', the translations'. The tests' are in `registry-tests.ts`, with the Tests chunk. */
 export const REFERENCE_KINDS: readonly ReferenceKind[] = [
   /** A component's rule, whatever its key: a formula, or the object form's `formula`, reading components by id, a row's fields by key (`row.sku`) and a section's column by key (`pluck(items, "sku")`). */
   { id: "rule", document: "form", reads: "formula" },
@@ -61,23 +61,7 @@ export const REFERENCE_KINDS: readonly ReferenceKind[] = [
   /** A translation of a print header or footer slot, with the placeholders its default has. */
   { id: "translation-print-slot", document: "translations", reads: "template" },
   /** A translation of a PDF text block, signature caption or template fill, with the placeholders its default has. */
-  { id: "translation-pdf-text", document: "translations", reads: "template" },
-  /** A value path a scenario sets, clears or checks (`set items[0].qty = 2`). */
-  { id: "test-path", document: "tests", reads: "path" },
-  /** A collection a scenario adds a row to, removes one from or counts. */
-  { id: "test-collection", document: "tests", reads: "path" },
-  /** A row key `add row to items with qty = 2` names, relative to the new row. */
-  { id: "test-row-key", document: "tests", reads: "row-key" },
-  /** A read inside `expect <formula>`, which names a component by its whole id, backticked or bare. */
-  { id: "test-formula-read", document: "tests", reads: "id" },
-  /** The key of `pluck(<section>, "<key>")` inside `expect <formula>`. */
-  { id: "test-pluck", document: "tests", reads: "row-key" },
-  /** A journey page a scenario expects to be on, by page id. */
-  { id: "test-page", document: "tests", reads: "page" },
-  /** The journey a scenario runs (`given journey = main`). */
-  { id: "test-journey", document: "tests", reads: "journey" },
-  /** The language a scenario runs in (`given locale = "fr"`). */
-  { id: "test-locale", document: "tests", reads: "locale" }
+  { id: "translation-pdf-text", document: "translations", reads: "template" }
 ];
 
 const BY_ID: ReadonlyMap<ReferenceKindId, ReferenceKind> = new Map(REFERENCE_KINDS.map((kind) => [kind.id, kind]));

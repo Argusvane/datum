@@ -27,7 +27,7 @@ export function movePrintSlotReferences(root: ComponentNode, translations: FormT
   const follow = (text: string): string => rewritePlaceholders(text, (path) => (printSlotReadsAnswer(path) ? moveValuePath(path, moves) : path));
   // The translations of each slot, by the slot, as the index finds them.
   const translated = new Map<string, string[]>();
-  for (const reference of collectTranslationReferences(translations, undefined)) {
+  for (const reference of collectTranslationReferences(translations)) {
     if (reference.kind === "translation-print-slot" && reference.site.locale !== undefined && isSafeSegment(reference.site.locale)) {
       translated.set(reference.site.property!, [...(translated.get(reference.site.property!) ?? []), reference.site.locale]);
     }

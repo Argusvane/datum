@@ -22,8 +22,9 @@ import type { JourneyConfiguration } from "../../core/schema/journey.js";
 import type { PdfConfiguration } from "../../core/schema/pdf-layout.js";
 import { builderPlural, builderText, type BuilderTextOptions } from "../logic/builder-texts.js";
 import { isRecord } from "../../core/util/values.js";
-import { collectReferences } from "../references/collect.js";
-import { formNodeAt } from "../references/collect-form.js";
+import { collectFormReferences, formNodeAt } from "../references/collect-form.js";
+import { collectJourneyReferences } from "../references/collect-journeys.js";
+import { collectPdfReferences } from "../references/collect-pdf.js";
 import { applyDocumentEdits, type DocumentEdit } from "../references/document-edits.js";
 import { referenceReadsRemoval, removalOf, textWithout, textsOf, type Removal } from "../references/removal.js";
 import type { Reference, ReferenceKindId } from "../references/reference-types.js";
@@ -128,7 +129,8 @@ function nameOfText(value: unknown): string | undefined {
  * layout's sources are looked at for a layout whose kind is `template`.
  */
 function readersOf(source: DependentsSource, removal: Removal): Reference[] {
-  return collectReferences(source, ["form", "journeys", "pdf"]).filter((reference) => {
+  const references = collectPdfReferences(source.pdf, collectJourneyReferences(source.journey, collectFormReferences(source.root)));
+  return references.filter((reference) => {
     if (reference.kind === "rule") {
       return !removal.ids.has(reference.site.nodeId!) && referenceReadsRemoval(reference, removal);
     }

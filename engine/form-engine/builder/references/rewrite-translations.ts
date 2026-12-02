@@ -17,7 +17,7 @@ import { collectTranslationReferences } from "./collect-translations.js";
  */
 export function moveReviewLabelReferences(map: FormTranslations, from: string, to: string, renamed?: RenamedTextId[]): FormTranslations {
   const rows = new Map<string, { journeyId: string; pageId: string }>();
-  for (const reference of collectTranslationReferences(map, undefined)) {
+  for (const reference of collectTranslationReferences(map)) {
     if (reference.kind === "translation-review-label" && reference.target.type === "component" && reference.target.id === from) {
       const journeyId = reference.site.journey!.id;
       const pageId = reference.site.page!.id;

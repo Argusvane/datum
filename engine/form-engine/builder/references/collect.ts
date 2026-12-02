@@ -8,6 +8,7 @@
 import { collectFormReferences } from "./collect-form.js";
 import { collectJourneyReferences } from "./collect-journeys.js";
 import { collectPdfReferences } from "./collect-pdf.js";
+import { collectTranslationTextReferences } from "./collect-translation-texts.js";
 import { collectTranslationReferences } from "./collect-translations.js";
 import type { Reference, ReferenceDocument, ReferenceSource } from "./reference-types.js";
 
@@ -35,7 +36,8 @@ export function collectReferences(
     collectPdfReferences(source.pdf, out);
   }
   if (documents.includes("translations")) {
-    collectTranslationReferences(source.translations, source.pdf, out);
+    collectTranslationReferences(source.translations, out);
+    collectTranslationTextReferences(source.translations, source.pdf, out);
   }
   if (documents.includes("tests") && tests) {
     tests(source, out);
