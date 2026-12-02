@@ -320,3 +320,22 @@ describe("the Data row drawer at the narrow tiers", () => {
     await until(() => !data(element).querySelector("[data-data-editor]"));
   });
 });
+
+describe("the Import dialog when the host takes Import away", () => {
+  it("closes when the host moves the page to another workspace", async () => {
+    const element = await mountInData();
+    expect(openImport(element).open).toBe(true);
+    element.builder!.setWorkspace("form");
+    await until(() => shell(element).querySelector<HTMLElement>("[data-data-host]")!.hidden);
+    expect(importDialog(element).open).toBe(false);
+  });
+
+  it("closes when the host turns the data model off, and builds nothing", async () => {
+    const element = await mountInData();
+    const before = contentIds(element);
+    openImport(element);
+    element.builder!.features = "data";
+    expect(importDialog(element)?.open ?? false).toBe(false);
+    expect(contentIds(element)).toEqual(before);
+  });
+});

@@ -380,6 +380,9 @@ release across npm, Maven Central and PyPI. 0.1.0 is published to npm only. What
   form's actions no longer ask about it.
 - Builder: the Languages workspace's Export and Import dialogs close when the host loads another form, so an Import's
   preview, counted against the last form, is no longer applied to the new one.
+- Builder: the Data workspace's Import dialog closes when the host moves the page to another workspace or turns the data
+  model off (`features`), so a modal no longer stays up in a hidden workspace, and its Build, Add missing or Replace can
+  no longer build the form once Import is not offered.
 
 ## [0.1.0] - 2026-11-26
 

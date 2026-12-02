@@ -311,6 +311,8 @@ export function syncData(shell: ShellInternals): void {
   const on = shell.workspaceValue === "data";
   host.hidden = !on;
   if (!on) {
+    // A modal Import dialog must not outlive its host's hiding, as Languages' exchange dialogs do not.
+    shell.dataEl?.closeImport();
     return;
   }
   if (shell.dataEl) {
