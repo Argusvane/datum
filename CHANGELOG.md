@@ -411,6 +411,9 @@ release across npm, Maven Central and PyPI. 0.1.0 is published to npm only. What
   held behind that component's unsaved-edits prompt is dropped when the host removes the mode while the prompt is up;
   answering the prompt then settles only the draft, instead of also removing from, or acting on, the removed mode's
   tree.
+- `serializeDraftFile` sorts a draft file's keys by code unit, as every other sorted-key JSON does, instead of by the
+  machine's collation, so one draft writes the same bytes on every machine. Files written in the earlier order read
+  back as before.
 
 ## [0.1.0] - 2026-11-26
 
