@@ -13,7 +13,7 @@ import {
 } from "../form-engine/builder/web-component/builder-shared.js";
 import { STUDIO_TOKENS } from "../form-engine/builder/web-component/studio-tokens.js";
 
-const SHELL_SOURCE = readFileSync(fileURLToPath(new URL("../form-engine/builder/web-component/default-builder-element.ts", import.meta.url)), "utf8");
+const SHELL_SOURCE = readFileSync(fileURLToPath(new URL("../form-engine/builder/web-component/shell/shell-styles.ts", import.meta.url)), "utf8");
 /** The shell's own stylesheet function, as written: it is not exported. */
 const SHELL_STYLES = SHELL_SOURCE.slice(SHELL_SOURCE.indexOf("function wrapperStyles"), SHELL_SOURCE.indexOf("`;\n}", SHELL_SOURCE.indexOf("function wrapperStyles")));
 

@@ -506,7 +506,7 @@ describe("JOURNEY_MAP_STYLES", () => {
       expect(body, selector).toContain("max-width: calc(var(--jm-view-w, 100%) - var(--jm-cover, 0px));");
     }
     // The shell's half: the drawer folded, it reaches over nothing.
-    const shell = readFileSync(fileURLToPath(new URL("../form-engine/builder/web-component/default-builder-element.ts", import.meta.url)), "utf8");
+    const shell = readFileSync(fileURLToPath(new URL("../form-engine/builder/web-component/shell/shell-styles.ts", import.meta.url)), "utf8");
     expect(shell).toContain(".wrap[data-side-collapsed] datum-builder-canvas { --db-side-w: 0px; }");
   });
 
