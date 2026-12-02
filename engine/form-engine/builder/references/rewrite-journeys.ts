@@ -95,8 +95,11 @@ function valueAt(document: unknown, path: readonly PathSegment[]): unknown {
   return cursor;
 }
 
-/** The edit one journey reference takes when `from` is renamed `to`; none when it does not name `from`. */
-function renameEdit(configuration: unknown, reference: Reference, from: string, to: string): DocumentEdit | undefined {
+/**
+ * The edit one journey reference takes when `from` is renamed `to`, at its site under `document`
+ * (the journeys' block, or a node of a journey designer's tree); none when it does not name `from`.
+ */
+export function renameJourneyEdit(document: unknown, reference: Reference, from: string, to: string): Extract<DocumentEdit, { op: "set" }> | undefined {
   const { target, site } = reference;
   switch (reference.kind) {
     case "journey-question":
@@ -114,7 +117,7 @@ function renameEdit(configuration: unknown, reference: Reference, from: string, 
         return undefined;
       }
       const path = site.path.slice(0, -1);
-      return { path, op: "set", value: renameReviewLabels(valueAt(configuration, path) as Record<string, unknown>, from, to) };
+      return { path, op: "set", value: renameReviewLabels(valueAt(document, path) as Record<string, unknown>, from, to) };
     }
     default:
       // A worked-out value's formula reads the page's own fields; a route's page and the default journey are no component.
@@ -138,7 +141,7 @@ export function renameJourneyReferencesIn(
   }
   const edits = collectJourneyReferences(configuration)
     .filter(accepted)
-    .map((reference) => renameEdit(configuration, reference, from, to))
-    .filter((edit): edit is DocumentEdit => edit !== undefined);
+    .map((reference) => renameJourneyEdit(configuration, reference, from, to))
+    .filter((edit) => edit !== undefined);
   return applyDocumentEdits(configuration, edits);
 }

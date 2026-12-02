@@ -7,6 +7,10 @@
  * step's record is reduced to a digest, so a run on one version of the code can be compared with
  * a run on another, byte for byte, by its digests alone.
  *
+ * An extended run (`extended`) also duplicates components, renames the form's languages, and
+ * keeps a generated PDF layout, a template layout and a journey open in their designers' trees,
+ * with drafts, following each rename and move of data into them as the PDF and Journeys modes do.
+ *
  * Uses the public names only, so the same run goes through the code as it was before the
  * reference index and as it is now.
  */
@@ -16,7 +20,11 @@ import { BuilderController, type BuilderChangeEvent } from "../../form-engine/bu
 import { moveValuePathsInTests, renameInTests } from "../../form-engine/builder/form-tests/tests-rename.js";
 import { pluckKeyMovesOf, type ValuePathMove } from "../../form-engine/builder/formula/rename.js";
 import { renameReferencesInConfiguration } from "../../form-engine/builder/journey-designer/journey-config-rename.js";
-import { renamePdfLayoutConditions } from "../../form-engine/builder/pdf-designer/layout-conditions.js";
+import { journeyRenameEdits } from "../../form-engine/builder/journey-designer/journey-references.js";
+import { treeFromJourney } from "../../form-engine/builder/journey-designer/journey-tree.js";
+import { followRenameInLayoutTree, renamePdfLayoutConditions } from "../../form-engine/builder/pdf-designer/layout-conditions.js";
+import { followRenameInTemplateTree } from "../../form-engine/builder/pdf-designer/pdf-template-designer.js";
+import { validateJourneyShape, type Journey } from "../../form-engine/core/schema/journey.js";
 import type { OutsideDocument } from "../../form-engine/core/localization/locale-documents.js";
 import type { ComponentDefinition } from "../../form-engine/core/schema/contracts.js";
 import type { ComponentNode } from "../../form-engine/core/schema/types.js";
@@ -50,10 +58,101 @@ function find(root: ComponentNode, id: string): ComponentNode | undefined {
   return undefined;
 }
 
-/** The digests of one seeded run, one per step, the starting state first. */
-export function controllerFuzz(seed: number, steps: number): string[] {
+/** The designers a run keeps open: a layout's tree (generated or template) and a journey's, each a controller of its own. */
+interface OpenDesigners {
+  generated?: BuilderController;
+  template?: BuilderController;
+  journey?: BuilderController;
+}
+
+/**
+ * An extended run's layouts: each in one of the form's languages or a regional one beside it, and
+ * now and then a field's or a template source's component id reading a part of the component
+ * (`amount.first`), which the catalog and an open template designer follow differently.
+ */
+function varyLayouts(definition: ReturnType<typeof generatedDefinition>, r: ReturnType<typeof rng>): void {
+  const part = (holder: { componentId?: unknown } | undefined): void => {
+    if (typeof holder?.componentId === "string" && r.chance(0.4)) {
+      holder.componentId = `${holder.componentId}.first`;
+    }
+  };
+  const visit = (node: ComponentNode): void => {
+    part(node.configuration as { componentId?: unknown });
+    Object.values(node.children ?? {}).forEach((group) => group.forEach(visit));
+  };
+  for (const layout of ((definition.pdf as { layouts?: Array<Record<string, unknown>> } | undefined)?.layouts ?? [])) {
+    layout.accessibility = { lang: r.pick(["en", "fr", "fr-CA"]) };
+    if (layout.root) {
+      visit(layout.root as ComponentNode);
+    }
+    for (const binding of [...(Array.isArray(layout.fields) ? layout.fields : []), ...(Array.isArray(layout.areas) ? layout.areas : [])]) {
+      part((binding as { source?: { componentId?: unknown } }).source);
+    }
+  }
+}
+
+/** The first generated layout, the first template layout and the first journey the reader accepts of `definition`, opened as their designers open them. */
+function openDesigners(definition: ReturnType<typeof generatedDefinition>, r: ReturnType<typeof rng>): OpenDesigners {
+  const open: OpenDesigners = {};
+  const layouts = ((definition.pdf as { layouts?: Array<Record<string, unknown>> } | undefined)?.layouts ?? []);
+  const ids = idsOf(definition.root);
+  const generated = layouts.find((layout) => layout.kind === "generated");
+  if (generated) {
+    let n = 0;
+    const reId = (node: ComponentNode): ComponentNode => ({ ...node, id: `n${n++}`, ...(node.children ? { children: Object.fromEntries(Object.entries(node.children).map(([slot, group]) => [slot, group.map(reId)])) } : {}) });
+    const root = reId(structuredClone(generated.root) as ComponentNode);
+    open.generated = new BuilderController({ initialRoot: { ...root, id: "document", configuration: { ...(root.configuration as object), ...(generated.when === undefined ? {} : { when: structuredClone(generated.when) }) } } });
+  }
+  const template = layouts.find((layout) => layout.kind === "template");
+  if (template) {
+    const nodes = (list: unknown, type: string, prefix: string): ComponentNode[] => (Array.isArray(list) ? list : []).map((entry, at) => ({ id: `${prefix}_${at}`, type, configuration: structuredClone(entry) as Record<string, unknown> }));
+    open.template = new BuilderController({
+      initialRoot: { id: "template", type: "pdf-template", configuration: template.when === undefined ? {} : { when: structuredClone(template.when) }, children: { widgets: nodes(template.fields, "pdf-widget", "widget"), areas: nodes(template.areas, "pdf-area", "area") } }
+    });
+  }
+  const journeys = ((definition.journey as { journeys?: Journey[] } | undefined)?.journeys ?? []);
+  const journey = journeys.find((candidate) => validateJourneyShape(candidate).length === 0);
+  if (journey) {
+    open.journey = new BuilderController({ initialRoot: treeFromJourney(journey, { formIds: ids }) });
+  }
+  for (const controller of [open.generated, open.template]) {
+    for (const id of controller ? idsOf(controller.snapshot()) : []) {
+      if (r.chance(0.3)) {
+        const read = r.pick(ids);
+        const [key, value] = r.pick([
+          ["when", `${read} > 1`],
+          ["componentId", r.chance(0.5) ? read : `${read}.first`],
+          ["collectionPath", read],
+          ["text", `{{${read}}}`],
+          ["expression", { kind: "path", path: read }],
+          ["source.componentId", read],
+          ["source.expression", `${read} + 1`]
+        ] as const);
+        controller!.setDraftProperty(id, key, value);
+      }
+    }
+  }
+  return open;
+}
+
+/** What the open designers hold: each tree, and its drafts. */
+function designersState(open: OpenDesigners): unknown {
+  return Object.entries(open).map(([name, controller]) => [
+    name,
+    controller.snapshot(),
+    idsOf(controller.snapshot()).map((id) => (controller.hasPendingChanges(id) ? [id, ...["when", "componentId", "collectionPath", "text", "expression", "source"].map((key) => controller.draftProperty(id, key) ?? null)] : null)),
+    controller.canUndo()
+  ]);
+}
+
+/** The digests of one seeded run, one per step, the starting state first; `extended` as the module says. */
+export function controllerFuzz(seed: number, steps: number, extended = false): string[] {
   const definition = generatedDefinition(seed);
   const r = rng(seed * 7919 + 17);
+  if (extended) {
+    varyLayouts(definition, rng(seed * 15485863 + 3));
+  }
+  const open: OpenDesigners = extended ? openDesigners(definition, rng(seed * 104729 + 7)) : {};
   const held: Record<string, { value: unknown }> = { journeys: { value: definition.journey }, pdf: { value: definition.pdf } };
   let tests = definition.tests;
   const ctrl = new BuilderController({
@@ -82,6 +181,22 @@ export function controllerFuzz(seed: number, steps: number): string[] {
     heard.push({ pdf: followed.renamed, unparsed: followed.unparsed });
     held.pdf!.value = followed.configuration;
   };
+  // The open designers follow as their modes do: a layout's tree with its condition and, for a template, its sources; a journey's tree by its edits.
+  const followDesigners = (from: string, to: string, moves: readonly ValuePathMove[] | undefined): void => {
+    if (open.generated) {
+      heard.push({ generated: followRenameInLayoutTree(open.generated, from, to, moves !== undefined && moves.length > 0 ? [...moves] : undefined, { unrecorded: true }) });
+    }
+    if (open.template) {
+      heard.push({ template: followRenameInLayoutTree(open.template, from, to, moves !== undefined && moves.length > 0 ? [...moves] : undefined), followed: followRenameInTemplateTree(open.template, from, to, moves !== undefined && moves.length > 0 ? [...moves] : undefined) });
+    }
+    if (open.journey && from !== "") {
+      const edits = journeyRenameEdits(open.journey.snapshot(), "form", from, to);
+      heard.push({ journey: edits });
+      if (edits.length > 0) {
+        open.journey.setProperties(edits);
+      }
+    }
+  };
   ctrl.on("change", (event: BuilderChangeEvent) => {
     heard.push({ renamed: event.renamed, renameStepped: event.renameStepped, historyStep: event.historyStep, dataMoved: event.dataMoved, renamedIds: event.renamedIds });
     const root = ctrl.snapshot();
@@ -89,6 +204,9 @@ export function controllerFuzz(seed: number, steps: number): string[] {
     if (rename && rename.from !== rename.to) {
       const dataPath = event.renamed?.dataPath;
       followPdf(rename.from, rename.to, dataPath ? [dataPath] : undefined);
+      if (extended) {
+        followDesigners(rename.from, rename.to, dataPath ? [dataPath] : undefined);
+      }
       held.journeys!.value = renameReferencesInConfiguration(held.journeys!.value as never, rename.from, rename.to);
       const node = find(root, rename.to);
       const dataKey = (node?.configuration as { dataKey?: unknown } | undefined)?.dataKey;
@@ -101,6 +219,9 @@ export function controllerFuzz(seed: number, steps: number): string[] {
     }
     if (event.dataMoved && event.dataMoved.length > 0) {
       followPdf("", "", event.dataMoved);
+      if (extended) {
+        followDesigners("", "", event.dataMoved);
+      }
       tests = moveValuePathsInTests(tests, event.dataMoved, [], pluckKeyMovesOf(root, event.dataMoved)) ?? tests;
     }
   });
@@ -115,7 +236,8 @@ export function controllerFuzz(seed: number, steps: number): string[] {
           pdf: held.pdf!.value,
           tests,
           heard,
-          notes: ctrl.renameNotes()
+          notes: ctrl.renameNotes(),
+          ...(extended ? { languages: ctrl.localization(), designers: designersState(open) } : {})
         })
       )
       .digest("hex")
@@ -130,7 +252,7 @@ export function controllerFuzz(seed: number, steps: number): string[] {
     const id = r.pick(ids);
     const node = find(ctrl.snapshot(), id)!;
     try {
-      switch (r.int(9)) {
+      switch (r.int(extended ? 12 : 9)) {
         case 0:
         case 1:
           ctrl.renameId(id, r.chance(0.7) ? r.pick(NAMES) + (r.chance(0.5) ? `_${r.int(5)}` : "") : r.pick(ids));
@@ -163,6 +285,25 @@ export function controllerFuzz(seed: number, steps: number): string[] {
             ctrl.setDraftProperty(id, "dataKey", r.pick(NAMES));
           }
           ctrl.commitDraft(id);
+          break;
+        }
+        case 9:
+          // A duplicate: a section with its rows and rules, a field others read.
+          heard.push({ duplicated: ctrl.duplicate(id) ?? null });
+          break;
+        case 10: {
+          // A language renamed, and back now and then: the layouts' document language follows.
+          const codes = (ctrl.localization()?.supportedLocales ?? []).map((entry) => entry.code);
+          heard.push({ locale: codes.length > 0 && ctrl.renameLocale(r.pick(codes), r.pick(["fr", "en", "de", "pt-BR", "fr-CA"])) });
+          break;
+        }
+        case 11: {
+          // An unsaved edit in an open layout's tree, which the next rename follows into.
+          const designer = r.pick([open.generated, open.template].filter((controller): controller is BuilderController => controller !== undefined));
+          if (designer) {
+            const read = r.pick(ids);
+            designer.setDraftProperty(r.pick(idsOf(designer.snapshot())), r.pick(["when", "componentId", "text", "source.componentId", "source.path", "source.expression"]), r.pick([read, `${read}.first`, `${read} + 1`, `{{${read}}}`]));
+          }
           break;
         }
         default: {

@@ -10,6 +10,7 @@ import { followCollectionPath } from "./controller-data-paths.js";
 import type { ComponentDraft } from "./controller-drafts.js";
 import { canonicalJson, isPlainObject } from "./controller-property-paths.js";
 import { renameRules } from "./controller-renames.js";
+import { rowFieldHolders } from "../references/rewrite-rules.js";
 
 /**
  * Open drafts' rules as a step rewrote them (a removal's references cleared from them, a moved
@@ -79,15 +80,17 @@ export class DraftRenameCommand implements BuilderCommand {
 
 /**
  * A component re-seated from `from` to `to` in place, as a command of the history: its
- * collection path follows when it was the old id ({@link followCollectionPath}), and a repeating
- * section that lists it among its row fields lists the new id. Undo puts each back as it was.
+ * collection path follows when it was the old id ({@link followCollectionPath}: the section's own
+ * entries' place, no reference), and a repeating section that lists it among its row fields
+ * lists the new id (the reference index's row fields, {@link rowFieldHolders}, read as each run
+ * finds the tree). Undo puts each back as it was.
  */
 export function renameNodeCommand(tree: ComponentTree, from: string, to: string): BuilderCommand {
   let pathFollowed = false;
   let holders: string[] = [];
   const holdersOf = (id: string): ComponentNode[] => {
     const root = tree.find(tree.rootId());
-    return [...(root ? [root] : []), ...tree.descendantsOf(tree.rootId())].filter((node) => node.collection?.itemFields?.includes(id));
+    return root ? rowFieldHolders(root, id) : [];
   };
   return {
     id: "RENAME_NODE",

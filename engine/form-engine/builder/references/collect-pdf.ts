@@ -10,6 +10,10 @@
  *
  * A layout's `kind` is kept on the site as stored: a generated tree is read for a layout whose
  * kind is `generated`, the mappings for any other.
+ *
+ * An open designer's tree holds the same references, committed and drafted, at the same places:
+ * its followers walk it with {@link eachPdfTreeNode} and read each node's places from
+ * {@link pdfNodeSites} and {@link pdfSourceSite}.
  */
 import type { PdfConfiguration } from "../../core/schema/pdf-layout.js";
 import { isRecord } from "../../core/util/values.js";
@@ -27,6 +31,29 @@ export const PDF_TEMPLATE_TEXT_KEYS: Readonly<Record<string, string>> = { "pdf-t
 
 /** The configuration key holding an expression tree that reads the form, per generated-layout node type. */
 export const PDF_EXPRESSION_KEYS: Readonly<Record<string, string>> = { "pdf-text": "expression" };
+
+/** The place a template mapping's or area's source keeps its reference, per source kind: the kind of reference, and the source's key it is kept under. */
+const PDF_SOURCE_SITES: Readonly<Record<string, { kind: "pdf-source-component" | "pdf-source-path" | "pdf-source-template" | "pdf-source-expression"; key: string }>> = {
+  component: { kind: "pdf-source-component", key: "componentId" },
+  path: { kind: "pdf-source-path", key: "path" },
+  template: { kind: "pdf-source-template", key: "text" },
+  expression: { kind: "pdf-source-expression", key: "expression" }
+};
+
+/** Where a source of `kind` (`component`, `path`, `template`, `expression`) keeps its reference; none for another kind. An open template designer reads its drafts at the same place. */
+export function pdfSourceSite(kind: unknown): (typeof PDF_SOURCE_SITES)[string] | undefined {
+  return typeof kind === "string" && Object.prototype.hasOwnProperty.call(PDF_SOURCE_SITES, kind) ? PDF_SOURCE_SITES[kind] : undefined;
+}
+
+function sourceTarget(kind: (typeof PDF_SOURCE_SITES)[string]["kind"], value: unknown): Reference["target"] {
+  return kind === "pdf-source-component"
+    ? { type: "component", id: value as string }
+    : kind === "pdf-source-path"
+      ? { type: "value-path", path: value as string }
+      : kind === "pdf-source-template"
+        ? { type: "template", text: value }
+        : { type: "formula", source: value };
+}
 
 /** Every reference of the layouts' block, appended to `out`. */
 export function collectPdfReferences(configuration: PdfConfiguration | undefined, out: Reference[] = []): Reference[] {
@@ -49,7 +76,7 @@ export function collectPdfReferences(configuration: PdfConfiguration | undefined
     }
     if (layout.kind === "generated") {
       if (isRecord(layout.root)) {
-        generatedNode(layout.root, [...base, "root"], site, out);
+        eachPdfTreeNode(layout.root, [...base, "root"], (node, path) => generatedNode(node, path, site, out));
       }
       return;
     }
@@ -66,25 +93,11 @@ export function collectPdfReferences(configuration: PdfConfiguration | undefined
         const path = [...base, list, at, "source"];
         const extra = { binding: { list, index: at, name } };
         const source = binding.source;
-        switch (source.kind) {
-          case "component":
-            if (typeof source.componentId === "string") {
-              out.push({ kind: "pdf-source-component", site: site([...path, "componentId"], { ...extra, property: "source.componentId" }), target: { type: "component", id: source.componentId } });
-            }
-            break;
-          case "path":
-            if (typeof source.path === "string") {
-              out.push({ kind: "pdf-source-path", site: site([...path, "path"], { ...extra, property: "source.path" }), target: { type: "value-path", path: source.path } });
-            }
-            break;
-          case "template":
-            out.push({ kind: "pdf-source-template", site: site([...path, "text"], { ...extra, property: "source.text" }), target: { type: "template", text: source.text } });
-            break;
-          case "expression":
-            out.push({ kind: "pdf-source-expression", site: site([...path, "expression"], { ...extra, property: "source.expression" }), target: { type: "formula", source: source.expression } });
-            break;
-          default:
-            break;
+        const place = pdfSourceSite(source.kind);
+        const value = place === undefined ? undefined : source[place.key];
+        // A component or a path source names something only as a string; a template's text and a formula as they are.
+        if (place !== undefined && (typeof value === "string" || (place.kind !== "pdf-source-component" && place.kind !== "pdf-source-path"))) {
+          out.push({ kind: place.kind, site: site([...path, place.key], { ...extra, property: `source.${place.key}` }), target: sourceTarget(place.kind, value) });
         }
       });
     }
@@ -92,36 +105,69 @@ export function collectPdfReferences(configuration: PdfConfiguration | undefined
   return out;
 }
 
-/** The references of one node of a generated layout (`path` leads to it), and of what it holds. */
-function generatedNode(node: Record<string, unknown>, path: readonly PathSegment[], site: (path: readonly PathSegment[], extra?: Partial<ReferenceSite>) => ReferenceSite, out: Reference[]): void {
-  const type = typeof node.type === "string" ? node.type : "";
-  const configuration = isRecord(node.configuration) ? node.configuration : undefined;
-  const own = (key: string): ReferenceSite => site([...path, "configuration", key], { nodeId: typeof node.id === "string" ? node.id : "", nodeType: type, property: key });
-  if (configuration) {
-    const bindingKey = Object.prototype.hasOwnProperty.call(PDF_BINDING_KEYS, type) ? PDF_BINDING_KEYS[type] : undefined;
-    const bound = bindingKey === undefined ? undefined : configuration[bindingKey];
-    if (bindingKey !== undefined && typeof bound === "string") {
-      out.push({ kind: "pdf-binding", site: own(bindingKey), target: bindingKey === "componentId" ? { type: "component", id: bound } : { type: "value-path", path: bound } });
-    }
-    const textKey = Object.prototype.hasOwnProperty.call(PDF_TEMPLATE_TEXT_KEYS, type) ? PDF_TEMPLATE_TEXT_KEYS[type] : undefined;
-    const text = textKey === undefined ? undefined : configuration[textKey];
-    if (textKey !== undefined && (typeof text === "string" || isRecord(text))) {
-      out.push({ kind: "pdf-text", site: own(textKey), target: { type: "template", text } });
-    }
-    const expressionKey = Object.prototype.hasOwnProperty.call(PDF_EXPRESSION_KEYS, type) ? PDF_EXPRESSION_KEYS[type] : undefined;
-    if (expressionKey !== undefined && configuration[expressionKey] !== undefined) {
-      out.push({ kind: "pdf-expression", site: own(expressionKey), target: { type: "expression", tree: configuration[expressionKey] } });
+/** A place a node of a generated layout's tree binds the form at: the kind of reference it holds there, and the configuration key it keeps it under. */
+export interface PdfNodeSite {
+  kind: "pdf-binding" | "pdf-text" | "pdf-expression";
+  key: string;
+}
+
+const NODE_SITE_KEYS = [
+  ["pdf-binding", PDF_BINDING_KEYS],
+  ["pdf-text", PDF_TEMPLATE_TEXT_KEYS],
+  ["pdf-expression", PDF_EXPRESSION_KEYS]
+] as const;
+
+/**
+ * The places a node of `type` binds the form at, in the order the index reads them: its binding,
+ * its text, its expression. Whether a node holds a reference there is the value's to say; an open
+ * designer's tree reads its drafts at the same places.
+ */
+export function pdfNodeSites(type: unknown): PdfNodeSite[] {
+  const sites: PdfNodeSite[] = [];
+  for (const [kind, keys] of NODE_SITE_KEYS) {
+    if (typeof type === "string" && Object.prototype.hasOwnProperty.call(keys, type)) {
+      sites.push({ kind, key: keys[type]! });
     }
   }
+  return sites;
+}
+
+/**
+ * `visit` on each node of a layout's tree from `node` down (`path` leads to it): a node before
+ * what it holds, slot by slot. A stored generated layout's tree and an open designer's are walked
+ * alike.
+ */
+export function eachPdfTreeNode(node: Record<string, unknown>, path: readonly PathSegment[], visit: (node: Record<string, unknown>, path: readonly PathSegment[]) => void): void {
+  visit(node, path);
   if (isRecord(node.children)) {
     for (const [slot, group] of Object.entries(node.children)) {
       if (Array.isArray(group)) {
         group.forEach((child, index) => {
           if (isRecord(child)) {
-            generatedNode(child, [...path, "children", slot, index], site, out);
+            eachPdfTreeNode(child, [...path, "children", slot, index], visit);
           }
         });
       }
+    }
+  }
+}
+
+/** The references of one node of a generated layout (`path` leads to it). */
+function generatedNode(node: Record<string, unknown>, path: readonly PathSegment[], site: (path: readonly PathSegment[], extra?: Partial<ReferenceSite>) => ReferenceSite, out: Reference[]): void {
+  const type = typeof node.type === "string" ? node.type : "";
+  const configuration = isRecord(node.configuration) ? node.configuration : undefined;
+  if (!configuration) {
+    return;
+  }
+  for (const { kind, key } of pdfNodeSites(type)) {
+    const value = configuration[key];
+    const own = (): ReferenceSite => site([...path, "configuration", key], { nodeId: typeof node.id === "string" ? node.id : "", nodeType: type, property: key });
+    if (kind === "pdf-binding" && typeof value === "string") {
+      out.push({ kind, site: own(), target: key === "componentId" ? { type: "component", id: value } : { type: "value-path", path: value } });
+    } else if (kind === "pdf-text" && (typeof value === "string" || isRecord(value))) {
+      out.push({ kind, site: own(), target: { type: "template", text: value } });
+    } else if (kind === "pdf-expression" && value !== undefined) {
+      out.push({ kind, site: own(), target: { type: "expression", tree: value } });
     }
   }
 }
