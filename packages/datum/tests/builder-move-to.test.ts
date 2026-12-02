@@ -386,7 +386,7 @@ describe("the keyboard move mode across steps and held moves", () => {
     expect(element.builder!.controller.canUndo()).toBe(false);
   });
 
-  it("says Moved once a held move runs after the unsaved-edits prompt", async () => {
+  it("moves the selected component at once, keeping its unsaved edits, as a drag of it does", async () => {
     const element = await mount();
     const controller = element.builder!.controller;
     await selected(element, "country");
@@ -394,11 +394,10 @@ describe("the keyboard move mode across steps and held moves", () => {
     await startMoving(element);
     press(pane(element), "Home");
     press(pane(element), "Enter");
-    // Held behind the prompt: nothing has moved, nothing is claimed.
-    expect(childIds(element)[0]).toBe("fullName");
-    expect(said(element)).not.toMatch(/^Moved/);
-    controller.answerUnsavedChangesPrompt("save");
+    // Moving the very component whose edits are pending leaves nothing behind: no prompt, and the
+    // edit is still the author's to apply.
     await until(() => childIds(element)[0] === "country");
     expect(said(element)).toBe("Moved to Top level, position 1 of 6");
+    expect(controller.hasPendingChanges()).toBe(true);
   });
 });
