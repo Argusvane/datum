@@ -488,35 +488,43 @@ export function createJourneyPreviewSession(options: JourneyPreviewSessionOption
     update();
   };
 
-  /**
-   * A page-only field's label, from the journey's tree: its node id is internal, so a field neither the form nor the tree names is "a field of this journey".
-   */
-  const ownLabel = (nodeId: string, locale: string): string => {
-    const stack: ComponentNode[] = subject ? [subject.tree()] : [];
+  /** A node's label in `tree` through `through`, trimmed; `undefined` when the tree has no such node or it has no label. */
+  const labelIn = (tree: ComponentNode | undefined, nodeId: string, locale: string, through: TextSources): string | undefined => {
+    const stack: ComponentNode[] = tree ? [tree] : [];
     while (stack.length > 0) {
       const node = stack.pop() as ComponentNode;
       if (node.id === nodeId) {
         const written = (node.configuration as { label?: unknown } | undefined)?.label;
-        const label = typeof written === "string" ? resolveText(written, addressOf.component(nodeId, "label"), locale, sources()) : undefined;
-        return label?.trim() || words("journey.preview.ownField");
+        return (typeof written === "string" ? resolveText(written, addressOf.component(nodeId, "label"), locale, through).trim() : "") || undefined;
       }
       stack.push(...Object.values(node.children ?? {}).flat());
     }
-    return words("journey.preview.ownField");
+    return undefined;
   };
 
-  /** The errors in the Try panel's words: each field by its label, the message as the form words it. */
+  /**
+   * A page-only field's label, from the journey's tree: its node id is internal, so a field neither the form nor the tree names is "a field of this journey".
+   */
+  const ownLabel = (nodeId: string, locale: string): string => labelIn(subject?.tree(), nodeId, locale, sources()) ?? words("journey.preview.ownField");
+
+  /**
+   * The errors in the Try panel's words: each field by its label, the message as the form words
+   * it. A label the site's catalog words differently also carries the form's own (`own`), for an
+   * assistant.
+   */
   const describe = (errors: readonly Record<string, unknown>[]): TryCheckProblem[] => {
     const index = options.formIndex?.();
     const catalog = readValidationMessages(form.snapshot().configuration);
     const locale = form.currentLocale();
+    const catalogued = options.translations?.() !== undefined;
     return errors.map((error) => {
       const componentId = typeof error.componentId === "string" ? error.componentId : undefined;
-      return {
-        componentId,
-        label: componentId === undefined ? words("journey.preview.theForm") : (index?.components.get(componentId)?.label ?? ownLabel(componentId, locale)),
-        message: resolveValidationMessage(error as Parameters<typeof resolveValidationMessage>[0], catalog, locale)
-      };
+      const label = componentId === undefined ? words("journey.preview.theForm") : (index?.components.get(componentId)?.label ?? ownLabel(componentId, locale));
+      const message = resolveValidationMessage(error as Parameters<typeof resolveValidationMessage>[0], catalog, locale);
+      // Through the form's own translations alone, never the site's catalog: the form's label, else the journey's own field's.
+      const plain: TextSources = { translations: formTranslations() };
+      const own = (catalogued && componentId !== undefined && (labelIn(form.snapshot(), componentId, locale, plain) ?? labelIn(subject?.tree(), componentId, locale, plain))) || label;
+      return { componentId, label, message, ...(own !== label ? { own: { label: own, message } } : {}) };
     });
   };
 

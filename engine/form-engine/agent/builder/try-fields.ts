@@ -102,13 +102,31 @@ function budget(ms: number): { expired: Promise<"timer">; clear(): void } {
 }
 
 /**
+ * The tried runtime as the models are drawn from it: the same runtime, with the form's own
+ * translations alone (as `get_form` and the Languages rows word a label), never the site's
+ * catalog, so no label, option or message a result echoes is the catalog's wording.
+ */
+function withoutCatalog(runtime: TriedRuntime): TriedRuntime {
+  return new Proxy(runtime, {
+    get(target, key) {
+      if (key === "translationCatalog") {
+        return undefined;
+      }
+      const value: unknown = Reflect.get(target, key, target);
+      return typeof value === "function" ? (value as (...args: unknown[]) => unknown).bind(target) : value;
+    }
+  });
+}
+
+/**
  * The tried form's models, drawn the way the canvas's renderer draws them ("interactive": a
  * journey's current page only). A data source slower than `budgetMs` is drawn as loading from
  * what had answered (the renderer catalogue's provisional build), so a read never waits on it.
  */
 export async function indexTried(runtime: TriedRuntime, budgetMs: number = TRY_INDEX_BUDGET_MS): Promise<TriedIndex> {
   const answerMemo = new Map<string, never>();
-  const full = buildRuntimeRenderOutput(runtime, "interactive", { answerMemo });
+  const drawn = withoutCatalog(runtime);
+  const full = buildRuntimeRenderOutput(drawn, "interactive", { answerMemo });
   const timer = budget(budgetMs);
   let settled: { output: RenderOutput } | "timer";
   try {
@@ -120,7 +138,7 @@ export async function indexTried(runtime: TriedRuntime, budgetMs: number = TRY_I
   let provisional = false;
   if (settled === "timer") {
     void full.catch(() => undefined);
-    output = await buildRuntimeRenderOutput(runtime, "interactive", { answerMemo, provisional: true });
+    output = await buildRuntimeRenderOutput(drawn, "interactive", { answerMemo, provisional: true });
     provisional = true;
   } else {
     output = settled.output;
@@ -779,7 +797,9 @@ function locate(index: TriedIndex | undefined, componentId: string | undefined):
 /** Try it's check problems (the panel's) with their paths (at most 100; the count is the caller's). */
 export function checkProblems(problems: readonly TryCheckProblem[], index: TriedIndex | undefined): TryProblem[] {
   return problems.slice(0, PROBLEMS_CAP).map((problem) => {
-    const out: TryProblem = { label: cutString(problem.label, LABEL_CAP), message: cutString(problem.message, VALUE_CAP) };
+    // The panel's words where the site's catalog changed none; else the form's own (`own`).
+    const worded = problem.own ?? problem;
+    const out: TryProblem = { label: cutString(worded.label, LABEL_CAP), message: cutString(worded.message, VALUE_CAP) };
     const where = locate(index, problem.componentId);
     if (where.path !== undefined) {
       out.path = where.path;

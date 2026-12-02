@@ -414,6 +414,10 @@ release across npm, Maven Central and PyPI. 0.1.0 is published to npm only. What
 - `serializeDraftFile` sorts a draft file's keys by code unit, as every other sorted-key JSON does, instead of by the
   machine's collation, so one draft writes the same bytes on every machine. Files written in the earlier order read
   back as before.
+- Builder: the assistant's `try_it` no longer returns the site's translation catalog wording. Its fields' labels and
+  choices, the labels its refusals and problems name and a Check's problems are worded through the form's own
+  translations, as `get_form`'s are, and `fill` matches a choice by the form's own label. The Try panel still shows
+  the person the catalog's wording.
 
 ## [0.1.0] - 2026-11-26
 
