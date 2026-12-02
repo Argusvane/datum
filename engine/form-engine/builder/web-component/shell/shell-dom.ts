@@ -36,6 +36,19 @@ import { wrapperStyles } from "./shell-styles.js";
 import { glyphSlot, saveGlyph, fullWindowGlyph } from "./glyphs-and-keys.js";
 import { panelLoader, stripItems } from "./strip-panels.js";
 import type { ShellInternals } from "./shell-internals.js";
+import { panelOff, syncStripItems, syncFeatureParts } from "./features.js";
+import { switchPanel, lazyPanelHost, adoptLazyPanelSafely, setPanel, syncInspector, ensureLazyPanel, dismissAutoPalette, openInspector, savePanels } from "./strip-panel-state.js";
+import { disposeSheetGestures, syncMenuHostSection, setResults, syncPhone, closeSheet } from "./phone-tier.js";
+import { workspaceLabel, openLanguagesFor, leaveLanguagesFor } from "./workspaces.js";
+import { pdfTryMode, definitionPdf } from "./try-it-wiring.js";
+import { opensAsJourney, syncLogic, syncLanguages, syncPrint, syncData, syncOverview, backToOverview } from "./workspace-surfaces.js";
+import { wireTestsPanelHost, withTestsPanel, testsPanelRecording, showScenarioOnCanvas } from "./tests-wiring.js";
+import { applyFormulaFunctions, applyShellTexts } from "./words-and-glyphs.js";
+import { wireFileActions, suppliedFileActions, fileSave } from "./file-actions.js";
+import { renderDocuments, addFromOverview } from "./modes-and-documents.js";
+import { applyPanelControllers } from "./inspection.js";
+import { applyLayout } from "./layout-and-scheme.js";
+import { onClick, onChange, onKeyDown, onFocusOut } from "./shell-events.js";
 
 /**
  * Widths the bar offers, named for the devices they stand for, so "does this form work on a
@@ -82,7 +95,7 @@ export function renderAddRail(shell: ShellInternals): void {
   }
   const types = shell.activeMode.controller.componentTypes();
   // All components opens the palette panel: without that panel (`hidden-panels`) there is nothing to open.
-  const allComponents = !shell.panelOff("components");
+  const allComponents = !panelOff(shell, "components");
   const picked = RAIL_ORDER.map((type) => types.find((entry) => entry.type === type)).filter(
     (entry): entry is NonNullable<typeof entry> => entry !== undefined
   );
@@ -118,7 +131,7 @@ export function onRailClick(shell: ShellInternals, event: Event): void {
   roveRail(shell, button);
   if (button.dataset.railMore !== undefined) {
     // A toggle, as the strip's items are: a second press puts the palette away.
-    shell.switchPanel(shell.activePanel === "components" ? undefined : "components");
+    switchPanel(shell, shell.activePanel === "components" ? undefined : "components");
     return;
   }
   const controller = shell.activeMode.controller;
@@ -179,7 +192,7 @@ export function hostPanels(shell: ShellInternals): HTMLElement[] {
  */
 /** Marks the host's strip items against the open panel, as {@link setPanel} marks the shell's. */
 export function markHostStripItems(shell: ShellInternals): void {
-  for (const item of shell.hostStripItems()) {
+  for (const item of hostStripItems(shell)) {
     item.setAttribute("aria-selected", String(item.dataset.panel === shell.activePanel));
   }
 }
@@ -201,7 +214,7 @@ export function buildDom(shell: ShellInternals): void {
   shell.moreOpen = false;
   shell.resultsOpen = false;
   shell.sheetKind = undefined;
-  shell.disposeSheetGestures();
+  disposeSheetGestures(shell);
   shell.hostSlotHomes = [];
   shell.surfaceSheets.clear();
   // Adopted sheets, not <style> elements, so the shell draws under a style-src without 'unsafe-inline'.
@@ -231,10 +244,10 @@ export function buildDom(shell: ShellInternals): void {
           <!-- The workspaces: tabs on a wide bar, a menu on a narrow one (container query). -->
           <nav class="workspaces" part="workspaces" data-workspaces-nav aria-label="Workspace" data-t-attr="aria-label:shell.bar.workspace">
             <div class="workspace-tabs" role="tablist" aria-label="Workspace" data-t-attr="aria-label:shell.bar.workspace">${BUILDER_WORKSPACES.map(
-              (id) => `<button type="button" class="workspace-tab" role="tab" data-workspace-tab="${id}" aria-selected="${id === "form"}" tabindex="${id === "form" ? 0 : -1}"><span data-t="shell.workspace.${id}">${escapeHtml(shell.workspaceLabel(id))}</span></button>`
+              (id) => `<button type="button" class="workspace-tab" role="tab" data-workspace-tab="${id}" aria-selected="${id === "form"}" tabindex="${id === "form" ? 0 : -1}"><span data-t="shell.workspace.${id}">${escapeHtml(workspaceLabel(shell, id))}</span></button>`
             ).join("")}</div>
             <select class="workspace-menu" data-workspace-menu aria-label="Workspace" data-t-attr="aria-label:shell.bar.workspace">${BUILDER_WORKSPACES.map(
-              (id) => `<option value="${id}" data-t="shell.workspace.${id}">${escapeHtml(shell.workspaceLabel(id))}</option>`
+              (id) => `<option value="${id}" data-t="shell.workspace.${id}">${escapeHtml(workspaceLabel(shell, id))}</option>`
             ).join("")}</select>
           </nav>
           </div>
@@ -501,13 +514,13 @@ export function buildDom(shell: ShellInternals): void {
   shell.canvasEl.printTheme = shell.printThemeValue;
   // Try it's Preview PDF goes through the PDF mode from every workspace; a page with
   // none falls back to the canvas's renderer, which picks by the answers from a host mode's catalog.
-  shell.canvasEl.tryPdfMode = () => shell.pdfTryMode();
+  shell.canvasEl.tryPdfMode = () => pdfTryMode(shell);
   // Try it asks, when it would call the form unsubmittable, whether the form opens as a journey: a journey's
   // last page draws its own Submit, so the root tree having no Submit button is no fault then.
   shell.canvasEl.addEventListener("builder-query-opens-as-journey", (event) => {
-    (event as CustomEvent<{ journey: boolean }>).detail.journey = shell.opensAsJourney();
+    (event as CustomEvent<{ journey: boolean }>).detail.journey = opensAsJourney(shell);
   });
-  shell.canvasEl.pdfConfigurationSource = () => (shell.pdfTryMode() || shell.modeMap.has(DESIGNER_WORKSPACES.pdf) ? undefined : shell.definitionPdf());
+  shell.canvasEl.pdfConfigurationSource = () => (pdfTryMode(shell) || shell.modeMap.has(DESIGNER_WORKSPACES.pdf) ? undefined : definitionPdf(shell));
   const addRail = shell.rootNode.querySelector<HTMLElement>("[data-add-rail]");
   addRail?.addEventListener("click", (event) => onRailClick(shell, event));
   addRail?.addEventListener("keydown", (event) => onRailKey(shell, event as KeyboardEvent));
@@ -523,7 +536,7 @@ export function buildDom(shell: ShellInternals): void {
   shell.chromePanelHost = shell.rootNode.querySelector<HTMLElement>(".chrome-settings") ?? undefined;
   shell.variablesPanelHost = shell.rootNode.querySelector<HTMLElement>(".variables") ?? undefined;
   shell.testsPanelHost = shell.rootNode.querySelector<HTMLElement>(".slot.tests") ?? undefined;
-  shell.wireTestsPanelHost();
+  wireTestsPanelHost(shell);
   shell.chromePanelEl = undefined;
   shell.variablesPanelEl = undefined;
   shell.testsPanelEl = undefined;
@@ -543,12 +556,12 @@ export function buildDom(shell: ShellInternals): void {
   shell.overviewLoading = false;
   shell.lazyPanelNotes.clear();
   for (const id of ["chrome", "variables", "tests"] as const) {
-    const host = shell.lazyPanelHost(id);
-    if (host && !shell.panelOff(id) && panelLoader(id)?.loaded()) {
-      shell.adoptLazyPanelSafely(id, host, false);
+    const host = lazyPanelHost(shell, id);
+    if (host && !panelOff(shell, id) && panelLoader(id)?.loaded()) {
+      adoptLazyPanelSafely(shell, id, host, false);
     }
   }
-  shell.applyFormulaFunctions();
+  applyFormulaFunctions(shell);
   shell.viewPanelEl = shell.rootNode.querySelector("[data-view-panel]") as HTMLElement;
   shell.settingsPanelEl = shell.rootNode.querySelector("[data-settings-panel]") as HTMLElement;
   shell.sourcesSignature = undefined;
@@ -556,7 +569,7 @@ export function buildDom(shell: ShellInternals): void {
   shell.hostReadsSignature = undefined;
   if (shell.textLocaleValue !== undefined || shell.textCatalogValue !== undefined) {
     // Words set before the markup was drawn (a host sets them on creation): the English in the markup gives way.
-    shell.applyShellTexts();
+    applyShellTexts(shell);
   }
   shell.documentsEl = shell.rootNode.querySelector("[data-documents]") as HTMLDivElement;
   // Fresh markup: whatever the tabs last drew is gone with it.
@@ -597,39 +610,39 @@ export function buildDom(shell: ShellInternals): void {
     slot.addEventListener("slotchange", () => {
       // A host's strip items arrive or go: they follow the workspace like the shell's own.
       shell.applyWorkspace();
-      shell.syncHostSeparator();
-      shell.syncMenuHostSection();
+      syncHostSeparator(shell);
+      syncMenuHostSection(shell);
       // A host item slotted after a panel opened shows its state at once, not at the next change.
       if (slot.name === "strip") {
         markHostStripItems(shell);
       }
     });
   });
-  shell.syncHostSeparator();
+  syncHostSeparator(shell);
   shell.translationsSource = shell.translationsSourceValue;
-  shell.wireFileActions();
+  wireFileActions(shell);
   shell.fileActions = shell.fileActionsValue;
   // The `features` list and `hidden-panels`: the strip and the parts of the bar, the
   // canvas and the inspector they leave out, before any panel is pointed at a controller or opened.
-  shell.syncStripItems();
-  shell.syncFeatureParts();
+  syncStripItems(shell);
+  syncFeatureParts(shell);
 
   // Fresh panels have no controller and no Form fields yet, and the bar has heard no controller
   // since a disconnect unbound it: the re-point below is made in full, whatever was pointed before.
   shell.pointedController = undefined;
   shell.fieldsSource = undefined;
-  shell.renderDocuments();
-  shell.applyPanelControllers();
+  renderDocuments(shell);
+  applyPanelControllers(shell);
   shell.applyTheme();
-  shell.applyLayout();
+  applyLayout(shell);
   // The first draw of the panel state is the shell's own, not a move a host is told of.
   shell.quietPanel = true;
   try {
-    shell.setPanel(shell.activePanel);
+    setPanel(shell, shell.activePanel);
   } finally {
     shell.quietPanel = false;
   }
-  shell.syncInspector();
+  syncInspector(shell);
 
   // The shadow root and the host outlive a rebuild of the markup, so these listeners are tied to one
   // controller per build: a reconnect rebuilds the DOM and would otherwise stack a second copy of each
@@ -640,10 +653,10 @@ export function buildDom(shell: ShellInternals): void {
   const listen = (target: EventTarget, type: string, listener: (event: Event) => void): void => {
     target.addEventListener(type, listener, { signal: shellListeners.signal });
   };
-  listen(shell.rootNode, "click", (event) => shell.onClick(event));
-  listen(shell.rootNode, "change", (event) => shell.onChange(event));
-  listen(shell.rootNode, "keydown", (event) => shell.onKeyDown(event as KeyboardEvent));
-  listen(shell.rootNode, "focusout", (event) => shell.onFocusOut(event as FocusEvent));
+  listen(shell.rootNode, "click", (event) => onClick(shell, event));
+  listen(shell.rootNode, "change", (event) => onChange(shell, event));
+  listen(shell.rootNode, "keydown", (event) => onKeyDown(shell, event as KeyboardEvent));
+  listen(shell.rootNode, "focusout", (event) => onFocusOut(shell, event as FocusEvent));
   // The bar's locale switcher moves the form's locale; the event is composed, so it is heard here.
   listen(shell.rootNode, "locale-change", (event) => {
     shell.followBarLocale((event as CustomEvent<{ locale: string }>).detail?.locale);
@@ -656,7 +669,7 @@ export function buildDom(shell: ShellInternals): void {
     const detail = (event as CustomEvent<BuilderLanguagesGotoDetail>).detail;
     if (detail?.kind === "chrome") {
       if (detail.partId) {
-        shell.openLanguagesFor({ kind: "chrome", partId: detail.partId });
+        openLanguagesFor(shell, { kind: "chrome", partId: detail.partId });
       }
       return;
     }
@@ -665,9 +678,9 @@ export function buildDom(shell: ShellInternals): void {
       return;
     }
     if (shell.languagesEl !== undefined && event.composedPath().includes(shell.languagesEl)) {
-      shell.leaveLanguagesFor(() => shell.activeMode.controller.select(id));
+      leaveLanguagesFor(shell, () => shell.activeMode.controller.select(id));
     } else {
-      shell.openLanguagesFor({ componentId: id });
+      openLanguagesFor(shell, { componentId: id });
     }
   });
   // A panel asks for a workspace by name.
@@ -682,14 +695,14 @@ export function buildDom(shell: ShellInternals): void {
   listen(shell.rootNode, "builder-open-panel", (event) => {
     const detail = (event as CustomEvent<BuilderOpenPanelDetail>).detail;
     if (detail?.panel === "chrome" && !shell.chromeItemHidden()) {
-      shell.setPanel("chrome");
+      setPanel(shell, "chrome");
       // At once when the panel's chunk is on the page; else once it has loaded, if the panel is still the one open.
       const region = detail.region ?? "header";
       if (shell.chromePanelEl) {
         shell.chromePanelEl.focusRegion(region);
       } else {
         const host = shell.chromePanelHost;
-        void shell.ensureLazyPanel("chrome").then(() => {
+        void ensureLazyPanel(shell, "chrome").then(() => {
           if (shell.chromePanelEl && shell.chromePanelHost === host && shell.activePanel === "chrome") {
             shell.chromePanelEl.focusRegion(region);
           }
@@ -697,7 +710,7 @@ export function buildDom(shell: ShellInternals): void {
       }
     } else if (detail?.panel === "form") {
       // The Header & footer panel's Save held back by a problem of the root's draft, whose box is here.
-      shell.setPanel("form");
+      setPanel(shell, "form");
       shell.formSettingsEl.showProblem(detail.problem);
     }
   });
@@ -731,9 +744,9 @@ export function buildDom(shell: ShellInternals): void {
       void shell.openPalette();
     }
     // Save: the host's, when it lends one; otherwise the key is the page's.
-    if ((event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "s" && shell.suppliedFileActions().save) {
+    if ((event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "s" && suppliedFileActions(shell).save) {
       event.preventDefault();
-      shell.fileSave();
+      fileSave(shell);
     }
   });
   // Logic's read-only rules open their document's designer; its failure card retries.
@@ -747,7 +760,7 @@ export function buildDom(shell: ShellInternals): void {
   listen(shell.rootNode, "builder-logic-open-test", (event) => {
     const detail = (event as CustomEvent<BuilderLogicOpenTestDetail>).detail;
     if (detail && typeof detail.entryId === "string" && detail.entryId !== "") {
-      void shell.withTestsPanel((panel) => panel.openEntry?.(detail.entryId));
+      void withTestsPanel(shell, (panel) => panel.openEntry?.(detail.entryId));
     }
   });
   // The Journeys mode tells the shell itself when a page or a journey takes another id, so a host that
@@ -776,29 +789,29 @@ export function buildDom(shell: ShellInternals): void {
   listen(shell.rootNode, "builder-logic-write-test", (event) => {
     const detail = (event as CustomEvent<BuilderLogicWriteTestDetail>).detail;
     if (detail && typeof detail.ruleId === "string" && detail.ruleId !== "") {
-      void shell.withTestsPanel((panel) => panel.writeTestFor?.(detail.ruleId));
+      void withTestsPanel(shell, (panel) => panel.writeTestFor?.(detail.ruleId));
     }
   });
   listen(shell.rootNode, "click", (event) => {
     if ((event.target as HTMLElement | null)?.closest?.("[data-logic-retry]")) {
-      shell.syncLogic();
+      syncLogic(shell);
     }
     if ((event.target as HTMLElement | null)?.closest?.("[data-languages-retry]")) {
-      shell.syncLanguages();
+      syncLanguages(shell);
     }
     if ((event.target as HTMLElement | null)?.closest?.("[data-print-retry]")) {
-      shell.syncPrint();
+      syncPrint(shell);
     }
     if ((event.target as HTMLElement | null)?.closest?.("[data-data-retry]")) {
-      shell.syncData();
+      syncData(shell);
     }
     if ((event.target as HTMLElement | null)?.closest?.("[data-overview-retry]")) {
-      shell.syncOverview();
+      syncOverview(shell);
     }
     // A lazy strip panel's failure card.
     const panelRetry = (event.target as HTMLElement | null)?.closest?.<HTMLElement>("[data-panel-retry]")?.dataset.panelRetry;
     if (panelRetry === "chrome" || panelRetry === "variables") {
-      void shell.ensureLazyPanel(panelRetry);
+      void ensureLazyPanel(shell, panelRetry);
     }
   });
   // An overview's cards: Open puts the document's designer on the page; New starts the mode's add flow.
@@ -819,19 +832,19 @@ export function buildDom(shell: ShellInternals): void {
     if (mode?.documents?.add) {
       // The popover opens under the overview's own New (the event comes from the overview element itself).
       const anchor = shell.overviewEl?.shadowRoot?.querySelector<HTMLElement>(`[data-overview-add="${mode.id}"]`) ?? undefined;
-      void shell.addFromOverview(mode, anchor);
+      void addFromOverview(shell, mode, anchor);
     }
   });
   // "‹ Journeys" / "‹ Layouts" on the bar in a designer: the form back on the page, the workspace kept, on its overview.
   listen(shell.rootNode, "click", (event) => {
     if ((event.target as HTMLElement | null)?.closest?.("[data-overview-back]")) {
-      shell.backToOverview();
+      backToOverview(shell);
     }
   });
   // A click on empty canvas puts the side panel away with the selection (the canvas has asked about unsaved edits).
   listen(shell.rootNode, "canvas-background", () => {
     if (shell.activePanel !== undefined) {
-      shell.setPanel(undefined);
+      setPanel(shell, undefined);
     }
   });
   // Try it's panel takes the inspector's place: the drawer steps aside while the
@@ -862,7 +875,7 @@ export function buildDom(shell: ShellInternals): void {
     }
     // A phone's results sheet goes with the preview.
     if (!trying && shell.resultsOpen) {
-      shell.setResults(false);
+      setResults(shell, false);
     }
     // The side column goes too: the page makes room for Try it's panel at the end, and a
     // drawer at the start would then lie over the form. It comes back on Back to editing,
@@ -873,25 +886,25 @@ export function buildDom(shell: ShellInternals): void {
       // its live lines, Assert this and Stop stay in reach, and the
       // canvas keeps clear of it (data-tests-recording). A phone's sheet or a narrow drawer
       // would cover the form, so there it folds as any panel does and the bar keeps Stop recording.
-      const recordingHere = shell.activePanel === "tests" && !shell.phone && !shell.narrow && shell.testsPanelRecording();
+      const recordingHere = shell.activePanel === "tests" && !shell.phone && !shell.narrow && testsPanelRecording(shell);
       if (shell.activePanel !== undefined && !recordingHere) {
         shell.enteringTry = true;
         try {
-          shell.setPanel(undefined);
+          setPanel(shell, undefined);
         } finally {
           shell.enteringTry = false;
         }
       }
     } else {
       // Back to editing ends a showing the Tests panel handed the canvas; the canvas ends its own, this is the shell's say.
-      shell.showScenarioOnCanvas(undefined);
+      showScenarioOnCanvas(shell, undefined);
       const before = shell.panelBeforeTrying;
       shell.panelBeforeTrying = undefined;
       if (before !== undefined && shell.activePanel === undefined && !shell.phone) {
-        shell.setPanel(before);
+        setPanel(shell, before);
       }
     }
-    shell.syncPhone();
+    syncPhone(shell);
   });
   // A surface's own editor up as a sheet on a phone: the shell dims and stills the bars.
   listen(shell.rootNode, "builder-sheet-change", (event) => {
@@ -904,30 +917,30 @@ export function buildDom(shell: ShellInternals): void {
     } else {
       shell.surfaceSheets.delete(surface);
     }
-    shell.syncPhone();
+    syncPhone(shell);
   });
   // Try it's results sheet asks to go (its close, a problem's Go to).
-  listen(shell.rootNode, "canvas-results-close", () => shell.setResults(false));
+  listen(shell.rootNode, "canvas-results-close", () => setResults(shell, false));
   // Its scrim is drawn inside the canvas, over the form: a tap anywhere but on the sheet puts the sheet away.
   shell.canvasEl.addEventListener(
     "click",
     (event) => {
       if (shell.resultsOpen && !event.composedPath().some((node) => node instanceof Element && node.hasAttribute("data-try-panel"))) {
         event.stopPropagation();
-        shell.closeSheet();
+        closeSheet(shell);
       }
     },
     true
   );
   // Working on the form (a click on the canvas or a component's handle) puts away a palette the shell opened.
-  shell.canvasEl.addEventListener("click", () => shell.dismissAutoPalette());
+  shell.canvasEl.addEventListener("click", () => dismissAutoPalette(shell));
   // The canvas's Enter and the selection bar's Add logic open the inspector.
   listen(shell.rootNode, "canvas-edit-selection", () => {
-    shell.openInspector();
+    openInspector(shell);
     shell.propertiesEl.focusFirstField();
   });
   listen(shell.rootNode, "canvas-add-logic", () => {
-    shell.openInspector();
+    openInspector(shell);
     shell.propertiesEl.inspectorTab = "rules";
     shell.propertiesEl.focusFirstField();
   });
@@ -952,9 +965,9 @@ export function buildDom(shell: ShellInternals): void {
         shell.yieldedProps = false;
       }
       if ((shell.narrow || shell.medium) && !shell.propertiesEl.collapsed && shell.activePanel !== undefined) {
-        shell.setPanel(undefined);
+        setPanel(shell, undefined);
       }
-      shell.savePanels();
+      savePanels(shell);
     }
   });
 

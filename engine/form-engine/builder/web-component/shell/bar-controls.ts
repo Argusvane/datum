@@ -13,6 +13,10 @@ import type { DatumLocaleSelectElement } from "../../../render/web-component/loc
 import { PRIMARY_BUILDER_MODE } from "../builder-modes.js";
 import { declaredDefaultLocale, localeDisplayName } from "../../../core/localization/supported-locales.js";
 import type { ShellInternals } from "./shell-internals.js";
+import { syncInspection } from "./inspection.js";
+import { syncInspector } from "./strip-panel-state.js";
+import { renderDocuments } from "./modes-and-documents.js";
+import { syncPreviewChrome, syncTrySubmission } from "./try-it-wiring.js";
 
 /** Subscribes the bar to the controller on the page, so its controls follow that controller's state. */
 export function bindBar(shell: ShellInternals, controller: BuilderController): void {
@@ -25,12 +29,12 @@ export function bindBar(shell: ShellInternals, controller: BuilderController): v
       // the inspector's column: they catch up with the plain change the box sends on blur.
       if (!event.live) {
         // Where the inspector edits first: an edit may have taken its subject away.
-        shell.syncInspection();
-        shell.syncBar();
-        shell.syncInspector();
+        syncInspection(shell);
+        syncBar(shell);
+        syncInspector(shell);
       }
       // The form's tab is its title, which an edit on the Form panel moves.
-      shell.renderDocuments();
+      renderDocuments(shell);
     })
   );
   shell.barUnsub.push(
@@ -38,9 +42,9 @@ export function bindBar(shell: ShellInternals, controller: BuilderController): v
       // Where the inspector edits first. This listener is the controller's first (the
       // bar is bound before the panels are pointed), so a move of the inspector to another
       // controller takes it off this one before its own listener would paint the wrong subject.
-      shell.syncInspection();
-      shell.syncBar();
-      shell.syncInspector();
+      syncInspection(shell);
+      syncBar(shell);
+      syncInspector(shell);
     })
   );
 }
@@ -285,9 +289,9 @@ export function syncBar(shell: ShellInternals): void {
   const controller = shell.activeMode.controller;
   const primary = shell.activeMode.id === PRIMARY_BUILDER_MODE;
   syncHistoryButtons(shell);
-  shell.syncPreviewChrome();
+  syncPreviewChrome(shell);
   syncSettingsSources(shell);
-  shell.syncTrySubmission();
+  syncTrySubmission(shell);
   syncHostValues(shell);
 
   const fixedWidth = controller.sheetWidth(controller.previewSnapshot());

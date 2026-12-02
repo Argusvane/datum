@@ -21,6 +21,13 @@ import { addressOf, resolveText } from "../../../core/localization/translations.
 import { isDesignerWorkspace, workspaceForMode } from "./workspace-ids.js";
 import { documentNoun, documentKind, capitalized } from "./document-words.js";
 import type { ShellInternals } from "./shell-internals.js";
+import { deepActiveElement, syncTopRow, fitDesignerSoon, syncPhone } from "./phone-tier.js";
+import { rescueFocus, onOverview, shownDeep, shownFocus } from "./workspace-surfaces.js";
+import { applyPanelControllers, holdInspected } from "./inspection.js";
+import { enterWorkspace, formWorkspaceToReturn, modeExcluded, workspaceLabel } from "./workspaces.js";
+import { endTrying } from "./try-it-wiring.js";
+import { closeFileMenu } from "./file-actions.js";
+import { applyShellWidth } from "./layout-and-scheme.js";
 
 export function addMode(shell: ShellInternals, mode: BuilderMode, options: { before?: string | undefined } = {}): void {
   if (mode.id === PRIMARY_BUILDER_MODE) {
@@ -63,17 +70,17 @@ export function addMode(shell: ShellInternals, mode: BuilderMode, options: { bef
         if (mode === shell.activeMode && before > 0 && count === 0 && !shell.hiddenModes.has(PRIMARY_BUILDER_MODE)) {
           // Back to the mode's overview, which says there are none and offers New.
           // Focus on the Delete pressed, or already dropped with its menu, lands on the overview.
-          const focusHere = shell.deepActiveElement() !== undefined || document.activeElement === null || document.activeElement === document.body;
+          const focusHere = deepActiveElement(shell) !== undefined || document.activeElement === null || document.activeElement === document.body;
           shell.returningToOverview = workspaceForMode(mode.id) === shell.workspaceValue;
           returnToForm(shell, mode);
-          shell.renderDocuments();
+          renderDocuments(shell);
           if (focusHere) {
-            shell.rescueFocus(undefined);
+            rescueFocus(shell, undefined);
           }
           emitDocumentChange(shell);
           return;
         }
-        shell.renderDocuments();
+        renderDocuments(shell);
         // A document added or removed by any route: the overview's cards follow.
         if (shell.overviewShown) {
           shell.overviewEl?.refresh();
@@ -81,7 +88,7 @@ export function addMode(shell: ShellInternals, mode: BuilderMode, options: { bef
         // The mode moved to another document on its own (an addition, a removal): the
         // panels follow its controller.
         if (mode === shell.activeMode) {
-          shell.applyPanelControllers();
+          applyPanelControllers(shell);
         }
       })
     );
@@ -93,7 +100,7 @@ export function addMode(shell: ShellInternals, mode: BuilderMode, options: { bef
     );
     applyModeSettings(shell);
   }
-  shell.renderDocuments();
+  renderDocuments(shell);
   shell.applyWorkspace();
   // A PDF mode arriving takes over Try it's Preview PDF: an open panel says so.
   shell.canvasEl?.tryRefresh();
@@ -113,7 +120,7 @@ export function removeMode(shell: ShellInternals, id: string): void {
   if (mode === shell.activeMode) {
     returnToForm(shell, mode);
   } else if (mode === shell.activating) {
-    shell.supersedeActivation();
+    supersedeActivation(shell);
   }
   shell.modeMap.delete(id);
   shell.surfaces.delete(mode);
@@ -130,9 +137,9 @@ export function removeMode(shell: ShellInternals, id: string): void {
   mode.dispose?.();
   // The mode's workspace goes with it: its overview, if on the page, gives way to the form's last workspace.
   if (!shell.availableWorkspaces().includes(shell.workspaceValue)) {
-    shell.enterWorkspace(shell.formWorkspaceToReturn(), { fromMode: true });
+    enterWorkspace(shell, formWorkspaceToReturn(shell), { fromMode: true });
   }
-  shell.renderDocuments();
+  renderDocuments(shell);
   shell.applyWorkspace();
   // The PDF mode going takes its Preview PDF out of an open Try it panel.
   shell.canvasEl?.tryRefresh();
@@ -144,7 +151,7 @@ export function removeMode(shell: ShellInternals, id: string): void {
  * with it anything drafted on it).
  */
 export function returnToForm(shell: ShellInternals, mode: BuilderMode): void {
-  shell.endTrying();
+  endTrying(shell);
   shell.modeToken += 1;
   const superseded = shell.activating;
   shell.activating = undefined;
@@ -154,7 +161,7 @@ export function returnToForm(shell: ShellInternals, mode: BuilderMode): void {
   shell.activeMode = shell.modeMap.get(PRIMARY_BUILDER_MODE)!;
   takeDownSuperseded(shell, superseded);
   if (shell.wrapEl) {
-    shell.applyPanelControllers();
+    applyPanelControllers(shell);
     applySurface(shell, undefined);
     delete shell.wrapEl.dataset.mode;
   }
@@ -188,7 +195,7 @@ export function modeSettingsGroups(shell: ShellInternals): FormPanelModeSettings
 /** Hands the Form panel the modes' rows as they stand; it draws them on the form's own tab. */
 export function applyModeSettings(shell: ShellInternals): void {
   if (shell.formSettingsEl) {
-    shell.formSettingsEl.modeSettings = shell.modeSettingsGroups();
+    shell.formSettingsEl.modeSettings = modeSettingsGroups(shell);
   }
 }
 
@@ -199,11 +206,11 @@ export function setMode(shell: ShellInternals, id: string): boolean {
   }
   if (mode === shell.activeMode) {
     // The mode already on the page is the author's choice: a switch still activating gives way to it.
-    shell.supersedeActivation();
+    supersedeActivation(shell);
     return true;
   }
   // An excluded workspace is never entered, and its chunk never fetched.
-  if (shell.modeExcluded(id)) {
+  if (modeExcluded(shell, id)) {
     return false;
   }
   // A designer with nothing to design opens on its overview instead, which offers New.
@@ -212,7 +219,7 @@ export function setMode(shell: ShellInternals, id: string): boolean {
     return shell.setWorkspace(workspace);
   }
   return shell.activeMode.controller.requestLeave(() => {
-    void shell.activateMode(mode);
+    void activateMode(shell, mode);
   });
 }
 
@@ -221,17 +228,17 @@ export function selectDocument(shell: ShellInternals, modeId: string, documentId
   if (!mode) {
     throw new Error(`No builder mode has the id "${modeId}"`);
   }
-  if (shell.modeExcluded(modeId)) {
+  if (modeExcluded(shell, modeId)) {
     return false;
   }
   if (mode !== shell.activeMode) {
     return shell.activeMode.controller.requestLeave(() => {
-      void shell.activateMode(mode, documentId);
+      void activateMode(shell, mode, documentId);
     });
   }
   if (!mode.documents || mode.documents.selectedId() === documentId) {
     // The document already on the page, as setMode's mode: a switch still activating gives way to it.
-    shell.supersedeActivation();
+    supersedeActivation(shell);
     return true;
   }
   return mode.controller.requestLeave(() => {
@@ -249,7 +256,7 @@ export function selectDocument(shell: ShellInternals, modeId: string, documentId
  */
 export function addDocument(shell: ShellInternals, mode: BuilderMode, kind?: string): void {
   const add = mode.documents?.add;
-  if (!add || shell.modeExcluded(mode.id)) {
+  if (!add || modeExcluded(shell, mode.id)) {
     return;
   }
   if (mode === shell.activeMode) {
@@ -269,13 +276,13 @@ export function addDocument(shell: ShellInternals, mode: BuilderMode, kind?: str
       if (shell.modeMap.get(mode.id) !== mode || !shell.availableWorkspaces().includes(workspace)) {
         return;
       }
-      shell.enterWorkspace(workspace);
-      void shell.addFromOverview(mode, undefined, kind);
+      enterWorkspace(shell, workspace);
+      void addFromOverview(shell, mode, undefined, kind);
     });
     return;
   }
   shell.activeMode.controller.requestLeave(() => {
-    void shell.activateMode(mode).then(() => {
+    void activateMode(shell, mode).then(() => {
       if (shell.activeMode === mode) {
         void add(addAnchor(shell), kind);
       }
@@ -346,7 +353,7 @@ export async function addFromOverview(shell: ShellInternals, mode: BuilderMode, 
     down();
     if (documentId !== undefined && shell.modeMap.get(mode.id) === mode) {
       // On an overview the form holds no unapplied draft (entering the workspace asked), so nothing is at stake.
-      void shell.activateMode(mode, documentId);
+      void activateMode(shell, mode, documentId);
     }
   };
   try {
@@ -364,10 +371,10 @@ export function addAnchor(shell: ShellInternals): HTMLElement | undefined {
 /** A mode's name: its workspace's words for the form and the designers, else the mode's own label. */
 export function modeLabel(shell: ShellInternals, mode: BuilderMode): string {
   if (mode.id === PRIMARY_BUILDER_MODE) {
-    return shell.workspaceLabel("form");
+    return workspaceLabel(shell, "form");
   }
   const workspace = workspaceForMode(mode.id);
-  return workspace ? shell.workspaceLabel(workspace) : mode.label;
+  return workspace ? workspaceLabel(shell, workspace) : mode.label;
 }
 
 /**
@@ -410,7 +417,7 @@ export function whileRegistered(shell: ShellInternals, mode: BuilderMode, run: (
 
 /** The drawer's options for the document on the page: the bar's document menu, on a phone. */
 export function runPhoneDocumentAction(shell: ShellInternals, action: string): void {
-  const active = shell.documentTabs().find((tab) => shell.isTabSelected(tab));
+  const active = shell.documentTabs().find((tab) => isTabSelected(shell, tab));
   const documents = active?.document ? active.mode.documents : undefined;
   if (!active?.document || !documents) {
     return;
@@ -421,7 +428,7 @@ export function runPhoneDocumentAction(shell: ShellInternals, action: string): v
     case "rename":
       // The rename box takes the top row while it is up (the phone's CSS shows it there).
       shell.renaming = { mode, id };
-      shell.renderDocuments();
+      renderDocuments(shell);
       return;
     case "duplicate":
       mode.controller.requestLeave(() => whileRegistered(shell, mode, () => documents.duplicate?.(id)));
@@ -448,7 +455,7 @@ export function runPhoneDocumentAction(shell: ShellInternals, action: string): v
 export function documentTabs(shell: ShellInternals): Array<{ mode: BuilderMode; document?: BuilderDocument }> {
   const tabs: Array<{ mode: BuilderMode; document?: BuilderDocument }> = [];
   for (const mode of shell.modeMap.values()) {
-    if (shell.hiddenModes.has(mode.id) || shell.modeExcluded(mode.id)) {
+    if (shell.hiddenModes.has(mode.id) || modeExcluded(shell, mode.id)) {
       continue;
     }
     const list = mode.documents?.list() ?? [];
@@ -474,7 +481,7 @@ export function documentTabs(shell: ShellInternals): Array<{ mode: BuilderMode; 
  */
 export function modeTabLabel(shell: ShellInternals, mode: BuilderMode): string {
   if (mode.id !== PRIMARY_BUILDER_MODE) {
-    return shell.modeLabel(mode);
+    return modeLabel(shell, mode);
   }
   const controller = mode.controller;
   // The drafted title is a string in the default language; the tab words it for the preview language.
@@ -483,7 +490,7 @@ export function modeTabLabel(shell: ShellInternals, mode: BuilderMode): string {
     typeof drafted === "string" && drafted.length > 0
       ? resolveText(drafted, addressOf.form("title"), controller.currentLocale(), { translations: controller.translations(), catalog: controller.translationCatalog() })
       : "";
-  return title.trim().length > 0 ? title.trim() : shell.modeLabel(mode);
+  return title.trim().length > 0 ? title.trim() : modeLabel(shell, mode);
 }
 
 export function isTabSelected(shell: ShellInternals, tab: { mode: BuilderMode; document?: BuilderDocument }): boolean {
@@ -499,10 +506,10 @@ export function renderDocuments(shell: ShellInternals): void {
     return;
   }
   const tabs = shell.documentTabs();
-  const active = tabs.find((tab) => shell.isTabSelected(tab));
+  const active = tabs.find((tab) => isTabSelected(shell, tab));
   const hidden = !shell.showModeSwitchValue || !active;
   // A page that lays out its own switch (showModeSwitch off) still gets the way back out of a designer: only the document's face goes.
-  const backOnly = hidden && !!active && isDesignerWorkspace(shell.workspaceValue) && !shell.onOverview();
+  const backOnly = hidden && !!active && isDesignerWorkspace(shell.workspaceValue) && !onOverview(shell);
   const documents = active?.document ? active.mode.documents : undefined;
   const hasOptions = !!documents && !!(documents.rename || documents.duplicate || documents.remove || documents.setDefault || documents.move);
   /*
@@ -517,7 +524,7 @@ export function renderDocuments(shell: ShellInternals): void {
     hasOptions,
     shell.renaming ? [shell.renaming.mode.id, shell.renaming.id] : null,
     active
-      ? [active.mode.id, active.document?.id ?? null, active.document?.label ?? shell.modeTabLabel(active.mode), active.document?.isDefault ?? null, active.document?.badge ?? null]
+      ? [active.mode.id, active.document?.id ?? null, active.document?.label ?? modeTabLabel(shell, active.mode), active.document?.isDefault ?? null, active.document?.badge ?? null]
       : null,
     shell.textLocaleValue ?? null
   ]);
@@ -528,14 +535,14 @@ export function renderDocuments(shell: ShellInternals): void {
   container.hidden = hidden && !backOnly;
   const wrap = container.querySelector<HTMLElement>("[data-document-picker-wrap]")!;
   wrap.hidden = hidden;
-  const activeLabel = active ? (active.document?.label ?? shell.modeTabLabel(active.mode)) : "";
+  const activeLabel = active ? (active.document?.label ?? modeTabLabel(shell, active.mode)) : "";
   // Rename edits the document on the page (the menu is its), in the label's place.
   const renaming = !!shell.renaming && !!active?.document && shell.renaming.mode === active.mode && shell.renaming.id === active.document.id;
   if (shell.renaming && !renaming) {
     shell.renaming = undefined;
   }
   if (!hasOptions && shell.documentMenuOpener === "menu") {
-    shell.closeDocumentMenu();
+    closeDocumentMenu(shell);
   }
   // The words for the document on the page are its mode's: "Layout name", "Journey options" — or the document's own word.
   const activeNoun = capitalized(active ? documentNoun(active.mode, active.document, shell.words) : shell.words.text("shell.doc.noun"));
@@ -547,7 +554,7 @@ export function renderDocuments(shell: ShellInternals): void {
   const inner = `<span class="document-face-name" data-document-picker-name title="${escapeHtml(activeLabel)}">${escapeHtml(activeLabel)}</span>${kind ? `<span class="document-face-type" data-document-kind title="${escapeHtml(kind)}">${escapeHtml(kind)}</span>` : ""}${badges
       .map((badge) => `<span class="document-face-badge" title="${escapeHtml(badge)}">${escapeHtml(badge)}</span>`)
       .join("")}`;
-  const open = shell.documentMenuOpener === "menu" && !shell.documentMenuEl().hidden;
+  const open = shell.documentMenuOpener === "menu" && !documentMenuEl(shell).hidden;
   wrap.innerHTML = renaming
     ? `<input class="document-rename" data-document-rename value="${escapeHtml(activeLabel)}" aria-label="${escapeHtml(shell.words.text("shell.doc.name", { noun: activeNoun }))}" />`
     : hasOptions
@@ -558,7 +565,7 @@ export function renderDocuments(shell: ShellInternals): void {
     box?.focus();
     box?.select();
   }
-  shell.syncTopRow();
+  syncTopRow(shell);
 }
 
 /** Marks the label busy while a switch is under way; the repaint that follows a success clears it. */
@@ -576,13 +583,13 @@ export function documentMenuEl(shell: ShellInternals): HTMLElement {
 }
 
 export function toggleDocumentMenu(shell: ShellInternals): void {
-  const menu = shell.documentMenuEl();
+  const menu = documentMenuEl(shell);
   if (!menu.hidden) {
-    shell.closeDocumentMenu();
+    closeDocumentMenu(shell);
     return;
   }
-  shell.closeFileMenu();
-  const active = shell.documentTabs().find((tab) => shell.isTabSelected(tab));
+  closeFileMenu(shell);
+  const active = shell.documentTabs().find((tab) => isTabSelected(shell, tab));
   const documents = active?.document ? active.mode.documents : undefined;
   if (!active?.document || !documents) {
     return;
@@ -617,7 +624,7 @@ export function toggleDocumentMenu(shell: ShellInternals): void {
 }
 
 export function closeDocumentMenu(shell: ShellInternals): void {
-  const menu = shell.documentMenuEl();
+  const menu = documentMenuEl(shell);
   if (!menu || menu.hidden) {
     return;
   }
@@ -629,40 +636,40 @@ export function closeDocumentMenu(shell: ShellInternals): void {
 }
 
 export function runDocumentAction(shell: ShellInternals, button: HTMLElement): void {
-  const active = shell.documentTabs().find((tab) => shell.isTabSelected(tab));
+  const active = shell.documentTabs().find((tab) => isTabSelected(shell, tab));
   const documents = active?.document ? active.mode.documents : undefined;
   if (!active?.document || !documents) {
-    shell.closeDocumentMenu();
+    closeDocumentMenu(shell);
     return;
   }
   const mode = active.mode;
   const id = active.document.id;
   switch (button.dataset.documentAction) {
     case "rename":
-      shell.closeDocumentMenu();
+      closeDocumentMenu(shell);
       shell.renaming = { mode, id };
-      shell.renderDocuments();
+      renderDocuments(shell);
       return;
     case "duplicate":
-      shell.closeDocumentMenu();
+      closeDocumentMenu(shell);
       // The copy is selected once made: unsaved edits on the original are settled first.
       mode.controller.requestLeave(() => whileRegistered(shell, mode, () => documents.duplicate?.(id)));
       return;
     case "default":
-      shell.closeDocumentMenu();
+      closeDocumentMenu(shell);
       documents.setDefault?.(id);
       return;
     case "move-up":
     case "move-down": {
       const action = button.dataset.documentAction;
-      shell.closeDocumentMenu();
+      closeDocumentMenu(shell);
       documents.move?.(id, action === "move-up" ? -1 : 1);
       // The menu comes back on the same item, so a document can go several places in a row,
       // from the keyboard too. At an end the item is off, and focus takes the other move item
       // rather than the first one on — a repeated Enter there would start a rename.
-      shell.toggleDocumentMenu();
+      toggleDocumentMenu(shell);
       const opposite = action === "move-up" ? "move-down" : "move-up";
-      const menu = shell.documentMenuEl();
+      const menu = documentMenuEl(shell);
       (
         menu.querySelector<HTMLElement>(`[data-document-action="${action}"]:not([disabled])`) ??
         menu.querySelector<HTMLElement>(`[data-document-action="${opposite}"]:not([disabled])`)
@@ -673,19 +680,19 @@ export function runDocumentAction(shell: ShellInternals, button: HTMLElement): v
       // Undo brings a removed document back (one step of the form's history), so the menu asks
       // in place, as every such confirmation does: the warning note, Cancel first.
       if (button.dataset.confirm === undefined) {
-        const menu = shell.documentMenuEl();
+        const menu = documentMenuEl(shell);
         menu.removeAttribute("role");
         menu.removeAttribute("aria-label");
-        menu.innerHTML = shell.removeNoteHtml(mode, active.document, "data-document-action=\"remove\"", "data-document-remove-keep");
+        menu.innerHTML = removeNoteHtml(shell, mode, active.document, "data-document-action=\"remove\"", "data-document-remove-keep");
         menu.querySelector<HTMLElement>("[data-document-remove-keep]")?.focus();
         return;
       }
-      shell.closeDocumentMenu();
+      closeDocumentMenu(shell);
       mode.controller.requestLeave(() => whileRegistered(shell, mode, () => documents.remove?.(id)));
       return;
     }
     default:
-      shell.closeDocumentMenu();
+      closeDocumentMenu(shell);
   }
 }
 
@@ -709,7 +716,7 @@ export function removeNoteHtml(shell: ShellInternals, mode: BuilderMode, documen
 export function focusDocumentLabel(shell: ShellInternals): void {
   const target = shell.phone
     ? [shell.rootNode.querySelector<HTMLElement>("[data-document-back]"), shell.rootNode.querySelector<HTMLElement>("[data-menu-open]")].find(
-        (candidate): candidate is HTMLElement => !!candidate && shell.shownDeep(candidate)
+        (candidate): candidate is HTMLElement => !!candidate && shownDeep(shell, candidate)
       )
     : (shell.rootNode.querySelector<HTMLElement>("button[data-document-face]") ?? undefined);
   target?.focus({ preventScroll: true });
@@ -726,7 +733,7 @@ export function commitRename(shell: ShellInternals, value: string): void {
   if (current && name !== "" && name !== current.label) {
     renaming.mode.documents?.rename?.(renaming.id, name);
   }
-  shell.renderDocuments();
+  renderDocuments(shell);
 }
 
 /** Mirrors the mode on the page onto the `mode` attribute. */
@@ -744,16 +751,16 @@ export function reflectMode(shell: ShellInternals): void {
   // form is the others', except on an overview, where the form is on the page by design.
   const designer = workspaceForMode(shell.activeMode.id);
   if (designer && shell.workspaceValue !== designer) {
-    shell.enterWorkspace(designer, { fromMode: true });
+    enterWorkspace(shell, designer, { fromMode: true });
   } else if (shell.activeMode.id === PRIMARY_BUILDER_MODE && isDesignerWorkspace(shell.workspaceValue) && !shell.returningToOverview) {
-    shell.enterWorkspace(shell.formWorkspaceToReturn(), { fromMode: true });
+    enterWorkspace(shell, formWorkspaceToReturn(shell), { fromMode: true });
   }
   shell.returningToOverview = false;
   // The designer's way back to its overview, and the overview itself, follow the mode.
   shell.applyWorkspace();
   // A phone draws a designer's page to its width.
   if (shell.phone && shell.activeMode.id !== PRIMARY_BUILDER_MODE) {
-    shell.fitDesignerSoon();
+    fitDesignerSoon(shell);
   }
 }
 
@@ -767,11 +774,11 @@ export function modeContext(shell: ShellInternals, mode: BuilderMode): BuilderMo
       if (shell.activeMode === mode) {
         applySurface(shell, surface);
         // Whether the surface takes Try it moves the phone's Try it button and drawer rows.
-        shell.syncPhone();
+        syncPhone(shell);
       }
     },
     // A mode's own move away from what the inspector edits on another controller.
-    holdForInspector: (run) => (shell.activeMode === mode ? shell.holdInspected(run) : (run(), true))
+    holdForInspector: (run) => (shell.activeMode === mode ? holdInspected(shell, run) : (run(), true))
   };
 }
 
@@ -786,17 +793,17 @@ export async function activateMode(shell: ShellInternals, mode: BuilderMode, doc
   // A switch held behind the unsaved-edits prompt runs when it is answered: the host may have
   // removed (and disposed) the mode meanwhile, and a removed mode is never put on the page.
   // Nor is the mode of a workspace left out (`features`, `hidden-workspaces`), even since.
-  if (shell.modeMap.get(mode.id) !== mode || shell.modeExcluded(mode.id)) {
+  if (shell.modeMap.get(mode.id) !== mode || modeExcluded(shell, mode.id)) {
     return;
   }
-  shell.endTrying();
+  endTrying(shell);
   const token = (shell.modeToken += 1);
   const previous = shell.activeMode;
   const superseded = shell.activating;
   shell.activating = mode;
   takeDownSuperseded(shell, superseded);
   // Focus on what the author pressed (a card's Open, "‹ Journeys") is put somewhere drawn once the switch lands.
-  const hadFocus = shell.shownFocus() !== undefined;
+  const hadFocus = shownFocus(shell) !== undefined;
   const left = previous.documents ? { modeId: previous.id, documentId: previous.documents.selectedId() } : undefined;
   setDocumentFaceBusy(shell, true);
   try {
@@ -821,13 +828,13 @@ export async function activateMode(shell: ShellInternals, mode: BuilderMode, doc
     return;
   }
   // Try it pressed while the mode activated ends before the panels move.
-  shell.endTrying();
+  endTrying(shell);
   shell.activating = undefined;
   setDocumentFaceBusy(shell, false);
   previous.deactivate?.();
   detachModeChrome(shell, previous);
   shell.activeMode = mode;
-  shell.applyPanelControllers();
+  applyPanelControllers(shell);
   attachModeChrome(shell, mode);
   applySurface(shell, shell.surfaces.get(mode));
   if (mode.id === PRIMARY_BUILDER_MODE) {
@@ -836,9 +843,9 @@ export async function activateMode(shell: ShellInternals, mode: BuilderMode, doc
     shell.wrapEl.dataset.mode = mode.id;
   }
   reflectMode(shell);
-  shell.renderDocuments();
+  renderDocuments(shell);
   if (hadFocus) {
-    shell.rescueFocus(left);
+    rescueFocus(shell, left);
   }
   shell.dispatchEvent(
     new CustomEvent<BuilderModeChangeDetail>("builder-mode-change", {
@@ -856,7 +863,7 @@ export async function moveToDocument(shell: ShellInternals, mode: BuilderMode, d
   if (shell.modeMap.get(mode.id) !== mode) {
     return;
   }
-  shell.endTrying();
+  endTrying(shell);
   const token = (shell.modeToken += 1);
   // A mode switch still activating is superseded by this move.
   const superseded = shell.activating;
@@ -878,10 +885,10 @@ export async function moveToDocument(shell: ShellInternals, mode: BuilderMode, d
     return;
   }
   // Try it pressed while the document loaded ends before the panels move.
-  shell.endTrying();
+  endTrying(shell);
   setDocumentFaceBusy(shell, false);
-  shell.applyPanelControllers();
-  shell.renderDocuments();
+  applyPanelControllers(shell);
+  renderDocuments(shell);
   emitDocumentChange(shell);
 }
 
@@ -926,7 +933,7 @@ export function placeModeActions(shell: ShellInternals, mode: BuilderMode | unde
       host.append(control);
     }
   }
-  shell.canvasEl?.setModeActions(toCanvas, shell.modeLabel(mode));
+  shell.canvasEl?.setModeActions(toCanvas, modeLabel(shell, mode));
 }
 
 /** Puts the mode's controls away again, from the bar and the canvas's toolbar. */
@@ -938,11 +945,11 @@ export function detachModeActions(shell: ShellInternals, mode: BuilderMode): voi
 }
 
 export function attachModeChrome(shell: ShellInternals, mode: BuilderMode): void {
-  shell.placeModeActions(mode);
+  placeModeActions(shell, mode);
   for (const overlay of mode.overlays ?? []) {
     shell.rootNode.append(overlay);
   }
-  shell.applyShellWidth();
+  applyShellWidth(shell);
   if (mode.styles) {
     setRootStyles(shell.rootNode, `mode:${mode.id}`, mode.styles);
   }

@@ -155,7 +155,7 @@ export function readTrySubmission(shell: ShellInternals, target: HTMLElement): v
   const [head, key] = path.split(".");
   const update: TrySubmissionUpdate = key ? { [head!]: { [key]: value } } : { [head!]: value };
   shell.ctrl.setTrySubmission(update);
-  shell.syncTrySubmission();
+  syncTrySubmission(shell);
 }
 
 /** Try it from the bottom bar or the drawer: unapplied edits are asked about first, as the canvas's own Try it does. */
@@ -175,7 +175,7 @@ export function setTrying(shell: ShellInternals, on: boolean): boolean {
   if (!canvas) {
     return false;
   }
-  if (on && !shell.canvasTryable()) {
+  if (on && !canvasTryable(shell)) {
     return false;
   }
   if (canvas.previewing === on) {

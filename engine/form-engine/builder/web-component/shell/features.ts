@@ -9,6 +9,11 @@ import { featureOn, panelAllowed, type BuilderFeature, type BuilderFeatureSet } 
 import type { DatumBuilderPanel } from "./element-types.js";
 import { type ShellPanel, SHELL_PANELS, WORKSPACE_DEFAULT_PANEL } from "./strip-panels.js";
 import type { ShellInternals } from "./shell-internals.js";
+import { setPanel } from "./strip-panel-state.js";
+import { syncPhone } from "./phone-tier.js";
+import { leaveRemovedWorkspace } from "./workspaces.js";
+import { renderAddRail } from "./shell-dom.js";
+import { syncTestsPanelFeatures, feedTestsPins } from "./tests-wiring.js";
 
 /** The markup keys whose words depend on the `features` list (see textKey); read again as the list changes. */
 export const FEATURE_WORD_KEYS: ReadonlySet<string> = new Set(["shell.bottom.try", "view.showHidden.label", "view.showHidden.note"]);
@@ -53,16 +58,16 @@ export function panelOff(shell: ShellInternals, id: string | undefined): boolean
 
 /** The panel to open for the one asked: itself, or the workspace's own when it is left off (none when that is too). */
 export function usablePanel(shell: ShellInternals, panel: DatumBuilderPanel | undefined): DatumBuilderPanel | undefined {
-  if (!shell.panelOff(panel) && !(panel === "fields" && !fieldsOffered(shell))) {
+  if (!panelOff(shell, panel) && !(panel === "fields" && !fieldsOffered(shell))) {
     return panel;
   }
   const fallback = WORKSPACE_DEFAULT_PANEL[shell.workspaceValue];
-  return fallback !== undefined && !shell.panelOff(fallback) ? fallback : undefined;
+  return fallback !== undefined && !panelOff(shell, fallback) ? fallback : undefined;
 }
 
 /** Whether the strip's item for a shell panel is put away: the panel is left off, or the tab offers no such panel. */
 export function stripItemHidden(shell: ShellInternals, panel: ShellPanel): boolean {
-  if (shell.panelOff(panel.id)) {
+  if (panelOff(shell, panel.id)) {
     return true;
   }
   // The header and footer are the form's: another mode's document has none.
@@ -120,12 +125,12 @@ export function syncFieldsOffer(shell: ShellInternals): void {
   if (!shell.wrapEl) {
     return;
   }
-  shell.syncStripItems();
-  const open = shell.usablePanel(shell.activePanel);
+  syncStripItems(shell);
+  const open = usablePanel(shell, shell.activePanel);
   if (open !== shell.activePanel) {
-    shell.setPanel(open);
+    setPanel(shell, open);
   }
-  shell.syncPhone();
+  syncPhone(shell);
 }
 
 export function syncStripItems(shell: ShellInternals): void {
@@ -150,20 +155,20 @@ export function syncFeatures(shell: ShellInternals): void {
   }
   const available = shell.availableWorkspaces();
   if (!available.includes(shell.workspaceValue) && available[0]) {
-    shell.leaveRemovedWorkspace(available[0]);
+    leaveRemovedWorkspace(shell, available[0]);
   }
   // The way back from a designer must not lead to a workspace the list no longer allows.
   if (!available.includes(shell.lastFormWorkspace)) {
     shell.lastFormWorkspace = "form";
   }
-  shell.syncStripItems();
-  const open = shell.usablePanel(shell.activePanel);
+  syncStripItems(shell);
+  const open = usablePanel(shell, shell.activePanel);
   if (open !== shell.activePanel) {
-    shell.setPanel(open);
+    setPanel(shell, open);
   }
-  shell.syncFeatureParts();
+  syncFeatureParts(shell);
   shell.applyWorkspace();
-  shell.renderAddRail();
+  renderAddRail(shell);
 }
 
 /** The parts of the bar, the canvas, the inspector and the surfaces that a feature owns; idempotent, so any repaint may call it. */
@@ -180,7 +185,7 @@ export function syncFeatureParts(shell: ShellInternals): void {
     shell.paletteEl.close();
   }
   shell.canvasEl.canvasFeatures = { tryIt: on("try-it"), logic: on("logic") };
-  shell.syncTestsPanelFeatures();
+  syncTestsPanelFeatures(shell);
   applyFeatureWords(shell);
   // The parts a workspace owns go with its feature: Download as PDF with pdf, the On paper
   // group with print, Formulas with logic.
@@ -217,7 +222,7 @@ export function syncFeatureParts(shell: ShellInternals): void {
 export function applyFeatureWords(shell: ShellInternals): void {
   const selector = [...FEATURE_WORD_KEYS].map((key) => `[data-t="${key}"]`).join(", ");
   for (const element of shell.rootNode.querySelectorAll<HTMLElement>(selector)) {
-    const text = shell.words.text(shell.textKey(element.dataset.t as BuilderTextKey));
+    const text = shell.words.text(textKey(shell, element.dataset.t as BuilderTextKey));
     if (element.textContent !== text) {
       element.textContent = text;
     }
@@ -244,7 +249,7 @@ export function syncSurfaceFeatures(shell: ShellInternals): void {
   if (shell.logicEl) {
     shell.logicEl.openableDocuments = { pdf: featureOn(shell.featuresValue, "pdf"), journeys: featureOn(shell.featuresValue, "journeys") };
     // The Tests feature decides whether the surface has a Pinned-by line at all.
-    shell.feedTestsPins();
+    feedTestsPins(shell);
   }
   if (shell.printEl) {
     shell.printEl.testsEnabled = featureOn(shell.featuresValue, "tests");

@@ -15,6 +15,12 @@ import {
 } from "./workspace-ids.js";
 import { SHELL_PANELS, WORKSPACE_DEFAULT_PANEL } from "./strip-panels.js";
 import type { ShellInternals } from "./shell-internals.js";
+import { syncTopRow, putPhoneSheetsAway, syncPhone } from "./phone-tier.js";
+import { endTrying } from "./try-it-wiring.js";
+import { supersedeActivation } from "./modes-and-documents.js";
+import { bringFormBack, syncLogic, syncData, syncLanguages, syncPrint, syncOverview, onOverview } from "./workspace-surfaces.js";
+import { hostPanels, renderAddRail, hostStripItems } from "./shell-dom.js";
+import { setPanel, savePanels } from "./strip-panel-state.js";
 
 /** A workspace's name on the bar, in the builder's words. */
 export function workspaceLabel(shell: ShellInternals, id: BuilderWorkspace): string {
@@ -38,13 +44,13 @@ export function applyWorkspaceCounts(shell: ShellInternals): void {
         tab.append(badge);
       }
       badge.textContent = String(count);
-      tab.setAttribute("aria-label", shell.words.text("phoneMenu.row", { label: shell.workspaceLabel(id), problems: shell.words.plural("problems.count", count) }));
+      tab.setAttribute("aria-label", shell.words.text("phoneMenu.row", { label: workspaceLabel(shell, id), problems: shell.words.plural("problems.count", count) }));
     } else {
       badge?.remove();
       tab.removeAttribute("aria-label");
     }
   }
-  shell.syncTopRow();
+  syncTopRow(shell);
 }
 
 /**
@@ -84,7 +90,7 @@ export function leaveRemovedWorkspace(shell: ShellInternals, target: BuilderWork
   } else if (shell.workspaceValue === "logic") {
     shell.logicEl?.discardPending();
   }
-  shell.enterWorkspace(target);
+  enterWorkspace(shell, target);
 }
 
 export function switchWorkspace(shell: ShellInternals, id: BuilderWorkspace): boolean {
@@ -95,7 +101,7 @@ export function switchWorkspace(shell: ShellInternals, id: BuilderWorkspace): bo
     return true;
   }
   return shell.activeController.requestLeave(() => {
-    if (!shell.enterOfferedWorkspace(id)) {
+    if (!enterOfferedWorkspace(shell, id)) {
       if (id === "languages") {
         shell.languagesFocus = undefined;
       }
@@ -105,7 +111,7 @@ export function switchWorkspace(shell: ShellInternals, id: BuilderWorkspace): bo
     // answer is what puts Languages on the page, so it is also what tells the surface (the
     // surface's chunk, when it is not loaded yet, hears it when it arrives: see syncLanguages).
     if (id === "languages") {
-      shell.deliverLanguagesFocus();
+      deliverLanguagesFocus(shell);
     }
   });
 }
@@ -126,7 +132,7 @@ export function openLanguagesFor(shell: ShellInternals, focus: BuilderLanguagesG
   shell.languagesFocus = focus;
   switchWorkspace(shell, "languages");
   // Already on the page (or the switch is a no-op): the surface is told now.
-  shell.deliverLanguagesFocus();
+  deliverLanguagesFocus(shell);
 }
 
 export function deliverLanguagesFocus(shell: ShellInternals): void {
@@ -144,7 +150,7 @@ export function leaveLanguagesFor(shell: ShellInternals, then: () => void): void
     return;
   }
   shell.activeController.requestLeave(() => {
-    if (shell.enterOfferedWorkspace("form")) {
+    if (enterOfferedWorkspace(shell, "form")) {
       then();
     }
   });
@@ -159,7 +165,7 @@ export function enterOfferedWorkspace(shell: ShellInternals, id: BuilderWorkspac
   if (!shell.availableWorkspaces().includes(id)) {
     return false;
   }
-  shell.enterWorkspace(id, options);
+  enterWorkspace(shell, id, options);
   return true;
 }
 
@@ -174,7 +180,7 @@ export function enterWorkspace(shell: ShellInternals, id: BuilderWorkspace, opti
     return;
   }
   // Try it belongs to the canvas it was started on: it never carries into another workspace.
-  shell.endTrying();
+  endTrying(shell);
   // Read before the switch: applyWorkspace below takes the overview down.
   const fromOverview = isDesignerWorkspace(previous) && shell.overviewShown;
   shell.workspacePanels.set(previous, shell.activePanel);
@@ -184,34 +190,34 @@ export function enterWorkspace(shell: ShellInternals, id: BuilderWorkspace, opti
   }
   if (!options.fromMode) {
     // The author's choice wins over a designer still activating (an overview card's Open whose chunk is coming).
-    shell.supersedeActivation();
+    supersedeActivation(shell);
   }
   if (!options.fromMode && shell.activeMode.id !== PRIMARY_BUILDER_MODE) {
     // From a designer: the form back; into a designer's workspace (the other one's tab), on its overview.
-    shell.bringFormBack(isDesignerWorkspace(id));
+    bringFormBack(shell, isDesignerWorkspace(id));
   }
   if (shell.phone) {
     // A phone opens every workspace with no sheet up: the Form's inspector, Try it and its results stay behind.
-    shell.putPhoneSheetsAway();
+    putPhoneSheetsAway(shell);
   }
   shell.applyWorkspace();
   // The open panel stays when the new workspace offers it too (the palette from Form into a PDF
   // layout); otherwise the workspace's own: the one last open there, else its default.
   const open = shell.activePanel;
   const shellPanel = SHELL_PANELS.find((entry) => entry.id === open);
-  const offered = open !== undefined && (shellPanel ? shellPanel.workspaces.includes(id) : shell.hostPanels().some((hosted) => hosted.dataset.panel === open));
+  const offered = open !== undefined && (shellPanel ? shellPanel.workspaces.includes(id) : hostPanels(shell).some((hosted) => hosted.dataset.panel === open));
   // From an overview, whatever is opened opens bare: no panel is chosen for the author.
   if ((isDesignerWorkspace(id) && shell.activeMode.id === PRIMARY_BUILDER_MODE) || fromOverview || shell.phone) {
     // An overview has no drawer of its own; a phone opens every workspace on a clear canvas.
-    shell.setPanel(undefined);
+    setPanel(shell, undefined);
   } else if (!offered) {
-    shell.setPanel(shell.workspacePanels.has(id) ? shell.workspacePanels.get(id) : WORKSPACE_DEFAULT_PANEL[id]);
+    setPanel(shell, shell.workspacePanels.has(id) ? shell.workspacePanels.get(id) : WORKSPACE_DEFAULT_PANEL[id]);
   }
   if (shell.propertiesEl) {
     shell.propertiesEl.inspectorTab = id === "logic" ? "rules" : "properties";
   }
   reflectWorkspace(shell);
-  shell.savePanels();
+  savePanels(shell);
   shell.dispatchEvent(
     new CustomEvent<BuilderWorkspaceChangeDetail>("builder-workspace-change", { detail: { workspace: id, previous }, bubbles: true, composed: true })
   );
@@ -245,27 +251,27 @@ export function applyWorkspace(shell: ShellInternals): void {
   if (nav) {
     nav.hidden = available.length < 2;
   }
-  shell.renderAddRail();
-  shell.syncLogic();
-  shell.syncData();
-  shell.syncLanguages();
-  shell.syncPrint();
-  shell.syncOverview();
+  renderAddRail(shell);
+  syncLogic(shell);
+  syncData(shell);
+  syncLanguages(shell);
+  syncPrint(shell);
+  syncOverview(shell);
   if (shell.propertiesEl) {
     // The surfaces in the canvas's place draw the inspector's prompt themselves.
-    shell.propertiesEl.promptsElsewhere = id === "logic" || id === "data" || id === "languages" || id === "print" || shell.onOverview();
+    shell.propertiesEl.promptsElsewhere = id === "logic" || id === "data" || id === "languages" || id === "print" || onOverview(shell);
   }
   for (const panel of [shell.propertiesEl, shell.formSettingsEl, shell.chromePanelEl]) {
     if (panel) {
       panel.languagesWorkspace = available.includes("languages");
     }
   }
-  for (const item of [...shell.rootNode.querySelectorAll<HTMLElement>("[data-strip] [data-panel]"), ...shell.hostStripItems()]) {
+  for (const item of [...shell.rootNode.querySelectorAll<HTMLElement>("[data-strip] [data-panel]"), ...hostStripItems(shell)]) {
     const owners = (item.dataset.workspaces ?? item.dataset.workspace ?? "").split(/\s+/).filter(Boolean);
     item.toggleAttribute("data-out-of-workspace", owners.length > 0 && !owners.includes(id));
   }
-  shell.applyWorkspaceCounts();
-  shell.syncPhone();
+  applyWorkspaceCounts(shell);
+  syncPhone(shell);
 }
 
 export function reflectWorkspace(shell: ShellInternals): void {

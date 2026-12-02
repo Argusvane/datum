@@ -22,6 +22,12 @@ import type { DatumBuilderPrintElement } from "../../print/print-surface.js";
 import type { DatumBuilderLogicElement } from "../../logic/logic-surface.js";
 import { DESIGNER_WORKSPACES, isDesignerWorkspace, workspaceForMode } from "./workspace-ids.js";
 import type { ShellInternals } from "./shell-internals.js";
+import { feedTestsPins, flushPendingRuleOpen } from "./tests-wiring.js";
+import { applyFormulaFunctions, applyPanelTexts } from "./words-and-glyphs.js";
+import { activateMode } from "./modes-and-documents.js";
+import { deepActiveElement } from "./phone-tier.js";
+import { setPanel } from "./strip-panel-state.js";
+import { deliverLanguagesFocus } from "./workspaces.js";
 
 /** A card the surface's host shows while its chunk loads or when it fails (Retry). */
 export function loadingCard(shell: ShellInternals, key: BuilderTextKey): string {
@@ -34,8 +40,8 @@ export function loadingCard(shell: ShellInternals, key: BuilderTextKey): string 
  * resilience), so a deleted or blocked chunk is neither a blank area nor silent.
  */
 export function surfaceFailed(shell: ShellInternals, host: HTMLElement, key: BuilderTextKey, retryAttribute: string, cause: unknown): void {
-  host.innerHTML = shell.failedCard(key, retryAttribute);
-  shell.reportFailure(shell.words.text(key), cause);
+  host.innerHTML = failedCard(shell, key, retryAttribute);
+  reportFailure(shell, shell.words.text(key), cause);
 }
 
 export function reportFailure(shell: ShellInternals, message: string, cause: unknown): void {
@@ -64,8 +70,8 @@ export function syncLogic(shell: ShellInternals): void {
   }
   if (shell.logicEl) {
     shell.logicEl.controller = shell.modeMap.get(PRIMARY_BUILDER_MODE)!.controller;
-    shell.feedTestsPins();
-    shell.flushPendingRuleOpen();
+    feedTestsPins(shell);
+    flushPendingRuleOpen(shell);
     return;
   }
   if (shell.logicLoading) {
@@ -89,16 +95,16 @@ export function syncLogic(shell: ShellInternals): void {
         element.openableDocuments = { pdf: featureOn(shell.featuresValue, "pdf"), journeys: featureOn(shell.featuresValue, "journeys") };
         host.replaceChildren(element);
         shell.logicEl = element;
-        shell.applyFormulaFunctions();
+        applyFormulaFunctions(shell);
         element.toggleAttribute("data-phone", shell.phone);
-        shell.feedTestsPins();
+        feedTestsPins(shell);
         // The selection carries over: its rule opens, when it has one.
         const selected = element.controller?.selectedComponentId();
         if (selected !== undefined) {
           element.openRuleFor(selected);
         }
         // A rule the Tests panel asked for wins over the selection's.
-        shell.flushPendingRuleOpen();
+        flushPendingRuleOpen(shell);
       } catch (cause) {
         shell.logicEl = undefined;
         surfaceFailed(shell, host, "shell.load.failed.logic", "data-logic-retry", cause);
@@ -126,7 +132,7 @@ export function onOverview(shell: ShellInternals): boolean {
  */
 export function bringFormBack(shell: ShellInternals, toOverview: boolean): void {
   shell.returningToOverview = toOverview;
-  void shell.activateMode(shell.modeMap.get(PRIMARY_BUILDER_MODE)!).finally(() => {
+  void activateMode(shell, shell.modeMap.get(PRIMARY_BUILDER_MODE)!).finally(() => {
     shell.returningToOverview = false;
   });
 }
@@ -141,7 +147,7 @@ export function syncOverviewBack(shell: ShellInternals): void {
     return;
   }
   const workspace = shell.workspaceValue;
-  const shown = isDesignerWorkspace(workspace) && !shell.onOverview();
+  const shown = isDesignerWorkspace(workspace) && !onOverview(shell);
   button.hidden = !shown;
   shell.rootNode.querySelector<HTMLElement>("[data-overview-back-sep]")?.toggleAttribute("hidden", !shown || !shell.showModeSwitchValue);
   if (shown) {
@@ -162,7 +168,7 @@ export function backToOverview(shell: ShellInternals): void {
   }
   shell.activeController.requestLeave(() => {
     if (shell.activeMode.id !== PRIMARY_BUILDER_MODE) {
-      shell.bringFormBack(true);
+      bringFormBack(shell, true);
     }
   });
 }
@@ -190,8 +196,8 @@ export function shownDeep(shell: ShellInternals, element: Element | undefined): 
 
 /** The element with focus inside the builder, when it is one the author can see. */
 export function shownFocus(shell: ShellInternals): HTMLElement | undefined {
-  const active = shell.deepActiveElement();
-  return active && shell.shownDeep(active) ? active : undefined;
+  const active = deepActiveElement(shell);
+  return active && shownDeep(shell, active) ? active : undefined;
 }
 
 /**
@@ -201,10 +207,10 @@ export function shownFocus(shell: ShellInternals): HTMLElement | undefined {
  * a designer's canvas; otherwise the workspace's own control. Focus elsewhere is left alone.
  */
 export function rescueFocus(shell: ShellInternals, left: { modeId: string; documentId: string | undefined } | undefined): void {
-  if (!shell.wrapEl || shell.shownFocus()) {
+  if (!shell.wrapEl || shownFocus(shell)) {
     return;
   }
-  if (shell.onOverview()) {
+  if (onOverview(shell)) {
     const documentId = left && workspaceForMode(left.modeId) === shell.workspaceValue ? left.documentId : undefined;
     if (shell.overviewEl) {
       shell.overviewEl.focusCard(documentId);
@@ -215,7 +221,7 @@ export function rescueFocus(shell: ShellInternals, left: { modeId: string; docum
   }
   const page = shell.canvasEl?.shadowRoot?.querySelector<HTMLElement>(".canvas-page");
   if (shell.workspaceValue === "form" || shell.activeMode.id !== PRIMARY_BUILDER_MODE) {
-    if (page && shell.shownDeep(page)) {
+    if (page && shownDeep(shell, page)) {
       page.focus({ preventScroll: true });
       return;
     }
@@ -237,7 +243,7 @@ export function syncOverview(shell: ShellInternals): void {
     return;
   }
   const workspace = shell.workspaceValue;
-  const overview = shell.onOverview();
+  const overview = onOverview(shell);
   host.hidden = !overview;
   // From an overview into a designer, the designer opens bare: no panel is chosen for the author.
   const wasDesigner = shell.designerShown;
@@ -245,10 +251,10 @@ export function syncOverview(shell: ShellInternals): void {
   shell.overviewShown = overview;
   // Back on the overview from a designer: its drawer is put away.
   if (overview && wasDesigner && shell.activePanel !== undefined) {
-    shell.setPanel(undefined);
+    setPanel(shell, undefined);
   }
   shell.wrapEl?.toggleAttribute("data-overview", overview);
-  shell.syncOverviewBack();
+  syncOverviewBack(shell);
   if (!overview || !isDesignerWorkspace(workspace)) {
     shell.pendingOverviewFocus = undefined;
     return;
@@ -285,12 +291,12 @@ export function syncOverview(shell: ShellInternals): void {
         element.controller = shell.modeMap.get(PRIMARY_BUILDER_MODE)!.controller;
         host.replaceChildren(element);
         shell.overviewEl = element;
-        shell.applyPanelTexts();
+        applyPanelTexts(shell);
         element.toggleAttribute("data-phone", shell.phone);
         // Focus that went down with a designer waits for the overview's cards.
         const pending = shell.pendingOverviewFocus;
         shell.pendingOverviewFocus = undefined;
-        if (pending && shell.overviewShown && !shell.shownFocus()) {
+        if (pending && shell.overviewShown && !shownFocus(shell)) {
           element.focusCard(pending.documentId);
         }
       } catch (cause) {
@@ -348,7 +354,7 @@ export function syncData(shell: ShellInternals): void {
         element.controller = shell.modeMap.get(PRIMARY_BUILDER_MODE)!.controller;
         host.replaceChildren(element);
         shell.dataEl = element;
-        shell.applyPanelTexts();
+        applyPanelTexts(shell);
         element.toggleAttribute("data-phone", shell.phone);
       } catch (cause) {
         shell.dataEl = undefined;
@@ -422,9 +428,9 @@ export function syncLanguages(shell: ShellInternals): void {
         }
         host.replaceChildren(element);
         shell.languagesEl = element;
-        shell.applyPanelTexts();
+        applyPanelTexts(shell);
         element.toggleAttribute("data-phone", shell.phone);
-        shell.deliverLanguagesFocus();
+        deliverLanguagesFocus(shell);
       } catch (cause) {
         shell.languagesEl = undefined;
         surfaceFailed(shell, host, "shell.load.failed.languages", "data-languages-retry", cause);
@@ -483,7 +489,7 @@ export function syncPrint(shell: ShellInternals): void {
         element.shown = shell.workspaceValue === "print";
         host.replaceChildren(element);
         shell.printEl = element;
-        shell.applyPanelTexts();
+        applyPanelTexts(shell);
         element.toggleAttribute("data-phone", shell.phone);
       } catch (cause) {
         shell.printEl = undefined;
@@ -511,7 +517,7 @@ export function feedPrint(shell: ShellInternals, element: DatumBuilderPrintEleme
     tryAnswers: () => shell.canvasEl?.previewRuntime()?.state().values,
     hasJourney: () => Array.isArray(journeysBlock(shell)?.journeys) && (journeysBlock(shell)!.journeys as unknown[]).length > 0,
     // A print's own session, never Try it's: the journey Try it runs in Journeys is left as it is.
-    journeySession: (answers) => (shell.opensAsJourney() ? shell.modeMap.get(DESIGNER_WORKSPACES.journeys)?.printSession?.(answers) : undefined),
+    journeySession: (answers) => (opensAsJourney(shell) ? shell.modeMap.get(DESIGNER_WORKSPACES.journeys)?.printSession?.(answers) : undefined),
     configureRenderer: (renderer) => shell.canvasEl?.configurePrintRenderer(renderer)
   };
   element.controller = shell.modeMap.get(PRIMARY_BUILDER_MODE)!.controller;

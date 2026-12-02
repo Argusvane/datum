@@ -26,6 +26,10 @@ import type { FormTestConfiguration } from "../../../core/form-tests/form-test-t
 import { loadTestsPanel, testsPanelLoaded } from "../tests-panel-loader.js";
 import { featureOn } from "../builder-features.js";
 import type { ShellInternals } from "./shell-internals.js";
+import { enterOfferedWorkspace } from "./workspaces.js";
+import { setPanel, switchPanel, ensureLazyPanel } from "./strip-panel-state.js";
+import { panelOff } from "./features.js";
+import { reportFailure } from "./workspace-surfaces.js";
 
 /** What a refusal says: an Error's (or a DOMException's) message, or the thrown value itself. */
 /** The node with this id in a tree, if any. */
@@ -74,8 +78,8 @@ export function showScenarioOnCanvas(shell: ShellInternals, showing: CanvasScena
     }
     let now = true;
     const ran = shell.activeController.requestLeave(() => {
-      if (shell.enterOfferedWorkspace("form") && now) {
-        shell.setPanel("tests");
+      if (enterOfferedWorkspace(shell, "form") && now) {
+        setPanel(shell, "tests");
         canvas?.showScenario?.(showing);
       }
     });
@@ -98,7 +102,7 @@ export function syncTestsPanelFeatures(shell: ShellInternals, panel: DatumBuilde
     return;
   }
   const tryIt = featureOn(shell.featuresValue, "try-it");
-  panel.showOnCanvas = tryIt ? (showing) => shell.showScenarioOnCanvas(showing) : undefined;
+  panel.showOnCanvas = tryIt ? (showing) => showScenarioOnCanvas(shell, showing) : undefined;
   panel.openRuleAvailable = shell.availableWorkspaces().includes("logic");
   // Record and Assert this ride on Try it's runtime: offered while the feature is on, else the
   // panel draws neither. The callbacks reach the canvas when called, so a canvas rebuilt since is the one asked.
@@ -149,7 +153,7 @@ export function wireTestsPanelHost(shell: ShellInternals): void {
   host.addEventListener("builder-tests-status", (event) => {
     const failed = (event as CustomEvent<BuilderTestsStatusDetail>).detail?.failed;
     shell.testsFailing = typeof failed === "number" && failed > 0 ? Math.floor(failed) : 0;
-    shell.applyTestsCount();
+    applyTestsCount(shell);
   });
   host.addEventListener("builder-tests-open-rule", (event) => {
     const detail = (event as CustomEvent<BuilderTestsOpenRuleDetail>).detail;
@@ -159,11 +163,11 @@ export function wireTestsPanelHost(shell: ShellInternals): void {
   });
   // A leave held for the panel's unapplied edit is asked in the panel: a closed panel is opened to ask it.
   host.addEventListener("builder-tests-reveal", () => {
-    if (shell.activePanel !== "tests" && !shell.panelOff("tests")) {
-      shell.setPanel("tests");
+    if (shell.activePanel !== "tests" && !panelOff(shell, "tests")) {
+      setPanel(shell, "tests");
     }
   });
-  shell.applyTestsCount();
+  applyTestsCount(shell);
 }
 
 /**
@@ -210,7 +214,7 @@ export function openRuleInLogic(shell: ShellInternals, componentId: string, kind
     shell.pendingRuleKind = undefined;
     return;
   }
-  shell.flushPendingRuleOpen();
+  flushPendingRuleOpen(shell);
 }
 
 export function flushPendingRuleOpen(shell: ShellInternals): void {
@@ -236,11 +240,11 @@ export function flushPendingRuleOpen(shell: ShellInternals): void {
  * back drops the call, which should not fire later when the panel opens for another reason.
  */
 export async function withTestsPanel(shell: ShellInternals, call: (panel: { openEntry?(id: string): void; writeTestFor?(ruleId: string): void }) => void): Promise<void> {
-  if (shell.panelOff("tests")) {
+  if (panelOff(shell, "tests")) {
     return;
   }
-  shell.switchPanel("tests");
-  await shell.ensureLazyPanel("tests");
+  switchPanel(shell, "tests");
+  await ensureLazyPanel(shell, "tests");
   const panel = shell.testsPanelEl as unknown as { openEntry?(id: string): void; writeTestFor?(ruleId: string): void } | undefined;
   if (panel && shell.activePanel === "tests") {
     call(panel);
@@ -260,7 +264,7 @@ export function feedTestsPins(shell: ShellInternals): void {
   if (!logic) {
     return;
   }
-  if (shell.panelOff("tests")) {
+  if (panelOff(shell, "tests")) {
     shell.testsPinsMemo = undefined;
     logic.testsPins = undefined;
     return;
@@ -301,7 +305,7 @@ export function feedTestsPins(shell: ShellInternals): void {
   logic.testsPins = undefined;
   loadTestsPanel().then(
     (module) => settle(testsPinsFrom(shell, module, tests)),
-    (cause: unknown) => shell.reportFailure(`${shell.words.text("shell.load.failed.tests")} ${shell.words.text("shell.load.check")}`, cause)
+    (cause: unknown) => reportFailure(shell, `${shell.words.text("shell.load.failed.tests")} ${shell.words.text("shell.load.check")}`, cause)
   );
 }
 
@@ -344,7 +348,7 @@ export function testsPinsFrom(shell: ShellInternals, module: unknown, tests: For
  */
 export function followRenameInTests(shell: ShellInternals, renamed: { from: string; to: string; dataPath?: ValuePathMove | undefined }, root: ComponentNode): void {
   // No Tests panel on this page, no chunk to fetch: an absent-code host would answer each rename with a datum-error.
-  if (shell.panelOff("tests") || !shell.ctrl.tests()?.scenarios.length) {
+  if (panelOff(shell, "tests") || !shell.ctrl.tests()?.scenarios.length) {
     return;
   }
   // A component with a data key keeps its value path under a new id: the scenarios' value
@@ -364,7 +368,7 @@ export function followRenameInTests(shell: ShellInternals, renamed: { from: stri
  * are the step's key.
  */
 export function followDataMovedInTests(shell: ShellInternals, moves: readonly ValuePathMove[], renamed: { from: string; to: string } | undefined): void {
-  if (shell.panelOff("tests") || !shell.ctrl.tests()?.scenarios.length) {
+  if (panelOff(shell, "tests") || !shell.ctrl.tests()?.scenarios.length) {
     return;
   }
   const [first] = moves;
@@ -387,7 +391,7 @@ export function followDataMovedInTests(shell: ShellInternals, moves: readonly Va
         followInStep(shell, key, () => shell.ctrl.setTests(next), () => followDataMovedInTests(shell, moves, renamed));
       }
     } catch (cause) {
-      shell.reportFailure(`${shell.words.text("shell.load.failed.tests")} ${shell.words.text("shell.load.check")}`, cause);
+      reportFailure(shell, `${shell.words.text("shell.load.failed.tests")} ${shell.words.text("shell.load.check")}`, cause);
     }
   });
 }
@@ -412,7 +416,7 @@ export function followLocaleRenames(shell: ShellInternals): void {
     }
   }
   shell.localeTargets = now;
-  if (moves.length > 0 && !shell.panelOff("tests") && shell.ctrl.tests()?.scenarios.length) {
+  if (moves.length > 0 && !panelOff(shell, "tests") && shell.ctrl.tests()?.scenarios.length) {
     queueLocaleRename(shell, moves);
   }
 }
@@ -435,7 +439,7 @@ export function queueLocaleRename(shell: ShellInternals, moves: ReadonlyArray<{ 
         }
       }
     } catch (cause) {
-      shell.reportFailure(`${shell.words.text("shell.load.failed.tests")} ${shell.words.text("shell.load.check")}`, cause);
+      reportFailure(shell, `${shell.words.text("shell.load.failed.tests")} ${shell.words.text("shell.load.check")}`, cause);
     }
   });
 }
@@ -447,7 +451,7 @@ export function followJourneyChange(shell: ShellInternals, detail: { reason?: st
   if (kind === undefined || typeof from !== "string" || typeof to !== "string" || from === to) {
     return;
   }
-  if (shell.panelOff("tests") || !shell.ctrl.tests()?.scenarios.length) {
+  if (panelOff(shell, "tests") || !shell.ctrl.tests()?.scenarios.length) {
     return;
   }
   // A page id is the journey's own: another journey's page of the same id stays.
@@ -505,7 +509,7 @@ export function queueTestsRename(shell: ShellInternals,
         shell.ctrl.setTests(next);
       }
     } catch (cause) {
-      shell.reportFailure(`${shell.words.text("shell.load.failed.tests")} ${shell.words.text("shell.load.check")}`, cause);
+      reportFailure(shell, `${shell.words.text("shell.load.failed.tests")} ${shell.words.text("shell.load.check")}`, cause);
     }
   });
 }

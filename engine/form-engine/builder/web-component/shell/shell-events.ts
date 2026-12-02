@@ -7,12 +7,18 @@ import { composingKey } from "../builder-shared.js";
 import { isWorkspace } from "./workspace-ids.js";
 import { STRIP_PANEL_IDS } from "./strip-panels.js";
 import type { ShellInternals } from "./shell-internals.js";
+import { readPreviewChrome, readTrySubmission } from "./try-it-wiring.js";
+import { readHostValues, pickBinding, runSourceAction } from "./bar-controls.js";
+import { onPhoneClick, closeSheet } from "./phone-tier.js";
+import { hostPanels, hostStripItems } from "./shell-dom.js";
+import { switchPanel } from "./strip-panel-state.js";
+import { toggleDocumentMenu, runDocumentAction, closeDocumentMenu, focusDocumentLabel, commitRename, renderDocuments, documentMenuEl } from "./modes-and-documents.js";
 
 export function onChange(shell: ShellInternals, event: Event): void {
   const target = event.target as HTMLSelectElement;
   const controller = shell.activeMode.controller;
   if (target?.closest?.("[data-preview-chrome]")) {
-    shell.readPreviewChrome();
+    readPreviewChrome(shell);
     return;
   }
   if (target?.dataset?.showHidden !== undefined) {
@@ -20,11 +26,11 @@ export function onChange(shell: ShellInternals, event: Event): void {
     return;
   }
   if (target?.closest?.("[data-settings-submit]")) {
-    shell.readTrySubmission(target);
+    readTrySubmission(shell, target);
     return;
   }
   if (target?.dataset?.hostValues !== undefined) {
-    shell.readHostValues(target as unknown as HTMLTextAreaElement);
+    readHostValues(shell, target as unknown as HTMLTextAreaElement);
     return;
   }
   if (target?.dataset?.previewWidth !== undefined) {
@@ -38,7 +44,7 @@ export function onChange(shell: ShellInternals, event: Event): void {
     return;
   }
   if (target?.dataset?.binding !== undefined) {
-    shell.pickBinding(shell.ctrl, target.value);
+    pickBinding(shell, shell.ctrl, target.value);
   }
 }
 
@@ -46,7 +52,7 @@ export function onClick(shell: ShellInternals, event: Event): void {
   const path = event.composedPath() as HTMLElement[];
   const has = (key: string): HTMLElement | undefined => path.find((el) => el?.dataset?.[key] !== undefined);
   // A phone's own controls: the Menu button, the drawer, the sheets, the bottom bar's extras.
-  if (shell.onPhoneClick(has)) {
+  if (onPhoneClick(shell, has)) {
     return;
   }
   // The bar's icon buttons. Matched along the path, not on the target: the click usually
@@ -69,7 +75,7 @@ export function onClick(shell: ShellInternals, event: Event): void {
   }
   const source = has("sourceEdit") ?? has("sourceApply") ?? has("sourceCancel") ?? has("sourceClear");
   if (source) {
-    shell.runSourceAction(source);
+    runSourceAction(shell, source);
     return;
   }
   /*
@@ -85,23 +91,23 @@ export function onClick(shell: ShellInternals, event: Event): void {
   );
   if (strip) {
     const panel = strip.dataset.panel;
-    if (panel !== undefined && (STRIP_PANEL_IDS.has(panel) || shell.hostPanels().some((hosted) => hosted.dataset.panel === panel))) {
-      shell.switchPanel(shell.activePanel === panel ? undefined : panel);
+    if (panel !== undefined && (STRIP_PANEL_IDS.has(panel) || hostPanels(shell).some((hosted) => hosted.dataset.panel === panel))) {
+      switchPanel(shell, shell.activePanel === panel ? undefined : panel);
     }
     return;
   }
   if (has("documentMenu")) {
-    shell.toggleDocumentMenu();
+    toggleDocumentMenu(shell);
     return;
   }
   const action = has("documentAction");
   if (action) {
-    shell.runDocumentAction(action);
+    runDocumentAction(shell, action);
     return;
   }
   if (has("documentRemoveKeep")) {
-    shell.closeDocumentMenu();
-    shell.focusDocumentLabel();
+    closeDocumentMenu(shell);
+    focusDocumentLabel(shell);
     return;
   }
   if (has("documentRename")) {
@@ -109,7 +115,7 @@ export function onClick(shell: ShellInternals, event: Event): void {
     return;
   }
   if (!has("documentMenuPopover")) {
-    shell.closeDocumentMenu();
+    closeDocumentMenu(shell);
   }
 }
 
@@ -123,37 +129,37 @@ export function onKeyDown(shell: ShellInternals, event: KeyboardEvent): void {
   if (target?.dataset?.documentRename !== undefined) {
     if (event.key === "Enter") {
       event.preventDefault();
-      shell.commitRename((target as HTMLInputElement).value);
-      shell.focusDocumentLabel();
+      commitRename(shell, (target as HTMLInputElement).value);
+      focusDocumentLabel(shell);
     } else if (event.key === "Escape") {
       event.preventDefault();
       shell.renaming = undefined;
-      shell.renderDocuments();
-      shell.focusDocumentLabel();
+      renderDocuments(shell);
+      focusDocumentLabel(shell);
     }
     return;
   }
   // A phone's sheet or drawer goes on Escape; a surface's own editor answers for itself.
   if (event.key === "Escape" && shell.phone && shell.sheetKind !== undefined && shell.sheetKind !== "surface") {
     event.preventDefault();
-    shell.closeSheet();
+    closeSheet(shell);
     return;
   }
-  if (event.key === "Escape" && !shell.documentMenuEl().hidden) {
+  if (event.key === "Escape" && !documentMenuEl(shell).hidden) {
     event.preventDefault();
     // Focus goes back to the label that opened it.
-    shell.closeDocumentMenu();
+    closeDocumentMenu(shell);
     shell.rootNode.querySelector<HTMLElement>("[data-document-menu]")?.focus();
     return;
   }
   // The document's menu: the arrows walk its items,
   // wrapping, and Home and End jump to the ends, as a menu's do.
   if (
-    !shell.documentMenuEl().hidden &&
+    !documentMenuEl(shell).hidden &&
     target?.getAttribute?.("role") === "menuitem" &&
     (event.key === "ArrowDown" || event.key === "ArrowUp" || event.key === "Home" || event.key === "End")
   ) {
-    const items = [...shell.documentMenuEl().querySelectorAll<HTMLElement>("[role=menuitem]:not([disabled])")];
+    const items = [...documentMenuEl(shell).querySelectorAll<HTMLElement>("[role=menuitem]:not([disabled])")];
     const index = items.indexOf(target);
     if (index >= 0) {
       event.preventDefault();
@@ -173,7 +179,7 @@ export function onKeyDown(shell: ShellInternals, event: KeyboardEvent): void {
     const buttons = [
       // Not an item another workspace owns: it is not drawn, so the keys pass it by.
       ...shell.rootNode.querySelectorAll<HTMLElement>("[data-strip] [data-panel]:not([hidden]):not([data-out-of-workspace])"),
-      ...shell.hostStripItems().filter((item) => !item.hasAttribute("hidden") && !item.hasAttribute("data-out-of-workspace") && !item.matches(":disabled"))
+      ...hostStripItems(shell).filter((item) => !item.hasAttribute("hidden") && !item.hasAttribute("data-out-of-workspace") && !item.matches(":disabled"))
     ];
     const index = buttons.indexOf(target);
     if (index >= 0) {
@@ -188,6 +194,6 @@ export function onFocusOut(shell: ShellInternals, event: FocusEvent): void {
   const target = event.target as HTMLElement;
   if (target?.dataset?.documentRename !== undefined && shell.renaming) {
     // Leaving the box commits what was typed, like a spreadsheet cell.
-    shell.commitRename((target as HTMLInputElement).value);
+    commitRename(shell, (target as HTMLInputElement).value);
   }
 }

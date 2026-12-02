@@ -9,6 +9,13 @@ import type { DatumBuilderPaletteElement } from "../../palette/command-palette.j
 import type { BuilderCommand } from "../../palette/palette-filter.js";
 import { SHELL_PANELS, panelLabel, panelTitle } from "./strip-panels.js";
 import type { ShellInternals } from "./shell-internals.js";
+import { reportFailure } from "./workspace-surfaces.js";
+import { applyPanelTexts } from "./words-and-glyphs.js";
+import { workspaceLabel, modeExcluded } from "./workspaces.js";
+import { modeLabel, addDocument } from "./modes-and-documents.js";
+import { setPanel } from "./strip-panel-state.js";
+import { canvasTryable, toggleTryIt } from "./try-it-wiring.js";
+import { textKey } from "./features.js";
 
 export async function openPalette(shell: ShellInternals): Promise<void> {
   // Without the `palette` feature there is no palette: a no-op, resolving with
@@ -27,7 +34,7 @@ export async function openPalette(shell: ShellInternals): Promise<void> {
         return;
       }
       // Ctrl+K calls this with `void`: say it here, the next Ctrl+K retries.
-      shell.reportFailure(shell.words.text("shell.palette.failed"), cause);
+      reportFailure(shell, shell.words.text("shell.palette.failed"), cause);
       return;
     }
     // A reconnect while the chunk loaded: this call belongs to markup that is gone. The person
@@ -40,7 +47,7 @@ export async function openPalette(shell: ShellInternals): Promise<void> {
       shell.paintThemeVars(shell.paletteEl);
       shell.paletteEl.toggleAttribute("data-phone", shell.phone);
       shell.rootNode.append(shell.paletteEl);
-      shell.applyPanelTexts();
+      applyPanelTexts(shell);
     }
   }
   if (shell.paletteEl.isOpen) {
@@ -75,9 +82,9 @@ export function paletteCommands(shell: ShellInternals): BuilderCommand[] {
   for (const id of shell.availableWorkspaces()) {
     commands.push({
       id: `workspace:${id}`,
-      label: shell.words.text("shell.command.workspace", { workspace: shell.workspaceLabel(id) }),
+      label: shell.words.text("shell.command.workspace", { workspace: workspaceLabel(shell, id) }),
       group: "workspaces",
-      keywords: [shell.workspaceLabel(id)],
+      keywords: [workspaceLabel(shell, id)],
       enabled: () => shell.workspaceValue !== id,
       run: () => {
         shell.setWorkspace(id);
@@ -129,7 +136,7 @@ export function paletteCommands(shell: ShellInternals): BuilderCommand[] {
   for (const mode of shell.modeMap.values()) {
     const documents = mode.documents;
     // A hidden mode's documents and an excluded workspace's are not offered, as the bar leaves them out.
-    if (!documents || shell.hiddenModes.has(mode.id) || shell.modeExcluded(mode.id)) {
+    if (!documents || shell.hiddenModes.has(mode.id) || modeExcluded(shell, mode.id)) {
       continue;
     }
     for (const document of documents.list()) {
@@ -137,22 +144,22 @@ export function paletteCommands(shell: ShellInternals): BuilderCommand[] {
         id: `document:${mode.id}:${document.id}`,
         label: shell.words.text("shell.command.open", { name: document.label }),
         group: "documents",
-        keywords: [shell.modeLabel(mode), document.id],
+        keywords: [modeLabel(shell, mode), document.id],
         run: () => {
           shell.selectDocument(mode.id, document.id);
         }
       });
     }
     if (documents.add) {
-      const kinds = documents.addKinds ?? [{ id: "", noun: shell.modeLabel(mode).toLowerCase() }];
+      const kinds = documents.addKinds ?? [{ id: "", noun: modeLabel(shell, mode).toLowerCase() }];
       for (const kind of kinds) {
         commands.push({
           id: `document:add:${mode.id}:${kind.id}`,
           label: shell.words.text("shell.command.new", { noun: kind.noun }),
           group: "documents",
-          keywords: [shell.modeLabel(mode)],
+          keywords: [modeLabel(shell, mode)],
           run: () => {
-            shell.addDocument(mode, kind.id || undefined);
+            addDocument(shell, mode, kind.id || undefined);
           }
         });
       }
@@ -173,7 +180,7 @@ export function paletteCommands(shell: ShellInternals): BuilderCommand[] {
       keywords: [panelTitle(panel, shell.words)],
       run: () => {
         shell.autoPalette = false;
-        shell.setPanel(panel.id);
+        setPanel(shell, panel.id);
       }
     });
   }
@@ -197,12 +204,12 @@ export function paletteCommands(shell: ShellInternals): BuilderCommand[] {
     }
   });
   // Try it on every canvas that has it, through the unsaved-edits guard as the bar's button.
-  if (shell.canvasTryable()) {
+  if (canvasTryable(shell)) {
     commands.push({
       id: "view:try-it",
-      label: shell.words.text(shell.canvasEl.previewing ? "shell.command.backToEditing" : shell.textKey("shell.command.tryIt")),
+      label: shell.words.text(shell.canvasEl.previewing ? "shell.command.backToEditing" : textKey(shell, "shell.command.tryIt")),
       group: "view",
-      run: () => shell.toggleTryIt()
+      run: () => toggleTryIt(shell)
     });
   }
   if (shell.workspaceValue === "form") {

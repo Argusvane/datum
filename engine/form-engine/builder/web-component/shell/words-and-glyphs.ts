@@ -11,6 +11,16 @@ import { adoptRootStyles } from "../../../render/web-component/root-styles.js";
 import type { DatumBuilderVariablesPanelElement } from "../builder-variables-panel.js";
 import { SHELL_PANELS, panelLabel, panelTitle, panelShort } from "./strip-panels.js";
 import type { ShellInternals } from "./shell-internals.js";
+import { textKey } from "./features.js";
+import { syncOverviewBack } from "./workspace-surfaces.js";
+import { applyTestsCount } from "./tests-wiring.js";
+import { syncSheets, syncSaveCue, syncTopRow } from "./phone-tier.js";
+import { renderAddRail } from "./shell-dom.js";
+import { syncBar } from "./bar-controls.js";
+import { placeModeActions, renderDocuments } from "./modes-and-documents.js";
+import { applyWorkspaceCounts } from "./workspaces.js";
+import { syncFileActions } from "./file-actions.js";
+import { syncFullWindow } from "./layout-and-scheme.js";
 
 /** The glyphs the shell repaints in place when its icon set changes (the show-hidden toggle's is painted with its state). */
 export const SHELL_GLYPHS: ReadonlyArray<DatumIconName> = [
@@ -58,7 +68,7 @@ export function applyShellTexts(shell: ShellInternals): void {
     }
   }
   for (const element of root.querySelectorAll<HTMLElement>("[data-t]")) {
-    element.textContent = shell.words.text(shell.textKey(element.dataset.t as BuilderTextKey));
+    element.textContent = shell.words.text(textKey(shell, element.dataset.t as BuilderTextKey));
   }
   for (const element of root.querySelectorAll<HTMLElement>("[data-t-attr]")) {
     for (const pair of (element.dataset.tAttr ?? "").split(";")) {
@@ -68,30 +78,30 @@ export function applyShellTexts(shell: ShellInternals): void {
       }
     }
   }
-  shell.applyPanelTexts();
-  shell.syncOverviewBack();
+  applyPanelTexts(shell);
+  syncOverviewBack(shell);
   // The loop above reset the Tests item's name to its label: its count goes back into it.
-  shell.applyTestsCount();
+  applyTestsCount(shell);
   // The handle's name is the catalog's too (set by the sheet sync, not by a data-t key).
   if (shell.phone) {
-    shell.syncSheets();
+    syncSheets(shell);
   }
   // The rail follows the words too, once there is a mode to list the types of.
   if (shell.modeMap.size > 0) {
-    shell.renderAddRail();
+    renderAddRail(shell);
   }
   if (shell.ctrl) {
     // The sources list and the width and theme tooltips are built from the controller's state.
     shell.sourcesSignature = undefined;
-    shell.syncBar();
-    shell.placeModeActions();
+    syncBar(shell);
+    placeModeActions(shell);
     // What the code (not a data-t key) writes: the tabs' problem names, the file menu, the full-window button, the document label, the drawer.
-    shell.applyWorkspaceCounts();
-    shell.syncFileActions();
-    shell.syncSaveCue();
-    shell.syncFullWindow();
-    shell.renderDocuments();
-    shell.syncTopRow();
+    applyWorkspaceCounts(shell);
+    syncFileActions(shell);
+    syncSaveCue(shell);
+    syncFullWindow(shell);
+    renderDocuments(shell);
+    syncTopRow(shell);
     if (shell.menuOpen) {
       shell.renderMenu();
     }
@@ -145,7 +155,7 @@ export function applyFormulaFunctions(shell: ShellInternals): void {
     shell.formSettingsEl.textCatalog = shell.textCatalogValue;
   }
   if (shell.variablesPanelEl) {
-    shell.feedVariablesFunctions(shell.variablesPanelEl);
+    feedVariablesFunctions(shell, shell.variablesPanelEl);
   }
   // The Tests panel parses and runs scenarios with the plugin functions a host wired.
   if (shell.testsPanelEl) {
@@ -184,7 +194,7 @@ export function paintIcons(shell: ShellInternals): void {
   } else {
     adoptRootStyles(shell.rootNode, "icons", icons.css);
   }
-  shell.syncBar();
+  syncBar(shell);
 }
 
 /** Hands the shell's icon set to its panels, whichever mode is on the page. */

@@ -1,6 +1,5 @@
 import type { ComponentNode, FormDefinition, LocalizationConfiguration } from "../../core/schema/types.js";
 import { readJourneys } from "../../core/schema/journey.js";
-import type { PdfConfiguration } from "../../core/schema/pdf-layout.js";
 import { kernelJsonAnswers } from "../../core/state/submittable-fold.js";
 import type { DefinitionBudget } from "../definition-budget.js";
 import { BuilderWords, type BuilderTextCatalog, type BuilderTextKey, type BuilderTextOptions } from "../logic/builder-texts.js";
@@ -35,7 +34,6 @@ import {
   defineBuilderPanels,
   DatumBuilderCanvasElement,
   DatumBuilderFormPanelElement,
-  type FormPanelModeSettings,
   DatumBuilderPropertiesElement,
   DatumBuilderToolbarElement
 } from "./builder-panels.js";
@@ -53,7 +51,6 @@ import type { DatumBuilderChromePanelElement } from "./builder-chrome-panel.js";
 import type { DatumBuilderVariablesPanelElement } from "./builder-variables-panel.js";
 import type { DatumBuilderTestsPanelElement } from "./builder-tests-panel.js";
 import type {
-  CanvasScenarioShowing,
   TestsAssertSnapshot,
   TestsPinsOf,
   TestsRecordListener
@@ -84,7 +81,6 @@ import type {
   DatumBuilderPanel,
   TranslationsCatalogSource,
   BuilderFileActions,
-  BuilderFileActionDetail,
   BuilderSaveOutcome,
   BuilderAgentTryParts,
   BuilderAgentLanguageInputs
@@ -93,35 +89,16 @@ import { type BuilderWorkspace, BUILDER_WORKSPACES, DESIGNER_WORKSPACES, type Fo
 import { SHELL_PANELS, INITIAL_PANEL, type LazyPanelId } from "./shell/strip-panels.js";
 import {
   MAX_OPEN_FILE_BYTES,
-  suppliedFileActions,
   syncFileActions,
   closeFileMenu,
-  fileSave,
-  wireFileActions,
-  fileNew,
-  fileOpen,
-  fileDownload,
   runSave
 } from "./shell/file-actions.js";
 import {
-  modeSettingsGroups,
   addDocument,
-  addFromOverview,
-  modeLabel,
   supersedeActivation,
-  modeTabLabel,
-  isTabSelected,
   renderDocuments,
-  documentMenuEl,
-  toggleDocumentMenu,
   closeDocumentMenu,
-  runDocumentAction,
-  removeNoteHtml,
-  focusDocumentLabel,
-  commitRename,
   reflectMode,
-  activateMode,
-  placeModeActions,
   attachModeChrome,
   applySurface,
   addMode,
@@ -132,47 +109,22 @@ import {
   runPhoneDocumentAction
 } from "./shell/modes-and-documents.js";
 import {
-  workspaceLabel,
   applyWorkspaceCounts,
   modeExcluded,
-  formWorkspaceToReturn,
   leaveRemovedWorkspace,
   switchWorkspace,
-  openLanguagesFor,
-  deliverLanguagesFocus,
-  leaveLanguagesFor,
   enterOfferedWorkspace,
   enterWorkspace,
   reflectWorkspace,
   applyWorkspace
 } from "./shell/workspaces.js";
 import {
-  textKey,
   applyFeatures,
   panelOff,
-  usablePanel,
-  watchFindings,
-  watchFormFields,
-  syncStripItems,
-  syncFeatures,
-  syncFeatureParts
+  syncFeatures
 } from "./shell/features.js";
 import {
-  reportFailure,
-  failedCard,
-  syncLogic,
-  onOverview,
-  bringFormBack,
   syncOverviewBack,
-  backToOverview,
-  shownDeep,
-  shownFocus,
-  rescueFocus,
-  syncOverview,
-  syncData,
-  syncLanguages,
-  syncPrint,
-  opensAsJourney,
   hostCatalogData,
   languagesExtraTexts,
   languagesPdfTexts
@@ -181,70 +133,32 @@ import { openPalette, paletteCommands } from "./shell/palette-commands.js";
 import {
   endTrying,
   canvasTryable,
-  pdfTryMode,
-  definitionPdf,
-  toggleTryIt,
-  syncPreviewChrome,
-  readPreviewChrome,
-  syncTrySubmission,
-  readTrySubmission,
   setTrying
 } from "./shell/try-it-wiring.js";
 import {
   applyShellTexts,
   syncControllerWords,
-  applyPanelTexts,
   applyFormulaFunctions,
-  feedVariablesFunctions,
   paintIcons,
   applyPanelIcons
 } from "./shell/words-and-glyphs.js";
 import {
   type PhoneSheet,
   syncSaveCue,
-  setPhone,
-  syncMenuHostSection,
-  workspaceCount,
-  syncPhone,
-  syncTopRow,
-  syncSheets,
-  disposeSheetGestures,
-  deepActiveElement,
-  closeSheet,
-  onPhoneClick,
-  setResults,
-  fitDesignerSoon,
-  closeMore,
-  putPhoneSheetsAway
+  disposeSheetGestures
 } from "./shell/phone-tier.js";
-import { openMenu, closeMenu, renderMenu, onMenuGo } from "./shell/phone-menu-drawer.js";
-import { buildDom, syncHostSeparator, hostPanels, hostStripItems, renderAddRail } from "./shell/shell-dom.js";
-import { bindBar, unbindBar, readHostValues, runSourceAction, listenModeHistory, syncBar, pickBinding } from "./shell/bar-controls.js";
-import { onChange, onClick, onKeyDown, onFocusOut } from "./shell/shell-events.js";
+import { renderMenu, onMenuGo } from "./shell/phone-menu-drawer.js";
+import { buildDom } from "./shell/shell-dom.js";
+import { unbindBar, pickBinding } from "./shell/bar-controls.js";
 import {
-  switchPanel,
   setPanel,
   settlePalette,
-  dismissAutoPalette,
-  lazyPanelHost,
-  ensureLazyPanel,
-  adoptLazyPanelSafely,
-  syncInspector,
-  openInspector,
-  foldInspector,
   restorePanels,
   savePanels
 } from "./shell/strip-panel-state.js";
 import {
-  showScenarioOnCanvas,
-  syncTestsPanelFeatures,
-  testsPanelRecording,
   recordingCanvas,
   canvasPutAway,
-  wireTestsPanelHost,
-  applyTestsCount,
-  flushPendingRuleOpen,
-  withTestsPanel,
   feedTestsPins,
   followRenameInTests,
   followDataMovedInTests,
@@ -255,15 +169,11 @@ import {
 import {
   watchWidth,
   syncNarrow,
-  applyShellWidth,
   applyLayout,
-  schemeToggleOffered,
   syncScheme,
-  toggleScheme,
-  syncFullWindow,
-  syncDocumentLock
+  syncFullWindow
 } from "./shell/layout-and-scheme.js";
-import { applyPanelControllers, syncInspection, holdInspected } from "./shell/inspection.js";
+import { applyPanelControllers, holdInspected } from "./shell/inspection.js";
 import type { ShellInternals } from "./shell/shell-internals.js";
 
 // The builder's `features` list is a pure model; a bundle's element reads it through
@@ -2314,67 +2224,12 @@ export class DatumBuilderElement extends HTMLElementBase {
     this.drag = undefined;
   };
 
-  // --- what the shell's modules reach through the element -------------
-  // The modules under shell/ that work on the element never import one another: one that needs
-  // another's work calls it here, on the element its host interface names, and the element
-  // hands it on.
-
-  // shell/file-actions.ts
-  suppliedFileActions(): Record<BuilderFileActionDetail["action"], boolean> {
-    return suppliedFileActions(this.internals);
-  }
-
-  syncFileActions(): void {
-    syncFileActions(this.internals);
-  }
-
-  closeFileMenu(focusToggle = false): void {
-    closeFileMenu(this.internals, focusToggle);
-  }
-
-  fileSave(): void {
-    fileSave(this.internals);
-  }
-
+  // --- what tests reach on the element ------------------------------------
+  // The modules under shell/ call one another's functions directly. These few stay on the
+  // element, each handing its call to its module, because tests call them on it; the shell calls
+  // them here too, so a spy on one (as on runSave) sees every call.
   runSave(trigger?: "agent"): Promise<BuilderSaveOutcome> {
     return runSave(this.internals, trigger);
-  }
-
-  wireFileActions(): void {
-    wireFileActions(this.internals);
-  }
-
-  fileNew(opener: HTMLElement): void {
-    fileNew(this.internals, opener);
-  }
-
-  fileOpen(): void {
-    fileOpen(this.internals);
-  }
-
-  fileDownload(): void {
-    fileDownload(this.internals);
-  }
-
-  // shell/modes-and-documents.ts
-  modeSettingsGroups(): FormPanelModeSettings[] {
-    return modeSettingsGroups(this.internals);
-  }
-
-  addDocument(mode: BuilderMode, kind?: string): void {
-    addDocument(this.internals, mode, kind);
-  }
-
-  addFromOverview(mode: BuilderMode, anchor: HTMLElement | undefined, kind?: string): Promise<void> {
-    return addFromOverview(this.internals, mode, anchor, kind);
-  }
-
-  modeLabel(mode: BuilderMode): string {
-    return modeLabel(this.internals, mode);
-  }
-
-  supersedeActivation(): void {
-    supersedeActivation(this.internals);
   }
 
   runPhoneDocumentAction(action: string): void {
@@ -2385,320 +2240,12 @@ export class DatumBuilderElement extends HTMLElementBase {
     return documentTabs(this.internals);
   }
 
-  modeTabLabel(mode: BuilderMode): string {
-    return modeTabLabel(this.internals, mode);
-  }
-
-  isTabSelected(tab: { mode: BuilderMode; document?: BuilderDocument }): boolean {
-    return isTabSelected(this.internals, tab);
-  }
-
-  renderDocuments(): void {
-    renderDocuments(this.internals);
-  }
-
-  documentMenuEl(): HTMLElement {
-    return documentMenuEl(this.internals);
-  }
-
-  toggleDocumentMenu(): void {
-    toggleDocumentMenu(this.internals);
-  }
-
-  closeDocumentMenu(): void {
-    closeDocumentMenu(this.internals);
-  }
-
-  runDocumentAction(button: HTMLElement): void {
-    runDocumentAction(this.internals, button);
-  }
-
-  removeNoteHtml(mode: BuilderMode, document: BuilderDocument, deleteAttribute: string, keepAttribute: string): string {
-    return removeNoteHtml(this.internals, mode, document, deleteAttribute, keepAttribute);
-  }
-
-  focusDocumentLabel(): void {
-    focusDocumentLabel(this.internals);
-  }
-
-  commitRename(value: string): void {
-    commitRename(this.internals, value);
-  }
-
-  activateMode(mode: BuilderMode, documentId?: string): Promise<void> {
-    return activateMode(this.internals, mode, documentId);
-  }
-
-  placeModeActions(mode: BuilderMode | undefined = this.activeMode): void {
-    placeModeActions(this.internals, mode);
-  }
-
-  // shell/workspaces.ts
-  workspaceLabel(id: BuilderWorkspace): string {
-    return workspaceLabel(this.internals, id);
-  }
-
-  applyWorkspaceCounts(): void {
-    applyWorkspaceCounts(this.internals);
-  }
-
-  modeExcluded(modeId: string): boolean {
-    return modeExcluded(this.internals, modeId);
-  }
-
-  formWorkspaceToReturn(): BuilderWorkspace {
-    return formWorkspaceToReturn(this.internals);
-  }
-
-  leaveRemovedWorkspace(target: BuilderWorkspace): void {
-    leaveRemovedWorkspace(this.internals, target);
-  }
-
-  openLanguagesFor(focus: BuilderLanguagesGotoDetail): void {
-    openLanguagesFor(this.internals, focus);
-  }
-
-  deliverLanguagesFocus(): void {
-    deliverLanguagesFocus(this.internals);
-  }
-
-  leaveLanguagesFor(then: () => void): void {
-    leaveLanguagesFor(this.internals, then);
-  }
-
-  enterOfferedWorkspace(id: BuilderWorkspace, options: { fromMode?: boolean } = {}): boolean {
-    return enterOfferedWorkspace(this.internals, id, options);
-  }
-
-  enterWorkspace(id: BuilderWorkspace, options: { fromMode?: boolean } = {}): void {
-    enterWorkspace(this.internals, id, options);
-  }
-
   applyWorkspace(): void {
     applyWorkspace(this.internals);
   }
 
-  // shell/features.ts
-  textKey(key: BuilderTextKey): BuilderTextKey {
-    return textKey(this.internals, key);
-  }
-
-  panelOff(id: string | undefined): boolean {
-    return panelOff(this.internals, id);
-  }
-
-  usablePanel(panel: DatumBuilderPanel | undefined): DatumBuilderPanel | undefined {
-    return usablePanel(this.internals, panel);
-  }
-
-  watchFindings(): void {
-    watchFindings(this.internals);
-  }
-
-  watchFormFields(): void {
-    watchFormFields(this.internals);
-  }
-
-  syncStripItems(): void {
-    syncStripItems(this.internals);
-  }
-
-  syncFeatureParts(): void {
-    syncFeatureParts(this.internals);
-  }
-
-  // shell/workspace-surfaces.ts
-  reportFailure(message: string, cause: unknown): void {
-    reportFailure(this.internals, message, cause);
-  }
-
-  failedCard(key: BuilderTextKey, retryAttribute: string): string {
-    return failedCard(this.internals, key, retryAttribute);
-  }
-
-  syncLogic(): void {
-    syncLogic(this.internals);
-  }
-
-  onOverview(): boolean {
-    return onOverview(this.internals);
-  }
-
-  bringFormBack(toOverview: boolean): void {
-    bringFormBack(this.internals, toOverview);
-  }
-
-  syncOverviewBack(): void {
-    syncOverviewBack(this.internals);
-  }
-
-  backToOverview(): void {
-    backToOverview(this.internals);
-  }
-
-  shownDeep(element: Element | undefined): boolean {
-    return shownDeep(this.internals, element);
-  }
-
-  shownFocus(): HTMLElement | undefined {
-    return shownFocus(this.internals);
-  }
-
-  rescueFocus(left: { modeId: string; documentId: string | undefined } | undefined): void {
-    rescueFocus(this.internals, left);
-  }
-
-  syncOverview(): void {
-    syncOverview(this.internals);
-  }
-
-  syncData(): void {
-    syncData(this.internals);
-  }
-
-  syncLanguages(): void {
-    syncLanguages(this.internals);
-  }
-
-  syncPrint(): void {
-    syncPrint(this.internals);
-  }
-
-  opensAsJourney(): boolean {
-    return opensAsJourney(this.internals);
-  }
-
-  // shell/palette-commands.ts
   paletteCommands(): BuilderCommand[] {
     return paletteCommands(this.internals);
-  }
-
-  // shell/try-it-wiring.ts
-  endTrying(): void {
-    endTrying(this.internals);
-  }
-
-  canvasTryable(): boolean {
-    return canvasTryable(this.internals);
-  }
-
-  pdfTryMode(): BuilderMode | undefined {
-    return pdfTryMode(this.internals);
-  }
-
-  definitionPdf(): PdfConfiguration | undefined {
-    return definitionPdf(this.internals);
-  }
-
-  syncPreviewChrome(): void {
-    syncPreviewChrome(this.internals);
-  }
-
-  readPreviewChrome(): void {
-    readPreviewChrome(this.internals);
-  }
-
-  syncTrySubmission(): void {
-    syncTrySubmission(this.internals);
-  }
-
-  readTrySubmission(target: HTMLElement): void {
-    readTrySubmission(this.internals, target);
-  }
-
-  toggleTryIt(): void {
-    toggleTryIt(this.internals);
-  }
-
-  // shell/words-and-glyphs.ts
-  applyShellTexts(): void {
-    applyShellTexts(this.internals);
-  }
-
-  applyPanelTexts(): void {
-    applyPanelTexts(this.internals);
-  }
-
-  applyFormulaFunctions(): void {
-    applyFormulaFunctions(this.internals);
-  }
-
-  feedVariablesFunctions(panel: DatumBuilderVariablesPanelElement): void {
-    feedVariablesFunctions(this.internals, panel);
-  }
-
-  applyPanelIcons(): void {
-    applyPanelIcons(this.internals);
-  }
-
-  // shell/phone-tier.ts
-  putPhoneSheetsAway(): void {
-    putPhoneSheetsAway(this.internals);
-  }
-
-  syncSaveCue(): void {
-    syncSaveCue(this.internals);
-  }
-
-  setPhone(on: boolean): void {
-    setPhone(this.internals, on);
-  }
-
-  syncMenuHostSection(): void {
-    syncMenuHostSection(this.internals);
-  }
-
-  workspaceCount(id: BuilderWorkspace): number {
-    return workspaceCount(this.internals, id);
-  }
-
-  syncPhone(): void {
-    syncPhone(this.internals);
-  }
-
-  syncTopRow(): void {
-    syncTopRow(this.internals);
-  }
-
-  syncSheets(): void {
-    syncSheets(this.internals);
-  }
-
-  disposeSheetGestures(): void {
-    disposeSheetGestures(this.internals);
-  }
-
-  deepActiveElement(): HTMLElement | undefined {
-    return deepActiveElement(this.internals);
-  }
-
-  closeSheet(): void {
-    closeSheet(this.internals);
-  }
-
-  onPhoneClick(has: (key: string) => HTMLElement | undefined): boolean {
-    return onPhoneClick(this.internals, has);
-  }
-
-  setResults(open: boolean): void {
-    setResults(this.internals, open);
-  }
-
-  fitDesignerSoon(): void {
-    fitDesignerSoon(this.internals);
-  }
-
-  closeMore(): void {
-    closeMore(this.internals);
-  }
-
-  // shell/phone-menu-drawer.ts
-  openMenu(): void {
-    openMenu(this.internals);
-  }
-
-  closeMenu(): void {
-    closeMenu(this.internals);
   }
 
   renderMenu(): void {
@@ -2707,177 +2254,6 @@ export class DatumBuilderElement extends HTMLElementBase {
 
   onMenuGo(row: HTMLElement): void {
     onMenuGo(this.internals, row);
-  }
-
-  // shell/shell-dom.ts
-  renderAddRail(): void {
-    renderAddRail(this.internals);
-  }
-
-  hostPanels(): HTMLElement[] {
-    return hostPanels(this.internals);
-  }
-
-  hostStripItems(): HTMLElement[] {
-    return hostStripItems(this.internals);
-  }
-
-  syncHostSeparator(): void {
-    syncHostSeparator(this.internals);
-  }
-
-  // shell/bar-controls.ts
-  bindBar(controller: BuilderController): void {
-    bindBar(this.internals, controller);
-  }
-
-  readHostValues(box: HTMLTextAreaElement): void {
-    readHostValues(this.internals, box);
-  }
-
-  runSourceAction(button: HTMLElement): void {
-    runSourceAction(this.internals, button);
-  }
-
-  listenModeHistory(): void {
-    listenModeHistory(this.internals);
-  }
-
-  syncBar(): void {
-    syncBar(this.internals);
-  }
-
-  pickBinding(controller: BuilderController, id: string | undefined): void {
-    pickBinding(this.internals, controller, id);
-  }
-
-  // shell/shell-events.ts
-  onChange(event: Event): void {
-    onChange(this.internals, event);
-  }
-
-  onClick(event: Event): void {
-    onClick(this.internals, event);
-  }
-
-  onKeyDown(event: KeyboardEvent): void {
-    onKeyDown(this.internals, event);
-  }
-
-  onFocusOut(event: FocusEvent): void {
-    onFocusOut(this.internals, event);
-  }
-
-  // shell/strip-panel-state.ts
-  switchPanel(panel: DatumBuilderPanel | undefined): void {
-    switchPanel(this.internals, panel);
-  }
-
-  setPanel(requested: DatumBuilderPanel | undefined): void {
-    setPanel(this.internals, requested);
-  }
-
-  dismissAutoPalette(): void {
-    dismissAutoPalette(this.internals);
-  }
-
-  lazyPanelHost(id: LazyPanelId): HTMLElement | undefined {
-    return lazyPanelHost(this.internals, id);
-  }
-
-  ensureLazyPanel(id: LazyPanelId): Promise<void> {
-    return ensureLazyPanel(this.internals, id);
-  }
-
-  adoptLazyPanelSafely(id: LazyPanelId, host: HTMLElement, hadFocus: boolean): void {
-    adoptLazyPanelSafely(this.internals, id, host, hadFocus);
-  }
-
-  syncInspector(): void {
-    syncInspector(this.internals);
-  }
-
-  openInspector(): void {
-    openInspector(this.internals);
-  }
-
-  foldInspector(collapsed: boolean): void {
-    foldInspector(this.internals, collapsed);
-  }
-
-  savePanels(): void {
-    savePanels(this.internals);
-  }
-
-  // shell/tests-wiring.ts
-  showScenarioOnCanvas(showing: CanvasScenarioShowing | undefined): void {
-    showScenarioOnCanvas(this.internals, showing);
-  }
-
-  syncTestsPanelFeatures(panel: DatumBuilderTestsPanelElement | undefined = this.testsPanelEl): void {
-    syncTestsPanelFeatures(this.internals, panel);
-  }
-
-  testsPanelRecording(): boolean {
-    return testsPanelRecording(this.internals);
-  }
-
-  wireTestsPanelHost(): void {
-    wireTestsPanelHost(this.internals);
-  }
-
-  applyTestsCount(): void {
-    applyTestsCount(this.internals);
-  }
-
-  flushPendingRuleOpen(): void {
-    flushPendingRuleOpen(this.internals);
-  }
-
-  withTestsPanel(call: (panel: { openEntry?(id: string): void; writeTestFor?(ruleId: string): void }) => void): Promise<void> {
-    return withTestsPanel(this.internals, call);
-  }
-
-  feedTestsPins(): void {
-    feedTestsPins(this.internals);
-  }
-
-  // shell/layout-and-scheme.ts
-  schemeToggleOffered(): boolean {
-    return schemeToggleOffered(this.internals);
-  }
-
-  toggleScheme(): void {
-    toggleScheme(this.internals);
-  }
-
-  syncFullWindow(): void {
-    syncFullWindow(this.internals);
-  }
-
-  syncDocumentLock(): void {
-    syncDocumentLock(this.internals);
-  }
-
-  applyShellWidth(): void {
-    applyShellWidth(this.internals);
-  }
-
-  applyLayout(): void {
-    applyLayout(this.internals);
-  }
-
-  // shell/inspection.ts
-  applyPanelControllers(): void {
-    applyPanelControllers(this.internals);
-  }
-
-  syncInspection(): void {
-    syncInspection(this.internals);
-  }
-
-  holdInspected(run: () => void, stay: () => void = () => undefined): boolean {
-    return holdInspected(this.internals, run, stay);
   }
 }
 

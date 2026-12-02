@@ -10,6 +10,9 @@ import { showBuilderModal } from "../modal-place.js";
 import type { BuilderFileActionDetail, BuilderSaveOutcome } from "./element-types.js";
 import { isApplePlatform } from "./glyphs-and-keys.js";
 import type { ShellInternals } from "./shell-internals.js";
+import { schemeToggleOffered, toggleScheme } from "./layout-and-scheme.js";
+import { syncHostSeparator } from "./shell-dom.js";
+import { closeDocumentMenu } from "./modes-and-documents.js";
 
 /** The longest form file Open reads unless the host sets another cap: the 2 MiB the elements hold a definition to. */
 export const MAX_OPEN_FILE_BYTES = 2 * 1024 * 1024;
@@ -65,7 +68,7 @@ export function suppliedFileActions(shell: ShellInternals): Record<BuilderFileAc
 }
 
 export function hasFileActions(shell: ShellInternals): boolean {
-  const supplied = shell.suppliedFileActions();
+  const supplied = suppliedFileActions(shell);
   return supplied.new || supplied.open || supplied.download || supplied.save;
 }
 
@@ -75,7 +78,7 @@ export function syncFileActions(shell: ShellInternals): void {
   if (!group) {
     return;
   }
-  const supplied = shell.suppliedFileActions();
+  const supplied = suppliedFileActions(shell);
   const show = (selector: string, on: boolean): void => {
     const button = group.querySelector<HTMLElement>(selector);
     if (button) {
@@ -97,7 +100,7 @@ export function syncFileActions(shell: ShellInternals): void {
     key.textContent = isApplePlatform() ? "⌘S" : "Ctrl+S";
   }
   // Dark mode keeps the menu on the bar even when the host supplies no file action.
-  const schemeToggle = shell.schemeToggleOffered();
+  const schemeToggle = schemeToggleOffered(shell);
   show("[data-file-scheme]", schemeToggle);
   show("[data-file-scheme-sep]", schemeToggle && hasFileActions(shell));
   // The item names the scheme it switches to: "Light mode" under a sun while dark is on.
@@ -112,9 +115,9 @@ export function syncFileActions(shell: ShellInternals): void {
   if (group.hidden) {
     showFileError(shell, undefined);
     closeFileConfirm(shell);
-    shell.closeFileMenu();
+    closeFileMenu(shell);
   }
-  shell.syncHostSeparator();
+  syncHostSeparator(shell);
 }
 
 // The file menu: a menu button, its items roved by the arrows as the document menu's are.
@@ -131,7 +134,7 @@ export function openFileMenu(shell: ShellInternals, focus: "first" | "last" | "n
   if (!menu) {
     return;
   }
-  shell.closeDocumentMenu();
+  closeDocumentMenu(shell);
   menu.hidden = false;
   shell.rootNode.querySelector<HTMLElement>("[data-file-menu]")?.setAttribute("aria-expanded", "true");
   window.addEventListener("click", shell.onFileMenuOutside);
@@ -177,9 +180,9 @@ export function onFileMenuKeyDown(shell: ShellInternals, event: KeyboardEvent): 
   if (event.key === "Escape") {
     event.preventDefault();
     event.stopPropagation();
-    shell.closeFileMenu(true);
+    closeFileMenu(shell, true);
   } else if (event.key === "Tab") {
-    shell.closeFileMenu();
+    closeFileMenu(shell);
   } else if (["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key) && items.length > 0) {
     event.preventDefault();
     const next =
@@ -341,7 +344,7 @@ export function onFileActionsClick(shell: ShellInternals, event: Event): void {
   const has = (key: string): HTMLElement | undefined => path.find((el) => el?.dataset?.[key] !== undefined);
   if (has("fileMenu")) {
     if (fileMenuEl(shell)?.hidden === false) {
-      shell.closeFileMenu();
+      closeFileMenu(shell);
     } else {
       openFileMenu(shell);
     }
@@ -350,14 +353,14 @@ export function onFileActionsClick(shell: ShellInternals, event: Event): void {
   // An item puts the menu away first; focus goes back to the menu's button, where a
   // confirmation also hands it back.
   if (path.some((el) => el?.getAttribute?.("role") === "menuitem")) {
-    shell.closeFileMenu(true);
+    closeFileMenu(shell, true);
   }
   if (has("fileScheme")) {
-    shell.toggleScheme();
+    toggleScheme(shell);
     return;
   }
   if (has("fileSave")) {
-    shell.fileSave();
+    fileSave(shell);
     return;
   }
   if (has("fileErrorDismiss")) {
@@ -375,15 +378,15 @@ export function onFileActionsClick(shell: ShellInternals, event: Event): void {
     return;
   }
   if (has("fileNew")) {
-    shell.fileNew(shell.rootNode.querySelector<HTMLElement>("[data-file-menu]") ?? has("fileNew")!);
+    fileNew(shell, shell.rootNode.querySelector<HTMLElement>("[data-file-menu]") ?? has("fileNew")!);
     return;
   }
   if (has("fileOpen")) {
-    shell.fileOpen();
+    fileOpen(shell);
     return;
   }
   if (has("fileDownload")) {
-    shell.fileDownload();
+    fileDownload(shell);
   }
 }
 

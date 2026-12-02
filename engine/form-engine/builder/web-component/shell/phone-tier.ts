@@ -12,6 +12,15 @@ import { type BuilderWorkspace, isDesignerWorkspace } from "./workspace-ids.js";
 import { documentKind } from "./document-words.js";
 import { SHELL_PANELS, panelLabel } from "./strip-panels.js";
 import type { ShellInternals } from "./shell-internals.js";
+import { foldInspector, setPanel, switchPanel } from "./strip-panel-state.js";
+import { placeModeActions, isTabSelected, modeLabel } from "./modes-and-documents.js";
+import { workspaceLabel } from "./workspaces.js";
+import { canvasTryable, toggleTryIt } from "./try-it-wiring.js";
+import { syncDocumentLock } from "./layout-and-scheme.js";
+import { shownDeep, backToOverview } from "./workspace-surfaces.js";
+import { textKey } from "./features.js";
+import { hostPanels, hostStripItems } from "./shell-dom.js";
+import { closeMenu, openMenu } from "./phone-menu-drawer.js";
 
 /** The sheet up on a phone: one at a time. */
 export type PhoneSheet = "menu" | "more" | "results" | "surface" | "side" | "props";
@@ -33,7 +42,7 @@ export function putPhoneSheetsAway(shell: ShellInternals): void {
     shell.canvasEl.previewing = false;
   }
   if (shell.propertiesEl && !shell.propertiesEl.collapsed) {
-    shell.foldInspector(true);
+    foldInspector(shell, true);
   }
 }
 
@@ -69,9 +78,9 @@ export function setPhone(shell: ShellInternals, on: boolean): void {
   if (on) {
     // A phone opens on a clear canvas: no sheet until the author asks for one.
     if (shell.activePanel !== undefined) {
-      shell.setPanel(undefined);
+      setPanel(shell, undefined);
     }
-    shell.foldInspector(true);
+    foldInspector(shell, true);
   } else {
     shell.menuOpen = false;
     shell.moreOpen = false;
@@ -81,11 +90,11 @@ export function setPhone(shell: ShellInternals, on: boolean): void {
     shell.rootNode.querySelector<HTMLElement>("[data-more-sheet]")?.toggleAttribute("hidden", true);
   }
   applyPhoneToParts(shell);
-  shell.placeModeActions();
+  placeModeActions(shell);
   moveHostSlots(shell, on);
-  shell.syncPhone();
+  syncPhone(shell);
   if (on && shell.activeMode.id !== PRIMARY_BUILDER_MODE) {
-    shell.fitDesignerSoon();
+    fitDesignerSoon(shell);
   }
 }
 
@@ -144,7 +153,7 @@ export function moveHostSlots(shell: ShellInternals, on: boolean): void {
     }
     shell.hostSlotHomes = [];
   }
-  shell.syncMenuHostSection();
+  syncMenuHostSection(shell);
 }
 
 /** The drawer's "From the page" section shows only when the host put something in one of its slots. */
@@ -170,9 +179,9 @@ export function syncPhone(shell: ShellInternals): void {
   if (!shell.wrapEl || (!shell.phone && !shell.phoneTouched)) {
     return;
   }
-  shell.syncTopRow();
+  syncTopRow(shell);
   syncBottomBar(shell);
-  shell.syncSheets();
+  syncSheets(shell);
   if (!shell.phone) {
     shell.phoneTouched = false;
   }
@@ -184,8 +193,8 @@ export function syncTopRow(shell: ShellInternals): void {
     return;
   }
   const id = shell.workspaceValue;
-  const label = shell.workspaceLabel(id);
-  const count = shell.workspaceCount(id);
+  const label = workspaceLabel(shell, id);
+  const count = workspaceCount(shell, id);
   const button = shell.rootNode.querySelector<HTMLElement>("[data-menu-open]");
   const labelEl = shell.rootNode.querySelector<HTMLElement>("[data-menu-open-label]");
   const chip = shell.rootNode.querySelector<HTMLElement>("[data-menu-open-count]");
@@ -208,8 +217,8 @@ export function syncTopRow(shell: ShellInternals): void {
   if (!designer) {
     return;
   }
-  const active = shell.documentTabs().find((tab) => shell.isTabSelected(tab));
-  const name = active?.document?.label ?? shell.modeLabel(shell.activeMode);
+  const active = shell.documentTabs().find((tab) => isTabSelected(shell, tab));
+  const name = active?.document?.label ?? modeLabel(shell, shell.activeMode);
   const kind = [active ? documentKind(shell.activeMode, active.document, shell.words) : "", active?.document?.isDefault === true ? shell.words.text("shell.doc.default") : ""].filter(Boolean).join(" · ");
   const overview = shell.words.text(isDesignerWorkspace(id) ? (id === "pdf" ? "shell.phone.place.layouts" : "shell.phone.place.journeys") : "shell.phone.place.overview");
   back.querySelector<HTMLElement>("[data-document-back-name]")!.textContent = name;
@@ -226,7 +235,7 @@ export function bottomBarItems(shell: ShellInternals): HTMLElement[] {
     const found = shell.rootNode.querySelector<HTMLElement>(selector);
     return found ? [found] : [];
   };
-  return [...one("[data-rail-more]"), ...shell.rootNode.querySelectorAll<HTMLElement>("[data-strip] [data-panel]"), ...shell.hostStripItems(), ...one("[data-bottom-try]")];
+  return [...one("[data-rail-more]"), ...shell.rootNode.querySelectorAll<HTMLElement>("[data-strip] [data-panel]"), ...hostStripItems(shell), ...one("[data-bottom-try]")];
 }
 
 export function bottomKey(shell: ShellInternals, item: HTMLElement): string {
@@ -278,7 +287,7 @@ export function syncBottomBar(shell: ShellInternals): void {
     return;
   }
   // Try it on every canvas that has it: the Form's and a designer's open document.
-  const tryable = shell.canvasTryable();
+  const tryable = canvasTryable(shell);
   const trying = tryable && shell.canvasEl?.previewing === true;
   tryButton.hidden = !tryable;
   tryButton.setAttribute("aria-pressed", String(trying));
@@ -315,7 +324,7 @@ export function syncBottomBar(shell: ShellInternals): void {
   more.hidden = trying || overflow.length === 0;
   more.setAttribute("aria-expanded", String(shell.moreOpen));
   if (more.hidden && shell.moreOpen) {
-    shell.closeMore();
+    closeMore(shell);
   }
 }
 
@@ -367,7 +376,7 @@ export function setSheetTall(shell: ShellInternals, tall: boolean): void {
     shell.tallSheets.delete(key);
     shell.shortSheets.add(key);
   }
-  shell.syncSheets();
+  syncSheets(shell);
 }
 
 /** The key a sheet's height is remembered under, for this page only. */
@@ -430,7 +439,7 @@ export function syncSheets(shell: ShellInternals): void {
   }
   syncResultsSheet(shell, kind === "results");
   syncSheetGestures(shell, kind);
-  shell.syncDocumentLock();
+  syncDocumentLock(shell);
   // Nothing behind the sheet is reachable (Focus Not Obscured): the scrim covers it, inert keeps the keys off it.
   const bar = shell.rootNode.querySelector<HTMLElement>("[data-shell=bar]");
   const body = shell.rootNode.querySelector<HTMLElement>(".body");
@@ -454,7 +463,7 @@ export function syncSheets(shell: ShellInternals): void {
     return;
   }
   if (previous === undefined && kind !== undefined) {
-    shell.sheetOpener = shell.deepActiveElement();
+    shell.sheetOpener = deepActiveElement(shell);
   }
   if (kind === "menu") {
     shell.rootNode.querySelector<HTMLElement>("[data-menu-title]")?.focus({ preventScroll: true });
@@ -484,9 +493,9 @@ export function returnFocus(shell: ShellInternals, opener: HTMLElement | undefin
     "[data-strip] [data-panel]"
   ].map((selector) => shell.rootNode.querySelector<HTMLElement>(selector));
   for (const target of [opener, ...fallbacks]) {
-    if (target?.isConnected && !target.closest("[inert]") && shell.shownDeep(target)) {
+    if (target?.isConnected && !target.closest("[inert]") && shownDeep(shell, target)) {
       target.focus({ preventScroll: true });
-      if (shell.deepActiveElement() === target) {
+      if (deepActiveElement(shell) === target) {
         return;
       }
     }
@@ -556,7 +565,7 @@ export function syncResultsSheet(shell: ShellInternals, on: boolean): void {
     const title = panel.querySelector<HTMLElement>("[data-try-sheet-title]");
     panel.setAttribute("role", "dialog");
     panel.setAttribute("aria-modal", "true");
-    panel.setAttribute("aria-label", shell.words.text(shell.textKey("shell.sheet.results")));
+    panel.setAttribute("aria-label", shell.words.text(textKey(shell, "shell.sheet.results")));
     if (title) {
       title.id = title.id || "try-sheet-title";
       panel.setAttribute("aria-labelledby", title.id);
@@ -565,7 +574,7 @@ export function syncResultsSheet(shell: ShellInternals, on: boolean): void {
     panel.removeAttribute("role");
     panel.removeAttribute("aria-modal");
     panel.removeAttribute("aria-labelledby");
-    panel.setAttribute("aria-label", shell.words.text(shell.textKey("shell.sheet.try")));
+    panel.setAttribute("aria-label", shell.words.text(textKey(shell, "shell.sheet.try")));
   }
 }
 
@@ -588,11 +597,11 @@ export function syncSheetGestures(shell: ShellInternals, kind: PhoneSheet | unde
   if (kind === shell.sheetGestureKind) {
     return;
   }
-  shell.disposeSheetGestures();
+  disposeSheetGestures(shell);
   shell.sheetGestureKind = kind;
   const root = shell.rootNode;
   const off = shell.sheetGestureOff;
-  const dismiss = (): void => shell.closeSheet();
+  const dismiss = (): void => closeSheet(shell);
   if (kind === "side" || kind === "props") {
     const head = root.querySelector<HTMLElement>("[data-sheet-head]");
     const panel = kind === "side" ? root.querySelector<HTMLElement>("[data-side]") : shell.propertiesEl;
@@ -676,7 +685,7 @@ export function sheetLabel(shell: ShellInternals): string {
   if (panel) {
     return panelLabel(panel, shell.words);
   }
-  const hosted = shell.hostPanels().find((element) => element.dataset.panel === shell.activePanel);
+  const hosted = hostPanels(shell).find((element) => element.dataset.panel === shell.activePanel);
   return hosted?.getAttribute("aria-label") ?? hosted?.dataset.panel ?? shell.words.text("shell.sheet.panelFallback");
 }
 
@@ -697,19 +706,19 @@ export function deepActiveElement(shell: ShellInternals): HTMLElement | undefine
 export function closeSheet(shell: ShellInternals): void {
   switch (shell.sheetKind) {
     case "menu":
-      shell.closeMenu();
+      closeMenu(shell);
       return;
     case "more":
-      shell.closeMore();
+      closeMore(shell);
       return;
     case "results":
-      shell.setResults(false);
+      setResults(shell, false);
       return;
     case "side":
-      shell.switchPanel(undefined);
+      switchPanel(shell, undefined);
       return;
     case "props":
-      shell.activeMode.controller.requestLeave(() => shell.foldInspector(true));
+      shell.activeMode.controller.requestLeave(() => foldInspector(shell, true));
       return;
     default:
       return;
@@ -720,14 +729,14 @@ export function closeSheet(shell: ShellInternals): void {
 export function onPhoneClick(shell: ShellInternals, has: (key: string) => HTMLElement | undefined): boolean {
   if (has("menuOpen")) {
     if (shell.menuOpen) {
-      shell.closeMenu();
+      closeMenu(shell);
     } else {
-      shell.openMenu();
+      openMenu(shell);
     }
     return true;
   }
   if (has("menuClose")) {
-    shell.closeMenu();
+    closeMenu(shell);
     return true;
   }
   const go = has("menuGo");
@@ -743,11 +752,11 @@ export function onPhoneClick(shell: ShellInternals, has: (key: string) => HTMLEl
     return true;
   }
   if (has("scrim")) {
-    shell.closeSheet();
+    closeSheet(shell);
     return true;
   }
   if (has("documentBack")) {
-    shell.backToOverview();
+    backToOverview(shell);
     return true;
   }
   if (has("sheetGrab")) {
@@ -756,32 +765,32 @@ export function onPhoneClick(shell: ShellInternals, has: (key: string) => HTMLEl
     return true;
   }
   if (has("sheetClose")) {
-    shell.closeSheet();
+    closeSheet(shell);
     return true;
   }
   if (has("moreClose")) {
-    shell.closeMore();
+    closeMore(shell);
     return true;
   }
   const moreGo = has("moreGo");
   if (moreGo) {
     const item = shell.moreItems[Number(moreGo.dataset.moreGo)];
-    shell.closeMore();
+    closeMore(shell);
     // The item itself answers, as it would on the bar: a shell panel, a host's launcher.
     item?.click();
     return true;
   }
   if (has("bottomTry")) {
-    shell.toggleTryIt();
+    toggleTryIt(shell);
     return true;
   }
   if (has("bottomResults")) {
-    shell.setResults(!shell.resultsOpen);
+    setResults(shell, !shell.resultsOpen);
     return true;
   }
   if (has("bottomMore")) {
     if (shell.moreOpen) {
-      shell.closeMore();
+      closeMore(shell);
     } else {
       openMore(shell);
     }
@@ -798,7 +807,7 @@ export function setResults(shell: ShellInternals, open: boolean): void {
   }
   shell.resultsOpen = next;
   shell.canvasEl?.toggleAttribute("data-results-open", next);
-  shell.syncPhone();
+  syncPhone(shell);
 }
 
 /** A PDF page drawn to fit a phone's width: after the designer has drawn it. */
@@ -830,7 +839,7 @@ export function openMore(shell: ShellInternals): void {
     .join("");
   sheet.hidden = false;
   shell.moreOpen = true;
-  shell.syncPhone();
+  syncPhone(shell);
 }
 
 export function closeMore(shell: ShellInternals): void {
@@ -839,5 +848,5 @@ export function closeMore(shell: ShellInternals): void {
   }
   shell.moreOpen = false;
   shell.rootNode.querySelector<HTMLElement>("[data-more-sheet]")?.toggleAttribute("hidden", true);
-  shell.syncPhone();
+  syncPhone(shell);
 }

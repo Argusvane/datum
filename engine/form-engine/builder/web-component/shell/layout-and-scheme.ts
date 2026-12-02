@@ -7,6 +7,9 @@ import { setRootStyles } from "../../../render/web-component/root-styles.js";
 import { writeSchemeMemory, type BuilderScheme } from "../panel-memory.js";
 import { fullWindowGlyph } from "./glyphs-and-keys.js";
 import type { ShellInternals } from "./shell-internals.js";
+import { syncFileActions } from "./file-actions.js";
+import { setPhone, syncPhone } from "./phone-tier.js";
+import { setPanel, foldInspector } from "./strip-panel-state.js";
 
 /**
  * Under this wrap width (px) the side column and the inspector become drawers over the canvas;
@@ -44,7 +47,7 @@ export function syncScheme(shell: ShellInternals): void {
     return;
   }
   shell.applyTheme();
-  shell.syncFileActions();
+  syncFileActions(shell);
   if (shell.menuOpen) {
     shell.renderMenu();
   }
@@ -75,7 +78,7 @@ export function syncFullWindow(shell: ShellInternals): void {
     button.dataset.tip = label;
     button.innerHTML = fullWindowGlyph(on);
   }
-  shell.syncDocumentLock();
+  syncDocumentLock(shell);
   if (on !== (shell.fullWindowAnnounced ?? false)) {
     shell.dispatchEvent(new CustomEvent<{ fullWindow: boolean }>("builder-full-window-change", { detail: { fullWindow: on }, bubbles: true, composed: true }));
   }
@@ -135,16 +138,16 @@ export function syncNarrow(shell: ShellInternals): void {
   // A touch screen has no keyboard to hint at: CSS reads data-pointer, and the token carries it into the panels' shadow roots.
   setPointer(shell, typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches);
   // Inside narrow: the drawers are already put away when a phone comes up.
-  shell.setPhone(phone);
+  setPhone(shell, phone);
   if (small !== shell.smallPhone) {
     shell.smallPhone = small;
     // The inspector's sheet is tall by default here: redraw the sheet that is up.
-    shell.syncPhone();
+    syncPhone(shell);
   }
   // The shell's box, not the window, sizes what the popovers may take.
   if (width > 0) {
     shell.shellWidth = width;
-    shell.applyShellWidth();
+    applyShellWidth(shell);
   }
   // A tight bar drops the document face's chips.
   shell.wrapEl.toggleAttribute("data-bar-tight", width > 0 && width < 1100);
@@ -178,8 +181,8 @@ export function applyNarrow(shell: ShellInternals, narrow: boolean): void {
     shell.wideState = { panel: shell.activePanel, propsCollapsed: shell.propertiesEl.collapsed };
     shell.narrow = true;
     shell.wrapEl.toggleAttribute("data-narrow", true);
-    shell.setPanel(undefined);
-    shell.foldInspector(true);
+    setPanel(shell, undefined);
+    foldInspector(shell, true);
   } else {
     shell.narrow = false;
     shell.wrapEl.toggleAttribute("data-narrow", false);
@@ -187,8 +190,8 @@ export function applyNarrow(shell: ShellInternals, narrow: boolean): void {
     shell.wideState = undefined;
     if (wide) {
       // The fold first: setPanel writes the record, and must see the inspector as it will be.
-      shell.foldInspector(wide.propsCollapsed);
-      shell.setPanel(wide.panel);
+      foldInspector(shell, wide.propsCollapsed);
+      setPanel(shell, wide.panel);
     }
   }
 }
