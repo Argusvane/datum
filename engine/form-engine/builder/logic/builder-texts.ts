@@ -680,6 +680,8 @@ const EN = {
   "confirm.delete.dependents.pdf.area": "PDF layout “{layout}”: the area {detail} is drawn from it",
   "confirm.delete.dependents.pdf.text": "PDF layout “{layout}”: the text in {detail} writes it as a placeholder, which will print blank",
   "confirm.delete.dependents.pdf.expression": "PDF layout “{layout}”: the computed text of {detail} reads it, and will print blank",
+  "confirm.delete.dependents.print.header": "The printed form's header writes it as a placeholder, which will print blank",
+  "confirm.delete.dependents.print.footer": "The printed form's footer writes it as a placeholder, which will print blank",
   "confirm.delete.dependents.keep": "Without that, they stay and are flagged as missing.",
   "confirm.delete.alsoRemove": "Also remove references",
   "confirm.unsaved.label": "Changes not applied",

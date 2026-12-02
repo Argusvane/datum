@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { BuilderController, dependentLines } from "../form-engine/builder/controller/builder-controller.js";
 import { renameReferencesInConfiguration } from "../form-engine/builder/journey-designer/journey-config-rename.js";
+import { missingPrintSlotBindings } from "../form-engine/builder/print/print-slot-bindings.js";
+import { sourceHash } from "../form-engine/core/localization/translations.js";
 import type { OutsideDocument } from "../form-engine/core/localization/locale-documents.js";
 import type { ComponentDefinition } from "../form-engine/core/schema/contracts.js";
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
@@ -192,5 +194,82 @@ describe("a Check answers step's wording of a row", () => {
     ctrl.remove("amount");
     expect(labelsOf(held.journeys!)).toEqual({ amount: "How much", other: "Else" });
     expect((ctrl.translations() as { fr: { journeys: unknown } }).fr.journeys).toEqual((translations() as { fr: { journeys: unknown } }).fr.journeys);
+  });
+});
+
+describe("the printed form's header and footer", () => {
+  const printed = (): ComponentNode => ({
+    ...form(),
+    configuration: {
+      print: {
+        header: { start: "Ref {{ amount }} for {{other}}", end: "{{date}}" },
+        footer: { start: "Amount: {{amount}}", end: "{{page}}/{{pages}}" }
+      }
+    },
+    children: {
+      content: [
+        { id: "amount", type: "text", configuration: { label: "Amount", dataKey: "amt" } },
+        { id: "other", type: "text", configuration: { label: "Other" } },
+        { id: "grp", type: "container", configuration: { label: "Group" }, children: { content: [{ id: "inner", type: "text", configuration: {} }] } }
+      ]
+    }
+  });
+  // A slot reads answers by value path: `amount` stores its answer at `amt`.
+  const byPath = (): ComponentNode => {
+    const root = printed();
+    (root.configuration as { print: { header: { start: string }; footer: { start: string } } }).print.header.start = "Ref {{ amt }} for {{other}}";
+    (root.configuration as { print: { header: { start: string }; footer: { start: string } } }).print.footer.start = "Amount: {{amt}} {{grp.inner}}";
+    return root;
+  };
+  const translations = (root: ComponentNode): unknown => {
+    const print = (root.configuration as { print: { header: { start: string }; footer: { start: string } } }).print;
+    return {
+      fr: {
+        form: {
+          print: {
+            header: { start: { text: "Réf. {{amt}} pour {{other}}", source: sourceHash(print.header.start) } },
+            footer: { start: { text: "Montant : {{amt}}", source: sourceHash(print.footer.start) } }
+          }
+        }
+      }
+    };
+  };
+  const printOf = (ctrl: BuilderController): unknown => (ctrl.snapshot().configuration as { print?: unknown }).print;
+
+  it("is listed among a delete's dependents by the value paths it reads, once per band", () => {
+    const { ctrl } = harness(byPath(), {});
+    expect(ctrl.dependentsOf("amount")).toEqual([{ kind: "print", band: "header" }, { kind: "print", band: "footer" }]);
+    expect(dependentLines(ctrl.dependentsOf("grp"))).toEqual(["The printed form's footer writes it as a placeholder, which will print blank"]);
+    // `{{amount}}` reads no answer: the field stores its answer at `amt`.
+    expect(harness(printed(), {}).ctrl.dependentsOf("amount")).toEqual([]);
+  });
+
+  it("loses the placeholders with the references, a slot left with none goes, its translations follow, and one Undo brings all back", () => {
+    const root = byPath();
+    const { ctrl } = harness(root, {}, { translations: translations(root) });
+    const before = JSON.stringify({ print: printOf(ctrl), translations: ctrl.translations() });
+    ctrl.remove("amount", { removeReferences: true });
+    // The header keeps its other placeholder; the footer's start, with the field's alone, would print its words even with no answer: it goes.
+    expect(printOf(ctrl)).toEqual({ header: { start: "Ref  for {{other}}", end: "{{date}}" }, footer: { start: "Amount:  {{grp.inner}}", end: "{{page}}/{{pages}}" } });
+    const fr = ctrl.translations() as { fr: { form: { print: { header: { start: { text: string; source: string } }; footer?: unknown } } } };
+    // A translation as fresh as its default stays fresh.
+    expect(fr.fr.form.print.header.start).toEqual({ text: "Réf.  pour {{other}}", source: sourceHash("Ref  for {{other}}") });
+    expect(fr.fr.form.print.footer).toBeUndefined();
+    ctrl.undo();
+    expect(JSON.stringify({ print: printOf(ctrl), translations: ctrl.translations() })).toBe(before);
+    ctrl.redo();
+    expect((printOf(ctrl) as { header: unknown }).header).toEqual({ start: "Ref  for {{other}}", end: "{{date}}" });
+  });
+
+  it("names the value paths its placeholders read that the form has no field at", () => {
+    const root = byPath();
+    expect(missingPrintSlotBindings(root)).toEqual([]);
+    const { ctrl } = harness(root, {});
+    ctrl.remove("grp");
+    expect(missingPrintSlotBindings(ctrl.snapshot())).toEqual([{ band: "footer", slot: "start", name: "grp.inner" }]);
+    expect(missingPrintSlotBindings(printed())).toEqual([
+      { band: "header", slot: "start", name: "amount" },
+      { band: "footer", slot: "start", name: "amount" }
+    ]);
   });
 });

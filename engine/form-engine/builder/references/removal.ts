@@ -12,7 +12,8 @@ import type { ComponentNode, ComponentRules } from "../../core/schema/types.js";
 import { rewritePlaceholders, scanPlaceholders } from "../../core/text/placeholders.js";
 import { buildDataPaths, buildRowCollections, buildRowKeys, collectionPathOf } from "../../core/tree/data-scope.js";
 import { isRecord } from "../../core/util/values.js";
-import { formulaMentionsField, pathNamesField, pluckKeyEdits, renameFormulaPath, renameIdInRuleSource, renameRowKeysInRuleSource, unparsedFormulaNaming, type PluckKeyMove } from "../formula/rename.js";
+import { printSlotReadsAnswer } from "../../render/print/slot-text.js";
+import { formulaMentionsField, pathNamesField, pluckKeyEdits, renameFormulaPath, renameIdInRuleSource, renameRowKeysInRuleSource, renameValuePathByMove, unparsedFormulaNaming, type PluckKeyMove } from "../formula/rename.js";
 import { referenceKind } from "./registry.js";
 import { renameConditionPaths } from "./rewrite-journeys.js";
 import type { Reference } from "./reference-types.js";
@@ -44,6 +45,8 @@ export interface Removal {
   readonly ids: ReadonlySet<string>;
   readonly rows: ReadonlyMap<string, string>;
   readonly rowKeys: ReadonlyMap<string, readonly string[]>;
+  /** Where the subtree's data sits, as `buildDataPaths` has it (`items[].sku`): what reads an answer by value path alone reads. */
+  readonly paths: readonly string[];
 }
 
 /** `id` and every id inside it, with their data paths and pluck keys remembered for the readers. */
@@ -109,14 +112,35 @@ export function removalOf(root: ComponentNode, componentId: string): Removal {
   const rows = buildRowCollections(root);
   const keyOf = buildRowKeys(root);
   const rowKeys = new Map<string, string[]>();
+  const dataPaths = buildDataPaths(root);
+  const paths: string[] = [];
   for (const id of ids) {
     const row = rows.get(id);
     const key = keyOf.get(id);
     if (row !== undefined && key !== undefined) {
       rowKeys.set(row, [...(rowKeys.get(row) ?? []), key]);
     }
+    const path = id === root.id ? undefined : dataPaths.get(id);
+    if (path !== undefined && path !== "") {
+      paths.push(path);
+    }
   }
-  return { ids, rows, rowKeys };
+  return { ids, rows, rowKeys, paths };
+}
+
+/**
+ * Whether a placeholder of the printed form's header or footer reads an answer the removal takes:
+ * one that reads an answer at all (`printSlotReadsAnswer`), at a value path that is, or lies
+ * under, one of the subtree's (an entry's index read as `[]`), as its follow-up moves it
+ * (`moveValuePath`).
+ */
+export function answerPathReads(path: string, removal: Removal): boolean {
+  return printSlotReadsAnswer(path) && removal.paths.some((at) => renameValuePathByMove(path, { from: at, to: at + PROBE }) !== path);
+}
+
+/** Whether a header or footer text has a placeholder that reads an answer the removal takes ({@link answerPathReads}). */
+export function answerTextReads(value: unknown, removal: Removal): boolean {
+  return typeof value === "string" && scanPlaceholders(value).some((piece) => "path" in piece && answerPathReads(piece.path, removal));
 }
 
 /** The keys, in the row the component `nodeId` sits in, of the fields a removal takes. */
@@ -306,6 +330,8 @@ export function referenceReadsRemoval(reference: Reference, removal: Removal): b
       return target.type === "condition" && conditionReads(target.source, removal.ids);
     case "template":
       return target.type === "template" && textReads(target.text, removal.ids);
+    case "answer-template":
+      return target.type === "template" && answerTextReads(target.text, removal);
     case "expression":
       return target.type === "expression" && expressionReads(target.tree, removal.ids);
     case "key":

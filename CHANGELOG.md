@@ -312,6 +312,10 @@ release across npm, Maven Central and PyPI. 0.1.0 is published to npm only. What
 - Builder: deleting a field lists a journey's Check answers step that words the field's row, and *Also remove
   references* takes that wording out with its translations, instead of leaving it to word a later field that takes
   the id.
+- Builder: deleting a field lists the printed form's header or footer when a slot writes the field's answer, and *Also
+  remove references* takes the placeholder out of the slot and its translations (a slot left with no placeholder goes,
+  as it would otherwise print its words where it printed nothing). The Header & footer card names a placeholder that
+  reads an answer no field holds.
 
 ## [0.1.0] - 2026-11-26
 

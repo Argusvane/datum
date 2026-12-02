@@ -4,7 +4,7 @@
  * and the selection a removal puts down.
  */
 import type { FormTranslations } from "../../core/localization/translations.js";
-import { CompositeCommand, RemoveComponentCommand, SetRulesCommand } from "../tree-editor/tree-editor.js";
+import { CompositeCommand, RemoveComponentCommand, SetPropertyCommand, SetRulesCommand } from "../tree-editor/tree-editor.js";
 import type { BuilderCommand } from "../history/command-history.js";
 import { draftRulesCommand } from "./controller-drafts.js";
 import { pruneOwnersCommand } from "./controller-inserts.js";
@@ -13,6 +13,8 @@ import { outsideCommand } from "./controller-languages.js";
 import { slotMinReason } from "./controller-placement.js";
 import { collectIds } from "./controller-tree-shape.js";
 import { removalOf, rowKeysOf, rulesWithout, withoutDependents } from "./dependents.js";
+import { answerPathReads } from "../references/removal.js";
+import { clearPrintSlotReferences } from "../references/rewrite-print.js";
 import { withoutReviewLabelTranslations } from "../references/rewrite-translations.js";
 
 /**
@@ -24,6 +26,9 @@ export function referenceClearing(controller: ControllerInternals, componentId: 
   const cleared = withoutDependents(controller.dependentsSource(), componentId);
   const tree = controller.editor.componentTree();
   const commands: BuilderCommand[] = cleared.rules.map((entry) => new SetRulesCommand(tree, entry.componentId, entry.rules));
+  if (cleared.print) {
+    commands.push(new SetPropertyCommand(tree, tree.rootId(), "print", cleared.print));
+  }
   const outside = outsideCommand(controller, (document, value) =>
     document.id === "journeys" && cleared.journey !== undefined ? cleared.journey : document.id === "pdf" && cleared.pdf !== undefined ? cleared.pdf : value
   );
@@ -59,8 +64,14 @@ export function remove(controller: ControllerInternals, componentId: string, opt
   // The references first and the removal last: an Undo puts the component back before it
   // puts the rules and blocks that name it back. Its translations go in the same entry, from
   // every language (delete prunes), and come back with it; with its references, so do the
-  // translations of the Check answers wording of its row the journeys' block loses.
-  const cleared = options.removeReferences && taken ? (map: FormTranslations): FormTranslations => withoutReviewLabelTranslations(map, taken.ids) : undefined;
+  // translations of the Check answers wording of its row the journeys' block loses, and the
+  // header's and footer's placeholders that read its answer.
+  const root = controller.editor.componentTree().getRoot();
+  const cleared =
+    options.removeReferences && taken
+      ? (map: FormTranslations): FormTranslations =>
+          clearPrintSlotReferences(root, withoutReviewLabelTranslations(map, taken.ids), (path) => answerPathReads(path, taken)).translations ?? {}
+      : undefined;
   const prune = removed ? pruneOwnersCommand(controller, collectIds(removed), [], undefined, cleared) : undefined;
   // A rule an open draft holds would write the reference back at its Save, whether or not
   // the committed tree had one to clear. Cleared in the same entry, an Undo gives it back.

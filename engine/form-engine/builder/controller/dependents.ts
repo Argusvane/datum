@@ -12,8 +12,7 @@
  *
  * Both read the reference index (`../references/`): the references the tree, the journeys and the
  * layouts hold, and which of them read what the removal takes (`referenceReadsRemoval`). The kinds
- * looked at here are those a delete lists; the index knows more (the print header and footer),
- * which a delete does not list.
+ * looked at here are those a delete lists.
  *
  * Pure, static and free of work at import.
  */
@@ -26,7 +25,8 @@ import { collectFormReferences, formNodeAt } from "../references/collect-form.js
 import { collectJourneyReferences } from "../references/collect-journeys.js";
 import { collectPdfReferences } from "../references/collect-pdf.js";
 import { applyDocumentEdits, type DocumentEdit } from "../references/document-edits.js";
-import { referenceReadsRemoval, removalOf, textWithout, textsOf, type Removal } from "../references/removal.js";
+import { answerPathReads, referenceReadsRemoval, removalOf, textWithout, textsOf, type Removal } from "../references/removal.js";
+import { clearPrintSlotReferences } from "../references/rewrite-print.js";
 import type { Reference, ReferenceKindId } from "../references/reference-types.js";
 
 export { removalOf, rowKeysOf, rulesWithout, type Removal } from "../references/removal.js";
@@ -77,7 +77,13 @@ export interface PdfDependent {
   detail?: string;
 }
 
-export type Dependent = RuleDependent | JourneyDependent | PdfDependent;
+/** The printed form's header or footer, which writes the component's answer as a placeholder. */
+export interface PrintDependent {
+  kind: "print";
+  band: "header" | "footer";
+}
+
+export type Dependent = RuleDependent | JourneyDependent | PdfDependent | PrintDependent;
 
 /** What each owner holds once the references to a component are cleared. `undefined` blocks: unchanged. */
 export interface WithoutDependents {
@@ -87,6 +93,8 @@ export interface WithoutDependents {
   journey?: JourneyConfiguration;
   /** The layouts' block rewritten; absent when no layout changes. */
   pdf?: PdfConfiguration;
+  /** The form's print settings with the header and footer rewritten; absent when no slot changes. */
+  print?: Record<string, unknown>;
 }
 
 /** How a delete lists each kind of reference on a journey page. */
@@ -135,6 +143,9 @@ function readersOf(source: DependentsSource, removal: Removal): Reference[] {
     if (reference.kind === "rule") {
       return !removal.ids.has(reference.site.nodeId!) && referenceReadsRemoval(reference, removal);
     }
+    if (reference.kind === "print-slot") {
+      return referenceReadsRemoval(reference, removal);
+    }
     if (reference.site.document === "journeys") {
       return JOURNEY_WHERE[reference.kind] !== undefined && referenceReadsRemoval(reference, removal);
     }
@@ -150,9 +161,10 @@ function readersOf(source: DependentsSource, removal: Removal): Reference[] {
 
 /**
  * Everything outside `componentId` and what is inside it that names it: other components'
- * rules, journey pages, PDF layouts. A rule inside the subtree about the subtree goes with it
- * and is no dependent. In the order the form has them: the tree's, then the journeys', then
- * the layouts'; each place once per kind of reference.
+ * rules, the print header and footer, journey pages, PDF layouts. A rule inside the subtree about
+ * the subtree goes with it and is no dependent. In the order the form has them: the tree's (its
+ * rules, then the header and footer, once each), then the journeys', then the layouts'; each place
+ * once per kind of reference.
  */
 export function dependentsOf(source: DependentsSource, componentId: string): Dependent[] {
   const removal = removalOf(source.root, componentId);
@@ -160,9 +172,12 @@ export function dependentsOf(source: DependentsSource, componentId: string): Dep
   // A page lists each kind of reference once; a layout lists its condition, then its tree, then its mappings.
   const pages = new Map<string, { base: Omit<JourneyDependent, "where">; wheres: Set<JourneyDependent["where"]> }>();
   const layouts = new Map<number, { layoutId: string; layoutName: string; found: Array<{ where: PdfDependent["where"]; detail: string | undefined }> }>();
+  const bands = new Set<PrintDependent["band"]>();
   for (const reference of readersOf(source, removal)) {
     const { site } = reference;
-    if (reference.kind === "rule") {
+    if (reference.kind === "print-slot") {
+      bands.add(site.path[2] as PrintDependent["band"]);
+    } else if (reference.kind === "rule") {
       out.push({ kind: "rule", componentId: site.nodeId!, name: nameOfNode(formNodeAt(source.root, site.path)), rule: site.property! });
     } else if (site.document === "journeys") {
       const key = JSON.stringify([site.journey!.index, site.page!.index]);
@@ -185,6 +200,10 @@ export function dependentsOf(source: DependentsSource, componentId: string): Dep
       const where = PDF_WHERE[reference.kind] ?? (site.binding!.list === "fields" ? "field" : "area");
       layout.found.push({ where, detail: where === "when" ? undefined : where === "node" || where === "text" || where === "expression" ? site.nodeId : site.binding!.name });
     }
+  }
+  // The header and footer, once each, before the journeys: they are the form's own.
+  for (const band of bands) {
+    out.push({ kind: "print", band });
   }
   // The journeys' pages, in the order the journeys have them: each kind once per page, as first found.
   for (const { base, wheres } of pages.values()) {
@@ -215,7 +234,9 @@ export function dependentsOf(source: DependentsSource, componentId: string): Dep
  * `{{path}}` placeholder that reads it — in a text block, a signature caption or a template
  * fill — is taken out of the text, which keeps the rest of its words: the placeholder would
  * print blank, and the text around it is the author's (a template fill left with no words is
- * unmapped). A text block's expression that reads it goes, and the block prints its own text. Nothing else is touched: blocks and owners that read nothing come back as the same objects.
+ * unmapped). A text block's expression that reads it goes, and the block prints its own text. A
+ * print header or footer slot loses the placeholders that read its answer, and goes when none is
+ * left (`clearPrintSlotReferences`). Nothing else is touched: blocks and owners that read nothing come back as the same objects.
  */
 export function withoutDependents(source: DependentsSource, componentId: string): WithoutDependents {
   const removal = removalOf(source.root, componentId);
@@ -238,7 +259,14 @@ export function withoutDependents(source: DependentsSource, componentId: string)
   }
   const journey = applyDocumentEdits(source.journey, readers.filter((reference) => reference.site.document === "journeys").map(journeyClearing));
   const pdf = applyDocumentEdits(source.pdf, readers.filter((reference) => reference.site.document === "pdf").flatMap((reference) => pdfClearing(reference, removal)));
-  return { rules, ...(journey !== source.journey && journey !== undefined ? { journey } : {}), ...(pdf !== source.pdf && pdf !== undefined ? { pdf } : {}) };
+  // The header and footer lose the placeholders that read it (`clearPrintSlotReferences`).
+  const print = readers.some((reference) => reference.kind === "print-slot") ? clearPrintSlotReferences(source.root, undefined, (path) => answerPathReads(path, removal)).print : undefined;
+  return {
+    rules,
+    ...(journey !== source.journey && journey !== undefined ? { journey } : {}),
+    ...(pdf !== source.pdf && pdf !== undefined ? { pdf } : {}),
+    ...(print !== undefined ? { print } : {})
+  };
 }
 
 /**
@@ -302,7 +330,8 @@ function pdfClearing(reference: Reference, removal: Removal): DocumentEdit[] {
 
 /**
  * One line per dependent, for the delete confirmation's list, in the builder's words
- * (`confirm.delete.dependents.*`). Rule and PDF lines say where; a journey line says which page.
+ * (`confirm.delete.dependents.*`). Rule and PDF lines say where; a journey line says which page;
+ * a print line says which band.
  */
 export function dependentLines(dependents: readonly Dependent[], words?: BuilderTextOptions): string[] {
   return dependents.map((dependent) => {
@@ -321,6 +350,8 @@ export function dependentLines(dependents: readonly Dependent[], words?: Builder
           { layout: dependent.layoutName, detail: dependent.detail ?? "" },
           words
         );
+      case "print":
+        return builderText(`confirm.delete.dependents.print.${dependent.band}`, undefined, words);
     }
   });
 }

@@ -140,3 +140,12 @@ export function withoutPdfExpressions<T>(pdf: T): T {
   });
   return copy;
 }
+
+/** For a delete: the printed form's header and footer, whose placeholders the legacy delete neither listed nor cleared. */
+export function withoutPrintSlots<T extends { configuration?: unknown }>(root: T): T {
+  const copy = structuredClone(root);
+  if (isRecord(copy.configuration)) {
+    delete copy.configuration.print;
+  }
+  return copy;
+}

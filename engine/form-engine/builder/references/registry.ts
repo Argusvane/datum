@@ -17,7 +17,7 @@ export const REFERENCE_KINDS: readonly ReferenceKind[] = [
   /** A repeating section's row fields, listed by component id. */
   { id: "row-field", document: "form", reads: "id" },
   /** The printed form's header and footer slots: `{{path}}` placeholders reading answers by value path. */
-  { id: "print-slot", document: "form", reads: "template" },
+  { id: "print-slot", document: "form", reads: "answer-template" },
   /** A page's question: a component id in its `components`, or a question node's `componentId`. */
   { id: "journey-question", document: "journeys", reads: "id" },
   /** A field the journey owns that fills a form component, by id. */
@@ -59,7 +59,7 @@ export const REFERENCE_KINDS: readonly ReferenceKind[] = [
   /** A Check answers row's translations, kept under the id of the component it words. */
   { id: "translation-review-label", document: "translations", reads: "key" },
   /** A translation of a print header or footer slot, with the placeholders its default has. */
-  { id: "translation-print-slot", document: "translations", reads: "template" },
+  { id: "translation-print-slot", document: "translations", reads: "answer-template" },
   /** A translation of a PDF text block, signature caption or template fill, with the placeholders its default has. */
   { id: "translation-pdf-text", document: "translations", reads: "template" }
 ];
