@@ -351,12 +351,19 @@ The builder keeps the map in step with the form, one undo step each time:
 |---|---|
 | Delete a component, an option, a message, a header part, a journey page or a PDF layout | loses its entries in every language |
 | Duplicate or paste a component (or a subtree) | copies the entries to the new ids; pasting from another form carries what the clipboard holds |
+| Replace a component, or the form's content, with one that reuses an id | keeps that id's entries, as an edit of its configuration would: those of an option, message or tab the new one lacks are pruned; the ids that are not reused lose theirs |
 | Rename a component id, an option value, a part id or a page id | moves the entries to the new key |
+| Swap two options' values, each label staying where it was | moves each option's entries to the value its label now has |
 | Rename or remove a language, or make another the default | follows (section 1) |
 
 When a component's id is renamed, the builder's change event reports `renamedIds`
 (`[{ kind: "components", from, to }]`), so a host that keeps a catalog under the same
-addresses can rename its entries too.
+addresses can rename its entries too. A Check answers step's row wording is keyed by the
+component's id as well (`journeys › <journey id> › pages › <page id> › review › labels › <component id>`):
+its translations move with the rename, whether or not the Journeys mode is loaded, and each row
+moved is reported as `{ kind: "journeys", owner: <journey id>, within: "labels", path: ["pages", <page id>, "review", "labels"], from, to }`.
+A key held deeper than one level below its owner carries `path`, the keys from the owner down
+to the level that holds it.
 
 ### Where to translate
 

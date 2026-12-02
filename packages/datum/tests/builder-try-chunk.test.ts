@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import "../src/builder.js";
 import { DatumBuilderElement, type ComponentNode, type DatumFormBuilderElement } from "../src/builder.js";
@@ -6,6 +6,7 @@ import { BuilderController, BuilderPreviewRuntime, type BuilderMode, type Builde
 
 import { modesReady, sampleDefinition, until } from "./helpers.js";
 import { inSummary } from "./live-dom.js";
+import { hideConstructedSheets } from "./setup/constructed-sheets.js";
 
 /*
  * Try it's chunk: the panel's cards and the logic behind them load on the first Try it,
@@ -150,6 +151,8 @@ describe("Try it's chunk", () => {
   // forgotten; the cases below load it (the held ones first, the plain load last, since a chunk
   // once in stays in for the module's life).
   it("says a failed load in the panel with Try again, asks again on each try, and moves focus with the retry", async () => {
+    // The rules are read back as <style> text: roots that take no constructed sheets.
+    onTestFinished(hideConstructedSheets());
     const { canvas, root } = await mount();
     let asked = 0;
     vi.doMock(TRY_MODULE, () => {
@@ -186,13 +189,15 @@ describe("Try it's chunk", () => {
       held.release();
       await until(() => panel.querySelector(".try-card"));
       expect(panel.contains(root.activeElement)).toBe(true);
-      expect(root.querySelectorAll("style[data-try-styles]")).toHaveLength(1);
+      expect(root.querySelectorAll('style[data-datum-root-style="try"]')).toHaveLength(1);
     } finally {
       vi.doUnmock(TRY_MODULE);
     }
   });
 
   it("draws nothing and injects no style for a chunk that arrives after the author left Try it", async () => {
+    // The rules are read back as <style> text: roots that take no constructed sheets.
+    onTestFinished(hideConstructedSheets());
     const { canvas, root } = await mount();
     const held = heldChunk();
     held.mock();
@@ -205,13 +210,13 @@ describe("Try it's chunk", () => {
       await new Promise((resolve) => setTimeout(resolve, 30));
       expect(panel.hidden).toBe(true);
       expect(panel.querySelector(".try-card")).toBeNull();
-      expect(root.querySelector("style[data-try-styles]")).toBeNull();
+      expect(root.querySelector('style[data-datum-root-style="try"]')).toBeNull();
     } finally {
       vi.doUnmock(TRY_MODULE);
     }
     canvas.previewing = true;
     await until(() => root.querySelector("[data-try-panel] .try-card"));
-    expect(root.querySelectorAll("style[data-try-styles]")).toHaveLength(1);
+    expect(root.querySelectorAll('style[data-datum-root-style="try"]')).toHaveLength(1);
   });
 
   it("drops a Submit queued while the chunk comes when the author has left Try it", async () => {
@@ -271,6 +276,8 @@ describe("Try it's chunk", () => {
   });
 
   it("shows a note while the chunk comes, then the cards, and styles them again after the canvas rebuilds", async () => {
+    // The rules are read back as <style> text: roots that take no constructed sheets.
+    onTestFinished(hideConstructedSheets());
     const { element, canvas, root } = await mount();
     canvas.previewing = true;
     const panel = root.querySelector<HTMLElement>("[data-try-panel]")!;
@@ -282,7 +289,7 @@ describe("Try it's chunk", () => {
     expect(panel.hidden).toBe(true);
     canvas.previewing = true;
     await until(() => !panel.hidden && panel.querySelector(".try-card"));
-    expect(root.querySelectorAll("style[data-try-styles]")).toHaveLength(1);
+    expect(root.querySelectorAll('style[data-datum-root-style="try"]')).toHaveLength(1);
 
     // The canvas rebuilds its shadow root when its controller goes and comes back: the styles come back with the cards.
     canvas.previewing = false;
@@ -292,7 +299,7 @@ describe("Try it's chunk", () => {
     canvas.previewing = true;
     const again = root.querySelector<HTMLElement>("[data-try-panel]")!;
     await until(() => !again.hidden && again.querySelector(".try-card"));
-    expect(root.querySelectorAll("style[data-try-styles]")).toHaveLength(1);
+    expect(root.querySelectorAll('style[data-datum-root-style="try"]')).toHaveLength(1);
     expect(element.isConnected).toBe(true);
   });
 });

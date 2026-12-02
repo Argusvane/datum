@@ -15,7 +15,7 @@ import { addressOf, readTranslation, resolveText, type FormTranslations, type Te
 import { readSourceId } from "../../core/schema/data-source-capability.js";
 import { parseInlineOptions } from "../../core/schema/inline-options.js";
 import type { RuleSource } from "../../core/expressions/expression.js";
-import { DEFAULT_PDF_AREA_DRAW, pdfFieldNameProblem, readPdfValueMap, resolvePdfAreaFields, type PdfFieldMapping, type PdfFieldMappingSource, type PdfMappingBinding, type PdfTemplateArea, type PdfTemplateAreaDraw, type PdfTemplateAreaField, type PdfTemplateLayout, type PdfTemplateSource, type PdfValueFormat } from "../../core/schema/pdf-layout.js";
+import { DEFAULT_PDF_AREA_DRAW, pdfFieldNameProblem, readPdfValueMap, resolvePdfAreaFields, validatePdfLayout, type PdfFieldMapping, type PdfFieldMappingSource, type PdfMappingBinding, type PdfTemplateArea, type PdfTemplateAreaDraw, type PdfTemplateAreaField, type PdfTemplateLayout, type PdfTemplateSource, type PdfValueFormat } from "../../core/schema/pdf-layout.js";
 import type { ComponentNode } from "../../core/schema/types.js";
 import type { PdfTemplateFieldInfo, PdfTemplateInfo } from "../../render/pdf/pdf-abi.js";
 import type { PdfBindableComponent } from "../../render/pdf/pdf-components.js";
@@ -48,6 +48,7 @@ import { extractDependencies } from "../../rules/dependencies/dependency-extract
 import { followBindingProperty, followStringProperty, writeTreeRename, type TreeRenameOptions, type TreeRenameWrites } from "./layout-conditions.js";
 import { bindableComponents } from "./pdf-designer.js";
 import { clampAreaRect } from "./template-mode.js";
+import { slotChildren } from "../../core/tree/slots.js";
 
 export interface PdfTemplateDesignerOptions {
   layout: PdfTemplateLayout;
@@ -108,7 +109,7 @@ export interface PdfTemplateDesigner {
   coverageOf(root: ComponentNode, formRoot?: ComponentNode): TemplateCoverage;
   /** What the inspector says about a widget or an area as it stands (see `BuilderControllerOptions.notes`). */
   notesFor(edited: ComponentNode, tree: ComponentNode, componentId: string): BuilderNote[];
-  /** What holds an area's Save back (see `BuilderControllerOptions.problems`): a page the PDF lacks, a field name a PDF cannot hold. */
+  /** What holds a node's Save back (see `BuilderControllerOptions.problems`): a page the PDF lacks, a field name a PDF cannot hold, a root setting the layout's reader refuses. */
   problemsFor(edited: ComponentNode, tree: ComponentNode, componentId: string): BuilderProblem[];
   /** The form's components a widget or an area may be filled from. */
   components: PdfBindableComponent[];
@@ -206,8 +207,12 @@ export interface StaleValueMapWidget extends StaleValueMapEntries {
 
 // --- the mapping as node configuration ---------------------------------------------------
 
-/** A binding's source, checked value, value map and format as the inspector edits them. */
-function bindingToConfig(binding: PdfMappingBinding | undefined): Record_ {
+/**
+ * A binding's source, checked value, value map and format as the inspector edits them. An
+ * area's null literal is the editor's own "nothing yet" (`nullIsUnset`); a field's is the
+ * author's, and blanks the field the PDF may have filled in.
+ */
+function bindingToConfig(binding: PdfMappingBinding | undefined, nullIsUnset = false): Record_ {
   const out: Record_ = {};
   const source = binding?.source;
   if (!source) {
@@ -221,9 +226,9 @@ function bindingToConfig(binding: PdfMappingBinding | undefined): Record_ {
         out.source = { kind: "template", text: source.text };
         break;
       case "literal":
-        // A null literal is the editor's own "nothing yet"; anything else keeps its type (a
-        // `true` prints "Yes", a "true" prints the word), and the box shows it as text.
-        out.source = source.value === null ? { kind: "" } : { kind: "literal", value: source.value };
+        // A literal keeps its type (a `true` prints "Yes", a "true" prints the word), and the
+        // box shows it as text.
+        out.source = source.value === null && nullIsUnset ? { kind: "" } : { kind: "literal", value: source.value };
         break;
       case "path":
         out.source = { kind: "path", path: source.path };
@@ -263,7 +268,7 @@ function sourceFromConfig(config: Record_): PdfFieldMappingSource | undefined {
     }
     case "literal": {
       const value = source.value;
-      return { kind: "literal", value: typeof value === "string" || typeof value === "boolean" || (typeof value === "number" && Number.isFinite(value)) ? value : "" };
+      return { kind: "literal", value: value === null || typeof value === "string" || typeof value === "boolean" || (typeof value === "number" && Number.isFinite(value)) ? value : "" };
     }
     case "path": {
       const path = nonEmpty(source.path);
@@ -290,7 +295,8 @@ function bindingExtrasFromConfig(config: Record_): Pick<PdfMappingBinding, "chec
   const format = isRecord(config.format) ? config.format : undefined;
   const kind = format?.kind;
   if (kind === "text" || kind === "number" || kind === "date" || kind === "boolean") {
-    const pattern = nonEmpty(format?.pattern);
+    // A number of decimals written as a number prints as the same digits in a string do.
+    const pattern = typeof format?.pattern === "number" && Number.isFinite(format.pattern) ? format.pattern : nonEmpty(format?.pattern);
     out.format = { kind, ...(pattern !== undefined ? { pattern } : {}) } as PdfValueFormat;
   }
   return out;
@@ -367,6 +373,25 @@ function pruneSignature(value: unknown): Record_ | undefined {
   if (out && isRecord(value) && value.appearance === false) {
     out.appearance = false;
   }
+  // A field name of spaces names no field: left in, the layout would read as unusable and be dropped.
+  if (out && typeof out.field === "string" && out.field.trim() === "") {
+    delete out.field;
+  }
+  return out;
+}
+
+/** The archival block with its defaults left out, and an attachment name of spaces with them: it is no name, and the default is used. */
+function pruneConformance(value: unknown): Record_ | undefined {
+  const out = pruneDefaults(value);
+  const attachment = out?.attachment;
+  if (out && isRecord(attachment) && typeof attachment.name === "string" && attachment.name.trim() === "") {
+    const { name: _blank, ...rest } = attachment;
+    if (Object.keys(rest).length > 0) {
+      out.attachment = rest;
+    } else {
+      delete out.attachment;
+    }
+  }
   return out;
 }
 
@@ -424,7 +449,7 @@ function areaToNode(area: PdfTemplateArea, pageOf: (index: number) => PageSize |
       page: area.page,
       // Another PDF's pages (a swap, a layout written elsewhere): kept on the page it names.
       rect: { ...placedRect(area.rect, pageOf(area.page)) },
-      ...bindingToConfig(area),
+      ...bindingToConfig(area, true),
       ...(area.draw ? { draw: { ...area.draw } } : {}),
       ...(area.field ? { field: { enabled: true, ...area.field } } : {})
     }
@@ -451,7 +476,7 @@ function widgetToNode(field: PdfTemplateFieldInfo, id: string, mapping: PdfField
 const TEMPLATE_LAYOUT_OWN_KEYS: ReadonlySet<string> = new Set(["id", "kind", "fields", "areas"]);
 
 function childrenOf(root: ComponentNode, slot: string): ComponentNode[] {
-  return root.children?.[slot] ?? [];
+  return slotChildren(root, slot) ?? [];
 }
 
 function findIn(root: ComponentNode, id: string): ComponentNode | undefined {
@@ -491,7 +516,14 @@ export function createPdfTemplateDesigner(options: PdfTemplateDesignerOptions): 
   // carries over, and one naming a field this PDF lacks is left behind.
   const mappingByName = new Map(layout.fields.map((mapping) => [mapping.pdfField, mapping]));
   const widgetIds = new Map<string, string>();
-  const taken = new Set<string>(["template", ...(layout.areas ?? []).map((area) => area.id)]);
+  // The root is the designer's own node, not the layout's: it takes an id no area holds, since an
+  // area's id is the layout's to keep and two nodes of one id would read as one.
+  const areaIds = new Set((layout.areas ?? []).map((area) => area.id));
+  let rootId = "template";
+  for (let n = 2; areaIds.has(rootId); n += 1) {
+    rootId = `template-${n}`;
+  }
+  const taken = new Set<string>([rootId, ...areaIds]);
   // Over a tree already open: its widgets' ids, by the field each names.
   const treeIds = new Map<string, string>();
   for (const node of options.tree ? childrenOf(options.tree, PDF_TEMPLATE_WIDGETS_SLOT) : []) {
@@ -535,7 +567,7 @@ export function createPdfTemplateDesigner(options: PdfTemplateDesignerOptions): 
 
   const { fields: _fields, areas: _areas, id: _id, kind: _kind, template, ...rootSettings } = layout;
   const root: ComponentNode = {
-    id: "template",
+    id: rootId,
     type: PDF_TEMPLATE_COMPONENT_TYPE,
     configuration: { ...rootSettings, template },
     children: { [PDF_TEMPLATE_WIDGETS_SLOT]: widgets, [PDF_TEMPLATE_AREAS_SLOT]: areas }
@@ -732,7 +764,7 @@ export function createPdfTemplateDesigner(options: PdfTemplateDesignerOptions): 
     for (const [key, value] of [
       ["options", pruneDefaults(fill)],
       ["accessibility", isRecord(accessibility) ? accessibility : undefined],
-      ["conformance", pruneDefaults(conformance)],
+      ["conformance", pruneConformance(conformance)],
       ["signature", pruneSignature(signature)],
       ["attachments", pruneDefaults(attachments)]
     ] as const) {
@@ -839,6 +871,23 @@ export function createPdfTemplateDesigner(options: PdfTemplateDesignerOptions): 
       }
     }
     return issues;
+  };
+
+  /**
+   * What holds the root's Save back: a setting the layout's reader refuses, which would leave
+   * a layout the next Open and every render drop as unusable. Each is said under the setting it
+   * names; an attachment name in the designer's words, the rest in the reader's.
+   */
+  const rootProblems = (edited: ComponentNode): BuilderProblem[] => {
+    const problems: BuilderProblem[] = [];
+    for (const problem of validatePdfLayout(layoutFrom(edited))) {
+      const target = /^([A-Za-z][\w.]*) /.exec(problem)?.[1];
+      if (target === undefined || problems.some((entry) => entry.target === target)) {
+        continue;
+      }
+      problems.push({ target, message: target === "conformance.attachment.name" ? builderText("pdf.attachment.name.path", undefined, text) : problem });
+    }
+    return problems;
   };
 
   /** The widgets of `tree` whose Values section warns now: answers no option takes, or entries that match nothing. */
@@ -981,7 +1030,7 @@ export function createPdfTemplateDesigner(options: PdfTemplateDesignerOptions): 
       // The Values notice follows the draft as the map is edited, so it is not held to the committed node.
       return [...issues, ...valueMapNotes(edited)];
     },
-    problemsFor: (edited, tree) => issuesOf(edited, tree, true),
+    problemsFor: (edited, tree) => (edited.type === PDF_TEMPLATE_COMPONENT_TYPE ? rootProblems(edited) : issuesOf(edited, tree, true)),
     components
   };
 }

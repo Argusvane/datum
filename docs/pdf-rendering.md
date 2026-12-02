@@ -394,9 +394,9 @@ server.
 
 Form scope only: `row.`, `ancestor.` and `host.` read nothing, so a condition never depends on
 what one host knows and another does not. A field inside a repeating section or a data grid is not one value,
-and the section itself reads as nothing: its entries travel row by row (`items[0].sku`), so
-`len()` of the section is 0 here as it is in every rule and calculation, and a condition
-cannot count them. Which journey the person took is not an answer and cannot be read; an
+so it reads as nothing; the section, named by its id, is the list of its entries, as in every
+rule and calculation, so `count(items) > 10` or `sum(pluck(items, "amount")) > 1000` can choose a
+layout. Which journey the person took is not an answer and cannot be read; an
 answer or a calculated field the journey sets can. A host's `transformValues` hook runs at
 submit only, so a condition over a field it rewrites can choose differently before and after
 the submit.
@@ -498,7 +498,7 @@ Properties sections; none holds Save back, and the condition's boxes name them i
 | `pdf-layout.condition.invalid` | the condition is not one the evaluator can run |
 | `pdf-layout.condition.scope` | it reads `row.`, `ancestor.` or `host.`, which read nothing here |
 | `pdf-layout.condition.unknown-field` | it reads a path no component owns |
-| `pdf-layout.condition.entry-field` | it reads a field of each entry of a repeating section, or the section itself (`len(applicants)`): entries travel as instance keys, so the section has none and `len()` of it is 0 here |
+| `pdf-layout.condition.entry-field` | it reads a field of each entry of a repeating section: entries travel as instance keys, so the field has none; the section itself (`count(applicants)`, `pluck(applicants, "name")`) is read as the list of its entries |
 | `pdf-layout.condition.shadowed` | an earlier layout's condition is literally true, or the same JSON (after a Duplicate), so this one never prints by its condition |
 | `pdf-layout.condition.template-source` | a conditional or fallback template layout whose storage is not inline |
 | `pdf-layout.default-conditional` | the declared default has a condition |
@@ -527,7 +527,8 @@ pending Rules-tab draft's too rather than overwriting it, and the layouts' own b
 (`pdf-field.componentId`, collection paths, template component bindings), and the `{{path}}`
 placeholders of a `pdf-text`'s text, a `pdf-signature`'s caption and a template's `template`
 fills, which follow as value paths do (`applicant.email` to `applicant.mail` by the move of the
-data; `row.`, `ancestor.` and `host.` placeholders are left as written). The mode learns of it
+data; `row.`, `ancestor.` and `host.` placeholders are left as written), and the paths of a
+`pdf-text`'s `expression` tree, which follow as a formula's do. The mode learns of it
 through `BuilderMode.formRenamed({ from, to })`, which the shell calls for every mode right
 after the form's change that carries `renamed`, with no host wiring. Catalog layouts are
 rewritten, and each built designer is rewritten in place (`followRenameInLayoutTree`: the root's
@@ -1649,7 +1650,11 @@ choices. `layoutFrom(root)` folds the tree back and drops unmapped widgets, a ma
 names a field the PDF does not list (once the PDF's fields are read: the tree has a widget for each
 listed field only, so a mapping kept from another PDF is left behind at the first fold), a value map the
 Values section cannot show, drawing choices back at their defaults and settings back at theirs, so the persisted
-shape stays minimal; a literal source keeps its type (boolean, number) through the designer. With
+shape stays minimal; a literal source keeps its type (boolean, number, and a field's `null`,
+which blanks it) through the designer, and so does a format's `pattern` written as a number. A
+signature field or an attachment name of spaces is left unset, and a root setting the layout's
+reader refuses (an attachment name with a `/` or `\` in it) holds the root's Apply back under its
+box, so the designer never saves a layout the next Open or a render would drop as unusable. With
 no PDF executor the tree holds the root and the areas, and the mappings ride along untouched.
 The designer's status line counts any field that still has no page (`pdf.summary.unplaced`):
 the field boxes need the kernel to place each widget, and a field without a page has no box to

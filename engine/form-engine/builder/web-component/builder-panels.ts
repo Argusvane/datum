@@ -27,6 +27,7 @@ import { encodeBase64 } from "../../render/core/file-storage.js";
 import { HTMLElementBase, canDefineCustomElements } from "../../render/web-component/custom-element-base.js";
 import { writeDragPayload } from "../drag-drop/html5-drag-drop.js";
 import { defineDatumLocaleSelectElement } from "../../render/web-component/locale-select-element.js";
+import { adoptRootStyles, rootStyleMarkup, setRootStyles } from "../../render/web-component/root-styles.js";
 import {
   DATUM_FORM_RENDERER_TAG,
   DatumFormRendererElement,
@@ -120,6 +121,7 @@ import {
   STYLE_SECTION_IDS,
   unsavedChangesPromptHtml,
   optionsEditorHtml,
+  applyTreeIndents,
   optionsRowHasText,
   OPTIONS_EDITOR_STYLES,
   type TranslationCoverageEntry,
@@ -162,7 +164,7 @@ import {
   hasComponentJsonChanges,
   readComponentJson
 } from "../property-editor/component-json.js";
-import { beginDialogDrag, captureDialogFrame, openDialogModally } from "./dialog-frame.js";
+import { applyDialogFrame, beginDialogDrag, captureDialogFrame, openDialogModally } from "./dialog-frame.js";
 import { isEvaluableExpression } from "../../core/expressions/condition-shape.js";
 import { kernelFoldHoldsOwnAnswer, kernelJsonAnswers } from "../../core/state/submittable-fold.js";
 import { DATA_KEY_PROPERTY, buildValuePaths, holdsData } from "../../core/tree/data-scope.js";
@@ -237,8 +239,8 @@ function requiredWhenGap(controller: BuilderController, node: ComponentNode, nod
   return undefined;
 }
 
-/** The calendar day of `date` where the author sits, as `YYYY-MM-DD` (the day Record lends a preview that has none). */
-function recordingCalendarDay(date: Date): string {
+/** The calendar day of `date` where the author sits, as `YYYY-MM-DD` (the day Try it lends a preview that has none). */
+function authorCalendarDay(date: Date): string {
   const month = String(date.getMonth() + 1).padStart(2, "0");
   const day = String(date.getDate()).padStart(2, "0");
   return `${date.getFullYear()}-${month}-${day}`;
@@ -909,7 +911,7 @@ export class DatumBuilderToolbarElement extends BuilderPanelElement {
     // header, and the heading only repeated what a column of component buttons already says.
     // Nor a collapse control: the shell's activity strip opens and closes the panel.
     const markup = `
-      <style>${builderTokens()}${TOOLBAR_STYLES}${PANEL_TITLE_STYLES}${PALETTE_NAV_STYLES}${this.iconCss()}</style>
+      ${rootStyleMarkup(this.root, "panel", `${builderTokens()}${TOOLBAR_STYLES}${PANEL_TITLE_STYLES}${PALETTE_NAV_STYLES}${this.iconCss()}`)}
       <div class="panel card-stack">
         <div class="card is-pinned panel-head panel-head--bare">
           <h2 class="panel-title panel-title--hidden">${esc(this.words.text("components.title"))}</h2>
@@ -1838,11 +1840,8 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
 
   /** The chunk's styles, appended to the shadow root once (the canvas's own sheet carries only the panel's place). */
   private ensureTryStyles(): void {
-    if (this.tryCss !== undefined && !this.root.querySelector("style[data-try-styles]")) {
-      const style = document.createElement("style");
-      style.setAttribute("data-try-styles", "");
-      style.textContent = this.tryCss;
-      this.root.append(style);
+    if (this.tryCss !== undefined) {
+      setRootStyles(this.root, "try", this.tryCss);
     }
   }
 
@@ -2713,8 +2712,6 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       // Ended while Try it started.
       return () => undefined;
     }
-    // Lent before the runtime is listened to, so the rules worked out again on that day are not recorded.
-    this.lendRecordingDay();
     if (this.tryIt) {
       this.tryIt.recordingChanged();
     } else if (this.canvasFeaturesValue.tryIt) {
@@ -2756,37 +2753,38 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
     }
     this.recordingListener = undefined;
     this.tryIt?.recordingChanged();
-    // After what was held back went out: those lines were recorded on the lent day.
-    const giveBack = this.recordingDayUndo;
-    this.recordingDayUndo = undefined;
-    giveBack?.();
     this.dispatchEvent(new CustomEvent<{ recording: boolean }>("canvas-record-change", { detail: { recording: false }, bubbles: true, composed: true }));
   }
 
-  /** Puts back the preview's day after a recording that lent it one; see {@link lendRecordingDay}. */
-  private recordingDayUndo: (() => void) | undefined;
+  /** Puts back the preview's day after Try it lent it one; see {@link syncTryDay}. */
+  private tryDayUndo: (() => void) | undefined;
 
   /**
-   * A recording on a preview with no day runs on the author's calendar day, put back when it ends
-   *: the canvas's preview has no day of its own, so a form
-   * that reads the clock would be tried with none, and the test written from it could only end
-   * `scenario.clockUnset`. With the day lent, the rules on screen read the day the snapshot
-   * carries, and the panel writes it as the test's `given today` line. A preview that already
-   * has a day keeps it; a mode's session runs a runtime of its own and is left alone.
+   * Try it runs on the author's calendar day, as the form's runtime takes the local day when its
+   * host gives none: the canvas's preview has no day of its own, so a rule reading `today()` or
+   * `age()` would be tried with none and decide otherwise than the form, and a test recorded
+   * from it could only end `scenario.clockUnset`. With the day lent, the rules on screen read
+   * the day a recording's snapshot carries, and the panel writes it as the test's `given today`
+   * line. Lent as Try it starts and taken back as it ends, so editing reads no clock. A preview
+   * that already has a day (a showing's `given today`) keeps it; a mode's session runs a runtime
+   * of its own and is left alone. Only the day lent is taken back: one set since is its own.
    */
-  private lendRecordingDay(): void {
-    const preview = this.preview;
-    if (!preview || this.trySession || preview.today() !== "") {
+  private syncTryDay(preview: BuilderPreviewRuntime): void {
+    if (this.previewingValue && !this.trySession) {
+      if (this.tryDayUndo === undefined && preview.today() === "") {
+        const day = authorCalendarDay(new Date());
+        preview.setToday(day);
+        this.tryDayUndo = () => {
+          if (preview.today() === day) {
+            preview.setToday(undefined);
+          }
+        };
+      }
       return;
     }
-    const day = recordingCalendarDay(new Date());
-    preview.setToday(day);
-    // Only the day lent is taken back: a showing's day set since (it ends the recording first) is its own.
-    this.recordingDayUndo = () => {
-      if (preview.today() === day) {
-        preview.setToday(undefined);
-      }
-    };
+    const giveBack = this.tryDayUndo;
+    this.tryDayUndo = undefined;
+    giveBack?.();
   }
 
   /** The Try panel follows the answers typed into a session's runtime, as it does the preview's. */
@@ -2932,7 +2930,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
     // A change from anywhere else (an edit, an undo, a click, Try it) ends a keyboard move.
     this.mover?.end(true);
     if (!this.ctrl) {
-      this.root.innerHTML = `<style>${builderTokens()}</style><div class="panel"><p class="empty">${esc(this.words.text("shell.noController"))}</p></div>`;
+      this.root.innerHTML = `${rootStyleMarkup(this.root, "panel", builderTokens())}<div class="panel"><p class="empty">${esc(this.words.text("shell.noController"))}</p></div>`;
       this.rendererEl = undefined;
       this.watchRenderer();
       this.preview = undefined;
@@ -3016,8 +3014,8 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       const icons = this.iconSet();
       const t = (key: BuilderTextKey, params?: Record<string, string | number>): string => esc(this.words.text(key, params));
       this.root.innerHTML = `
-        <style>${builderTokens()}${CANVAS_PANEL_STYLES}${TRY_PANEL_PLACE_STYLES}</style>
-        <style data-icon-css>${icons.css ?? ""}</style>
+        ${rootStyleMarkup(this.root, "panel", `${builderTokens()}${CANVAS_PANEL_STYLES}${TRY_PANEL_PLACE_STYLES}`)}
+        ${adoptRootStyles(this.root, "icons", icons.css) ? "" : `<style data-icon-css>${icons.css ?? ""}</style>`}
         <div class="panel panel--canvas">
           <p id="canvas-keys" class="sr-only">${t("canvas.keys")}</p>
           <p class="sr-only" aria-live="polite" data-canvas-announce></p>
@@ -3154,6 +3152,9 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
         this.sessionFailedFor = trying.mode;
         console.warn(`datum-builder: the "${trying.mode.id}" mode's Try it did not start; the form is tried on the canvas's preview.`, error);
       }
+    }
+    if (preview) {
+      this.syncTryDay(preview);
     }
     // Each of the renderer's inputs only when it changed: every assignment draws again (a binding
     // or its files mount the form again), and a commit whose draft the canvas already previewed
@@ -4089,6 +4090,16 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       this.applyZoom();
       return;
     }
+    // The surface's styles are the canvas root's to adopt where it can; a <style> beside the surface where it cannot.
+    if (surface && adoptRootStyles(this.root, "surface", this.surfaceStyles)) {
+      if (surface.parentElement !== host) {
+        host.replaceChildren(surface);
+      }
+      host.hidden = false;
+      page.toggleAttribute("data-surface", true);
+      this.applyZoom();
+      return;
+    }
     if (surface) {
       let style = host.querySelector<HTMLStyleElement>("style[data-surface-styles]");
       if (this.surfaceStyles === undefined) {
@@ -4112,6 +4123,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       return;
     }
     host.replaceChildren();
+    adoptRootStyles(this.root, "surface", undefined);
     host.hidden = true;
     page.toggleAttribute("data-surface", false);
     this.applyZoom();
@@ -4304,6 +4316,8 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
     const style = this.root.querySelector<HTMLStyleElement>("style[data-icon-css]");
     if (style) {
       style.textContent = icons.css ?? "";
+    } else {
+      adoptRootStyles(this.root, "icons", icons.css);
     }
     this.rendererEl.extraStyles = CANVAS_CHROME_STYLES + CANVAS_HOOK_STYLES + (icons.css ?? "");
     this.paint();
@@ -6672,9 +6686,11 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
   /**
    * What a formula on `nodeId` may read and call: the fields the mode names
    * (`BuilderModeRules.formulaFields`, else its `fieldOptions` as fields of no particular
-   * kind), or every data-holding leaf of the form but the node itself, labelled as the outline
-   * labels them; the built-ins and the plugin functions the host wired; the parser's
-   * signatures for them. Computed once per paint.
+   * kind), or every data-holding leaf of the form, labelled as the outline labels them; the
+   * built-ins and the plugin functions the host wired; the parser's signatures for them.
+   * Computed once per paint. The node itself is one of the fields: a rule may read its own
+   * field (`end_date >= start_date` on the end date, `email2 = email` on a confirmation), and
+   * left out, the field was flagged as unknown and its quick fix renamed it to a neighbour.
    */
   private formulaContext(nodeId: string | undefined): FormulaContext {
     const memo = this.formulaContextMemo;
@@ -6704,7 +6720,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
           }
         };
         walk(controller.treeView());
-        fields = formulaFieldsOf(controller.snapshot(), { exclude: [nodeId], labelOf: (componentId) => labels.get(componentId), locale });
+        fields = formulaFieldsOf(controller.snapshot(), { labelOf: (componentId) => labels.get(componentId), locale });
       }
     }
     const context: FormulaContext = { fields, functions, signatures, locale, ...(source ? { scopes: [] } : {}) };
@@ -6712,14 +6728,18 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     return context;
   }
 
-  /** The parse and the problems of `text` for a rule on `nodeId`, as the editor's lint words them. */
-  private analyseFormula(nodeId: string, text: string): FormulaEditorState {
+  /**
+   * The parse and the problems of `text` for a rule on `nodeId`, as the editor's lint words them;
+   * `condition` for a rule that holds only for a yes-or-no, as the box is mounted for one.
+   */
+  private analyseFormula(nodeId: string, text: string, condition = false): FormulaEditorState {
     const context = this.formulaContext(nodeId);
     return formulaEditorState(text, {
       fields: context.fields,
       signatures: context.signatures,
       scopes: context.scopes,
-      locale: context.locale
+      locale: context.locale,
+      condition
     });
   }
 
@@ -7220,8 +7240,8 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
       this.unmountJsonViewer();
       this.unmountFormulaEditors();
       if (
-        this.writeMarkup(`<style>${builderTokens()}${INSPECTOR_STUB_STYLES}</style>
-        <div class="panel panel--stub" style="width:44px;display:grid;justify-items:center">
+        this.writeMarkup(`${rootStyleMarkup(this.root, "panel", `${builderTokens()}${INSPECTOR_STUB_STYLES}`)}
+        <div class="panel panel--stub">
           <button class="icon-btn" data-panel-toggle data-tip-side="start" data-tip="${esc(this.words.text("inspector.showProperties"))}" aria-label="${esc(this.words.text("inspector.showProperties"))}">${renderIcon(this.iconSet(), "properties-panel")}</button>
         </div>`)
       ) {
@@ -7316,7 +7336,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
       controller && isRoot && this.primaryValue ? controller.draftIdentity() : undefined;
 
     const markup = `
-      <style>${builderTokens()}${PROPERTIES_STYLES}${OPTIONS_EDITOR_STYLES}${PANEL_TITLE_STYLES}${this.modeActionsValue.length > 0 ? INSPECTOR_MODE_ACTION_STYLES : ""}${this.modeFindingsValue.length > 0 ? MODE_FINDINGS_STYLES : ""}${this.modeChoicesValue.length > 0 ? MODE_CHOICE_STYLES : ""}</style>
+      ${rootStyleMarkup(this.root, "panel", `${builderTokens()}${PROPERTIES_STYLES}${OPTIONS_EDITOR_STYLES}${PANEL_TITLE_STYLES}${this.modeActionsValue.length > 0 ? INSPECTOR_MODE_ACTION_STYLES : ""}${this.modeFindingsValue.length > 0 ? MODE_FINDINGS_STYLES : ""}${this.modeChoicesValue.length > 0 ? MODE_CHOICE_STYLES : ""}`)}
       <div class="panel">
         <div class="inspector-top">
         ${
@@ -7490,6 +7510,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     const scrollTop = view === this.paintedView ? this.root.querySelector<HTMLElement>(".inspector-body")?.scrollTop : undefined;
     this.paintedView = view;
     this.writeMarkup(markup);
+    applyTreeIndents(this.root);
     if (scrollTop) {
       const body = this.root.querySelector<HTMLElement>(".inspector-body");
       if (body) {
@@ -7519,6 +7540,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     if (!dialog) {
       return;
     }
+    applyDialogFrame(dialog, this.optionsEditor?.frame);
     // Focus goes to the key box.
     openDialogModally(
       dialog,
@@ -8723,7 +8745,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     }
     // Said under the box whenever the text does not parse, the author's own typing (a Save
     // problem, see ruleSaveProblems) and a formula stored unparseable elsewhere alike.
-    const analysis = this.analyseFormula(nodeId, state.text);
+    const analysis = this.analyseFormula(nodeId, state.text, descriptor.kind === "condition");
     const parseProblem = analysis.problems.find((problem) => problem.kind === "parse");
     const expression = analysis.parsed.ok ? analysis.parsed.expression : undefined;
     return {
@@ -8733,7 +8755,8 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
       runControl: ruleRunControl(descriptor),
       warnings: analysis.problems.filter((problem) => problem.kind !== "parse").map((problem) => problem.message),
       ...(expression ? { reads: this.ruleReads(controller, nodeId, descriptor, expression, context) } : {}),
-      examples: this.ruleExamples(descriptor, context.fields)
+      // An example reads some other field: one that reads the rule's own is no place to start.
+      examples: this.ruleExamples(descriptor, context.fields.filter((field) => field.componentId !== nodeId))
     };
   }
 

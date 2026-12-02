@@ -13,6 +13,7 @@ import {
 } from "@argusvane/datum-engine";
 
 import { until } from "./helpers.js";
+import { rootCss } from "./setup/constructed-sheets.js";
 
 afterEach(() => {
   document.body.innerHTML = "";
@@ -319,7 +320,7 @@ describe("<datum-builder> modes", () => {
     // The mode's chrome lives in the shell's shadow: its worded action in the canvas's toolbar, the overlay and style at the root.
     expect(shadow(element).querySelector("datum-builder-canvas")!.shadowRoot!.querySelector("[data-canvas-bar] [data-canvas-actions] [data-notes-action]")).toBeTruthy();
     expect(shadow(element).querySelector("[data-notes-dialog]")).toBeTruthy();
-    expect(shadow(element).querySelector('style[data-mode-style="notes"]')?.textContent).toContain("notes-only");
+    expect(rootCss(shadow(element))).toContain("notes-only");
     expect(element.querySelector("[data-notes-action]")).toBeNull();
 
     // Edits and undo act on the mode on the page, from the API and from the bar alike.
@@ -338,7 +339,7 @@ describe("<datum-builder> modes", () => {
     await until(() => element.mode === "form");
     expect(shadow(element).querySelector("[data-notes-action]")).toBeNull();
     expect(shadow(element).querySelector("[data-notes-dialog]")).toBeNull();
-    expect(shadow(element).querySelector('style[data-mode-style="notes"]')).toBeNull();
+    expect(rootCss(shadow(element))).not.toContain("notes-only");
     expect(panelController(element, "datum-builder-canvas")).toBe(element.controller);
     expect(shadow(element).querySelector<HTMLElement>(".wrap")!.dataset.mode).toBeUndefined();
     element.mode = "notes";
@@ -568,7 +569,7 @@ describe("<datum-builder> modes", () => {
     expect(page.hasAttribute("data-surface")).toBe(true);
     // The mode's stylesheet travels with the surface into the canvas's shadow root, where the
     // shell's own copy does not reach.
-    expect(host.querySelector("style[data-surface-styles]")?.textContent).toContain(".notes-only");
+    expect(rootCss(canvas)).toContain(".notes-only");
     // The panels beside the canvas and the mode's action in the canvas's toolbar are where they were.
     expect(shadow(element).querySelector("datum-builder-toolbar")).toBeTruthy();
     expect(shadow(element).querySelector("datum-builder-canvas")!.shadowRoot!.querySelector("[data-canvas-actions] [data-notes-action]")).toBeTruthy();
@@ -578,7 +579,7 @@ describe("<datum-builder> modes", () => {
     expect(host.hidden).toBe(true);
     expect(page.hasAttribute("data-surface")).toBe(false);
     expect(host.querySelector("[data-notes-card]")).toBeNull();
-    expect(host.querySelector("style[data-surface-styles]")).toBeNull();
+    expect(rootCss(canvas)).not.toContain(".notes-only");
 
     // Leaving the mode while its surface is up brings the sheet back for the form.
     notes.context!.showCanvasSurface(card);

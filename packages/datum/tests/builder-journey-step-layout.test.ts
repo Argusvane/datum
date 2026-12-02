@@ -1,10 +1,11 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished } from "vitest";
 
 import "../src/builder.js";
 import type { DatumFormBuilderElement } from "../src/builder.js";
 import type { FormDefinition, JourneyConfiguration } from "@argusvane/datum-engine";
 
 import { modesReady, sampleDefinition, until } from "./helpers.js";
+import { hideConstructedSheets } from "./setup/constructed-sheets.js";
 
 /*
  * The Journeys workspace's shell and Step view: the canvas keeps clear of the open drawer and the inspector in the Step view
@@ -83,6 +84,8 @@ const hintTexts = (element: DatumFormBuilderElement): string[] =>
 
 describe("the Journeys workspace's Step view and shell", () => {
   it("keeps the Step view's canvas clear of the open drawer and the inspector, the Form fields panel as the palette, and leaves the map and the Form workspace as they were", async () => {
+    // The rules are read back as <style> text: roots that take no constructed sheets.
+    onTestFinished(hideConstructedSheets());
     const element = await onJourneys();
     const styles = [...shell(element).querySelectorAll("style")].map((style) => style.textContent ?? "").join("\n");
     // The rule the geometry rests on: the room is worked out on the body from each drawer's reach, the canvas takes it as its margins.

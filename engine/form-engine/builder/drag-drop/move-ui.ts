@@ -1,4 +1,5 @@
 import type { BuilderController, BuilderMoveTarget } from "../controller/builder-controller.js";
+import { rootStyleMarkup } from "../../render/web-component/root-styles.js";
 import type { BuilderTextKey, BuilderWords } from "../logic/builder-texts.js";
 import type { NestedTreeNodeView } from "../tree-editor/nested-tree-view.js";
 import { drawnComponentId, zoneItems } from "../web-component/builder-shared.js";
@@ -133,7 +134,7 @@ export class CanvasMove {
       })
       .join("");
     slot.innerHTML = `<dialog class="db-confirm db-move" aria-labelledby="db-move-title" data-prompt data-move-prompt>
-        <style>${MOVE_DIALOG_STYLES}</style>
+        ${rootStyleMarkup(this.host.root, "move-dialog", MOVE_DIALOG_STYLES)}
         <h4 id="db-move-title">${esc(this.text("move.title", { name }))}</h4>${nowhere ? `<p data-move-nowhere>${esc(this.text("move.nowhere", { name }))}</p>` : ""}
         <label class="db-move-field"><span>${esc(this.text("move.target"))}</span><select data-move-target>${options}</select></label>
         <label class="db-move-field"><span>${esc(this.text("move.position"))}</span><select data-move-position></select></label>
@@ -222,18 +223,22 @@ export class CanvasMove {
     const controller = this.host.controller();
     this.closeDialog();
     if (state && target && controller && Number.isInteger(index)) {
-      this.commit(controller, state.componentId, target, index);
+      this.commit(controller, state.componentId, state.targets, target, index);
     }
   }
 
-  /** One move, through the unsaved-edits guard, said in the live region once it has landed. */
-  private commit(controller: BuilderController, componentId: string, target: BuilderMoveTarget, index: number): void {
+  /**
+   * One move, through the unsaved-edits guard, said in the live region once it has landed.
+   * `targets` are the places the dialog or the mode listed, read once when it opened: asking for
+   * them again costs a reading of the whole form.
+   */
+  private commit(controller: BuilderController, componentId: string, targets: readonly BuilderMoveTarget[], target: BuilderMoveTarget, index: number): void {
     if (target.current === index) {
       this.host.announce(this.text("move.unchanged"));
       return;
     }
     // Read before the move: afterwards the component is no longer in the place it left.
-    const emptied = this.leavesEmpty(controller, controller.moveTargets(componentId), target);
+    const emptied = this.leavesEmpty(controller, targets, target);
     // Said from the move itself: held behind the unsaved-edits prompt, it lands after Save or Apply.
     controller.requestMoveTo(componentId, target.parentId, index, target.slotId, (moved) => {
       const place = controller.parentOf(componentId);
@@ -366,7 +371,7 @@ export class CanvasMove {
         const controller = this.host.controller();
         this.end(false);
         if (controller) {
-          this.commit(controller, moving.componentId, stop.target, stop.index);
+          this.commit(controller, moving.componentId, moving.stops.map((entry) => entry.target), stop.target, stop.index);
         }
         return;
       }

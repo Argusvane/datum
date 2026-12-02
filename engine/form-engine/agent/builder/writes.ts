@@ -30,7 +30,7 @@ import type { ComponentNode } from "../../core/schema/types.js";
 import type { BuilderMoveTarget, BuilderMoveToResult, InsertComponentsResult } from "../../builder/controller/builder-controller.js";
 import { dependentLines, type Dependent } from "../../builder/controller/dependents.js";
 import { applyBlockers } from "../../builder/property-editor/inspector-model.js";
-import { canAcceptInSlot } from "../../builder/tree-editor/slot-constraints.js";
+import { canAcceptInSlot, canLeaveSlot } from "../../builder/tree-editor/slot-constraints.js";
 import { ToolRefusal, type AgentTool, type ToolContext } from "../tool-types.js";
 import {
   blockedRefusal,
@@ -55,7 +55,7 @@ import { isRootPrintPath, rootPrintControl, rootPrintValueProblem } from "./prin
 import { planFromData, usesFromData, type FromDataPlan } from "./from-data.js";
 import type { BuilderToolHost } from "./host.js";
 import { dataPathsOf, labelsOf } from "./outline.js";
-import { badInput, isRecord, kindValue, type KindedValue, parsePropertyPath, pathKind, type ParsedPath, prototypeKeyIn, prototypeRefusal, readPath, sameValue, tooLarge, writePath } from "./properties.js";
+import { TAB_LIST_EXPECTED, badInput, isRecord, isUsableTabList, kindValue, normaliseOptions, type KindedValue, parsePropertyPath, pathKind, type ParsedPath, prototypeKeyIn, prototypeRefusal, readPath, sameValue, tooLarge, writePath } from "./properties.js";
 import { builderHandleProperty } from "./reads.js";
 import type {
   AddComponentsResult,
@@ -72,6 +72,9 @@ import type {
   TestAffected,
   ToolFields
 } from "./types.js";
+import { NESTING_MAX, nestsPast } from "../../core/tree/nesting.js";
+import { ensureSlot, slotChildren } from "../../core/tree/slots.js";
+import { TABS_COMPONENT_TYPE } from "../../render/core/tab-slots.js";
 
 type Input = Record<string, unknown>;
 type Tool = AgentTool<Input, BuilderToolHost>;
@@ -657,7 +660,7 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
         throw badInput([{ key: "slotId", expected: "content, or left out: fromData rebuilds the form's content" }]);
       }
       const keepRaw = Array.isArray(input.keep) ? (input.keep as string[]) : [];
-      const current = committed.children?.[slotId] ?? [];
+      const current = slotChildren(committed, slotId) ?? [];
       const keep = new Set<string>();
       // With fromData the list is not read (the ignored-keep warning below), so it is not checked either.
       if (data === undefined) {
@@ -849,6 +852,11 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
             key: `edits[${index}].value`
           });
         }
+        // Past the levels the builder opens the value cannot even be copied (the copy recurses):
+        // refused here, as the form it would make is.
+        if (nestsPast((edit as Record<string, unknown>).value)) {
+          throw structureRefusal(`The form nests more than ${NESTING_MAX} levels deep (rules, settings and components together; here in edits[${index}].value), so it cannot be opened.`);
+        }
       });
       const committed = controller.snapshot();
       const rootId = committed.id;
@@ -959,6 +967,8 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
       // then set back is no write at all.
       interface Candidate {
         slot: string;
+        /** The edit's place in the input (`edits[2]`), for a refusal that names it. */
+        key: string;
         componentId: string;
         target: "configuration" | "rules";
         path: string;
@@ -1003,7 +1013,7 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
               );
             }
           }
-          propose({ slot: `${edit.componentId}\u0000rules\u0000${ruleKey}`, componentId: edit.componentId, target: "rules", path: ruleKey, value: stored, lints: found });
+          propose({ slot: `${edit.componentId}\u0000rules\u0000${ruleKey}`, key: edit.key, componentId: edit.componentId, target: "rules", path: ruleKey, value: stored, lints: found });
           continue;
         }
         const path = editPath.path;
@@ -1038,7 +1048,7 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
           throw error;
         }
         kinded.warnings.forEach((warning) => warnings.push(warning));
-        propose({ slot: `${edit.componentId}\u0000configuration\u0000${path}`, componentId: edit.componentId, target: "configuration", path, value: kinded.value === null ? undefined : kinded.value, lints: [] });
+        propose({ slot: `${edit.componentId}\u0000configuration\u0000${path}`, key: edit.key, componentId: edit.componentId, target: "configuration", path, value: kinded.value === null ? undefined : kinded.value, lints: [] });
       }
 
       // Each surviving edit judged against what the edits before it leave (a path one edit
@@ -1089,7 +1099,7 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
         const node = nodeOf(candidate.componentId);
         const configuration = isRecord(node.configuration) ? (node.configuration as Record<string, unknown>) : {};
         node.configuration = configuration;
-        writePath(configuration, candidate.path, value === undefined ? undefined : structuredClone(value));
+        writePath(configuration, candidate.path, value === undefined ? undefined : structuredClone(value), `${candidate.key}.propertyPath`);
         if (candidate.path === "dataKey") {
           keyEdits.push({ componentId: candidate.componentId, value });
         }
@@ -1119,6 +1129,36 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
           } else {
             target.rules = node.rules;
           }
+        }
+      }
+      // A tab set's tabs name its slots: a write that leaves an unusable or repeated id, or no
+      // list at all, is refused at the last edit that touched them.
+      for (const [id, node] of wouldBe) {
+        const tabs = isRecord(node.configuration) ? node.configuration.tabs : undefined;
+        const before = readPath(findNode(committed, id)?.configuration, "tabs");
+        if (node.type !== TABS_COMPONENT_TYPE || tabs === undefined || sameValue(tabs, before) || isUsableTabList(tabs)) {
+          continue;
+        }
+        const last = candidates.filter((candidate) => candidate.componentId === id && candidate.target === "configuration" && (candidate.path === "tabs" || candidate.path.startsWith("tabs."))).at(-1);
+        throw badInput([{ key: `${last?.key ?? "edits"}.value`, expected: TAB_LIST_EXPECTED }]);
+      }
+      // A write to one option (`options.2`, `options.0.value`) leaves a list the whole-list write
+      // would have normalised: judged as that list, it must already be the options the runtime
+      // reads, since a text entry would need a value derived for it.
+      for (const [id, node] of wouldBe) {
+        const last = candidates.filter((candidate) => candidate.componentId === id && candidate.target === "configuration" && candidate.path.startsWith("options.")).at(-1);
+        if (last === undefined) {
+          continue;
+        }
+        const refusal = badInput([{ key: `${last.key}.value`, expected: 'an option written as { "value": "...", "label": "..." } (or a text value or label inside one); write the whole list at options to give options as text' }]);
+        let normalised;
+        try {
+          normalised = normaliseOptions(readPath(node.configuration, "options"), `${last.key}.value`);
+        } catch {
+          throw refusal;
+        }
+        if (normalised.derived.length > 0) {
+          throw refusal;
         }
       }
       const failures: ToolRefusal[] = [];
@@ -1386,7 +1426,7 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
     const leaves = structuredClone(committed);
     const leavesFrom = findNode(leaves, from.parentId);
     const leavesTo = findNode(leaves, parentId);
-    const list = leavesFrom?.children?.[from.slotId];
+    const list = slotChildren(leavesFrom, from.slotId);
     if (list === undefined || leavesTo === undefined) {
       return undefined;
     }
@@ -1394,8 +1434,7 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
     if (carried === undefined || carried.id !== componentId) {
       return undefined;
     }
-    const children = (leavesTo.children ??= {});
-    (children[slotId] ??= []).splice(index, 0, carried);
+    ensureSlot(leavesTo, slotId).splice(index, 0, carried);
     const after = structureProblem(shared, leaves);
     return after !== undefined && after !== structureProblem(shared, committed) ? after : undefined;
   };
@@ -1462,12 +1501,18 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
           throw moveRefusal(componentId, container, "missing", `A ${containerNode.type} component has no slot ${slotId}`, targets);
         }
         const slot = slotId ?? defaultSlotOf(scope, containerNode, moving.type);
-        const acceptance = canAcceptInSlot(containerNode, moving, slot, containerNode.children?.[slot]?.length ?? 0, slotResolver(scope));
+        const acceptance = canAcceptInSlot(containerNode, moving, slot, slotChildren(containerNode, slot)?.length ?? 0, slotResolver(scope));
         if (!acceptance.ok) {
           throw moveRefusal(componentId, container, "slot", acceptance.reason ?? "Not allowed there", targets);
         }
+        // The slot it would leave keeps its `min`.
+        const fromNode = findNode(committed, from.parentId);
+        const leaving = fromNode !== undefined && (containerNode.id !== from.parentId || slot !== from.slotId) ? canLeaveSlot(fromNode, from.slotId, slotChildren(fromNode, from.slotId)?.length ?? 0, slotResolver(scope)) : { ok: true };
+        if (!leaving.ok) {
+          throw moveRefusal(componentId, container, "slot", leaving.reason ?? "Not allowed to leave its slot", targets);
+        }
         // A destination too deep for the subtree is not offered either, and is named as such.
-        const nestedThere = moveProblem(scope, componentId, from, containerNode.id, slot, containerNode.children?.[slot]?.length ?? 0);
+        const nestedThere = moveProblem(scope, componentId, from, containerNode.id, slot, slotChildren(containerNode, slot)?.length ?? 0);
         if (nestedThere !== undefined) {
           throw structureRefusal(nestedThere);
         }
@@ -1610,7 +1655,7 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
       const firstPlace = controller.parentOf(tops[0] as string);
       let select: string | undefined;
       if (firstPlace !== undefined) {
-        const group = findNode(committed, firstPlace.parentId)?.children?.[firstPlace.slotId] ?? [];
+        const group = slotChildren(findNode(committed, firstPlace.parentId), firstPlace.slotId) ?? [];
         for (let at = firstPlace.index - 1; at >= 0; at -= 1) {
           const sibling = group[at];
           if (sibling !== undefined && !removedSet.has(sibling.id)) {
@@ -1632,7 +1677,10 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
         })
       );
       if (removed.length === 0) {
-        throw controllerRefusal(scope, "Nothing could be removed.");
+        // A slot that keeps its `min` says why, as the canvas does.
+        const message = controller.dropError ?? "Nothing could be removed.";
+        controller.dropError = undefined;
+        throw controllerRefusal(scope, message);
       }
       scope.cache.clear();
       const removedCount = removed.flatMap((id) => subtreeIds(findNode(committed, id) as ComponentNode)).length;

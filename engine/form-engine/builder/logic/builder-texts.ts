@@ -309,6 +309,8 @@ const EN = {
   "formula.unknownField": "No field is called {name}.",
   "formula.unknownField.hint": "Did you mean {suggestion}?",
   "formula.hyphenHint": "Write {left} - {right} with spaces to subtract.",
+  "formula.err.pattern.risky": "The pattern {pattern} repeats a repeat (or a back-reference), which can take very long on some text; the form refuses it unless the host allows risky patterns.",
+  "formula.lint.notBoolean": "A condition holds only when it comes to yes. This one comes to a number or text, so it never holds; compare it, for example with > 0 or = \"yes\".",
   // The formula editor's words.
   "editor.readsAs": "Reads as",
   "editor.placeholder": "Type a field name, or pick one with + Field",
@@ -402,8 +404,7 @@ const EN = {
   "pdf.finding.invalid": "The condition on {name} is not one the engine can evaluate, so it never holds: build it again, or mend its expression.",
   "pdf.finding.scope": "The condition on {name} reads {path}. A layout's condition reads the form's answers by component id; row., ancestor., host. and component paths are not available to it, so it reads nothing there.",
   "pdf.finding.unknownField": "The condition on {name} reads {path}, which is not a component of the form, so it always reads as unanswered.",
-  "pdf.finding.entryField": "The condition on {name} reads {id}, which is part of each entry of {section}, so it always reads as unanswered. A layout's condition cannot read a field of each entry, or count a section's entries, today.",
-  "pdf.finding.section": "The condition on {name} reads {id}, a repeating section, which reads as nothing here: its entries travel one by one, so len({id}) is 0. A layout's condition cannot count a section's entries today.",
+  "pdf.finding.entryField": "The condition on {name} reads {id}, which is part of each entry of {section}, so it always reads as unanswered. Read them through the section, which is the list of its entries: count({section}), or a column with pluck.",
   "pdf.finding.shadowed": "{name} is tried after {earlier}, whose condition {holds}, so {name} never prints by its own condition.",
   "pdf.finding.holds.always": "always holds",
   "pdf.finding.holds.same": "is the same",

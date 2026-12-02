@@ -198,6 +198,7 @@ import {
 } from "./journey-mode-model.js";
 import { journeyOwnNodeIds, journeyPageIds, journeyRenameEdits, journeyTreeOwnIds } from "./journey-references.js";
 
+import { slotChildren } from "../../core/tree/slots.js";
 // The id lives with the mode's loader, so naming the mode never carries the mode.
 import { JOURNEY_BUILDER_MODE } from "./journey-mode-loader.js";
 
@@ -563,7 +564,7 @@ export function journeyNodeAfterRemoval(before: ComponentNode, after: ComponentN
     for (const [slotId, children] of Object.entries(node.children ?? {})) {
       for (const [at, child] of children.entries()) {
         if (!kept.has(child.id)) {
-          const left = kept.get(node.id)?.children?.[slotId] ?? [];
+          const left = slotChildren(kept.get(node.id), slotId) ?? [];
           return (left[at] ?? left[at - 1])?.id ?? node.id;
         }
         const found = find(child);

@@ -1,10 +1,11 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished } from "vitest";
 
 import type { DatumBuilderOptions } from "@argusvane/datum-engine";
 
 import { standardComponentDefinitions, standardComponentTypes } from "../src/standard-components.js";
 import { until } from "./helpers.js";
 import { formOf, idsOf, keystroke, mountBuilder, previewOf, propsEl, propsOf, shellOf, textNode, toolbarOf } from "./builder-ported-fixture.js";
+import { hideConstructedSheets } from "./setup/constructed-sheets.js";
 
 /*
  * The inspector's dialogs, the bar, the width controls and the panels' selection state: ported
@@ -249,6 +250,8 @@ describe("the preview width", () => {
   });
 
   it("gives the sheet's width to the tree when the host fixes it, puts the width controls away, and hands the width back when the host lets go", async () => {
+    // The rules are read back as <style> text: roots that take no constructed sheets.
+    onTestFinished(hideConstructedSheets());
     // The PDF designer's page has no device to preview on: its width is the page's. The host
     // hands the builder a sheetWidth read off the tree; the canvas sizes the sheet from it and
     // hides the picker, readout and grips, since none of them could change anything.
@@ -292,6 +295,8 @@ describe("the preview width", () => {
 
 describe("the page the form sits on", () => {
   it("sits the form on a centred sheet with the page showing around it", async () => {
+    // The rules are read back as <style> text: roots that take no constructed sheets.
+    onTestFinished(hideConstructedSheets());
     const element = await mountBare({ initialRoot: emptyRoot() as never });
     const panel = element.shadowRoot!.querySelector("datum-builder-canvas")!.shadowRoot!;
 
@@ -309,6 +314,8 @@ describe("the page the form sits on", () => {
   });
 
   it("fills the window below the host's app bar in the page layout, with nothing measured from script", async () => {
+    // The rules are read back as <style> text: roots that take no constructed sheets.
+    onTestFinished(hideConstructedSheets());
     const element = await mountBare({ initialRoot: emptyRoot() as never });
     const css = element.shadowRoot!.querySelector("style")!.textContent ?? "";
     expect(css).toContain("top: var(--db-shell-top, 0px); left: 0; right: 0; bottom: 0;");

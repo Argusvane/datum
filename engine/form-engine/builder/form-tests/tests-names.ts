@@ -47,10 +47,14 @@ export function testsValuePathIsWord(path: string): boolean {
 }
 
 /**
- * The start of a value check, `expect <path> =`, for a component stored at `path`: the value
- * path as written, in backticks where the language would read `expect <path> =` as another
- * statement.
+ * `path` as a value check names it after `expect`: as written, in backticks where the language
+ * would read `expect <path> =` as another statement.
  */
+export function testsValueCheckPath(path: string): string {
+  return testsValuePathIsWord(path) ? backticked(path) : path;
+}
+
+/** The start of a value check, `expect <path> =`, for a component stored at `path`. */
 export function testsValueCheckHead(path: string): string {
-  return testsValuePathIsWord(path) ? `expect ${backticked(path)} =` : `expect ${path} =`;
+  return `expect ${testsValueCheckPath(path)} =`;
 }

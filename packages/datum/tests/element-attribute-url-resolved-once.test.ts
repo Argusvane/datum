@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /*
- * A `wasm`, `pdf` or `validate-url` attribute names a URL that is resolved against the page's base
- * once, as the attribute is set: its origin is checked on that absolute URL, and the element keeps
- * and later loads (or posts to) the same URL. A `<base>` added to the page afterwards does not move
+ * A `wasm`, `pdf` or `validate-url` attribute, or the builder's `save`, names a URL that is
+ * resolved against the page's base once, as the attribute is set: its origin is checked on that
+ * absolute URL, and the element keeps and later loads (or posts to) the same URL. A `<base>` added to the page afterwards does not move
  * it. A module spec that came from the attribute has its origin checked again as the module is
  * about to be imported.
  */
@@ -126,6 +126,37 @@ describe("an origin-bound attribute's URL is resolved once", () => {
     expect(loads.integrity).toEqual(["sha384-AAAA"]);
     el.removeAttribute("wasm-integrity");
     expect(el.wasmIntegrity).toBeUndefined();
+  });
+
+  it("resolves the builder's save address once, so a <base> added later does not move where Save sends the form", async () => {
+    const sent: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string | URL) => {
+        sent.push(String(url));
+        return new Response(null, { status: 204 });
+      })
+    );
+    try {
+      const builder = document.createElement("datum-form-builder") as DatumFormBuilderElement;
+      const errors: DatumErrorDetail[] = [];
+      builder.addEventListener("datum-error", (event) => errors.push((event as CustomEvent<DatumErrorDetail>).detail));
+      builder.setAttribute("save", "/api/forms/intake");
+      const own = new URL("/api/forms/intake", document.baseURI).href;
+      expect(builder.save).toBe(own);
+      builder.definition = sampleDefinition();
+      document.body.append(builder);
+      await until(() => builder.builder?.shadowRoot?.querySelector("datum-builder-canvas"));
+      addBase(`${OTHER}/`);
+      expect(await builder.builder!.requestSave()).toBeDefined();
+      expect(sent).toEqual([own]);
+      expect(errors.map((error) => error.code)).not.toContain("attribute.origin-refused");
+      // A bare attribute is still a Save that sends nothing; it names no address to resolve.
+      builder.setAttribute("save", "");
+      expect(builder.save).toBe(true);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("resolves the builder's module attributes once too", () => {

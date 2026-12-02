@@ -12,7 +12,9 @@
  *
  * Pure over its arguments: nothing here reads the page or writes the tree.
  */
+import { kernelStructureIsTabId } from "../../core/expressions/definition-structure.js";
 import { isInlineOption } from "../../core/schema/inline-options.js";
+import { assertListSegment } from "../../core/tree/component-tree.js";
 import { isPrototypeName } from "../../core/tree/prototype-names.js";
 import type { ComponentNode } from "../../core/schema/types.js";
 import type { BuilderController } from "../../builder/controller/builder-controller.js";
@@ -167,6 +169,33 @@ export function normaliseOptions(raw: unknown, key: string): NormalisedOptions {
 /** The `derived-option-values` warning for one component. */
 export function derivedWarning(componentId: string, derived: readonly string[]): string {
   return `derived-option-values: ${componentId} option values were derived from their labels: ${derived.join(", ")}.`;
+}
+
+// ---- tab lists --------------------------------------------------------------------------------
+
+/** What a tabs container's `tabs` takes, as a `bad-input` problem says it. */
+export const TAB_LIST_EXPECTED =
+  'a list of tabs, each { "id": "...", "label": "..." } with an id that starts with a letter and uses letters, digits, _ or - only, is not a name every object has (constructor, toString, ...) and no other tab of the list has';
+
+/**
+ * Whether `tabs` is a list a tabs container can hold as written: each entry a record whose id the
+ * structure check takes (`kernelStructureIsTabId`), each id once. A tab's id is the slot its
+ * content lives in, so a write that gave one another id would be refused by the check at Save,
+ * and one named like an object's member broke every read of the tree.
+ */
+export function isUsableTabList(tabs: unknown): boolean {
+  if (!Array.isArray(tabs)) {
+    return false;
+  }
+  const seen = new Set<string>();
+  for (const tab of tabs) {
+    const id = isRecord(tab) ? tab.id : undefined;
+    if (typeof id !== "string" || !kernelStructureIsTabId(id) || seen.has(id)) {
+      return false;
+    }
+    seen.add(id);
+  }
+  return true;
 }
 
 // ---- property paths ---------------------------------------------------------------------------
@@ -383,15 +412,27 @@ export function readPath(target: unknown, path: string): unknown {
 /**
  * Writes `value` at `path` the way the controller's `setProperties` does (BC `setNestedValue`):
  * objects are created on the way, a numeric segment steps into an existing list, and a list is
- * never created from a path.
+ * never created from a path. A segment that steps into a list must be an index the controller
+ * takes (`assertListSegment`: not `length`, `01` or one far past the end); any other is
+ * `bad-input` at `key`, the edit's `propertyPath`, rather than the controller's throw at the write.
  */
-export function writePath(target: Record<string, unknown>, path: string, value: unknown): void {
+export function writePath(target: Record<string, unknown>, path: string, value: unknown, key = "propertyPath"): void {
   const parts = path.split(".").filter(Boolean);
   const last = parts.pop();
   if (last === undefined) {
     return;
   }
-  const indexOf = (container: unknown, segment: string): number | undefined => (Array.isArray(container) && /^\d+$/.test(segment) ? Number(segment) : undefined);
+  const indexOf = (container: unknown, segment: string): number | undefined => {
+    if (!Array.isArray(container)) {
+      return undefined;
+    }
+    try {
+      assertListSegment(container, segment, path);
+    } catch (error) {
+      throw badInput([{ key, expected: error instanceof Error ? error.message : "an index of the list the path steps into" }]);
+    }
+    return Number(segment);
+  };
   let cursor: Record<string, unknown> | unknown[] = target;
   for (const part of parts) {
     const index = indexOf(cursor, part);

@@ -84,7 +84,9 @@ export const CHUNK_BUDGETS_KB = [
   // only from form/tools.ts, so it sits here and not in datum-form.js; the builder entry carries its own copy).
   // Measured 154,707 B (151.1 KB; 50,789 B gzip), plus 3 KB, rounded up. Largest sources: form/tools.ts 70.1 KB,
   // registrar.ts 25.9 KB, form/describe.ts 13.0 KB, src/agent-host.ts 6.7 KB.
-  [/^datum-form-agent-.+\.js$/, 155],
+  // Raised to 157 for the registrar's refusal of an input nested past the levels a form may hold, before anything
+  // walks it, and its event echo's depth cap (155.6 KB measured with them).
+  [/^datum-form-agent-.+\.js$/, 157],
   // The builder's main agent chunk: lazy and opt-in, with the bodies split out. The map names agent/builder/ (writes.ts
   // 37.4 KB, reads.ts 24.0 KB, tools.ts 20.9 KB, components.ts 14.8 KB, tests-tools.ts 14.1 KB, checks.ts 13.5 KB,
   // outside-journal.ts 10.6 KB, context.ts 9.3 KB, ui-tools.ts 8.6 KB), registrar.ts (25.8 KB, with the shared gate, the

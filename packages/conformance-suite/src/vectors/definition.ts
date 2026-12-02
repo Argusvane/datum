@@ -473,6 +473,19 @@ export const DEFINITION_VECTORS: Vector[] = [
           }),
         all(refusal("chrome.part.id.duplicate", "chrome:header:0"), refusal("chrome.part.id.missing", "chrome:header:1"), refusal("chrome.part.id.duplicate", "chrome:footer:0"))
       ),
+      // A tab's id is the key of its content's slot: in the id grammar, never a name every object
+      // has, and once per tab set.
+      variant(
+        "tab-ids-unusable-or-repeated",
+        () =>
+          edited((def) => {
+            contentOf(def).push(
+              { id: "odd", type: "tabs", configuration: { tabs: [{ id: "toString" }, { id: "a b" }] }, children: {} },
+              { id: "twice", type: "tabs", configuration: { tabs: [{ id: "one" }, { id: "one" }] }, children: { one: [] } }
+            );
+          }),
+        all(refusal("component.tab.id.prototype", "root > content > odd"), refusal("component.tab.id.invalid", "root > content > odd"), refusal("component.tab.id.duplicate", "root > content > twice"))
+      ),
       // The form's own scenarios are a key the kernel reads.
       variant(
         "tests-block-is-a-known-key",

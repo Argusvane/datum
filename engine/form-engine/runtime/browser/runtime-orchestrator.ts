@@ -10,6 +10,7 @@ import type { PresentationIndex } from "../../core/journey/presentation.js";
 import { defaultJourneyEngine, type JourneyEngine, type PresentationOverlay } from "./journey-engine.js";
 import { kernelBaseSemanticState } from "../../core/state/semantic-state.js";
 import {
+  kernelCompiledRule,
   kernelFoldSubmittable,
   kernelJsonAnswers,
   kernelJsonValue,
@@ -456,7 +457,7 @@ export class RuntimeOrchestrator {
       if (kernelOwn(this.foldNodeById, node.id) === undefined) {
         this.uniqueIds.push(node.id);
       }
-      this.foldNodeById[node.id] = node;
+      this.foldNodeById[node.id] = isDataGrid(node) ? this.foldGridNode(node) : node;
       // The root is not a section (the kernel's `kernelCollectionOwners` starts below it).
       const collectionPath = parent ? collectionPathOf(node) : undefined;
       if (collectionPath !== undefined && kernelOwn(this.foldCollectionOwners, collectionPath) === undefined) {
@@ -487,11 +488,42 @@ export class RuntimeOrchestrator {
         this.dependencyGraph.registerRule(node.id, defaultValue, true);
       }
     });
+    // A rule that names a section reads every field of its entries.
+    const rowFields = this.rowFieldsOf();
+    for (const id of Object.keys(rowFields)) {
+      const section = kernelOwn(this.foldCollectionOwners, (rowFields[id] as { collection: string }).collection);
+      if (section !== undefined) {
+        this.dependencyGraph.registerSectionMember(section, id);
+      }
+    }
 
     const cycle = this.dependencyGraph.findCalculationCycle();
     if (cycle) {
       throw new Error(`Calculation rule cycle detected: ${cycle.join(" -> ")}`);
     }
+  }
+
+  /**
+   * A data grid as the fold reads it. The fold reads a `rules.minRows` / `rules.maxRows` only as
+   * a tree, since it must tell one that reads `row.` (never evaluated) from one that does not; a
+   * bound still written as text (the builder's canvas hands its tree uncompiled) is put in as
+   * the tree it parses to, so it bounds the rows there as it does in the form. A grid whose
+   * bounds are trees already, or are no rule on this side, is handed over as it is.
+   */
+  private foldGridNode(node: ComponentNode): ComponentNode {
+    const rules = node.rules;
+    if (!rules) {
+      return node;
+    }
+    let parsed: ComponentRules | undefined;
+    for (const key of ["minRows", "maxRows"] as const) {
+      const source: unknown = rules[key];
+      const tree = source && kernelCompiledRule(source) === undefined ? this.ruleOf(rules, key) : undefined;
+      if (tree !== undefined) {
+        parsed = { ...(parsed ?? rules), [key]: tree };
+      }
+    }
+    return parsed !== undefined ? { ...node, rules: parsed } : node;
   }
 
   /**
@@ -800,7 +832,9 @@ export class RuntimeOrchestrator {
       for (const key of Object.keys(working)) {
         if (working[key] !== undefined && kernelOwn(fold.submittable, key) === undefined && this.foldDefines(key)) {
           next.add(key);
-          if (reads.has(key) || (this.componentIdsByPath.get(key) ?? []).some((id) => reads.has(id))) {
+          // An entry's answer is read by a calculation that names its section.
+          const section = this.collectionOwnerOf(key);
+          if (reads.has(key) || (this.componentIdsByPath.get(key) ?? []).some((id) => reads.has(id)) || (section !== undefined && reads.has(section))) {
             read = true;
           }
         }
@@ -1101,9 +1135,9 @@ export class RuntimeOrchestrator {
     return { ...this.effectiveValueView };
   }
 
-  /** The submittable view keyed by component id, as the rules read it. */
+  /** The submittable view keyed by component id, as the rules read it: each section's entries as one list under its id. */
   public effectiveValuesById(): FormValues {
-    return valuesByComponentId(this.effectiveValueView, this.componentIdsByPath);
+    return valuesByComponentId(this.effectiveValueView, this.componentIdsByPath, this.foldCollectionOwners);
   }
 
   /**
@@ -1205,13 +1239,14 @@ export class RuntimeOrchestrator {
    * A rule says `visibleWhen: opt_in`, and must keep saying that whether or not `opt_in` sits
    * inside a data-scoping container or carries a data key — otherwise dropping a field into a
    * container, or keying it, would silently break every rule that mentions it. Keys that belong to no component (collection
-   * row paths) pass through untouched.
+   * row paths) pass through untouched, and each repeating section's entries are read as one list
+   * under the section's id, as the kernel reads them.
    */
   private ruleValues(values: FormValues): FormValues {
     if (this.componentIdsByPath.size === 0) {
       return values;
     }
-    return valuesByComponentId(values, this.componentIdsByPath);
+    return valuesByComponentId(values, this.componentIdsByPath, this.foldCollectionOwners);
   }
 
   private buildContext(values: FormValues, locale: string): SemanticResolutionContext {
@@ -1461,7 +1496,7 @@ export class RuntimeOrchestrator {
       }
     }
 
-    const cycle = this.dependencyGraph.findCalculationCycle();
+    const cycle = this.dependencyGraph.findCalculationCycle(true);
     throw new Error(
       `Calculation rules did not converge${cycle ? `: cycle ${cycle.join(" -> ")}` : ""}`
     );

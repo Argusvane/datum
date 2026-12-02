@@ -22,15 +22,17 @@ import type { ComponentNode } from "../../core/schema/types.js";
 import type { BuilderTypeInfo, InsertComponentEntry } from "../../builder/controller/builder-controller.js";
 import { applyBlockers, type InspectorControl } from "../../builder/property-editor/inspector-model.js";
 import { canAcceptInSlot, type ParentConstraints, type ParentConstraintsResolver } from "../../builder/tree-editor/slot-constraints.js";
-import { configuredSlotIds } from "../../render/core/tab-slots.js";
+import { TABS_COMPONENT_TYPE, configuredSlotIds } from "../../render/core/tab-slots.js";
 import { ToolRefusal } from "../tool-types.js";
 import type { BuilderCallScope, BuilderToolsShared } from "./context.js";
 import { formulaWarning } from "./formulas.js";
 import { committedView } from "./outline.js";
 import { structureProblemOf } from "./structure.js";
-import { badInput, derivedWarning, isPrototypeName, isRecord, isRuleKey, kindValue, normaliseOptions, prototypeKeyIn, prototypeRefusal, tooLarge, type InputProblem } from "./properties.js";
+import { TAB_LIST_EXPECTED, badInput, derivedWarning, isPrototypeName, isRecord, isRuleKey, isUsableTabList, kindValue, normaliseOptions, prototypeKeyIn, prototypeRefusal, tooLarge, type InputProblem } from "./properties.js";
 import { isSeededSubmit } from "./reads.js";
 import type { FormulaProblem, MoveTargetRef } from "./types.js";
+import { NESTING_MAX, nestsPast } from "../../core/tree/nesting.js";
+import { ensureSlot, slotChildren } from "../../core/tree/slots.js";
 
 /** Input caps. */
 export const MAX_TOP_LEVEL = 500;
@@ -295,7 +297,7 @@ export function dataPathRefusal(problems: readonly DataKeyProblem[]): ToolRefusa
  * no number the tool can read, so the hint then says only that a server limit would be passed.
  */
 export function structureRefusal(problem: string, known?: { name: string; max: number }): ToolRefusal {
-  const depth = /^Components nest more than (\d+) levels deep/.exec(problem);
+  const depth = /^Components nest more than (\d+) levels deep/.exec(problem) ?? /^The form nests more than (\d+) levels deep/.exec(problem);
   const limit = known ?? (depth !== null ? { name: "levels", max: Number(depth[1]) } : undefined);
   if (limit !== undefined) {
     return new ToolRefusal("structure-limit", problem, `Send fewer or shallower components; the limit is ${limit.max} ${limit.name}.`, { problem, limit: { ...limit } });
@@ -395,7 +397,12 @@ function flatten(raw: readonly unknown[], mode: PlanMode, warnings: string[]): S
     want("options", Array.isArray, "an array of strings or { value, label } objects");
     want("configuration", isRecord, "a JSON object");
     want("rules", isRecord, "a JSON object of rule key to FEEL text");
-    want("collection", isRecord, "a JSON object");
+    // The structure check refuses a collection path that is not text, and a host's Save with it.
+    want("collection", (field) => isRecord(field) && (field.collectionPath === undefined || typeof field.collectionPath === "string"), 'a JSON object whose collectionPath, when given, is a text');
+    // A tab set's tabs name its slots: an unusable or repeated id is refused before anything is built.
+    if (value.type === TABS_COMPONENT_TYPE && isRecord(value.configuration) && value.configuration.tabs !== undefined && !isUsableTabList(value.configuration.tabs)) {
+      problems.push({ key: `${next.key}.configuration.tabs`, expected: TAB_LIST_EXPECTED });
+    }
     want("children", Array.isArray, "an array of component entries");
     want("slots", (field) => isRecord(field) && Object.values(field).every(Array.isArray), "a JSON object of slot id to an array of component entries");
     for (const name of PLACEMENT_KEYS) {
@@ -406,6 +413,12 @@ function flatten(raw: readonly unknown[], mode: PlanMode, warnings: string[]): S
         problems.push({ key: `${next.key}.${name}`, expected: "nothing: only top-level entries take parentId, slotId and index" });
       } else if (mode.kind === "replace") {
         warnings.push(`ignored unknown argument: ${next.key}.${name}`);
+      }
+    }
+    // Past the levels the builder opens a setting cannot even be copied (the copy recurses).
+    for (const name of ["configuration", "rules", "collection", "options"]) {
+      if (nestsPast(value[name])) {
+        throw structureRefusal(`The form nests more than ${NESTING_MAX} levels deep (rules, settings and components together; here in ${next.key}.${name}), so it cannot be opened.`);
       }
     }
     // Hygiene: no prototype name anywhere a key is read.
@@ -666,11 +679,10 @@ export function planComponents(shared: BuilderToolsShared, scope: BuilderCallSco
     // own empty groups for slots the configuration no longer declares are dropped.
     const configured = configuredSlotIds(node);
     if (configured !== undefined && configured.length > 0) {
-      const children: Record<string, ComponentNode[]> = {};
+      node.children = {};
       for (const slotId of configured) {
-        children[slotId] = [...(template.children?.[slotId] ?? [])];
+        ensureSlot(node, slotId).push(...(slotChildren(template, slotId) ?? []));
       }
-      node.children = children;
     }
     item.node = node;
     const parent = item.parent?.node;
@@ -686,9 +698,7 @@ export function planComponents(shared: BuilderToolsShared, scope: BuilderCallSco
       delete item.node;
       continue;
     }
-    parent.children ??= {};
-    parent.children[slotId] ??= [];
-    const group = parent.children[slotId] as ComponentNode[];
+    const group = ensureSlot(parent, slotId);
     const acceptance = canAcceptInSlot(parent, node, slotId, group.length, resolver);
     if (!acceptance.ok) {
       record(failures, slotRefusal(scope, parent.id, slotId, node, acceptance.reason ?? "Not allowed there"));
@@ -724,7 +734,7 @@ export function planComponents(shared: BuilderToolsShared, scope: BuilderCallSco
       const key = `${parentId}/${slotId}`;
       let state = slotCounts.get(key);
       if (state === undefined) {
-        const group = parent.children?.[slotId] ?? [];
+        const group = slotChildren(parent, slotId) ?? [];
         const last = group[group.length - 1];
         state = { count: group.length, submitAt: slotId === "content" && isSeededSubmit(last) ? group.length - 1 : undefined };
         slotCounts.set(key, state);
@@ -898,13 +908,14 @@ export function planComponents(shared: BuilderToolsShared, scope: BuilderCallSco
 /** The committed root with the replaced slot holding only what is kept: what a replace's data paths are judged against. */
 function emptied(root: ComponentNode, slotId: string, keep: ReadonlySet<string>): ComponentNode {
   const copy = structuredClone(root);
-  if (copy.children?.[slotId] !== undefined) {
-    copy.children[slotId] = copy.children[slotId].filter((child) => keep.has(child.id));
+  const held = slotChildren(copy, slotId);
+  if (held !== undefined) {
+    held.splice(0, held.length, ...held.filter((child) => keep.has(child.id)));
   }
   return copy;
 }
 
 /** Whether `id` sits in the root's `slotId` (at any depth). */
 function isUnderSlot(root: ComponentNode, id: string, slotId: string): boolean {
-  return (root.children?.[slotId] ?? []).some((child) => subtreeIds(child).includes(id));
+  return (slotChildren(root, slotId) ?? []).some((child) => subtreeIds(child).includes(id));
 }

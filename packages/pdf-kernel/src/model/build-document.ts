@@ -12,6 +12,7 @@
 import {
   ComponentTree,
   computeEffectiveNodeState,
+  buildCollectionOwners,
   buildComponentIdsByPath,
   buildValuePaths,
   valuesByComponentId,
@@ -71,8 +72,9 @@ export function computeEffectiveStates(
   const resolver = new RulesSemanticStateResolver();
   const context: SemanticResolutionContext = {
     // A rule names fields by component id, wherever a container or a data key stores their
-    // answers — the re-keying `RuntimeOrchestrator` makes for the browser.
-    values: valuesByComponentId(values, buildComponentIdsByPath(root)),
+    // answers, and a section by id as the list of its entries — the re-keying
+    // `RuntimeOrchestrator` makes for the browser.
+    values: valuesByComponentId(values, buildComponentIdsByPath(root), buildCollectionOwners(root)),
     locale,
     hostContext,
     ...(today !== undefined ? { today } : {}),

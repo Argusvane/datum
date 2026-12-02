@@ -24,6 +24,7 @@
  * go through a repaint. Runs never start while the panel is hidden; one missed is made up when
  * it is shown again.
  */
+import { rootStyleMarkup } from "../../render/web-component/root-styles.js";
 import type { DataSourceSet } from "../../core/schema/contracts.js";
 import type { ComponentNode, FormDefinition } from "../../core/schema/types.js";
 import type { FormTestConfiguration, FormTestGiven, FormTestProblem, FormTestScenario, FormTestScenarioResult, FormTestStepResult } from "../../core/form-tests/form-test-types.js";
@@ -1266,7 +1267,7 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
   protected render(): void {
     if (!this.ctrl) {
       this.regions.clear();
-      this.writeMarkup(`<style>${builderTokens()}</style><div class="panel card-stack"><div class="card empty-state"><p>${esc(this.text("shell.noController"))}</p></div></div>`);
+      this.writeMarkup(`${rootStyleMarkup(this.root, "panel", builderTokens())}<div class="panel card-stack"><div class="card empty-state"><p>${esc(this.text("shell.noController"))}</p></div></div>`);
       return;
     }
     const view = this.viewHost();
@@ -1312,7 +1313,7 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
   }
 
   private styles(): string {
-    return `<style>${builderTokens()}${TESTS_PANEL_STYLES}${TESTS_TEXTAREA_STYLES}${TESTS_EDITOR_STYLES}${this.iconCss()}</style>`;
+    return rootStyleMarkup(this.root, "panel", `${builderTokens()}${TESTS_PANEL_STYLES}${TESTS_TEXTAREA_STYLES}${TESTS_EDITOR_STYLES}${this.iconCss()}`);
   }
 
   /** A stable handle on the focused control, so focus comes back to it after the markup is written again. */

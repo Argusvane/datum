@@ -290,6 +290,37 @@ function collectedHidden(): FormDefinition {
   ]);
 }
 
+/**
+ * A section read by formulas: a total over its column, a count steering a required field, both
+ * on a page the path may skip or with the section hidden and excluded.
+ */
+function tallied(journeyed: boolean): FormDefinition {
+  const section: ComponentNode = {
+    id: "items",
+    type: "repeatingSection",
+    configuration: journeyed ? {} : EXCLUDE,
+    ...(journeyed ? {} : { rules: { visibleWhen: eq("kind", "full") } }),
+    collection: { itemFields: ["qty", "line"] },
+    children: { content: [field("qty", {}, { type: "number" }), field("line", {}, { type: "number", rules: { value: "row.qty * 2" } })] }
+  };
+  const kind = field("kind", { options: [{ value: "short", label: "short" }, { value: "full", label: "full" }] }, { type: "select" });
+  const total = field("total", {}, { type: "number", rules: { value: 'sum(pluck(items, "line"))' } });
+  const reason = field("reason", { required: true }, { rules: { visibleWhen: "count(items) > 1" } });
+  return formOf(
+    [kind, section, total, reason],
+    journeyed
+      ? {
+          id: "order",
+          pages: [
+            { id: "start", components: ["kind"], routes: [{ when: neq("kind", "full"), to: "last" }] },
+            { id: "full", components: ["items"] },
+            { id: "last", components: ["total", "reason"] }
+          ]
+        }
+      : undefined
+  );
+}
+
 /** A generated PDF layout, printed when `when` holds. */
 function layout(id: string, when?: string): PdfGeneratedLayout {
   return { id, kind: "generated", ...(when ? { when } : {}), root: { id: `${id}-doc`, type: "pdf-document", configuration: {}, children: { body: [] } } };
@@ -577,8 +608,10 @@ async function compare(
   } else {
     expect(outcome.values).toBeUndefined();
     if (fromEnvelope) {
-      // Nothing to accept; what the browser would send is still a fixpoint of the server's fold.
-      expect(kernelFoldSubmission(form.root, values, journey).submittable).toEqual(values);
+      // Nothing to accept; what the browser would send, its rows read as the kernel's keys (as a
+      // run reads them before it folds), is still a fixpoint of the server's fold.
+      const sent = flattened(form, values);
+      expect(kernelFoldSubmission(form.root, sent, journey).submittable).toEqual(sent);
     }
   }
   return { browser, server, values };
@@ -680,6 +713,34 @@ describe("journey parity: the runtime's verdict is the kernel's over the envelop
 
     const unanswered = await compare(calculated(), { birth_year: 2015 });
     expect(unanswered.browser).toEqual({ accepted: false, errors: ["guardian:required"] });
+  });
+
+  it("a formula naming a section reads its entries, on the path, skipped, shown and hidden", async () => {
+    const rows = (...quantities: number[]): Steps => (runtime) => {
+      for (const qty of quantities) {
+        runtime.addRow("items", { qty });
+      }
+    };
+    for (const journeyed of [true, false]) {
+      const one = await compare(tallied(journeyed), { kind: "full" }, [], rows(3));
+      expect(one.browser, String(journeyed)).toEqual({ accepted: true, errors: [] });
+      expect(one.values.total).toBe(6);
+
+      const two = await compare(tallied(journeyed), { kind: "full" }, [], rows(3, 4));
+      expect(two.browser, String(journeyed)).toEqual({ accepted: false, errors: ["reason:required"] });
+
+      const explained = await compare(tallied(journeyed), { kind: "full", reason: "bulk" }, [], rows(3, 4));
+      expect(explained.browser, String(journeyed)).toEqual({ accepted: true, errors: [] });
+      expect(explained.values.total).toBe(14);
+
+      // Entries added, then the branch abandoned: they are not sent, and the rules do not read them.
+      const abandoned = await compare(tallied(journeyed), { kind: "full" }, [], (runtime) => {
+        rows(3, 4)(runtime);
+        runtime.setValue("kind", "short");
+      });
+      expect(abandoned.browser, String(journeyed)).toEqual({ accepted: true, errors: [] });
+      expect(abandoned.values.reason).toBeUndefined();
+    }
   });
 
   it("a repeating section at its own collection path, its entries added on a branch then abandoned", async () => {

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import "../src/builder.js";
 import type { DatumPdfLayoutChangeDetail, DatumFormBuilderElement, DatumPdfLayoutSelectDetail } from "../src/builder.js";
@@ -6,6 +6,7 @@ import { createAddPopover, MAX_PDF_TEMPLATE_BYTES } from "@argusvane/datum-engin
 import { createPdfTemplateResolver, type PdfGeneratedLayout, type PdfRenderProvider, type PdfTemplateLayout } from "@argusvane/datum-engine";
 
 import { sampleDefinition, until, pdfAlone } from "./helpers.js";
+import { hideConstructedSheets } from "./setup/constructed-sheets.js";
 
 afterEach(() => {
   document.body.innerHTML = "";
@@ -822,6 +823,8 @@ describe("the PDF layouts alone: <datum-form-builder workspaces=\"pdf\">", () =>
   });
 
   it("puts the layout named by layout-id on the page first", async () => {
+    // The rules are read back as <style> text: roots that take no constructed sheets.
+    onTestFinished(hideConstructedSheets());
     const element = mount((el) => {
       el.setAttribute("layout-id", "paper");
       el.definition = { ...sampleDefinition(), pdf: { layouts: [designedLayout(), templateLayout()], defaultLayoutId: "letter" } };

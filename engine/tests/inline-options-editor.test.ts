@@ -1,5 +1,7 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 
+import { applyDialogFrame } from "../form-engine/builder/web-component/dialog-frame.js";
 import { buildInspectorModel } from "../form-engine/builder/property-editor/inspector-model.js";
 import { optionsEditorHtml, propertiesPanelHtml, type OptionsEditorView } from "../form-engine/builder/web-component/builder-shared.js";
 import { buildNestedTreeView } from "../form-engine/builder/tree-editor/nested-tree-view.js";
@@ -150,7 +152,13 @@ describe("options editor markup", () => {
     expect(html).toContain("takes its options from the data source <code>countries</code>");
     expect(html).toContain('<p role="alert" class="db-options-error">Key &quot;x&quot; is used more than once.</p>');
     expect(html).toContain("No options yet — add one below, or import a list.");
-    expect(html).toContain('style="inset: auto; margin: 0; left: 10px; top: 20px; width: 700px; height: 400px;"');
+    // A moved window is pinned through the CSSOM once drawn, never a style attribute (a strict style-src refuses those).
+    expect(html).not.toContain("style=");
+    const host = document.createElement("div");
+    host.innerHTML = html;
+    const dialog = host.querySelector("dialog")!;
+    applyDialogFrame(dialog, { left: 10, top: 20, width: 700, height: 400 });
+    expect([dialog.style.left, dialog.style.top, dialog.style.width, dialog.style.height, dialog.style.margin]).toEqual(["10px", "20px", "700px", "400px", "0px"]);
     expect(optionsEditorHtml({ ...view, maximized: true })).toContain('class="db-confirm db-options-editor maximized"');
   });
 

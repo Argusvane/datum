@@ -3,7 +3,7 @@ import { languageCodeProblem } from "../controller/language-edits.js";
 import { guardSpreadsheetCell, unguardSpreadsheetCell } from "../../core/text/spreadsheet-cell.js";
 import { isSafeSegment, isSourceHash, sourceHash, STALE_SOURCE, TRANSLATION_KINDS } from "../../core/localization/translations.js";
 import type { TextAddress, TranslationKind } from "../../core/localization/translations.js";
-import { enginePluralAddresses, enginePluralTexts, engineTexts } from "./engine-texts.js";
+import { enginePluralAddresses, engineTexts, usesPluralCategory } from "./engine-texts.js";
 
 /**
  * The Languages workspace's exchange: texts out as JSON, CSV or XLIFF 2.0 (or as a prompt for an
@@ -1361,7 +1361,8 @@ function skipReason(target: ExchangeText, column: { locale: string; isNew: boole
   return target.catalog?.[column.locale] === "overridden" ? "pageWorded" : undefined;
 }
 
-let pluralKeys: ReadonlySet<string> | undefined;
+/** Each counted text's extra form, by its address: the category it words. */
+let pluralKeys: ReadonlyMap<string, string> | undefined;
 
 /**
  * Whether `locale` has no cell for the engine word at `address`, judged by the address because a
@@ -1376,8 +1377,9 @@ function hasNoEngineCell(address: TextAddress, locale: string): boolean {
   if (primaryLocaleSubtag(locale.trim()).toLowerCase() === "en") {
     return true;
   }
-  pluralKeys ??= new Set(enginePluralAddresses().map((text) => addressKey(text.address)));
-  return pluralKeys.has(addressKey(address)) && !enginePluralTexts(locale).some((text) => addressKey(text.address) === addressKey(address));
+  pluralKeys ??= new Map(enginePluralAddresses().map((text) => [addressKey(text.address), text.key.slice(text.key.lastIndexOf(".") + 1)]));
+  const category = pluralKeys.get(addressKey(address));
+  return category !== undefined && !usesPluralCategory(locale, category);
 }
 
 /** A row that applying leaves alone because of what the text or the language is, not because of its wording. */

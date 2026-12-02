@@ -69,6 +69,7 @@ function registryOf(functions: Record<string, (args: unknown[]) => unknown>, sig
  */
 export function runtimeFactoryOf(environment: SideEnvironment): FormTestRuntimeFactory {
   const functions = environment.functions;
+  const plugged = functions !== undefined && Object.keys(functions).length > 0 ? functions : undefined;
   return (definition: FormDefinition, givens) => {
     const modes = new SubmissionModeRegistry();
     modes.register({ id: "submit", validate: true, sign: false, serverValidation: false });
@@ -76,8 +77,11 @@ export function runtimeFactoryOf(environment: SideEnvironment): FormTestRuntimeF
       submissionModes: modes,
       validationPipeline: new ValidationPipeline([createFieldConstraintsStage(definition.root)]),
       journeyEngine: EagerJourneyEngine,
-      wasmValidationHost: createInProcessWasmValidationHost([]),
-      ...(functions !== undefined && Object.keys(functions).length > 0 ? { formulaFunctions: registryOf(functions, environment.signatures ?? []) } : {}),
+      // The sandbox gets the plugin functions too: it checks every rule at check, submit and
+      // Continue, and a rule that calls one it does not know is refused there however well the
+      // runtime reads it.
+      wasmValidationHost: createInProcessWasmValidationHost(plugged !== undefined ? [{ id: "form-test-plugins", version: "1", validators: [], functions: plugged }] : []),
+      ...(plugged !== undefined ? { formulaFunctions: registryOf(plugged, environment.signatures ?? []) } : {}),
       ...givens
     });
   };

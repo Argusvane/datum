@@ -37,12 +37,13 @@ import {
   buildDataPaths,
   buildRowCollections,
   dataKeyProblemOf,
+  dataMoveCheck,
   findDataKeyProblems,
   holdsData,
   isDataScopeContainer,
   type DataKeyProblem
 } from "../../core/tree/data-scope.js";
-import { TABS_COMPONENT_TYPE, readTabDescriptors } from "../../render/core/tab-slots.js";
+import { TABS_COMPONENT_TYPE, readTabDescriptors } from "../../render/core/tab-descriptors.js";
 import { isInlineOption } from "../../core/schema/inline-options.js";
 import { newRemoteLoadToken } from "../web-component/remote-images.js";
 import { normalizeLocaleTag, resolveLocalizedText } from "../../core/localization/localized-text.js";
@@ -75,6 +76,7 @@ import {
   writeTranslation,
   writeTranslationEntry,
   writeTranslations,
+  sourceHash,
   type DroppedTranslations,
   type FormTranslations,
   type TranslationEdit,
@@ -96,6 +98,7 @@ import {
 import {
   addressKey,
   chromeTextRows,
+  moveReviewLabelTexts,
   newlyRepeatedChromeId,
   sweepConfigurationTexts,
   tabLabelAddress,
@@ -132,8 +135,21 @@ import {
 } from "../tree-editor/tree-editor.js";
 import type { BuilderCommand } from "../history/command-history.js";
 import { RenameStep } from "../history/rename-step.js";
-import { mapRuleSourcePaths, renameIdInRuleSource, repointLeadingIds, renameRowKeysInRuleSource, rowKeyMoveOf, unparsedFormulaNaming, type ValuePathMove } from "../formula/rename.js";
-import { canAcceptInSlot, type ParentConstraintsResolver } from "../tree-editor/slot-constraints.js";
+import {
+  mapRuleSourcePaths,
+  moveValuePath,
+  pluckKeyMovesOf,
+  renameIdInRuleSource,
+  renamePluckKeysInRuleSource,
+  repointLeadingIds,
+  renameRowKeysInRuleSource,
+  rowKeyMoveOf,
+  unparsedFormulaNaming,
+  type ValuePathMove
+} from "../formula/rename.js";
+import { rewritePlaceholders } from "../../core/text/placeholders.js";
+import { printSlotReadsAnswer } from "../../render/print/slot-text.js";
+import { canAcceptInSlot, canLeaveSlot, type ParentConstraintsResolver } from "../tree-editor/slot-constraints.js";
 import { buildNestedTreeView, type NestedTreeNodeLabeler, type NestedTreeNodeView } from "../tree-editor/nested-tree-view.js";
 import type { JourneyView } from "../../core/journey/journey-types.js";
 import {
@@ -154,6 +170,7 @@ import { BuilderWords, formulaErrorText, type BuilderTextCatalog } from "../logi
 import { composePropertyEditor } from "../property-editor/editor-composer.js";
 import { normalizeTrySubmission, type TrySubmissionSettings, type TrySubmissionUpdate } from "./try-submission.js";
 import { dependentsOf, removalOf, rowKeysOf, rulesWithout, withoutDependents, type Dependent, type DependentsSource } from "./dependents.js";
+import { slotChildren } from "../../core/tree/slots.js";
 
 // What leans on a component: the delete confirmation lists it, and Remove can clear it in one step.
 export { dependentLines, dependentsHeading, dependentsOf, withoutDependents } from "./dependents.js";
@@ -1050,6 +1067,26 @@ function renameLayoutLanguage(block: unknown, from: string, to: string): unknown
   return touched ? { ...block, layouts } : block;
 }
 
+/** Every node in a subtree, the top one first. */
+function subtreeNodes(node: ComponentNode): ComponentNode[] {
+  const nodes = [node];
+  for (const group of Object.values(node.children ?? {})) {
+    for (const child of group) {
+      nodes.push(...subtreeNodes(child));
+    }
+  }
+  return nodes;
+}
+
+/** Each node of `gone`'s subtree that `arriving` puts back under its id, with the node that takes its place. */
+function reusedNodes(gone: ComponentNode, arriving: readonly ComponentNode[]): Array<{ before: ComponentNode; after: ComponentNode }> {
+  const incoming = new Map(arriving.flatMap(subtreeNodes).map((node) => [node.id, node] as const));
+  return subtreeNodes(gone).flatMap((before) => {
+    const after = incoming.get(before.id);
+    return after ? [{ before, after }] : [];
+  });
+}
+
 /** Every id in a subtree, so removing a component takes its descendants' drafts with it. */
 function collectIds(node: ComponentNode): string[] {
   const ids = [node.id];
@@ -1105,6 +1142,16 @@ function componentDepth(root: ComponentNode): { deepest: number; past: number } 
 }
 
 /**
+ * Why an edit that turns `before` into `after` nests the form past what is read, in words, or
+ * `undefined`: components past the depth the server reads (such a form would save and download,
+ * then be refused on Open), else what the components hold (a rule tree, settings) past the
+ * NESTING_MAX levels hosts read.
+ */
+function structureProblem(before: ComponentNode, after: ComponentNode): string | undefined {
+  return componentDepthProblem(before, after) ?? (nestsPast(after) && !nestsPast(before) ? FORM_TOO_DEEP : undefined);
+}
+
+/**
  * Why an edit that turns `before` into `after` nests components past the depth the server reads,
  * in words, or `undefined`. A tree the kernel accepts is never refused. A form that was already
  * too deep is not exempt: the edit is refused when it puts another component past the limit or
@@ -1122,6 +1169,26 @@ function componentDepthProblem(before: ComponentNode, after: ComponentNode): str
   }
   const limit = kernelMaxComponentDepth();
   return `Components nest more than ${limit} levels deep: the validator reads at most ${limit}.`;
+}
+
+/**
+ * How deep each component sits, the root at 1: the first component of each id, as the tree's own
+ * lookups find it.
+ */
+function componentLevels(root: ComponentNode): Map<string, number> {
+  const levels = new Map<string, number>();
+  const walk = (node: ComponentNode, level: number): void => {
+    if (!levels.has(node.id)) {
+      levels.set(node.id, level);
+    }
+    for (const group of Object.values(node.children ?? {})) {
+      for (const child of group) {
+        walk(child, level + 1);
+      }
+    }
+  };
+  walk(root, 1);
+  return levels;
 }
 
 /** Every node in a subtree, in document order. */
@@ -1354,7 +1421,8 @@ export interface BuilderRename {
   to: string;
   /**
    * The ids of the components whose rules were rewritten to read the new id (the renamed one among
-   * them when its own rules read it), or, inside a grid's row, the row key the rename moved.
+   * them when its own rules read it), or the row key the rename moved: inside a grid's row
+   * (`row.<key>`), or anywhere as a column of the section (`pluck(items, "<key>")`).
    */
   rules?: string[];
   /** Formulas that spell the old id but do not parse, left as written: the Logic diagnostics show them (see {@link BuilderController.renameNotes}). */
@@ -4194,9 +4262,13 @@ export class BuilderController {
    * builder's own inspector rather than with a walk over the configuration, which cannot see a
    * text nobody typed. Committed, not drafted: translations are made against the form the
    * renderer shows. The journeys' and layouts' texts are their modes' to list.
+   *
+   * Each row's `componentLabel` is worded as the canvas words it, the host's catalog included;
+   * `catalog: false` words it through the form's own translations alone, for a reader that must
+   * never pass the catalog's wording on (the assistant's `languages` tool).
    */
-  public translatableTexts(): TranslatableText[] {
-    return this.textsOf(this.editor.snapshot(), true, {});
+  public translatableTexts(options: { catalog?: boolean } = {}): TranslatableText[] {
+    return this.textsOf(this.editor.snapshot(), true, {}, options.catalog === false ? { translations: this.translationsValue, catalog: undefined } : undefined);
   }
 
   /**
@@ -4213,9 +4285,14 @@ export class BuilderController {
     return this.textsOf(root, false, options);
   }
 
-  private textsOf(root: ComponentNode, isForm: boolean, options: { group?: string | undefined; groupLabel?: string | undefined }): TranslatableText[] {
+  private textsOf(
+    root: ComponentNode,
+    isForm: boolean,
+    options: { group?: string | undefined; groupLabel?: string | undefined },
+    labelSources: { translations: FormTranslations | undefined; catalog: TranslationCatalog | undefined } = this.labelSources()
+  ): TranslatableText[] {
     const words = this.builderWords();
-    const sources = this.labelSources();
+    const sources = labelSources;
     const texts: TranslatableText[] = [];
     const visit = (node: ComponentNode): void => {
       const config = isPlainObject(node.configuration) ? node.configuration : {};
@@ -5052,26 +5129,27 @@ export class BuilderController {
     const committed = this.editor.snapshot();
     const keyOf = (problem: DataKeyProblem): string => `${problem.code}:${problem.path}`;
     const before = new Set(findDataKeyProblems(committed).map(keyOf));
+    const after = this.scratchAfter(committed, mutate);
+    if (!after) {
+      return undefined;
+    }
+    return (
+      structureProblem(committed, after) ??
+      findDataKeyProblems(after).find(
+        (problem) => problem.code !== "invalid-key" && !before.has(keyOf(problem))
+      )?.message
+    );
+  }
+
+  /** The committed tree with `mutate` made on a scratch copy; `undefined` when the edit itself is refused, and the real attempt reports why. */
+  private scratchAfter(committed: ComponentNode, mutate: (tree: ComponentTree) => void): ComponentNode | undefined {
     const scratch = scratchTreeOf(committed);
     try {
       mutate(scratch);
     } catch {
-      // The edit itself is refused, and the real attempt reports why.
       return undefined;
     }
-    const after = scratch.getRoot();
-    // Past the depth the server reads: such a form would save and download, then be refused on Open.
-    const deep = componentDepthProblem(committed, after);
-    if (deep) {
-      return deep;
-    }
-    // The same for what the components hold (a rule tree, settings): hosts read at most NESTING_MAX levels.
-    if (nestsPast(after) && !nestsPast(committed)) {
-      return FORM_TOO_DEEP;
-    }
-    return findDataKeyProblems(after).find(
-      (problem) => problem.code !== "invalid-key" && !before.has(keyOf(problem))
-    )?.message;
+    return scratch.getRoot();
   }
 
   /**
@@ -5852,7 +5930,7 @@ export class BuilderController {
     if (target.slotId !== "content") {
       return undefined;
     }
-    const group = this.editor.componentTree().find(target.parentId)?.children?.[target.slotId] ?? [];
+    const group = slotChildren(this.editor.componentTree().find(target.parentId), target.slotId) ?? [];
     const last = group[group.length - 1];
     return last && isSeededSubmit(last) ? group.length - 1 : undefined;
   }
@@ -6034,12 +6112,20 @@ export class BuilderController {
       return this.refuseInsert(clash);
     }
 
-    const going = current.filter((child) => !keep.has(child.id)).flatMap((child) => collectIds(child));
-    // What goes takes its translations with it, from every language and in the same undo entry; an id the new content reuses keeps them (a changed string flags them stale).
+    const leaving = current.filter((child) => !keep.has(child.id));
+    const going = leaving.flatMap((child) => collectIds(child));
+    // What goes takes its translations with it, from every language and in the same undo entry; an id the new content reuses keeps them (a changed string flags them stale),
+    // but not those of an option, message or tab its new configuration no longer has.
     const staying = new Set([...fresh, ...kept].flatMap((node) => collectIds(node)));
-    const prune = this.pruneOwnersCommand(going.filter((id) => !staying.has(id)));
+    const renamedTexts: RenamedTextId[] = [];
+    const prune = this.pruneOwnersCommand(
+      going.filter((id) => !staying.has(id)),
+      leaving.flatMap((child) => reusedNodes(child, fresh)),
+      renamedTexts
+    );
     const replacement = new ReplaceChildrenCommand(tree, root.id, nextChildren);
     this.editor.execute(prune ? new CompositeCommand("REPLACE_CONTENT", [replacement, prune]) : replacement);
+    this.announceRenames(renamedTexts);
     // A draft is of the node it was opened on, which is gone even when a new one reuses its id.
     for (const id of going) {
       this.drafts.delete(id);
@@ -6099,7 +6185,12 @@ export class BuilderController {
     }
     const commands: BuilderCommand[] = [new RemoveComponentCommand(tree, componentId), new AddComponentCommand(tree, fresh, parentId, slotId, index, this.resolver)];
     const arriving = new Set(collectIds(fresh));
-    const prune = this.pruneOwnersCommand([...going].filter((id) => !arriving.has(id)));
+    const renamedTexts: RenamedTextId[] = [];
+    const prune = this.pruneOwnersCommand(
+      [...going].filter((id) => !arriving.has(id)),
+      reusedNodes(location.node, [fresh]),
+      renamedTexts
+    );
     if (prune) {
       commands.push(prune);
     }
@@ -6117,6 +6208,7 @@ export class BuilderController {
     } catch (error) {
       return this.refuseInsert(error instanceof Error ? error.message : this.builderWords().text("controller.notAllowed"));
     }
+    this.announceRenames(renamedTexts);
     for (const id of going) {
       this.drafts.delete(id);
     }
@@ -6170,11 +6262,23 @@ export class BuilderController {
   /**
    * The command that prunes everything under the component ids `ids` from every language (a delete prunes), or `undefined` when the map holds nothing for them. It rides the same
    * undo entry as the removal, so an Undo brings the translations back with the components.
+   *
+   * `reused` are the components a replacement puts back under an id that was there: each keeps
+   * its words, swept against its new configuration as an edit of it is (the entries of an option,
+   * message or tab it no longer has pruned, an option's retyped value followed). The ids that
+   * sweep moves are pushed on `renamed`.
    */
-  private pruneOwnersCommand(ids: Iterable<string>): BuilderCommand | undefined {
+  private pruneOwnersCommand(
+    ids: Iterable<string>,
+    reused: ReadonlyArray<{ before: ComponentNode; after: ComponentNode }> = [],
+    renamed?: RenamedTextId[]
+  ): BuilderCommand | undefined {
     let next = this.translationsValue ?? {};
     for (const id of ids) {
       next = pruneTranslations(next, { kind: "components", owner: id });
+    }
+    for (const { before, after } of reused) {
+      next = sweepConfigurationTexts(next, after.id, false, before.configuration, after.configuration, renamed);
     }
     return this.translationsCommand(this.translationsValue, next);
   }
@@ -6398,6 +6502,10 @@ export class BuilderController {
     if (this.isFixedNode(componentId)) {
       throw new Error(`Component "${componentId}" cannot be removed`);
     }
+    const short = this.slotMinReason(componentId);
+    if (short !== undefined) {
+      throw new Error(short);
+    }
     // Only a host can remove anything while the prompt is up (the panel is covered), and
     // what the author was about to do may no longer make sense afterwards.
     this.heldAction = undefined;
@@ -6459,7 +6567,30 @@ export class BuilderController {
       }
       return false;
     };
-    const ids = [...listed].filter((id) => !within(id));
+    // A slot keeps its `min`: of the ones listed from one slot, those it cannot spare stay, and
+    // the canvas says why, as it says why a drop was refused.
+    const leaving = new Map<string, number>();
+    let short: string | undefined;
+    const ids = [...listed].filter((id) => {
+      if (within(id)) {
+        return false;
+      }
+      const place = this.parentOf(id);
+      const key = place ? `${place.parentId}\u0000${place.slotId}` : "";
+      const reason = this.slotMinReason(id, leaving.get(key) ?? 0);
+      if (reason !== undefined) {
+        short ??= reason;
+        return false;
+      }
+      leaving.set(key, (leaving.get(key) ?? 0) + 1);
+      return true;
+    });
+    if (short !== undefined) {
+      this.dropError = short;
+      if (ids.length === 0) {
+        this.emitChange("edit");
+      }
+    }
     if (ids.length === 0) {
       return [];
     }
@@ -6522,14 +6653,39 @@ export class BuilderController {
     );
   }
 
+  /**
+   * Why taking `componentId` out of its slot would leave the slot with fewer children than its
+   * `min` keeps, when `alreadyLeaving` of the slot's others go with it; `undefined` when it may go.
+   */
+  private slotMinReason(componentId: string, alreadyLeaving = 0): string | undefined {
+    const place = this.parentOf(componentId);
+    const parent = place ? this.editor.componentTree().find(place.parentId) : undefined;
+    if (!place || !parent) {
+      return undefined;
+    }
+    const leaving = canLeaveSlot(parent, place.slotId, this.slotChildCount(place.parentId, place.slotId) - alreadyLeaving, this.resolver);
+    return leaving.ok ? undefined : leaving.reason;
+  }
+
   /** {@link remove} with `removeReferences` for each of `componentIds` the tree can give up; the ids removed. */
   private removeEachWithReferences(componentIds: readonly string[]): string[] {
     const removed: string[] = [];
+    let short: string | undefined;
     for (const id of componentIds) {
       if (id !== this.rootId() && !this.isFixedNode(id) && this.editor.componentTree().find(id)) {
+        // A slot keeps its `min`: what it cannot spare stays, and the canvas says why.
+        const reason = this.slotMinReason(id);
+        if (reason !== undefined) {
+          short ??= reason;
+          continue;
+        }
         this.remove(id, { removeReferences: true });
         removed.push(id);
       }
+    }
+    if (short !== undefined) {
+      this.dropError = short;
+      this.emitChange("edit");
     }
     return removed;
   }
@@ -6603,19 +6759,25 @@ export class BuilderController {
    * the data. Empty for the root, a fixed node or an id not in the tree.
    */
   public moveTargets(componentId: string): BuilderMoveTarget[] {
+    return this.moveTargetsIn(componentId);
+  }
+
+  /** {@link moveTargets}, only the slots of `parentId` when it is given: what one move asks about its own target. */
+  private moveTargetsIn(componentId: string, parentId?: string): BuilderMoveTarget[] {
     const root = this.editor.snapshot();
     const place = this.parentOf(componentId);
     if (!place || this.isFixedNode(componentId)) {
       return [];
     }
     const view = buildNestedTreeView(root, this.resolver, this.locale, this.nodeLabeler, this.labelSources());
+    const allowed = this.moveAllowance(root, componentId);
     const targets: BuilderMoveTarget[] = [];
     const visit = (container: NestedTreeNodeView): void => {
       if (container.id === componentId) {
         // Nothing inside the moving component is a place for it.
         return;
       }
-      const open = container.slots.filter((slot) => this.moveAllowed(root, componentId, container.id, slot.slotId));
+      const open = parentId === undefined || container.id === parentId ? container.slots.filter((slot) => allowed(container.id, slot.slotId)) : [];
       const tabs = container.type === TABS_COMPONENT_TYPE ? readTabDescriptors(container.node) : [];
       for (const slot of open) {
         const own = place.parentId === container.id && place.slotId === slot.slotId;
@@ -6642,17 +6804,50 @@ export class BuilderController {
     return targets;
   }
 
-  /** Whether `componentId` may move into `parentId`'s `slotId`: a drop's rules, then the data places. */
-  private moveAllowed(root: ComponentNode, componentId: string, parentId: string, slotId: string): boolean {
-    if (moveRefusal(root, componentId, parentId, slotId, this.resolver, this.isFixedComponent)) {
-      return false;
-    }
+  /**
+   * Whether `componentId` may move into a parent's slot: a drop's rules, then the data places and
+   * the depth, as a drop there is refused for them. Made once for a list of places: the data
+   * places are judged from one reading of the form (`dataMoveCheck`), and the depth, which only
+   * the parent's own depth changes, once per depth: plainly within both limits where the form
+   * and the component fit there, else tried on a copy.
+   */
+  private moveAllowance(root: ComponentNode, componentId: string): (parentId: string, slotId: string) => boolean {
     const own = this.parentOf(componentId);
-    if (own?.parentId === parentId) {
-      // The same parent keeps the same data place.
-      return true;
-    }
-    return this.dataPathProblemAfter((tree) => tree.move(componentId, parentId, slotId, 0)) === undefined;
+    const data = dataMoveCheck(root, componentId);
+    const levels = componentLevels(root);
+    const moving = this.editor.componentTree().find(componentId);
+    // The form within both limits, the component's own height: what tells a depth that plainly fits.
+    const fits = componentDepth(root).deepest <= kernelMaxComponentDepth() && !nestsPast(root);
+    const height = moving !== undefined ? componentDepth(moving).deepest : Number.POSITIVE_INFINITY;
+    const tooDeep = new Map<number, boolean>();
+    return (parentId, slotId) => {
+      if (moveRefusal(root, componentId, parentId, slotId, this.resolver, this.isFixedComponent)) {
+        return false;
+      }
+      if (own?.parentId === parentId) {
+        // The same parent keeps the same data place.
+        return true;
+      }
+      const move = (tree: ComponentTree): void => tree.move(componentId, parentId, slotId, 0);
+      const prefix = data?.prefixIn(parentId);
+      const level = levels.get(parentId);
+      if (data === undefined || prefix === undefined || level === undefined) {
+        return this.dataPathProblemAfter(move) === undefined;
+      }
+      let deep = tooDeep.get(level);
+      if (deep === undefined) {
+        // Under a parent at `level` the component's records start 3 * level + 1 levels down
+        // (each component's sits under its parent's `children` and the slot's list).
+        if (fits && moving !== undefined && level + height <= kernelMaxComponentDepth() && !nestsPast(moving, NESTING_MAX - 3 * level)) {
+          deep = false;
+        } else {
+          const after = this.scratchAfter(root, move);
+          deep = after !== undefined && structureProblem(root, after) !== undefined;
+        }
+        tooDeep.set(level, deep);
+      }
+      return !deep && !data.addsProblem(prefix);
+    };
   }
 
   /**
@@ -6678,7 +6873,7 @@ export class BuilderController {
    */
   public moveToResult(componentId: string, container: string, index: number, slotId?: string): BuilderMoveToResult {
     const parentId = this.moveContainerId(container);
-    const targets = this.moveTargets(componentId).filter((target) => target.parentId === parentId && (slotId === undefined || target.slotId === slotId));
+    const targets = this.moveTargetsIn(componentId, parentId).filter((target) => target.parentId === parentId && (slotId === undefined || target.slotId === slotId));
     const target = targets[0];
     if (!target || !Number.isInteger(index) || index < 0 || index > target.siblings.length || target.current === index) {
       return { moved: false, leftEmpty: [] };
@@ -6714,10 +6909,24 @@ export class BuilderController {
     after?: (moved: boolean, result: BuilderMoveToResult) => void
   ): boolean {
     // `after` runs when the move does, now or once the prompt's Save or Apply lets it through.
-    return this.holdUnlessClean("drop", (follow) => {
+    return this.holdMoveUnlessClean(componentId, (follow) => {
       const result = this.moveToResult(follow(componentId), follow(container), index, slotId);
       after?.(result.moved, result);
     });
+  }
+
+  /**
+   * A move through the unsaved-edits guard, as a drop goes through it: moving the very component
+   * whose edits are pending leaves nothing behind (it stays selected, its edits in the inspector),
+   * so it runs at once, as a drag of it does; a move that lands another component takes the
+   * selection away from those edits and waits on the prompt.
+   */
+  private holdMoveUnlessClean(componentId: string, run: HeldRun): boolean {
+    if (componentId === this.selectedId) {
+      run((id) => id);
+      return true;
+    }
+    return this.holdUnlessClean("drop", run);
   }
 
   /** A container named by its component id, else by a journey page's `pageId` naming exactly one node. */
@@ -6837,12 +7046,12 @@ export class BuilderController {
 
   /** {@link move} through the unsaved-edits guard, as a drop goes through it. Whether it ran now. */
   public requestMove(componentId: string, target: { parentId: string; slotId: string; index: number }): boolean {
-    return this.holdUnlessClean("drop", (follow) => this.move(follow(componentId), { ...target, parentId: follow(target.parentId) }));
+    return this.holdMoveUnlessClean(componentId, (follow) => this.move(follow(componentId), { ...target, parentId: follow(target.parentId) }));
   }
 
-  /** {@link moveBy} through the unsaved-edits guard. Whether it ran now. */
+  /** {@link moveBy} through the unsaved-edits guard, as a drop goes through it. Whether it ran now. */
   public requestMoveBy(componentId: string, delta: -1 | 1): boolean {
-    return this.holdUnlessClean("drop", (follow) => this.moveBy(follow(componentId), delta));
+    return this.holdMoveUnlessClean(componentId, (follow) => this.moveBy(follow(componentId), delta));
   }
 
   /** {@link duplicate} through the unsaved-edits guard: the copy takes the selection, as an add does. Whether it ran now. */
@@ -7258,16 +7467,23 @@ export class BuilderController {
       step.join(() => {
         // Its translations move to the new id (renames move); the change reports the
         // move for a host keeping entries under the same address.
+        // A Check answers step's row wording is keyed by the component's id too, and moves with it.
+        const renamedIds: RenamedTextId[] = [{ kind: "components", from: currentId, to: nextId }];
         if (this.translationsValue && isSafeSegment(nextId)) {
           const moved = this.translationsCommand(
             this.translationsValue,
-            moveTranslations(this.translationsValue, { kind: "components", owner: currentId }, { kind: "components", owner: nextId })
+            moveReviewLabelTexts(
+              moveTranslations(this.translationsValue, { kind: "components", owner: currentId }, { kind: "components", owner: nextId }),
+              currentId,
+              nextId,
+              renamedIds
+            )
           );
           if (moved) {
             this.editor.execute(moved);
           }
         }
-        this.renamedIdsToAnnounce = [{ kind: "components", from: currentId, to: nextId }];
+        this.renamedIdsToAnnounce = renamedIds;
         // The tree's own rules follow, unless the tree's owner does that itself. Then announced
         // like removed locales, for whoever keeps references of its own (journeys, PDF layouts).
         // What the Save's other edits moved past what the new id alone moves: each such answer's
@@ -7301,6 +7517,15 @@ export class BuilderController {
           }
         }
         const rowRules = this.followRowKeys(tree, keyMoves);
+        // The print header and footer read answers by value path: they follow every path the step moved.
+        const pathsAfter = buildDataPaths(tree.getRoot());
+        this.followPrintSlots(
+          tree,
+          [...pathsBefore].flatMap(([id, was]) => {
+            const now = pathsAfter.get(id === currentId ? nextId : id);
+            return now !== undefined && now !== was ? [{ from: was, to: now }] : [];
+          })
+        );
         const followedById = this.renameFollowsRulesOption === false ? { rules: [], unparsed: [] } : this.followRenameInRules(tree, currentId, nextId);
         const followed = { rules: [...new Set([...followedById.rules, ...rowRules])], unparsed: followedById.unparsed };
         this.renameNotesValue = followed.unparsed;
@@ -7356,15 +7581,64 @@ export class BuilderController {
     this.remember(step);
     step.join(() => {
       this.followRowKeys(tree, moves);
+      this.followPrintSlots(tree, moves);
       this.dataMovedToAnnounce = moves;
     });
     return step;
   }
 
   /**
+   * The print header and footer slots (`configuration.print.header.start` and the rest) read
+   * answers by value path, so their placeholders follow the paths one edit moved, as one map,
+   * and so do their translations: a translation as fresh as its default before stays fresh. Run
+   * inside the step that moved them, so its Undo takes them back.
+   */
+  private followPrintSlots(tree: ComponentTree, moves: readonly ValuePathMove[]): void {
+    const rootId = tree.rootId();
+    const configuration = tree.find(rootId)?.configuration;
+    const print = isPlainObject(configuration) && isPlainObject(configuration.print) ? configuration.print : undefined;
+    if (moves.length === 0 || !print) {
+      return;
+    }
+    const follow = (text: string): string => rewritePlaceholders(text, (path) => (printSlotReadsAnswer(path) ? moveValuePath(path, moves) : path));
+    let nextPrint: Record<string, unknown> | undefined;
+    let translations = this.translationsValue;
+    for (const band of ["header", "footer"] as const) {
+      const region = print[band];
+      for (const slot of ["start", "end"] as const) {
+        const text = isPlainObject(region) ? region[slot] : undefined;
+        if (typeof text !== "string") {
+          continue;
+        }
+        const followed = follow(text);
+        if (followed !== text) {
+          nextPrint ??= structuredClone(print);
+          (nextPrint[band] as Record<string, unknown>)[slot] = followed;
+        }
+        const address: TextAddress = { kind: "form", path: ["print", band, slot] };
+        for (const locale of Object.keys(translations ?? {})) {
+          const entry = readTranslation(translations, locale, address);
+          const worded = entry ? follow(entry.text) : undefined;
+          if (entry && worded !== undefined && (worded !== entry.text || followed !== text)) {
+            translations = writeTranslationEntry(translations, locale, address, { text: worded, source: isStale(entry, text) ? entry.source : sourceHash(followed) });
+          }
+        }
+      }
+    }
+    if (nextPrint) {
+      this.editor.execute(new SetPropertyCommand(tree, rootId, "print", nextPrint));
+    }
+    const translated = this.translationsCommand(this.translationsValue, translations);
+    if (translated) {
+      this.editor.execute(translated);
+    }
+  }
+
+  /**
    * The rules inside a grid row read its fields by key (`row.<key>`), so they follow the keys
    * that moved in that row's collection, in the tree and in the open drafts: all of one edit's
-   * keys as one map, so a swap stays a swap. Run inside the step that moved them. The ids of the
+   * keys as one map, so a swap stays a swap. So does a rule anywhere that reads a column of the
+   * section by key (`pluck(items, "<key>")`). Run inside the step that moved them. The ids of the
    * components whose rules in the tree it rewrote.
    */
   private followRowKeys(tree: ComponentTree, moves: readonly ValuePathMove[]): string[] {
@@ -7380,27 +7654,29 @@ export class BuilderController {
     if (keysByCollection.size > 0) {
       // A component's row is the innermost collection it sits in; a grid nested in a row reads that row.
       const rows = buildRowCollections(tree.getRoot());
-      for (const [id, collection] of rows) {
-        const keys = keysByCollection.get(collection);
-        const node = keys ? tree.find(id) : undefined;
-        if (!keys || !node) {
-          continue;
+      const plucked = pluckKeyMovesOf(tree.getRoot(), moves);
+      const follow = (id: string, current: ComponentRules): ComponentRules => {
+        const collection = rows.get(id);
+        const keys = collection === undefined ? undefined : keysByCollection.get(collection);
+        if (!keys && plucked.length === 0) {
+          return current;
         }
+        return Object.fromEntries(
+          Object.entries(current).map(([key, rule]) => [key, renamePluckKeysInRuleSource(keys ? renameRowKeysInRuleSource(rule, keys) : rule, plucked)])
+        ) as ComponentRules;
+      };
+      for (const node of collectNodes(tree.getRoot())) {
         if (isPlainObject(node.rules)) {
           const current = node.rules as ComponentRules;
-          const next = Object.fromEntries(Object.entries(current).map(([key, rule]) => [key, renameRowKeysInRuleSource(rule, keys)])) as ComponentRules;
+          const next = follow(node.id, current);
           if (Object.entries(next).some(([key, rule]) => rule !== (current as Record<string, unknown>)[key])) {
-            commands.push(new SetRulesCommand(tree, id, next));
-            rewritten.push(id);
+            commands.push(new SetRulesCommand(tree, node.id, next));
+            rewritten.push(node.id);
           }
         }
       }
       // The drafts' rules follow as a part of the step too, so its Undo takes them back.
-      const drafted = this.draftRulesCommand((id, rules) => {
-        const collection = rows.get(id);
-        const keys = collection === undefined ? undefined : keysByCollection.get(collection);
-        return keys ? (Object.fromEntries(Object.entries(rules).map(([key, rule]) => [key, renameRowKeysInRuleSource(rule, keys)])) as ComponentRules) : rules;
-      });
+      const drafted = this.draftRulesCommand((id, rules) => follow(id, rules));
       if (drafted) {
         this.editor.execute(drafted);
       }
@@ -7772,13 +8048,13 @@ export class BuilderController {
 
     // The dropped component takes the selection with it. Moving the very component whose
     // edits are pending leaves nothing behind, so only a drop that lands the selection
-    // somewhere else waits on the unsaved-changes prompt.
+    // somewhere else waits on the unsaved-changes prompt (`holdMoveUnlessClean`).
     const run: HeldRun = (follow) => {
       const target = { ...intent.target, parentId: follow(intent.target.parentId) };
       this.performDrop(intent.kind === "move-existing" ? { ...intent, componentId: follow(intent.componentId), target } : { ...intent, target });
     };
-    if (intent.kind === "move-existing" && intent.componentId === this.selectedId) {
-      run((id) => id);
+    if (intent.kind === "move-existing") {
+      this.holdMoveUnlessClean(intent.componentId, run);
     } else {
       this.holdUnlessClean("drop", run);
     }

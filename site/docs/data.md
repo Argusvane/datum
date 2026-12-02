@@ -36,7 +36,7 @@ The id is what rules, errors and the builder's selection use, and it is unique a
 - A data key uses letters, digits, `_` and `-`, and cannot be digits alone.
 - The inspector's Data section sets it, and a "Saved as" line shows the path whenever it is not simply the id.
 - The builder refuses a key, a rename or a move that would put two answers in one place.
-- A formula reads an answer by the path it is stored under.
+- A formula reads an answer by its component's id, as every rule does, never by the path it is stored under.
 
 ## Containers as data scopes
 
@@ -73,6 +73,11 @@ On a journey, a field on a page the path skips is left out the same way, and the
 ## Building the model from a sample
 
 The **Data** workspace lists every answer the form stores, where, what kind and whether it is required. It shows the same model as a table, as a JSON Schema (draft 2020-12) or as an example document. **Import** reads a JSON sample or a JSON Schema, pasted or opened from a file.
+
+The JSON Schema takes every submission the form takes:
+
+- Its `required` lists only the answers the form always asks. An answer a rule may hide, or one on a journey step that some path passes over, is not listed, and its description says when it is required ("Required when shown.").
+- An answer that is not always required may be sent blank, as `""`. Where the answer's own rules would refuse an empty string, such as a pattern, a list of choices or a number, it is written `anyOf: [<the answer>, { "const": "" }]`.
 
 Each place in the incoming model is marked new, already on the form, held as a different kind, approximate or not built.
 

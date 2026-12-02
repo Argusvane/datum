@@ -174,11 +174,10 @@ describe("advisory findings on the layouts' conditions", () => {
     expect(byCode.get("pdf-layout.condition.scope")).toMatchObject({ layoutId: "quebec" });
     expect(byCode.get("pdf-layout.condition.scope")!.message).toContain("reads host.role");
     expect(byCode.get("pdf-layout.condition.entry-field")!.message).toContain("applicantName, which is part of each entry of applicants");
-    // Never advice to count the entries: len() of a section is 0 in a layout's condition.
+    // The advice is the section: it reads as the list of its entries in a layout's condition too.
     expect(byCode.get("pdf-layout.condition.entry-field")!.message).toContain(
-      "so it always reads as unanswered. A layout's condition cannot read a field of each entry, or count a section's entries, today."
+      "so it always reads as unanswered. Read them through the section, which is the list of its entries: count(applicants), or a column with pluck."
     );
-    expect(byCode.get("pdf-layout.condition.entry-field")!.message).not.toContain("len(");
     expect(byCode.get("pdf-layout.condition.unknown-field")!.message).toContain("reads missing, which is not a component of the form");
     expect(byCode.get("pdf-layout.condition.shadowed")).toMatchObject({ layoutId: "standard" });
     expect(byCode.get("pdf-layout.condition.shadowed")!.message).toContain('"Standard" is tried after "Paper form", whose condition is the same, so "Standard" never prints by its own condition.');
@@ -205,17 +204,9 @@ describe("advisory findings on the layouts' conditions", () => {
     });
     expect(copied).toEqual([expect.objectContaining({ code: "pdf-layout.condition.shadowed", layoutId: "quebec-copy", message: expect.stringContaining("is the same") })]);
 
-    // Counting the entries reads nothing: the section has no key, so len() of it is 0.
-    const many = "len(applicants) > 1";
-    const counted = pdfLayoutConditionFindings(CONTEXT, { layouts: [generated("many", "Many", many), generated("standard", "Standard")], defaultLayoutId: "standard" });
-    expect(counted).toEqual([
-      expect.objectContaining({
-        code: "pdf-layout.condition.entry-field",
-        layoutId: "many",
-        message:
-          'The condition on "Many" reads applicants, a repeating section, which reads as nothing here: its entries travel one by one, so len(applicants) is 0. A layout\'s condition cannot count a section\'s entries today.'
-      })
-    ]);
+    // Counting the entries reads the section as the list of its entries: nothing to say.
+    const many = 'len(applicants) > 1 and contains(pluck(applicants, "applicantName"), "Ada")';
+    expect(pdfLayoutConditionFindings(CONTEXT, { layouts: [generated("many", "Many", many), generated("standard", "Standard")], defaultLayoutId: "standard" })).toEqual([]);
     // One entry's answer by its instance path is a key of its own: nothing to say.
     const first = "`applicants[0].applicantName`";
     expect(pdfLayoutConditionFindings(CONTEXT, { layouts: [generated("first", "First", first), generated("standard", "Standard")], defaultLayoutId: "standard" })).toEqual([]);

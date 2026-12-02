@@ -37,6 +37,15 @@ const COUNTERS: ReadonlyMap<string, "page" | "pages"> = new Map([
   ["pages", "pages"]
 ]);
 
+/**
+ * Whether a slot's placeholder reads an answer by its value path, the one kind that follows a
+ * field when its data moves: the title, the date, the page counters, the receipt and the
+ * host's context are read by the slot for itself, whatever the form's fields are called.
+ */
+export function printSlotReadsAnswer(path: string): boolean {
+  return path !== "title" && path !== "date" && !COUNTERS.has(path) && path !== "receipt" && !path.startsWith("receipt.") && !path.startsWith("host.");
+}
+
 /** A value as slot text: a string as it is, a finite number in digits, anything else nothing. */
 function slotTextOf(value: unknown): string {
   if (typeof value === "string") {

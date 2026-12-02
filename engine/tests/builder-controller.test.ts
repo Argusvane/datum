@@ -1485,10 +1485,11 @@ describe("BuilderController — unsaved changes prompt", () => {
       expect(bodyOf(movedTo).children!.body!.map((n) => n.id)).toEqual(["loose"]);
     });
 
-    it("moves and duplicates the renamed component itself", () => {
+    it("moves the component itself at once, its rename still a draft, and duplicates it once saved", () => {
       const moved = renaming();
-      expect(moved.requestMoveBy("box", 1)).toBe(false);
-      moved.answerUnsavedChangesPrompt("save");
+      expect(moved.requestMoveBy("box", 1)).toBe(true);
+      expect(moved.unsavedChangesPrompt()).toBeUndefined();
+      moved.commitDraft();
       expect(moved.snapshot().children!.content!.map((n) => n.id)).toEqual(["loose", "details"]);
 
       const copied = renaming();

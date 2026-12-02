@@ -1,10 +1,11 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import "../src/builder.js";
 import { clearPanelMemory, readPanelMemory } from "@argusvane/datum-engine";
 import type { ComponentNode, DatumBuilderElement, DatumFormBuilderElement } from "../src/builder.js";
 
 import { modesReady, sampleDefinition, until } from "./helpers.js";
+import { hideConstructedSheets } from "./setup/constructed-sheets.js";
 
 /**
  * The shell's first-use behaviour: the Components palette at first paint, the
@@ -307,6 +308,8 @@ describe("a form with no Submit button in Try it", () => {
 
 describe("the document face", () => {
   it("gives the kind chip its whole word as a title and cuts a long chip with an ellipsis", async () => {
+    // The rules are read back as <style> text: roots that take no constructed sheets.
+    onTestFinished(hideConstructedSheets());
     const element = await mount(formRoot([NAME]));
     const chip = shell(element).querySelector<HTMLElement>("[data-document-kind]");
     expect(chip).not.toBeNull();

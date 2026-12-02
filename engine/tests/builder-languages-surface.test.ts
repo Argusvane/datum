@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { rootCss } from "./setup/constructed-sheets.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { BuilderController, TranslatableText } from "../form-engine/builder/controller/builder-controller.js";
@@ -75,7 +76,7 @@ describe("the language cards", () => {
   it("lets a card's one column shrink so the name input cannot push the menu button past the card", () => {
     const { root } = mount();
     // jsdom does no layout, so the guard is the rule itself: an auto track takes the input's intrinsic width as its minimum.
-    expect(q(root, "style").textContent).toMatch(/\.lang \{[^}]*grid-template-columns: minmax\(0, 1fr\)/);
+    expect(rootCss(root)).toMatch(/\.lang \{[^}]*grid-template-columns: minmax\(0(px)?, 1fr\)/);
   });
 
   it("draws a card per language with the Default badge, its share translated and what is missing", () => {

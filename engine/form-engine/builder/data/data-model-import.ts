@@ -188,6 +188,17 @@ export function* dataModelPlaces(model: DataModel): Generator<{ node: DataModelN
 }
 
 /** A form's place as a row; with `selectable`, its key is a button that selects its component. */
+/**
+ * Indents the rows drawn under `container` by their depth (the `--dm-depth` the row's padding
+ * reads). Through the CSSOM once they are in the page, not a `style` attribute in the markup,
+ * which a page whose `style-src` has no `'unsafe-inline'` refuses.
+ */
+export function applyDataModelDepths(container: ParentNode): void {
+  for (const row of container.querySelectorAll<HTMLElement>(".dm-row[data-dm-depth]")) {
+    row.style.setProperty("--dm-depth", row.getAttribute("data-dm-depth"));
+  }
+}
+
 export function dataModelRowHtml(node: DataModelNode, depth: number, selectable: boolean, selected: string | undefined, words: BuilderWords = ENGLISH_WORDS): string {
   const canSelect = selectable && node.componentId !== undefined;
   const key = canSelect
@@ -197,7 +208,7 @@ export function dataModelRowHtml(node: DataModelNode, depth: number, selectable:
   const required = node.required ? `<span class="dm-required">${esc(words.text("dataModel.required"))}</span>` : node.requiredWhen ? `<span class="dm-required">${esc(words.text("dataModel.requiredWhen"))}</span>` : "";
   const id = node.componentId !== undefined && node.componentId !== node.key ? `<span class="dm-text">${words.html("dataModel.idLabel", { id: `<code>${esc(node.componentId)}</code>` })}</span>` : "";
   const type = node.componentType ? `<span class="dm-text">${esc(node.componentType)}</span>` : node.implicit ? `<span class="dm-text">${esc(words.text("dataModel.noContainer"))}</span>` : "";
-  return `<li class="dm-row" data-model-row="${esc(node.path)}" data-model-search="${esc(dataModelSearchText(node, words))}" style="--dm-depth: ${depth}"${node.componentId !== undefined && node.componentId === selected ? ' aria-current="true"' : ""}>
+  return `<li class="dm-row" data-model-row="${esc(node.path)}" data-model-search="${esc(dataModelSearchText(node, words))}" data-dm-depth="${depth}"${node.componentId !== undefined && node.componentId === selected ? ' aria-current="true"' : ""}>
       <div class="dm-line">${key}<span class="dm-chip${problem ? " dm-chip--problem" : ""}">${esc(dataModelKindText(node, words))}</span>${required}${node.label ? `<span class="dm-text">${esc(node.label)}</span>` : ""}${id}${type}</div>
       ${dataModelNotesHtml(node.notes)}
     </li>`;
@@ -460,7 +471,7 @@ export class DataModelImporter {
       // Why a new place is approximate or left out: what its mapping says.
       notes.push(...mappingFor(node, (type) => controller.hasComponentType(type), entry.path.includes("[]")).notes);
     }
-    return `<li class="dm-row" data-model-row="${esc(entry.path)}" data-model-entry-status="${entry.status}" data-model-search="${esc(dataModelSearchText(node, w))}" style="--dm-depth: ${entry.depth}">
+    return `<li class="dm-row" data-model-row="${esc(entry.path)}" data-model-entry-status="${entry.status}" data-model-search="${esc(dataModelSearchText(node, w))}" data-dm-depth="${entry.depth}">
         <div class="dm-line"><code class="dm-key">${esc(node.key)}</code><span class="dm-chip">${esc(dataModelKindText(node, w))}</span>${statusChip}${fit}${required}${node.label ? `<span class="dm-text">${esc(node.label)}</span>` : ""}${hidden}</div>
         ${dataModelNotesHtml(notes)}
       </li>`;

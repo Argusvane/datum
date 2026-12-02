@@ -38,7 +38,9 @@ form, before an untouched Submit button (`kept-submit-last:`); choice options gi
 get values derived from their labels (`derived-option-values:`). A checkbox or number property
 in a spec's `configuration` is read as `set_properties` reads it (`"true"` or a numeral is coerced
 with `coerced:`; `"yes"`, a boolean for a number or `"abc"` is `bad-input`), and `replace_form`
-reads its specs the same way. The checks run in one pass
+reads its specs the same way. A tabs entry's `configuration.tabs` must give each tab an id of the
+id grammar that is not a name every object has (`constructor`, `toString`) and no other tab of
+the list has; any other list is `bad-input` at `components[i].configuration.tabs`. The checks run in one pass
 before anything is placed (type, ids, slots, the inspector's own blockers, formulas, data paths,
 the structure limits), and a refusal's `hint` also names what else that pass found, so one more
 call fixes everything. `dryRun: true` stops there and answers what would be added.

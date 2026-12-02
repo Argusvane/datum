@@ -59,7 +59,9 @@ const KERNEL = "PDFAcroForm"; // pdf-lib (check-bundles.mjs KERNEL)
 // Measured with the journeys runtime in: 315,512 B (308.1 KB), plus 3 KB, rounded up. Raised by
 // 1 KB for a journey route that reads as never taken when its condition cannot be read, and the
 // route sites the server runs (CI measured 312.2 KB).
-export const budgets = { "datum-engine.js": 313 };
+// Raised by 2 KB more for a section read as the list of its entries, its reads in the
+// dependency graph and the row bounds the browser works out from rule text (313.9 KB measured).
+export const budgets = { "datum-engine.js": 315 };
 
 export default function guard({ files, read, expect, sourcesOf }) {
   const name = "datum-engine.js";

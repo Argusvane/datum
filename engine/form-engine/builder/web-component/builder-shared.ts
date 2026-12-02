@@ -911,7 +911,7 @@ export function optionsEditorHtml(view: OptionsEditorView): string {
   const sourceNote = view.sourceId
     ? ` ${htmlWith((slots) => builderText("optionsEditor.source", slots, words), { source: `<code>${esc(view.sourceId)}</code>` })}`
     : "";
-  return `<dialog class="db-confirm db-options-editor${view.maximized ? " maximized" : ""}" role="dialog" aria-labelledby="options-editor-title" data-options-dialog data-options-kind="${kind}" data-options-path="${esc(view.path)}"${dialogFrameStyle(view.frame)}>
+  return `<dialog class="db-confirm db-options-editor${view.maximized ? " maximized" : ""}" role="dialog" aria-labelledby="options-editor-title" data-options-dialog data-options-kind="${kind}" data-options-path="${esc(view.path)}">
       <div class="db-options-head" data-options-drag>
         <h4 id="options-editor-title">${esc(view.title)}</h4>
         <button type="button" class="icon-btn" data-options-maximize aria-label="${esc(builderText(view.maximized ? "common.restore" : "common.maximize", undefined, words))}" title="${esc(builderText(view.maximized ? "common.restore" : "common.maximize", undefined, words))}">${view.maximized ? "⤡" : "⤢"}</button>
@@ -941,13 +941,6 @@ export function optionsEditorHtml(view: OptionsEditorView): string {
         <button type="button" class="btn primary" data-options-apply>${esc(builderText("common.apply", undefined, words))}</button>
       </div>
     </dialog>`;
-}
-
-/** The inline style that pins a keyed-text dialog where the author moved or resized it. */
-function dialogFrameStyle(frame: OptionsEditorFrame | undefined): string {
-  return frame
-    ? ` style="inset: auto; margin: 0; left: ${frame.left}px; top: ${frame.top}px; width: ${frame.width}px; height: ${frame.height}px;"`
-    : "";
 }
 
 /** The options editor's own rules, on top of `CONFIRM_STYLES` (the `.db-confirm` base and `.btn`). */
@@ -2338,6 +2331,7 @@ export const TREE_STYLES = `
  * strip the drawer's height. Its own sheet, since the stub paints without PROPERTIES_STYLES.
  */
 export const INSPECTOR_STUB_STYLES = `
+  .panel--stub { width: 44px; display: grid; justify-items: center; }
   :host([data-floating]) .panel--stub {
     height: auto; padding: var(--db-space-1) 0; overflow: visible;
     border: var(--db-border-w) solid var(--db-line-card); border-radius: var(--db-radius-pill); box-shadow: var(--db-shadow-card);
@@ -2727,6 +2721,17 @@ export interface TreeTabOptions {
  * the canvas is not painting, with a marker on those. It is the index of the form, and the way
  * to reach a component gated behind a rule.
  */
+/**
+ * Indents the rows {@link treeTabHtml} drew under `container` by their depth. Through the CSSOM
+ * once they are in the page, not a `style` attribute in the markup, which a page whose
+ * `style-src` has no `'unsafe-inline'` refuses.
+ */
+export function applyTreeIndents(container: ParentNode): void {
+  for (const row of container.querySelectorAll<HTMLElement>(".tree-row[data-tree-depth]")) {
+    row.style.paddingLeft = `${Number(row.getAttribute("data-tree-depth")) * 12}px`;
+  }
+}
+
 export function treeTabHtml(view: NestedTreeNodeView, options: TreeTabOptions): string {
   const rows: string[] = [];
   const walk = (node: NestedTreeNodeView, depth: number): void => {
@@ -2739,7 +2744,7 @@ export function treeTabHtml(view: NestedTreeNodeView, options: TreeTabOptions): 
     // The type and the id, unless the id already begins with the type (a journey's `journey`,
     // its `journey-page_1`): saying it twice only crowds the row.
     const meta = node.id.startsWith(node.type) ? node.id : `${node.type} · ${node.id}`;
-    rows.push(`<div class="tree-row" style="padding-left:${depth * 12}px">
+    rows.push(`<div class="tree-row" data-tree-depth="${depth}">
         <button type="button" class="tree-select${active}" data-tree-select="${esc(node.id)}">
           <span class="tree-label" title="${esc(node.label)}">${esc(node.label)}</span>
           <span class="tree-meta" title="${esc(meta)}">${esc(meta)}</span>${hidden}

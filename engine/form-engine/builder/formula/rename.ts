@@ -8,10 +8,16 @@
  * A path follows the rename when its field segment is `from`: the bare id (`amount`), a value
  * under it (`address.city` → `home.city`), and the entry and ancestor scopes (`row.amount`,
  * `ancestor.amount`). `host.` and `component` paths name no field and never change.
+ *
+ * One text follows that is not a path: the key of `pluck(items, "amount")`, a row key of the
+ * section the call names. It follows a move of that key as `row.amount` does
+ * ({@link pluckKeyMovesOf}, {@link renamePluckKeysInRuleSource}).
  */
 import { isScopedExpressionPath } from "../../core/expressions/condition-shape.js";
 import type { RuleSource } from "../../core/expressions/expression.js";
-import { kernelParseFormula } from "../../core/expressions/formula.js";
+import { kernelFormulaStringValue, kernelParseFormula } from "../../core/expressions/formula.js";
+import type { ComponentNode } from "../../core/schema/types.js";
+import { collectionPathOf } from "../../core/tree/data-scope.js";
 import type { FormulaFunctionSignature, FormulaParseResult } from "../../core/expressions/formula-types.js";
 import { formulaFunctionSignatures } from "../../core/expressions/function-table.js";
 import { rewritePlaceholders } from "../../core/text/placeholders.js";
@@ -305,6 +311,173 @@ export function renameRowKeysInRuleSource<T extends RuleSource | unknown>(
     return key === undefined ? path : scope + key.to + path.slice(scope.length + key.from.length);
   };
   return mapRuleSourcePaths(source, map, signatures);
+}
+
+/**
+ * A row key that moved in the entries of a section: what `pluck(<section>, "<key>")` reads. A
+ * formula names the section by id, so the move carries the ids of the sections whose entries
+ * hold the key (more than one only where a hand-written form gives two sections one collection
+ * path).
+ */
+export interface PluckKeyMove {
+  sections: readonly string[];
+  from: string;
+  to: string;
+}
+
+/**
+ * The row keys `moves` moved ({@link rowKeyMoveOf}), each with the sections under `root` whose
+ * entries live at the row's collection after the move, for {@link renamePluckKeysInRuleSource}.
+ * A move outside a row, or in a collection no section of `root` keeps, gives none.
+ */
+export function pluckKeyMovesOf(root: ComponentNode, moves: readonly ValuePathMove[]): PluckKeyMove[] {
+  const keys = moves.map(rowKeyMoveOf).filter((move): move is NonNullable<typeof move> => move !== undefined && move.from !== move.to);
+  if (keys.length === 0) {
+    return [];
+  }
+  const sections = new Map<string, string[]>();
+  const stack: ComponentNode[] = Object.values(root.children ?? {}).flat();
+  while (stack.length > 0) {
+    const node = stack.pop() as ComponentNode;
+    const collection = collectionPathOf(node);
+    if (collection !== undefined) {
+      sections.set(collection, [...(sections.get(collection) ?? []), node.id]);
+    }
+    stack.push(...Object.values(node.children ?? {}).flat());
+  }
+  const out: PluckKeyMove[] = [];
+  for (const key of keys) {
+    const ids = sections.get(key.collection);
+    if (ids !== undefined) {
+      out.push({ sections: ids, from: key.from, to: key.to });
+    }
+  }
+  return out;
+}
+
+/** Whether `ch` can sit inside a name the formula grammar reads (a backtick closing one too). */
+function isNameChar(ch: string): boolean {
+  return /[A-Za-z0-9_.`-]/.test(ch);
+}
+
+/**
+ * The edits that make each `pluck(<section>, "<key>")` of `text` read the key it moved to: the
+ * call's first argument a read of one of a move's sections by id, its second a quoted text that
+ * is the key, or a key under it (`address.city` after the container's key `address` moved). Of
+ * several moves that reach a key, the most specific (the longest `from`) wins, and none is handed
+ * on to the next, so two keys swapped stay swapped. The reads are the parser's, so a `pluck` in a
+ * quoted text is never touched; a formula that does not parse gives none. Each edit is the quoted
+ * text's span and its new spelling, in the quote it had.
+ */
+export function pluckKeyEdits(
+  text: string,
+  moves: readonly PluckKeyMove[],
+  signatures: readonly FormulaFunctionSignature[] = formulaFunctionSignatures()
+): Array<{ start: number; end: number; text: string }> {
+  const real = moves.filter((move) => move.from !== "" && move.from !== move.to);
+  if (text === "" || real.length === 0) {
+    return [];
+  }
+  const parsed = parseForRename(text, signatures);
+  if (!parsed.ok) {
+    return [];
+  }
+  const space = (ch: string): boolean => ch === " " || ch === "\t" || ch === "\n" || ch === "\r";
+  const edits: Array<{ start: number; end: number; text: string }> = [];
+  for (const ref of parsed.paths) {
+    const reaching = real.filter((move) => move.sections.includes(ref.path));
+    if (reaching.length === 0) {
+      continue;
+    }
+    // `pluck(` before the read: the parser read the name as a call, as it reads one followed by `(`.
+    let at = ref.start - 1;
+    while (at >= 0 && space(text.charAt(at))) {
+      at -= 1;
+    }
+    if (text.charAt(at) !== "(") {
+      continue;
+    }
+    at -= 1;
+    while (at >= 0 && space(text.charAt(at))) {
+      at -= 1;
+    }
+    if (text.slice(at - 4, at + 1) !== "pluck" || (at - 5 >= 0 && isNameChar(text.charAt(at - 5)))) {
+      continue;
+    }
+    // `, "<key>")` after it: a quoted text alone as the second argument.
+    let next = ref.end;
+    while (next < text.length && space(text.charAt(next))) {
+      next += 1;
+    }
+    if (text.charAt(next) !== ",") {
+      continue;
+    }
+    next += 1;
+    while (next < text.length && space(text.charAt(next))) {
+      next += 1;
+    }
+    const quote = text.charAt(next);
+    if (quote !== '"' && quote !== "'") {
+      continue;
+    }
+    let end = next + 1;
+    while (end < text.length && text.charAt(end) !== quote) {
+      end += text.charAt(end) === "\\" ? 2 : 1;
+    }
+    end += 1;
+    let close = end;
+    while (close < text.length && space(text.charAt(close))) {
+      close += 1;
+    }
+    if (end > text.length || text.charAt(close) !== ")") {
+      continue;
+    }
+    const key = kernelFormulaStringValue(text, next, end);
+    let move: PluckKeyMove | undefined;
+    for (const entry of reaching) {
+      if ((key === entry.from || key.startsWith(entry.from + ".")) && (move === undefined || entry.from.length > move.from.length)) {
+        move = entry;
+      }
+    }
+    if (move !== undefined) {
+      const moved = move.to + key.slice(move.from.length);
+      edits.push({ start: next, end, text: quote + moved.replace(/\\/g, "\\\\").split(quote).join("\\" + quote) + quote });
+    }
+  }
+  return edits;
+}
+
+/** `text` with `edits` applied, back to front so no edit moves another's span. */
+function applyEdits(text: string, edits: ReadonlyArray<{ start: number; end: number; text: string }>): string {
+  let result = text;
+  for (const edit of [...edits].sort((a, b) => b.start - a.start)) {
+    result = result.slice(0, edit.start) + edit.text + result.slice(edit.end);
+  }
+  return result;
+}
+
+/**
+ * A stored rule (a formula, or the object form's `formula`) with each `pluck(<section>, "<key>")`
+ * reading the key it moved to ({@link pluckKeyEdits}), the rest byte for byte. The same reference
+ * comes back when nothing changed.
+ */
+export function renamePluckKeysInRuleSource<T extends RuleSource | unknown>(
+  source: T,
+  moves: readonly PluckKeyMove[],
+  signatures: readonly FormulaFunctionSignature[] = formulaFunctionSignatures()
+): T {
+  if (moves.length === 0) {
+    return source;
+  }
+  if (typeof source === "string") {
+    const edits = pluckKeyEdits(source, moves, signatures);
+    return (edits.length > 0 ? applyEdits(source, edits) : source) as T;
+  }
+  if (!isRecord(source) || typeof source.formula !== "string") {
+    return source;
+  }
+  const edits = pluckKeyEdits(source.formula, moves, signatures);
+  return edits.length > 0 ? ({ ...source, formula: applyEdits(source.formula, edits) } as T) : source;
 }
 
 /**

@@ -1,4 +1,6 @@
 import type { ComponentNode } from "../../core/schema/types.js";
+import type { Journey } from "../../core/schema/journey.js";
+import { journeyOwnership, journeyStaticGraph } from "../../core/journey/journey-path.js";
 import { parseInlineOptions } from "../../core/schema/inline-options.js";
 import { readSourceId } from "../../core/schema/data-source-capability.js";
 import { readLengthLimits } from "../../core/schema/length-limits.js";
@@ -103,6 +105,71 @@ export interface DataModelFromFormOptions {
    * a group when it has children and a value of unknown kind when it has none.
    */
   classify?: (node: ComponentNode) => DataModelClassification | undefined;
+  /**
+   * The definition's journeys (`journey.journeys`): an answer a journey's path may pass over is
+   * required only on the path, so it is marked `mayBeSkipped`.
+   */
+  journeys?: readonly Journey[] | undefined;
+}
+
+/**
+ * The form components some journey's path may leave off: each placed on pages only (a component
+ * on no page of a journey stays the form's own, asked whatever the path), and some way from the
+ * first page to the end, conditions aside, passes none of those pages. An exit page ends no
+ * submission, so a way through one is no way to the end.
+ */
+function skippableComponents(root: ComponentNode, journeys: readonly Journey[]): Set<string> {
+  const skippable = new Set<string>();
+  for (const journey of journeys) {
+    if (!journey || !Array.isArray(journey.pages) || journey.pages.length === 0) {
+      continue;
+    }
+    const ownership = journeyOwnership(root, journey);
+    const ways = new Map<string, string[]>();
+    for (const edge of journeyStaticGraph(journey).edges) {
+      ways.set(edge.from, [...(ways.get(edge.from) ?? []), edge.to]);
+    }
+    const first = journey.pages[0]!.id;
+    // Many components share their pages (a container's fields its own): each set walked once.
+    const walked = new Map<string, boolean>();
+    const endsAvoiding = (pages: readonly string[]): boolean => {
+      const avoid = new Set(pages);
+      const seen = new Set<string>();
+      const queue = avoid.has(first) ? [] : [first];
+      while (queue.length > 0) {
+        const at = queue.shift()!;
+        if (at === "$end") {
+          return true;
+        }
+        if (seen.has(at)) {
+          continue;
+        }
+        seen.add(at);
+        for (const to of ways.get(at) ?? []) {
+          if (!avoid.has(to)) {
+            queue.push(to);
+          }
+        }
+      }
+      return false;
+    };
+    for (const id of ownership.order) {
+      const pages = Object.prototype.hasOwnProperty.call(ownership.pagesOf, id) ? ownership.pagesOf[id] : undefined;
+      if (pages === undefined || pages.length === 0) {
+        continue;
+      }
+      const key = JSON.stringify(pages);
+      let skips = walked.get(key);
+      if (skips === undefined) {
+        skips = endsAvoiding(pages);
+        walked.set(key, skips);
+      }
+      if (skips) {
+        skippable.add(id);
+      }
+    }
+  }
+  return skippable;
 }
 
 function record(value: unknown): Record<string, unknown> {
@@ -145,6 +212,7 @@ export function dataModelFromForm(root: ComponentNode, options: DataModelFromFor
     model.title = title;
   }
   const byComponent = new Map<string, DataModelNode>();
+  const skippable = options.journeys && options.journeys.length > 0 ? skippableComponents(root, options.journeys) : new Set<string>();
 
   /** The object at `path` below the document, made (as an implicit object) where no container stands for it. */
   const objectAt = (path: string): DataModelNode => {
@@ -209,7 +277,8 @@ export function dataModelFromForm(root: ComponentNode, options: DataModelFromFor
     node: ComponentNode,
     classification: Extract<DataModelClassification, { role: "value" }>,
     key: string,
-    path: string
+    path: string,
+    hidden: boolean
   ): DataModelNode => {
     const configuration = record(node.configuration);
     const out: DataModelNode = { key, path, kind: classification.kind, componentId: node.id, componentType: node.type };
@@ -222,6 +291,12 @@ export function dataModelFromForm(root: ComponentNode, options: DataModelFromFor
     }
     if (node.rules?.requiredWhen) {
       out.requiredWhen = true;
+    }
+    if (hidden) {
+      out.mayBeHidden = true;
+    }
+    if (skippable.has(node.id)) {
+      out.mayBeSkipped = true;
     }
     if (typeof configuration.pattern === "string" && configuration.pattern.length > 0) {
       out.pattern = configuration.pattern;
@@ -283,12 +358,14 @@ export function dataModelFromForm(root: ComponentNode, options: DataModelFromFor
     return out;
   };
 
-  const place = (node: ComponentNode, holder: DataModelNode, inEntry: boolean): void => {
+  const place = (node: ComponentNode, holder: DataModelNode, inEntry: boolean, hiddenAbove: boolean): void => {
+    // Hidden as the server reads it: by a `visibleWhen` of its own or of anything above it, or outright.
+    const hidden = hiddenAbove || Boolean(node.rules?.visibleWhen) || record(node.configuration).hidden === true;
     const collection = collectionPathOf(node);
     if (collection !== undefined) {
       const list = placeList(node, collection, holder, inEntry);
       list.collectionPath = collection;
-      visit(node, list.items!, true);
+      visit(node, list.items!, true, hidden);
       return;
     }
     const classification = classify(node);
@@ -296,7 +373,7 @@ export function dataModelFromForm(root: ComponentNode, options: DataModelFromFor
       return;
     }
     if (classification.role === "group") {
-      visit(node, holder, inEntry);
+      visit(node, holder, inEntry, hidden);
       return;
     }
     const key = dataKeyOf(node);
@@ -318,23 +395,23 @@ export function dataModelFromForm(root: ComponentNode, options: DataModelFromFor
         labelled(node, object);
       }
       byComponent.set(node.id, object);
-      visit(node, object, inEntry);
+      visit(node, object, inEntry, hidden);
       return;
     }
-    const value = valueNode(node, classification, key, path);
+    const value = valueNode(node, classification, key, path, hidden);
     children.push(value);
     byComponent.set(node.id, value);
   };
 
-  const visit = (node: ComponentNode, holder: DataModelNode, inEntry: boolean): void => {
+  const visit = (node: ComponentNode, holder: DataModelNode, inEntry: boolean, hidden: boolean): void => {
     for (const group of Object.values(node.children ?? {})) {
       for (const child of group) {
-        place(child, holder, inEntry);
+        place(child, holder, inEntry, hidden);
       }
     }
   };
 
-  visit(root, model.root, false);
+  visit(root, model.root, false, Boolean(root.rules?.visibleWhen) || record(root.configuration).hidden === true);
 
   for (const problem of findDataKeyProblems(root)) {
     for (const id of problem.componentIds) {

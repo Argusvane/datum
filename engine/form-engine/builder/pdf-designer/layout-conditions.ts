@@ -234,7 +234,7 @@ function alwaysHolds(when: unknown): boolean {
  * Everything worth saying about the layouts' conditions over the form under `context.formRoot`,
  * in list order: a condition the engine cannot evaluate (it never holds), one that reads outside
  * the form's answers, names no component of the form, or names a field inside a repeating
- * section or the section itself (each always unanswered; `len()` of a section is 0 here); a
+ * section (always unanswered: the section is read by its id, `pluck(items, "amount")`); a
  * layout an earlier one's condition always pre-empts (after a Duplicate, say); a template
  * whose PDF the definition does not hold, once which layout prints depends on the answers; a
  * default with a condition of its own; and conditions with no declared default. At most one
@@ -282,21 +282,15 @@ export function pdfLayoutConditionFindings(context: PdfLayoutConditionContext, c
           report("pdf-layout.condition.unknown-field", layout, builderText("pdf.finding.unknownField", { name, path }, text));
           continue;
         }
-        // Entries travel as instance keys (applicants[0].name), so neither a field of each entry
-        // nor the section itself has a key of its own: len() of a section is 0 here, as in
-        // every rule and calculation. An instance path does read its one key, so it passes.
+        // Entries travel as instance keys (applicants[0].name), so a field of each entry has no
+        // key of its own; the section, read by its id, is the list of its entries, as in every
+        // rule and calculation. An instance path does read its one key, so it passes.
         const entry = index.nodes.get(componentId);
         if (entry?.section !== undefined) {
           report(
             "pdf-layout.condition.entry-field",
             layout,
             builderText("pdf.finding.entryField", { name, id: componentId, section: entry.section.id }, text)
-          );
-        } else if (entry !== undefined && path === componentId && collectionPathOf(entry.node) !== undefined) {
-          report(
-            "pdf-layout.condition.entry-field",
-            layout,
-            builderText("pdf.finding.section", { name, id: componentId }, text)
           );
         }
       }
@@ -478,7 +472,8 @@ export function withPdfLayoutCondition(configuration: PdfConfiguration, layoutId
  * none did. PDF bindings follow too: a generated layout's `pdf-field` `componentId` and the
  * `collectionPath` of a `pdf-repeat` or `pdf-table`, a template layout's `component` and `path`
  * sources; and so do the `{{path}}` placeholders of a `pdf-text`'s text, a `pdf-signature`'s
- * caption and a template layout's `template` fills (`renamePlaceholderPaths`). Nor is a `when`
+ * caption and a template layout's `template` fills (`renamePlaceholderPaths`), and the paths of a
+ * `pdf-text`'s `expression` tree. Nor is a `when`
  * or an expression that names no such path rewritten. A formula the
  * parser rejects is left as written; `unparsed` lists those that spell the old id, for the
  * rename to report.
@@ -537,6 +532,40 @@ const GENERATED_PLACEHOLDER_KEYS: Readonly<Record<string, string>> = {
   [PDF_SIGNATURE_COMPONENT_TYPE]: "label"
 };
 
+/** The configuration key holding an expression tree that reads the form, per generated-layout node type. */
+const GENERATED_EXPRESSION_KEYS: Readonly<Record<string, string>> = {
+  [PDF_TEXT_COMPONENT_TYPE]: "expression"
+};
+
+/**
+ * An expression tree (a `pdf-text`'s `expression`, as the inspector writes it) with every `path`
+ * node that names `from` renamed, as a formula's paths are; the tree itself when none is.
+ * Strings inside a tree are literals, operators and function names, never paths.
+ */
+function renameInExpressionTree(value: unknown, from: string, to: string): unknown {
+  if (from === "" || from === to) {
+    return value;
+  }
+  if (Array.isArray(value)) {
+    const next = value.map((item) => renameInExpressionTree(item, from, to));
+    return next.some((item, at) => item !== value[at]) ? next : value;
+  }
+  if (!isRecord(value)) {
+    return value;
+  }
+  if (value.kind === "path" && typeof value.path === "string") {
+    const path = renameFormulaPath(value.path, from, to);
+    return path === value.path ? value : { ...value, path };
+  }
+  let changed = false;
+  const entries = Object.entries(value).map(([key, item]) => {
+    const renamed = renameInExpressionTree(item, from, to);
+    changed ||= renamed !== item;
+    return [key, renamed] as const;
+  });
+  return changed ? Object.fromEntries(entries) : value;
+}
+
 /** A text, or each text of a localized value, with its placeholders renamed; the value itself when none changes. */
 function renamePlaceholdersIn(value: unknown, from: string, to: string, dataPath?: ValuePathMoves): unknown {
   if (typeof value === "string") {
@@ -586,6 +615,14 @@ function renameBindingsInTree(root: ComponentNode, from: string, to: string, dat
     const renamed = renamePlaceholdersIn(configuration[textKey], from, to, dataPath);
     if (renamed !== configuration[textKey]) {
       configuration = { ...configuration, [textKey]: renamed };
+      changed = true;
+    }
+  }
+  const expressionKey = GENERATED_EXPRESSION_KEYS[root.type];
+  if (expressionKey !== undefined && isRecord(configuration)) {
+    const renamed = renameInExpressionTree(configuration[expressionKey], from, to);
+    if (renamed !== configuration[expressionKey]) {
+      configuration = { ...configuration, [expressionKey]: renamed };
       changed = true;
     }
   }
@@ -694,8 +731,9 @@ export function writeTreeRename(controller: BuilderController, writes: TreeRenam
 
 /**
  * A form rename followed into one layout's open tree, where its condition rides on the root's
- * `when` and its fields name what they print: the committed condition, bindings and the
- * placeholders of its text blocks and signature captions are rewritten in place, together (one step of the layout's history, or none with
+ * `when` and its fields name what they print: the committed condition, bindings, the
+ * placeholders of its text blocks and signature captions and its text blocks' expressions are
+ * rewritten in place, together (one step of the layout's history, or none with
  * `unrecorded`, {@link TreeRenameOptions}), and an unsaved condition the Rules tab holds is
  * renamed too rather than overwritten. The layout's other drafted edits stay as they were.
  * Whether anything was rewritten.
@@ -710,6 +748,20 @@ export function followRenameInLayoutTree(controller: BuilderController, from: st
     const textKey = GENERATED_PLACEHOLDER_KEYS[node.type];
     if (textKey !== undefined) {
       followStringProperty(controller, node, textKey, (text) => renamePlaceholderPaths(text, from, to, dataPath), writes);
+    }
+    const expressionKey = GENERATED_EXPRESSION_KEYS[node.type];
+    if (expressionKey !== undefined) {
+      // The committed tree in place, and an unsaved one the inspector holds renamed with it.
+      const committed = isRecord(node.configuration) ? node.configuration[expressionKey] : undefined;
+      const drafted = controller.hasPendingChanges(node.id) ? controller.draftProperty(node.id, expressionKey) : committed;
+      const nextCommitted = renameInExpressionTree(committed, from, to);
+      const nextDrafted = renameInExpressionTree(drafted, from, to);
+      if (nextCommitted !== committed) {
+        writes.committed.push({ componentId: node.id, propertyPath: expressionKey, value: nextCommitted });
+      }
+      if (JSON.stringify(drafted ?? null) !== JSON.stringify(committed ?? null) && nextDrafted !== drafted) {
+        writes.drafted.push({ componentId: node.id, propertyPath: expressionKey, value: nextDrafted });
+      }
     }
     for (const list of Object.values(node.children ?? {})) {
       list.forEach(visit);

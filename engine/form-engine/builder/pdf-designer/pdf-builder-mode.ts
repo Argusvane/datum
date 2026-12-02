@@ -34,6 +34,7 @@
  * layout to open, Preview PDF or Add asks for, as the Journeys designer's is. Whatever must answer
  * at once — history, a language removed, Save, the catalog's own edits — stays here and never waits for it.
  */
+import { setRootStyles } from "../../render/web-component/root-styles.js";
 import type { DataSourceSet, TranslationCatalog } from "../../core/schema/contracts.js";
 import {
   copyTranslations,
@@ -816,7 +817,7 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
     const root = this.overlays[0]?.getRootNode();
     this.overlays[0]?.remove();
     if (root instanceof ShadowRoot) {
-      root.querySelector(`style[data-mode-style="${this.id}-preview"]`)?.remove();
+      setRootStyles(root, `mode-preview:${this.id}`, undefined);
     }
   }
 
@@ -1753,13 +1754,7 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
     // closed until the mode is activated, when the shell moves them into place.
     const dialogEl = this.overlays[0];
     if (root && dialogEl && !dialogEl.isConnected) {
-      const marker = `${this.id}-preview`;
-      if (!root.querySelector(`style[data-mode-style="${marker}"]`)) {
-        const style = document.createElement("style");
-        style.setAttribute("data-mode-style", marker);
-        style.textContent = PDF_BUILDER_MODE_STYLES;
-        root.append(style);
-      }
+      setRootStyles(root, `mode-preview:${this.id}`, PDF_BUILDER_MODE_STYLES);
       root.append(dialogEl);
     }
     if (request.quietFocus && !this.previewDialogEl.isConnected) {
@@ -2728,7 +2723,7 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
       // The root's notes are the mode's (its condition); a widget's or an area's are
       // the designer's — whichever is current, since a form change swaps it (refreshTemplateComponents).
       notes: (edited, tree, componentId) => (componentId === tree.id ? entry.notes(edited, tree, componentId) : (entry.template?.notesFor(edited, tree, componentId) ?? [])),
-      problems: (edited, tree, componentId) => (componentId === tree.id ? [] : (entry.template?.problemsFor(edited, tree, componentId) ?? []))
+      problems: (edited, tree, componentId) => entry.template?.problemsFor(edited, tree, componentId) ?? []
     });
     this.refreshReported(entry);
     entry.viewer?.setDocument(inspected?.info, inspected?.bytes);

@@ -34,6 +34,7 @@
  *   "Load remote content?" button over the sheet, until the author agrees for this load of the
  *   form, here or on the canvas.
  */
+import { rootStyleMarkup } from "../../render/web-component/root-styles.js";
 import type { BuilderChangeEvent, BuilderController } from "../controller/builder-controller.js";
 import type { BuilderTextCatalog, BuilderTextKey } from "../logic/builder-texts.js";
 import type { BuilderPrintSession } from "../web-component/builder-modes.js";
@@ -514,7 +515,7 @@ export class DatumBuilderPrintElement extends HTMLElementBase {
     if (this.root.querySelector("[data-print-main]")) {
       return;
     }
-    this.root.innerHTML = `<style>${builderTokens()}${printStyles()}</style>
+    this.root.innerHTML = `${rootStyleMarkup(this.root, "surface", `${builderTokens()}${printStyles()}`)}
       <div class="print" data-print-main>
         <div class="side card-stack" data-print-side>
           <div class="settings card-stack" data-print-settings role="group" aria-labelledby="print-title"></div>

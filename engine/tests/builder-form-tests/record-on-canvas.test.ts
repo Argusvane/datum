@@ -223,8 +223,8 @@ describe("Record over the real canvas", () => {
   });
 });
 
-describe("Record lends the canvas a day", () => {
-  it("runs a clock-reading form on the author's day while it records, writes it as given today, and puts the day back", async () => {
+describe("Record runs on the day Try it lends the canvas", () => {
+  it("runs a clock-reading form on the author's day while it records, writes it as given today, and puts the day back as Try it ends", async () => {
     const { canvas, panel, shadow } = await mount({ root: CLOCK_FORM, ready: true });
     const preview = canvas.previewRuntime()!;
     const day = localDay();
@@ -238,19 +238,23 @@ describe("Record lends the canvas a day", () => {
     expect(preview.effectiveStatesMap().get("adult")?.visible).toBe(true);
     shadow.querySelector<HTMLElement>("[data-tests-record]")!.click();
     expect(panel.recording).toBe(false);
+    // The day is Try it's: it stays while Try it is on, and goes with it.
+    expect(preview.today()).toBe(day);
+    canvas.previewing = false;
     expect(preview.today()).toBe("");
   });
 
-  it("leaves a preview that already has a day alone, and lends none for a form that is not recording", async () => {
+  it("leaves a preview that already has a day alone", async () => {
     const { canvas, shadow } = await mount({ ready: true });
     const preview = canvas.previewRuntime()!;
-    // Stopped and a day set by hand (Show me's given would be one): a new recording keeps it.
+    // Stopped and a day set by hand (Show me's given would be one): a new recording keeps it, and so does Back to editing.
     shadow.querySelector<HTMLElement>("[data-tests-record]")!.click();
-    expect(preview.today()).toBe("");
     preview.setToday("2026-03-01");
     shadow.querySelector<HTMLElement>("[data-tests-record]")!.click();
     expect(preview.today()).toBe("2026-03-01");
     shadow.querySelector<HTMLElement>("[data-tests-record]")!.click();
+    expect(preview.today()).toBe("2026-03-01");
+    canvas.previewing = false;
     expect(preview.today()).toBe("2026-03-01");
   });
 });

@@ -199,6 +199,8 @@ describe("a compared value worded by its type", () => {
     field("flagged", "Flagged", { rules: { requiredWhen: "tier = true" } }),
     field("null_text", "Null text", { rules: { visibleWhen: 'status = "null"' } }),
     field("null_real", "Null real", { rules: { visibleWhen: "status = null" } }),
+    field("blank_text", "Blank text", { rules: { visibleWhen: 'status = ""' } }),
+    field("not_blank", "Not blank", { rules: { visibleWhen: 'status != ""' } }),
     field("adult", "Adult", { rules: { visibleWhen: "age >= 18" } })
   ]);
   const model = buildLogicModel(root);
@@ -217,6 +219,11 @@ describe("a compared value worded by its type", () => {
   it("reads only a real null as empty; the text \"null\" is that text", () => {
     expect(sentence("null_real")).toBe("Show Null real when Status is empty");
     expect(sentence("null_text")).toBe("Show Null text when Status is null");
+  });
+
+  it("says a blank text, which no option stores, rather than leaving the value out", () => {
+    expect(sentence("blank_text")).toBe("Show Blank text when Status is blank");
+    expect(sentence("not_blank")).toBe("Show Not blank when Status is not blank");
   });
 
   it("warns where a number or a true/false is compared with a choice field's text options", () => {

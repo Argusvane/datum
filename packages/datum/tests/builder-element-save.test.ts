@@ -213,7 +213,8 @@ describe("<datum-form-builder> save attribute with an address", () => {
     const done = completedActions(element);
     const heard = saveEvents(element);
     expect(errors).toEqual([]);
-    expect(element.save).toBe("/api/forms/intake");
+    // The attribute's address is made absolute as it is set.
+    expect(element.save).toBe(new URL("/api/forms/intake", document.baseURI).href);
     expect(saveItem(element).hidden).toBe(false);
     edit(element);
     const sent = element.definition;
@@ -221,7 +222,7 @@ describe("<datum-form-builder> save attribute with an address", () => {
     saveItem(element).click();
     await until(() => !element.dirty);
     expect(calls).toHaveLength(1);
-    expect(calls[0]!.url).toBe("/api/forms/intake");
+    expect(calls[0]!.url).toBe(new URL("/api/forms/intake", document.baseURI).href);
     expect(calls[0]!.init.method).toBe("PUT");
     expect(calls[0]!.init.headers).toEqual({ "content-type": "application/json" });
     expect(JSON.parse(String(calls[0]!.init.body))).toEqual(sent);

@@ -43,6 +43,7 @@ import { journeyOwnership } from "../../core/journey/journey-path.js";
 import { journeyOwn } from "../../core/journey/journey-shared.js";
 import { TABS_COMPONENT_TYPE, readTabDescriptors, tabSlotIds } from "../../render/core/tab-slots.js";
 import { trailingButtonIds } from "../data-model/generate.js";
+import { slotChildren } from "../../core/tree/slots.js";
 
 /** How a journey made from the form divides it into pages. */
 export type JourneyShape = "sections" | "questions" | "one-page" | "questions-one-page";
@@ -121,7 +122,7 @@ function slotIdsOf(node: ComponentNode): string[] {
 
 /** Every child of `node`, slot by slot in the order of {@link slotIdsOf}. */
 function childrenOf(node: ComponentNode): ComponentNode[] {
-  return slotIdsOf(node).flatMap((slot) => node.children?.[slot] ?? []);
+  return slotIdsOf(node).flatMap((slot) => slotChildren(node, slot) ?? []);
 }
 
 function hasChildren(node: ComponentNode): boolean {
@@ -261,7 +262,7 @@ function sectionsLayout(nodes: readonly ComponentNode[], layout: PageLayout, hol
     if (node.type === TABS_COMPONENT_TYPE) {
       const labels = new Map(readTabDescriptors(node).map((tab) => [tab.id, tab.label]));
       for (const slotId of slotIdsOf(node)) {
-        const content = node.children?.[slotId] ?? [];
+        const content = slotChildren(node, slotId) ?? [];
         if (content.length > 0) {
           layout.page(
             content.map((child) => child.id),

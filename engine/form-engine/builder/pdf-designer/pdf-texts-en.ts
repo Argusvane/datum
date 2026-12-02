@@ -51,6 +51,7 @@ export const PDF_EN = {
   "pdf.field.clash": "The PDF already has a field named \"{clash}\", so the area's field \"{name}\" would not be made: {fix}.",
   "pdf.field.clash.typeName": "type another field name",
   "pdf.field.clash.rename": "rename the area, or type a field name",
+  "pdf.attachment.name.path": "The attachment's file name cannot hold a / or a \\: type a name alone, such as answers.json.",
   "pdf.add.label": "Add a layout",
   "pdf.add.custom": "Custom layout",
   "pdf.add.fromForm": "From the form",

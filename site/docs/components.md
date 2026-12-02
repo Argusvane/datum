@@ -141,7 +141,7 @@ A grid's `columns` is a count (`3`, equal columns) or widths out of 12 tracks: `
                 "column_2": [{ "id": "unit", "type": "text", "configuration": { "label": "Unit" } }] } }
 ```
 
-Tabs are `"tabs": [{ "id": "tab_1", "label": "First" }, { "id": "tab_2", "label": "Second" }]` in the configuration, with a slot of the same id for each. The builder's inspector edits the first two tab labels only; add a third in the JSON tab by writing its entry and its slot.
+Tabs are `"tabs": [{ "id": "tab_1", "label": "First" }, { "id": "tab_2", "label": "Second" }]` in the configuration, with a slot of the same id for each. The builder's inspector edits the first two tab labels only; add a third in the JSON tab by writing its entry and its slot. A tab's id follows the component id grammar (a letter, then letters, digits, `_` or `-`), is not a name every object has such as `constructor` or `toString`, and is used once in its tab set; `check` refuses any other (`component.tab.id.invalid`, `component.tab.id.prototype`, `component.tab.id.duplicate`), and the builder does not open a form with a tab id such as `toString`.
 
 ### Data grid settings
 

@@ -20,6 +20,8 @@ import type { CollectionOperations } from "../../core/schema/collection.js";
 import { collectionPathOf } from "../../core/tree/data-scope.js";
 import { DATA_GRID_ROWS_CAP, dataGridSettingsOf, isDataGrid, normalizeDataGrids, rowOperationsOf } from "../../core/schema/data-grid.js";
 import { kernelRowFields } from "../../validation/wasm/portable-kernel.js";
+import { kernelOwn } from "../../core/state/submittable-fold.js";
+import { applyHiddenValuePolicy } from "../../core/state/hidden-value-policy.js";
 
 /** A collection-bound container the preview draws rows for: what its rows hold and allow. */
 interface PreviewCollection {
@@ -29,9 +31,8 @@ interface PreviewCollection {
   /** The container and the fields of its rows: whose errors a row operation leaves stale. */
   componentIds: Set<string>;
   operations: CollectionOperations;
-  /** A data grid's starting rows and its fixed maximum; a repeating section has neither. */
+  /** A data grid's starting rows; a repeating section has none. */
   initialRows: number;
-  maxRows: number | undefined;
 }
 
 /** A collection's entry key (`items[2].sku`): the entry's index and the field within it; else `undefined`. */
@@ -194,7 +195,7 @@ export class BuilderPreviewRuntime implements RenderHostRuntime {
   /**
    * The collection-bound containers of the tree: each one's entry fields (the
    * binding's, else its children's keys), its row operations and, for a data grid, its starting
-   * rows and fixed maximum, as `FormRuntime.registerCollections` reads them.
+   * rows, as `FormRuntime.registerCollections` reads them.
    */
   private readCollections(): void {
     const root = normalizeDataGrids(this.root);
@@ -211,8 +212,7 @@ export class BuilderPreviewRuntime implements RenderHostRuntime {
           itemFields: listed ?? members.map((id) => (rowFields[id] as { suffix: string }).suffix.slice(1)),
           componentIds: new Set([node.id, ...members]),
           operations: rowOperationsOf(node),
-          initialRows: settings?.initialRows ?? 0,
-          maxRows: settings?.maxRows
+          initialRows: settings?.initialRows ?? 0
         });
       }
       for (const children of Object.values(node.children ?? {})) {
@@ -298,14 +298,18 @@ export class BuilderPreviewRuntime implements RenderHostRuntime {
     }
   }
 
-  /** Appends an empty row (a data grid's Add), within the grid's fixed maximum. Returns its index. */
+  /**
+   * Appends an empty row (a data grid's Add), within the grid's maximum as of the last recompute:
+   * its `rules.maxRows` where that came to a number, else its fixed one, as the form's runtime
+   * refuses an Add. Returns its index.
+   */
   public addRow(collectionPath: string, row: Record<string, unknown> = {}): number {
     const collection = this.requireCollection(collectionPath);
     if (collection.operations.add === false) {
       throw new Error(`Collection ${collectionPath} does not allow adding rows`);
     }
     const rows = this.rowsOf(collectionPath, collection);
-    const limit = collection.maxRows ?? DATA_GRID_ROWS_CAP;
+    const limit = kernelOwn(this.dataGridRowBounds(), collection.componentId)?.maxRows ?? DATA_GRID_ROWS_CAP;
     if (rows.length + 1 > limit) {
       throw new Error(`Collection ${collectionPath} holds the most rows it may (${limit})`);
     }
@@ -571,6 +575,35 @@ export class BuilderPreviewRuntime implements RenderHostRuntime {
   }
 
   /**
+   * The answers as stored, form values only, with the hidden-value policy applied, as
+   * `FormRuntime.printableValues` reads them: a hidden answer the submission leaves out is not
+   * here, a cleared one holds `undefined`, and a drawn row's empty keys are kept. What Try it
+   * folds into the answers a submission carries, so its Submission data, its submit and the
+   * server's checks never carry an answer the form's Submit leaves out. Not named
+   * `printableValues`: the canvas's read-only view and the PDF designer's previews draw every
+   * answer, a hidden one's included.
+   *
+   * An answer under a key the form does not define is left out too: one typed under a component
+   * since renamed, or that an Undo took away. The store keeps it, since the setFormRoot that took
+   * the id away keeps the values, so taking the edit back brings the answer back; but the form
+   * as it stands has no field for it and would never send it.
+   */
+  public submissionValues(): Record<string, unknown> {
+    const values = this.orchestrator.formValues(this.store.readView().values);
+    for (const key of Object.keys(values)) {
+      if (!this.orchestrator.definesKey(key)) {
+        delete values[key];
+      }
+    }
+    return applyHiddenValuePolicy(
+      values,
+      this.orchestrator.effectiveStates(),
+      (path) => this.orchestrator.componentIdForPath(path),
+      (key) => this.orchestrator.collectionOwnerOf(key)
+    );
+  }
+
+  /**
    * Sets the calendar day the rules read (`today()`, `age()`), `YYYY-MM-DD`, or none with
    * `undefined`: Show me puts a scenario's `given today` here for the showing and the day it
    * found back after. The orchestrator takes its day when it is made, so it is made
@@ -686,6 +719,16 @@ export class BuilderPreviewRuntime implements RenderHostRuntime {
 
   public componentTree(): ComponentTree {
     return this.tree;
+  }
+
+  /**
+   * Each data grid's row-count bounds as of the last recompute, its `rules.minRows` /
+   * `rules.maxRows` laid over its fixed ones (`FormRuntime.dataGridRowBounds`): what the renderer
+   * disables Add and Remove at, what {@link addRow} refuses past, and what Try it's checks count
+   * the rows against.
+   */
+  public dataGridRowBounds(): Record<string, { minRows: number; maxRows: number | undefined }> {
+    return this.orchestrator.dataGridRowBounds();
   }
 
   /** The host's wiring-time set first, then its resolver — the live renderer's own precedence. */

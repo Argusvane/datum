@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished } from "vitest";
 
 import "../src/builder.js";
 import type { DatumBuilderElement, DatumFormBuilderElement } from "../src/builder.js";
@@ -6,6 +6,7 @@ import { DATUM_DARK_BUILDER_THEME, SCHEME_MEMORY_KEY, STUDIO_DARK_TOKENS, panelM
 import { themes } from "../src/themes.js";
 
 import { modesReady, sampleDefinition, until } from "./helpers.js";
+import { hideConstructedSheets } from "./setup/constructed-sheets.js";
 
 /**
  * The builder's dark mode: the studio look's dark palette as a builder theme, switched
@@ -52,6 +53,8 @@ describe("the builder's dark mode", () => {
   });
 
   it("offers Dark mode in the ⋮ menu even without file actions, and the switch applies the dark tokens to the wrap and every panel", async () => {
+    // The rules are read back as <style> text: roots that take no constructed sheets.
+    onTestFinished(hideConstructedSheets());
     const element = await mount((el) => el.setAttribute("file-actions", "off"));
     const group = q(element, "[data-file-actions]");
     expect(group.hidden).toBe(false);

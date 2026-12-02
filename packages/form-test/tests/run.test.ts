@@ -175,6 +175,22 @@ describe("runFormTests over the fixture forms", () => {
     }
   });
 
+  // The runtime checks every rule against its sandbox at submit, so a sandbox without the
+  // plugin's functions refused a rule that calls one even though the runtime reads it.
+  it("gives the runtime side's sandbox the plugin functions a rule calls", async () => {
+    const definition = plainForm(['test "submits"\n  set name = "ada"\n  submit\n  expect accepted\n  expect shouted = "ADA"']);
+    (definition.root.children as unknown as { content: unknown[] }).content.push({
+      id: "shouted",
+      type: "text",
+      configuration: { label: "Shouted" },
+      rules: { value: "shout(name)" }
+    });
+    const extra = { signatures: [{ name: "shout", min: 1, max: 1 }], functions: { shout: (args: unknown[]) => String(args[0]).toUpperCase() } };
+    const report = await run([{ definition, path: "plugin.json", sources: [] }], { ...extra, runner: "runtime" });
+    const scenario = report.forms[0]!.scenarios[0]!;
+    expect(scenario.status, JSON.stringify(scenario.sides)).toBe("passed");
+  });
+
   // A script that evaluates but is not a validation program (the PDF kernel's
   // file, say) is the input's fault, not a parity finding on every scenario.
   it("refuses a program that has no sandbox entry point as an input error", async () => {

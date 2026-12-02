@@ -135,6 +135,17 @@ function tryAnswer(surface: LogicSurface, componentId: string, value: string): s
   return inside(surface).querySelector("[data-logic-try-result]")!.textContent ?? "";
 }
 
+describe("a hide rule's box", () => {
+  it("opens the condition inside not(…) as written, a quote escaped in a text included", async () => {
+    // An escaped quote does not end the text, so the bracket after it is still inside it.
+    const { surface, ctrl } = await mountInLogic();
+    ctrl.setProperties([{ componentId: "x", propertyPath: "visibleWhen", value: 'not(a  =  "say \\"(")', target: "rules" }]);
+    openCard(surface, "form:x:visibleWhen");
+    expect(editorKind(surface)).toBe("hide");
+    expect(box(surface).value).toBe('a  =  "say \\"("');
+  });
+});
+
 describe("a clean copy follows the stored rule", () => {
   it("takes the kind an undo puts back, so Apply keeps the Show the list shows", async () => {
     const { surface, ctrl } = await mountInLogic();

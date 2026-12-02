@@ -51,7 +51,7 @@ import { PDF_DESIGNER_CSS, PDF_DESIGNER_THEME_ID } from "../../render/pdf/pdf-de
 import { readColor } from "../../render/pdf/pdf-render-model.js";
 import type { AdapterEntry, FieldAdapter, FieldState, GroupAdapter, GroupState, LiveBinding, View } from "../../render/live/contract.js";
 import { createDatumBinding } from "../../render/live/datum/options.js";
-import { html, ifDefined, nothing, type TemplateResult } from "../../render/live/lit.js";
+import { Directive, directive, html, ifDefined, noChange, nothing, PartType, type ElementPart, type PartInfo, type TemplateResult } from "../../render/live/lit.js";
 import { builderText } from "./pdf-texts-en.js";
 
 /** The faces' words in English, from the designer's table, for a caller that hands none. */
@@ -135,6 +135,49 @@ function leaf(name: string, template: (state: FieldState) => TemplateResult): Fi
   return { kind: "field", name, template: (state) => template(state) };
 }
 
+/** Declarations by property name; an `undefined` value is no declaration. */
+type StyleProperties = Readonly<Record<string, string | undefined>>;
+
+/**
+ * Sets the element's declarations through the CSSOM (`style.setProperty`), and takes away the
+ * ones a later draw no longer gives. A `style` attribute in a template is inline style, which a
+ * page whose `style-src` has no `'unsafe-inline'` refuses, and lit's own `styleMap` writes the
+ * attribute on its first draw.
+ */
+class StylePropertiesDirective extends Directive {
+  private readonly names = new Set<string>();
+
+  public constructor(part: PartInfo) {
+    super(part);
+    if (part.type !== PartType.ELEMENT) {
+      throw new Error("styleProperties binds to an element: <div ${styleProperties(...)}>.");
+    }
+  }
+
+  public render(_properties: StyleProperties): unknown {
+    return noChange;
+  }
+
+  public override update(part: ElementPart, [properties]: [StyleProperties]): unknown {
+    const style = (part.element as HTMLElement).style;
+    for (const name of this.names) {
+      if (properties[name] === undefined) {
+        style.removeProperty(name);
+        this.names.delete(name);
+      }
+    }
+    for (const [name, value] of Object.entries(properties)) {
+      if (value !== undefined) {
+        style.setProperty(name, value);
+        this.names.add(name);
+      }
+    }
+    return noChange;
+  }
+}
+
+const styleProperties = directive(StylePropertiesDirective);
+
 // ── Containers ─────────────────────────────────────────────────────────────────────────────
 
 function documentFace(t: PdfComponentText): GroupAdapter {
@@ -144,17 +187,17 @@ function documentFace(t: PdfComponentText): GroupAdapter {
     const { width, height } = pdfPageDimensions(setup);
     const fraction = (points: number): string => (points / width).toFixed(4);
     const band = (slotId: string, points: number | undefined, extra: "header" | "footer"): TemplateResult =>
-      html`<div class="datum-pdf-page__band datum-pdf-page__band--${extra}" style=${`--datum-pdf-band:${fraction(points ?? 0)}`}><span class="datum-pdf-page__band-label"
+      html`<div class="datum-pdf-page__band datum-pdf-page__band--${extra}" ${styleProperties({ "--datum-pdf-band": fraction(points ?? 0) })}><span class="datum-pdf-page__band-label"
           >${t(extra === "header" ? "pdfComponent.face.header" : "pdfComponent.face.footer")}</span
         >${slotOf(state, slotId)}</div>`;
-    const style = [
-      `--datum-pdf-ratio:${(height / width).toFixed(4)}`,
-      `--datum-pdf-margin-top:${fraction(setup.margins.top)}`,
-      `--datum-pdf-margin-right:${fraction(setup.margins.right)}`,
-      `--datum-pdf-margin-bottom:${fraction(setup.margins.bottom)}`,
-      `--datum-pdf-margin-left:${fraction(setup.margins.left)}`
-    ].join(";");
-    return html`<div class="datum-pdf-sheet"><div class="datum-pdf-page" style=${style}>${band(PDF_DOCUMENT_HEADER_SLOT, setup.header?.height, "header")}<div class="datum-pdf-page__body"
+    const style = {
+      "--datum-pdf-ratio": (height / width).toFixed(4),
+      "--datum-pdf-margin-top": fraction(setup.margins.top),
+      "--datum-pdf-margin-right": fraction(setup.margins.right),
+      "--datum-pdf-margin-bottom": fraction(setup.margins.bottom),
+      "--datum-pdf-margin-left": fraction(setup.margins.left)
+    };
+    return html`<div class="datum-pdf-sheet"><div class="datum-pdf-page" ${styleProperties(style)}>${band(PDF_DOCUMENT_HEADER_SLOT, setup.header?.height, "header")}<div class="datum-pdf-page__body"
           >${slotOf(state, PDF_DOCUMENT_BODY_SLOT)}</div
         >${band(PDF_DOCUMENT_FOOTER_SLOT, setup.footer?.height, "footer")}</div></div>`;
   });
@@ -176,8 +219,8 @@ function tableFace(options: PdfCanvasOptions, t: PdfComponentText): GroupAdapter
     const rows: TemplateResult[] = [];
     for (let row = 1; row <= spec.rows; row += 1) {
       const cells = pdfTableRowSlotIds(configuration, row).map((slotId, index) => {
-        const width = spec.widths && total > 0 ? `width:${(((spec.widths[index] ?? 0) / total) * 100).toFixed(2)}%` : undefined;
-        return html`<td data-cell=${slotId} style=${ifDefined(width)}>${slotOf(state, slotId)}</td>`;
+        const width = spec.widths && total > 0 ? `${(((spec.widths[index] ?? 0) / total) * 100).toFixed(2)}%` : undefined;
+        return html`<td data-cell=${slotId} ${styleProperties({ width })}>${slotOf(state, slotId)}</td>`;
       });
       rows.push(html`<tr class=${ifDefined(spec.header && row === 1 ? "datum-pdf-table__header" : undefined)}>${cells}</tr>`);
     }
@@ -212,11 +255,11 @@ function boxFace(t: PdfComponentText): GroupAdapter {
     const border = config.border !== false ? `${typeof config.borderWidth === "number" ? config.borderWidth : 0.75}px solid ${readColor(config.borderColor) ?? "#999999"}` : "0";
     const fill = readColor(config.fill);
     const padding = typeof config.padding === "number" && Number.isFinite(config.padding) ? config.padding : 6;
-    const style = `border:${border};${fill ? `background:${fill};` : ""}padding:${padding}px`;
+    const style = { border, background: fill, padding: `${padding}px` };
     const chip = anchor
       ? html`<span class="datum-pdf-chip">${t("pdfComponent.face.boxPinned", { page: String(anchor.page), x: anchor.x, y: anchor.y, width: anchor.width, height: anchor.height })}</span>`
       : nothing;
-    return html`<div class=${anchor ? "datum-pdf-box datum-pdf-box--anchored" : "datum-pdf-box"} style=${style}>${chip}${slotOf(state, "content")}</div>`;
+    return html`<div class=${anchor ? "datum-pdf-box datum-pdf-box--anchored" : "datum-pdf-box"} ${styleProperties(style)}>${chip}${slotOf(state, "content")}</div>`;
   });
 }
 
@@ -292,7 +335,7 @@ const ruleFace: FieldAdapter = leaf("pdf-rule", () => html`<hr class="datum-pdf-
 
 const spacerFace: FieldAdapter = leaf("pdf-spacer", (state) => {
   const height = readConfig(state.model.node).height;
-  return html`<div class="datum-pdf-spacer" style=${`height:${typeof height === "number" && Number.isFinite(height) && height > 0 ? height : 12}px`}></div>`;
+  return html`<div class="datum-pdf-spacer" ${styleProperties({ height: `${typeof height === "number" && Number.isFinite(height) && height > 0 ? height : 12}px` })}></div>`;
 });
 
 function imageFace(t: PdfComponentText, words: NodeWords): FieldAdapter {
@@ -321,8 +364,8 @@ function signatureFace(t: PdfComponentText, words: NodeWords): FieldAdapter {
     }
     const fieldName = typeof config.fieldName === "string" && config.fieldName.trim() !== "" ? config.fieldName.trim() : node.id;
     const height = typeof config.height === "number" && config.height > 0 ? config.height : 40;
-    const width = typeof config.width === "number" && config.width > 0 ? `width:${Math.round(config.width * 1.333)}px;` : "";
-    return html`<div class="datum-pdf-signature">${captionView}<div class="datum-pdf-signature__box" style=${`height:${Math.round(height * 1.333)}px;${width}`}><span
+    const width = typeof config.width === "number" && config.width > 0 ? `${Math.round(config.width * 1.333)}px` : undefined;
+    return html`<div class="datum-pdf-signature">${captionView}<div class="datum-pdf-signature__box" ${styleProperties({ height: `${Math.round(height * 1.333)}px`, width })}><span
           class="datum-pdf-signature__mark"
           >✎</span
         > ${t("pdfComponent.face.signatureField")} <span class="datum-pdf-chip">${fieldName}</span></div></div>`;

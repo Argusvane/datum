@@ -36,7 +36,9 @@ describe("undoing a write one past a list's end", () => {
 
   it("puts the list back through the agent's set_properties", async () => {
     const builder = agentBuilder();
-    okOf(await builder.execute("set_properties", { edits: [{ componentId: "topic", propertyPath: "options.3.label", value: "Billing" }] }));
+    // A whole entry: the tool judges a write to one option as the list it leaves, and an entry with
+    // a label and no value is refused.
+    okOf(await builder.execute("set_properties", { edits: [{ componentId: "topic", propertyPath: "options.3", value: { value: "billing", label: "Billing" } }] }));
     expect(builder.controller.getProperty("topic", "options")).toHaveLength(4);
     okOf(await builder.execute("history", { action: "undo" }));
     expect(builder.controller.getProperty("topic", "options")).toEqual(OPTIONS);

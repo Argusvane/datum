@@ -48,6 +48,7 @@ import type { RenderComponentModel } from "../core/component-model.js";
 import { pdfBlocksPrint } from "./pdf-document.js";
 import type { PdfRenditionContext, PdfRenditionRenderer } from "./pdf-renditions.js";
 import { stripAnswerBidi, type PdfChoiceItem, type PdfFormattedValue } from "./pdf-values.js";
+import { slotChildren } from "../../core/tree/slots.js";
 
 export const GENERIC_PDF_RENDITION_ID = "text";
 
@@ -781,7 +782,7 @@ const tabsRendition: Renderer = (node, context) => {
     const label = authored !== undefined ? resolveText(authored, { kind: "components", owner: node.id, path: ["tabs", slotId, "label"] }, context.locale, sources) : undefined;
     // An untitled tab is named by the label of the `tab` component that is its whole content, when
     // the author gave it one, else by its place: never its id, as on screen.
-    const content = node.children?.[slotId] ?? [];
+    const content = slotChildren(node, slotId) ?? [];
     const lone = content.length === 1 && content[0]?.type === "tab" ? content[0] : undefined;
     const loneLabel = lone ? configuredLabel(lone) : undefined;
     const own = lone && loneLabel !== undefined ? resolveText(loneLabel, addressOf.component(lone.id, "label"), context.locale, sources) : undefined;

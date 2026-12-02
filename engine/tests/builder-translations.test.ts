@@ -480,6 +480,81 @@ describe("renames inside a configuration move their entries ", () => {
   });
 });
 
+describe("two options' values swapped", () => {
+  it("moves each option's words to the value its label now has, and one Undo moves them back", () => {
+    const ctrl = controller();
+    const before = ctrl.translations();
+    const events: BuilderChangeEvent[] = [];
+    ctrl.on("change", (event) => events.push(event));
+    ctrl.setProperty("contact", "options", [
+      { value: "phone", label: "Email" },
+      { value: "email", label: "Phone", description: "Weekdays only" },
+      { value: "sms", label: "Text message" }
+    ]);
+    expect(entry(ctrl, "fr-CA", addressOf.option("contact", "phone", "label"))?.text).toBe("Courriel");
+    expect(entry(ctrl, "es", addressOf.option("contact", "phone", "label"))?.text).toBe("Correo electrónico");
+    expect(entry(ctrl, "fr-CA", addressOf.option("contact", "email", "label"))?.text).toBe("Téléphone");
+    expect(entry(ctrl, "fr-CA", addressOf.option("contact", "email", "description"))?.text).toBe("En semaine seulement");
+    expect(entry(ctrl, "fr-CA", addressOf.option("contact", "phone", "description"))).toBeUndefined();
+    expect(entry(ctrl, "es", addressOf.option("contact", "email", "label"))).toBeUndefined();
+    expect(events.at(-1)?.renamedIds).toEqual([
+      { kind: "components", owner: "contact", within: "options", from: "email", to: "phone" },
+      { kind: "components", owner: "contact", within: "options", from: "phone", to: "email" }
+    ]);
+    ctrl.undo();
+    expect(ctrl.translations()).toEqual(before);
+  });
+
+  it("leaves the words where they are when a label changes in place", () => {
+    const ctrl = controller();
+    ctrl.setProperty("contact", "options", [
+      { value: "email", label: "E-mail" },
+      { value: "phone", label: "Phone", description: "Weekdays only" },
+      { value: "sms", label: "Text message" }
+    ]);
+    expect(entry(ctrl, "fr-CA", addressOf.option("contact", "email", "label"))?.text).toBe("Courriel");
+    expect(entry(ctrl, "fr-CA", addressOf.option("contact", "phone", "label"))?.text).toBe("Téléphone");
+  });
+});
+
+describe("a component replaced by one of the same id", () => {
+  it("prunes the entries of the options and messages the new configuration no longer has, and one Undo brings them back", () => {
+    const ctrl = controller();
+    const before = ctrl.translations();
+    ctrl.setProperty("contact", "messages", { required: "Choose one." });
+    ctrl.setTranslations([{ locale: "fr-CA", address: addressOf.message("contact", "required"), text: "Choisissez un mode." }]);
+    const written = ctrl.translations();
+    expect(entry(ctrl, "fr-CA", addressOf.message("contact", "required"))?.text).toBe("Choisissez un mode.");
+    const result = ctrl.replaceComponent("contact", {
+      id: "contact",
+      type: "radio",
+      configuration: { label: "Preferred contact method", options: [{ value: "email", label: "Email" }, { value: "post", label: "Post" }] }
+    });
+    expect(result.ok).toBe(true);
+    // The option kept keeps its words; the ones gone, and the message gone, leave none behind.
+    expect(entry(ctrl, "fr-CA", addressOf.option("contact", "email", "label"))?.text).toBe("Courriel");
+    expect(entry(ctrl, "fr-CA", addressOf.option("contact", "phone", "label"))).toBeUndefined();
+    expect(entry(ctrl, "fr-CA", addressOf.option("contact", "phone", "description"))).toBeUndefined();
+    expect(entry(ctrl, "fr-CA", addressOf.message("contact", "required"))).toBeUndefined();
+    expect(entry(ctrl, "fr-CA", addressOf.component("contact", "label"))?.text).toBe("Mode de contact préféré");
+    ctrl.undo();
+    expect(ctrl.translations()).toEqual(written);
+    ctrl.undo();
+    ctrl.undo();
+    expect(ctrl.translations()).toEqual(before);
+  });
+
+  it("sweeps a reused id the same way when the form's content is replaced", () => {
+    const ctrl = controller();
+    const kept = ctrl.snapshot().children!.content!.filter((node) => node.id !== "contact");
+    const result = ctrl.replaceContent([...kept, { id: "contact", type: "select", configuration: { label: "Preferred contact method", options: [{ value: "email", label: "Email" }] } }]);
+    expect(result.ok).toBe(true);
+    expect(entry(ctrl, "fr-CA", addressOf.option("contact", "email", "label"))?.text).toBe("Courriel");
+    expect(entry(ctrl, "fr-CA", addressOf.option("contact", "phone", "label"))).toBeUndefined();
+    expect(entry(ctrl, "fr-CA", addressOf.component("fullName", "label"))?.text).toBe("Nom complet");
+  });
+});
+
 describe("an option list rewritten whole does not carry words to unrelated options", () => {
   it("moves nothing when a same-length write changes both value and label at every place", () => {
     const ctrl = controller();

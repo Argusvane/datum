@@ -1,9 +1,10 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished } from "vitest";
 
 import "../src/builder.js";
 import type { DatumFormBuilderElement } from "../src/builder.js";
 
 import { sampleDefinition, until } from "./helpers.js";
+import { hideConstructedSheets } from "./setup/constructed-sheets.js";
 
 /**
  * The phone sheets of the Logic rule editor and the Data row editor: a dialog with a name, focus in on open and back on close, a scrim a tap closes, Escape,
@@ -98,6 +99,8 @@ describe("the Logic rule editor as a phone sheet", () => {
   });
 
   it("styles the scrim, the grabber and the 44px targets for the phone only", async () => {
+    // The rules are read back as <style> text: roots that take no constructed sheets.
+    onTestFinished(hideConstructedSheets());
     const element = await mount("logic", "[data-logic-rule]");
     const css = logicEl(element).shadowRoot!.querySelector("style")!.textContent!;
     expect(css).toContain(":host([data-phone]) .sheet-scrim");

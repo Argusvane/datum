@@ -9,6 +9,10 @@ import { extractDependencies } from "./dependency-extractor.js";
  * Only form-scoped, non-prefixed dependency paths participate in `affectedBy` — `row.`,
  * `ancestor.`, `component`, and `host.` references are contextual and recomputed on every
  * pass regardless.
+ *
+ * A rule that names a repeating section reads its entries, so it depends on every field of
+ * them ({@link registerSectionMember}): a total over a column runs after the column's own
+ * calculation, and a column whose total never settles is named as a cycle through it.
  */
 export class DependencyGraph {
   /** dependency path -> component ids whose rules read it */
@@ -17,6 +21,13 @@ export class DependencyGraph {
   private readonly reads = new Map<string, Set<string>>();
   /** component id -> component ids it consumes as calculation inputs */
   private readonly calcInputs = new Map<string, Set<string>>();
+  /** section id -> the ids of the fields of its entries */
+  private readonly members = new Map<string, Set<string>>();
+
+  /** Records that `memberId` is a field of the entries of the section `sectionId`. */
+  public registerSectionMember(sectionId: string, memberId: string): void {
+    addTo(this.members, sectionId, memberId);
+  }
 
   public registerRule(componentId: string, expression: Expression, isCalculation = false): void {
     const deps = extractDependencies(expression);
@@ -55,19 +66,37 @@ export class DependencyGraph {
     return [...result];
   }
 
+  /** The ids a component's rules read: a section named counts with every field of its entries. */
   public dependenciesOf(componentId: string): string[] {
-    return [...(this.reads.get(componentId) ?? [])];
+    return [...this.withMembers(this.reads.get(componentId))];
   }
 
   /**
    * Returns a calculation cycle as an ordered id list if one exists, else `undefined`.
    * A cycle means calc(A) reads B and calc(B) reads A (directly or transitively).
+   *
+   * With `throughSections`, a read of a section reads every field of its entries, as the kernel
+   * names a recompute that did not settle. Without it, only what a rule names counts: a field of
+   * an entry that reads its section's column (a line's share of the total) settles once the
+   * total does, so it is no cycle to refuse a form for before it has run.
    */
-  public findCalculationCycle(): string[] | undefined {
+  public findCalculationCycle(throughSections = false): string[] | undefined {
     // The same check the sandbox kernel names a non-settling recompute's cycle with.
     const ids = [...this.calcInputs.keys()];
-    const inputs = ids.map((id) => [...(this.calcInputs.get(id) ?? [])]);
+    const inputs = ids.map((id) => (throughSections ? [...this.withMembers(this.calcInputs.get(id))] : [...(this.calcInputs.get(id) ?? [])]));
     return kernelFindCalculationCycle(ids, inputs);
+  }
+
+  /** `ids`, each section among them followed by the fields of its entries, in that order. */
+  private withMembers(ids: ReadonlySet<string> | undefined): Set<string> {
+    const out = new Set<string>();
+    for (const id of ids ?? []) {
+      out.add(id);
+      for (const member of this.members.get(id) ?? []) {
+        out.add(member);
+      }
+    }
+    return out;
   }
 }
 

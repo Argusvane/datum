@@ -1,9 +1,10 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished } from "vitest";
 
 import "../src/builder.js";
 import type { DatumFormBuilderElement } from "../src/builder.js";
 
 import { sampleDefinition, until } from "./helpers.js";
+import { hideConstructedSheets } from "./setup/constructed-sheets.js";
 
 /**
  * The bar's document label (its language in Settings), the strip's show-hidden toggle, an overview's bare
@@ -356,6 +357,8 @@ describe("a mode's bar actions", () => {
 
 describe("the bar's document pill at narrow widths", () => {
   it("keeps a floor on the pill and names the document in a title for when the text is cut", async () => {
+    // The rules are read back as <style> text: roots that take no constructed sheets.
+    onTestFinished(hideConstructedSheets());
     const element = await mount();
     const face = shell(element).querySelector<HTMLElement>("[data-document-face]")!;
     expect(face.querySelector("[data-document-picker-name]")!.getAttribute("title")).toBe("Sample");

@@ -77,6 +77,12 @@ export interface CheckAnswersOptions {
    * from the saved definition. Absent, such a type is checked as nothing.
    */
   kinds?: Readonly<Record<string, string>> | undefined;
+  /**
+   * Each data grid's row bounds as the tried runtime last worked them out, its `rules.minRows` /
+   * `rules.maxRows` laid over its fixed ones (`dataGridRowBounds()`): what the rows are counted
+   * against, as the form's runtime counts them. Absent, the grid's fixed bounds stand.
+   */
+  rowBounds?: Readonly<Record<string, { minRows: number; maxRows: number | undefined }>> | undefined;
   /** What a label resolves through in {@link checkAnswers} (the form's map, the host's catalog); absent, the authored label. */
   sources?: TextSources;
 }
@@ -101,7 +107,8 @@ export function checkAnswerErrors(root: ComponentNode, answers: Record<string, u
     locale: options.locale,
     requiredComponents: Object.fromEntries(options.required),
     invalidComponents: options.invalid,
-    ...(options.kinds !== undefined ? { kinds: options.kinds } : {})
+    ...(options.kinds !== undefined ? { kinds: options.kinds } : {}),
+    ...(options.rowBounds !== undefined ? { dataGridRowBounds: options.rowBounds } : {})
   }) as ValidationResult;
   return result.errors.filter((error) => error.componentId === undefined || !options.hidden(error.componentId));
 }
@@ -132,7 +139,9 @@ function collectionsIn(node: ComponentNode, found: Array<{ id: string; path: str
  * keeps a key per field of a drawn row, `undefined` where empty — and every other answer as
  * kernel JSON. A collection with no row drawn is an empty list when its answers are sent
  * (`submits`), else left out, as the form's runtime posts it. `root` is the builder's tree,
- * whose grids are in the container shape since the controller loaded it.
+ * whose grids are in the container shape since the controller loaded it. Try it hands `values`
+ * with the hidden-value policy applied (`BuilderPreviewRuntime.submissionValues`), so an answer
+ * the form's Submit leaves out is not here either.
  */
 export function previewSubmissionAnswers(
   root: ComponentNode,
@@ -637,9 +646,9 @@ export function createTryIt(options: TryItOptions & TryItWordsOptions): TryItCon
     if (!preview) {
       return {};
     }
-    // Rows as one list each, as the form posts them.
+    // Rows as one list each, as the form posts them, from the answers its hidden-value policy sends.
     const states = preview.effectiveStatesMap();
-    return previewSubmissionAnswers(preview.formRoot(), preview.state().values as Record<string, unknown>, (id) => {
+    return previewSubmissionAnswers(preview.formRoot(), preview.submissionValues(), (id) => {
       const state = states.get(id);
       return state === undefined || (state.submitValue && !state.clearValue);
     });
@@ -1494,7 +1503,9 @@ export function createTryIt(options: TryItOptions & TryItWordsOptions): TryItCon
       // Which Validate rules fail: every session's runtime (the preview's or a mode's FormRuntime) lends the map.
       invalid: runtime.invalidMap?.() ?? {},
       hidden: (id) => states.get(id)?.visible === false,
-      kinds: formKinds(options.controller())
+      kinds: formKinds(options.controller()),
+      // A grid's row rules as the runtime worked them out: the preview's and a mode's FormRuntime both lend them.
+      rowBounds: runtime.dataGridRowBounds?.()
     });
   }
 

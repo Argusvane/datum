@@ -28,6 +28,7 @@ import { holdsData, isDataScopeContainer } from "../../core/tree/data-scope.js";
 import { baseTypeOf, drawnBaseOf } from "../../registry/kinds.js";
 import { ALWAYS_CONTAINER_TYPES, LAYOUT_CONTAINER_TYPES } from "../../registry/engine-component-types.js";
 import { leftOffScreen } from "./print-options.js";
+import { readTabDescriptors } from "./tab-descriptors.js";
 import type { LayoutSpec, RenderCollectionRows, RenderComponentModel } from "./component-model.js";
 import type { RenderMode } from "./render-contracts.js";
 import type { RenderJourneyMeta } from "./journey-render.js";
@@ -404,31 +405,10 @@ function legendMarkOf(node: ComponentNode): "required" | "optional" | undefined 
   return readLegendMark(node.configuration);
 }
 
-/** A `tabs` container's declared tabs: id and default-language label, in authored order. */
-function tabDescriptorsOf(node: ComponentNode): Array<{ id: string; label: string | undefined }> {
-  const raw = configurationOf(node)["tabs"];
-  if (!Array.isArray(raw)) {
-    return [];
-  }
-  const out: Array<{ id: string; label: string | undefined }> = [];
-  for (const entry of raw) {
-    if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
-      continue;
-    }
-    const id = (entry as { id?: unknown }).id;
-    if (typeof id !== "string" || id.length === 0) {
-      continue;
-    }
-    const label = (entry as { label?: unknown }).label;
-    out.push({ id, label: typeof label === "string" ? label : undefined });
-  }
-  return out;
-}
-
 /** The slots a container declares through its configuration, else its node's own slot keys. `base` is the type it is drawn as. */
 function declaredSlotIds(node: ComponentNode, base: string): string[] {
   if (base === "tabs") {
-    const declared = tabDescriptorsOf(node).map((tab) => tab.id);
+    const declared = readTabDescriptors(node).map((tab) => tab.id);
     if (declared.length > 0) {
       return declared;
     }
@@ -610,7 +590,7 @@ export function foldPresentation(
   });
 
   const foldTabs = (model: RenderComponentModel, scope: Scope): PresentationTabs | undefined => {
-    const declared = tabDescriptorsOf(model.node);
+    const declared = readTabDescriptors(model.node);
     const { legend, hint, hideLegend } = legendOf(model);
     const tabs = slotsOf(model, scope).map(({ slotId, models }, index): PresentationTab => {
       const inner: Scope = { ...scope, level: scope.level + 1, reveal: [...scope.reveal, { kind: "tab", tabsId: model.id, slotId }] };

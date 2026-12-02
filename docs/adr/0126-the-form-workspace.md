@@ -87,7 +87,7 @@ These are exactly the checks a drop meets (`MoveComponentCommand` and the tree's
 
 ### 10. `moveTo` and `requestMoveTo`
 
-`moveTo(componentId, container, index, slotId?)` moves the component into `container`, which is a component id, or a journey page's `pageId` when no component has that id (the page's node id stays internal, ADR 0115), at `index`, the position it ends at among that slot's other components (0 first, `siblings.length` last). Without `slotId`, the container's first slot that legally takes it. It is one undo entry; the component keeps its id, its configuration, its rules and its data bindings, and stays selected: only its parent and place change. It returns `false`, changing nothing, when refused or when it is already there. `requestMoveTo(...)` is the same through the unsaved-edits guard, as `requestMoveBy` is.
+`moveTo(componentId, container, index, slotId?)` moves the component into `container`, which is a component id, or a journey page's `pageId` when no component has that id (the page's node id stays internal, ADR 0115), at `index`, the position it ends at among that slot's other components (0 first, `siblings.length` last). Without `slotId`, the container's first slot that legally takes it. It is one undo entry; the component keeps its id, its configuration, its rules and its data bindings, and stays selected: only its parent and place change. It returns `false`, changing nothing, when refused or when it is already there. `requestMoveTo(...)` is the same through the unsaved-edits guard, as `requestMoveBy` is. Like a drag, a move of the selection itself is not held: its unsaved edits stay with it in the inspector. Only a move of another component waits on the prompt.
 
 ### 11. "Move to..." in the selection bar
 

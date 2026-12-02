@@ -7,6 +7,7 @@ import { kernelParseFormTests } from "../../form-engine/core/form-tests/form-tes
 import type { FormTestScenario } from "../../form-engine/core/form-tests/form-test-types.js";
 import { formulaFunctionSignatures } from "../../form-engine/core/expressions/function-table.js";
 import type { FormDefinition } from "../../form-engine/core/schema/types.js";
+import { SLOW_FACTOR } from "../slow-machine.js";
 
 // Coverage of the form's tests, including the `reach` option.
 
@@ -440,5 +441,26 @@ describe("coversRule, by kind", () => {
 
   it("ignores actions: only an expectation reaches a rule", () => {
     expect(coversRule(rule("form:shown:visibleWhen"), one("set shown = \"x\""))).toBe(false);
+  });
+});
+
+describe("coverage of a large form", () => {
+  it("reads each scenario once, not once per rule: 1,500 rules by 300 scenarios of 40 lines in a bounded time", () => {
+    const fields = Array.from({ length: 1500 }, (_, index) => ({ id: `f${index}`, type: "text", configuration: { label: `F${index}` }, rules: { visibleWhen: `f${(index + 1) % 1500} = "x"` } }));
+    const definition: FormDefinition = { id: "big", version: "1", schemaVersion: "1", root: { id: "root", type: "form", configuration: {}, children: { content: fields } } };
+    const sources = Array.from({ length: 300 }, (_, s) =>
+      ['test "s' + s + '"', ...Array.from({ length: 40 }, (_, line) => `  expect f${(s * 40 + line) % 1500} visible`)].join("\n")
+    );
+    const scenarios: CoveredScenario[] = sources.map((source) => ({ scenario: kernelParseFormTests(source, []).scenarios[0]!, status: "passed" }));
+    expect(scenarios).toHaveLength(300);
+    const started = Date.now();
+    const report = coverageOf(definition, scenarios);
+    const elapsed = Date.now() - started;
+    expect(report.rules).toHaveLength(1500);
+    expect(report.tested).toBe(1500);
+    expect(report.rules[7]!.scenarios).toEqual(["s0", "s37", "s75", "s112", "s150", "s187", "s225", "s262"]);
+    // The model build dominates once each scenario is indexed; the rule-by-step walk it replaces
+    // took seconds here.
+    expect(elapsed).toBeLessThan(1500 * SLOW_FACTOR);
   });
 });

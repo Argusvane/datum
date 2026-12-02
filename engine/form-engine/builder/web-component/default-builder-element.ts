@@ -8,7 +8,7 @@ import { kernelJsonAnswers } from "../../core/state/submittable-fold.js";
 import type { DefinitionBudget } from "../definition-budget.js";
 import { BuilderWords, type BuilderTextCatalog, type BuilderTextKey, type BuilderTextOptions } from "../logic/builder-texts.js";
 import type { OutsideDocument } from "../../core/localization/locale-documents.js";
-import type { ValuePathMove } from "../formula/rename.js";
+import { pluckKeyMovesOf, type PluckKeyMove, type ValuePathMove } from "../formula/rename.js";
 import { definitionSizeProblem } from "./definition-size.js";
 import { formulaFunctionRows, formulaSignatures, formulaSignaturesKey } from "../formula/feel-functions.js";
 import type { FormulaFunctionsSource } from "./builder-panels.js";
@@ -46,6 +46,7 @@ import {
   DATUM_LOCALE_SELECT_TAG,
   type DatumLocaleSelectElement
 } from "../../render/web-component/locale-select-element.js";
+import { adoptRootStyles, rootStyleMarkup, setRootStyles } from "../../render/web-component/root-styles.js";
 import {
   PRIMARY_BUILDER_MODE,
   type BuilderDocument,
@@ -1640,7 +1641,6 @@ export class DatumBuilderElement extends HTMLElementBase {
   private readonly formSettingsUnsubs = new Map<BuilderMode, () => void>();
   /** Which bar button opened the shared menu popover: the document's menu or the +. */
   private documentMenuOpener: "menu" | undefined;
-  private modeStyleEl: HTMLStyleElement | undefined;
   /** The controller the panels and the bar are pointed at, so a re-point is only done on a change. */
   private pointedController: BuilderController | undefined;
   private barUnsub: Array<() => void> = [];
@@ -2298,10 +2298,9 @@ export class DatumBuilderElement extends HTMLElementBase {
     }
     this.overviewAddDown?.();
     const overlays = mode.overlays ?? [];
-    const style = document.createElement("style");
-    style.setAttribute("data-mode-style", `${mode.id}-add`);
-    style.textContent = mode.styles ?? "";
-    this.rootNode.append(...overlays, style);
+    const stylePart = `mode-add:${mode.id}`;
+    this.rootNode.append(...overlays);
+    setRootStyles(this.rootNode, stylePart, mode.styles);
     for (const overlay of overlays) {
       if (this.shellWidth > 0) {
         overlay.style.setProperty("--db-shell-w", `${this.shellWidth}px`);
@@ -2321,7 +2320,7 @@ export class DatumBuilderElement extends HTMLElementBase {
       if (this.overviewAddDown === down) {
         this.overviewAddDown = undefined;
       }
-      style.remove();
+      setRootStyles(this.rootNode, stylePart, undefined);
       // Once the mode is on the page its chrome is its own again.
       if (this.activeMode !== mode) {
         for (const overlay of overlays) {
@@ -4576,6 +4575,8 @@ export class DatumBuilderElement extends HTMLElementBase {
     const style = this.rootNode.querySelector<HTMLStyleElement>("style[data-icon-css]");
     if (style) {
       style.textContent = icons.css ?? "";
+    } else {
+      adoptRootStyles(this.rootNode, "icons", icons.css);
     }
     this.syncBar();
   }
@@ -4949,9 +4950,13 @@ export class DatumBuilderElement extends HTMLElementBase {
     this.disposeSheetGestures();
     this.hostSlotHomes = [];
     this.surfaceSheets.clear();
+    // Adopted sheets, not <style> elements, so the shell draws under a style-src without 'unsafe-inline'.
+    // The shell's rules first and the icon set's after them, as the two elements stood.
+    const shellStyles = rootStyleMarkup(this.rootNode, "shell", wrapperStyles());
+    const iconStyles = adoptRootStyles(this.rootNode, "icons", icons.css) ? "" : `<style data-icon-css>${icons.css ?? ""}</style>`;
     this.rootNode.innerHTML = `
-      <style>${wrapperStyles()}</style>
-      <style data-icon-css>${icons.css ?? ""}</style>
+      ${shellStyles}
+      ${iconStyles}
       <div class="wrap" part="wrap" data-shell="wrap">
         <div class="bar" part="bar" data-shell="bar">
           <div class="bar-lead" data-bar-lead>
@@ -7543,7 +7548,7 @@ export class DatumBuilderElement extends HTMLElementBase {
    * opened); a failed load is the host's datum-error and the scenarios stay as they were. Each
    * rename waits for the one before it, so two quick renames both land.
    */
-  private followRenameInTests(renamed: { from: string; to: string }, root: ComponentNode): void {
+  private followRenameInTests(renamed: { from: string; to: string; dataPath?: ValuePathMove | undefined }, root: ComponentNode): void {
     // No Tests panel on this page, no chunk to fetch: an absent-code host would answer each rename with a datum-error.
     if (this.panelOff("tests") || !this.ctrl.tests()?.scenarios.length) {
       return;
@@ -7552,7 +7557,9 @@ export class DatumBuilderElement extends HTMLElementBase {
     // paths stay, and only an `expect <formula>`, which reads the component by id, follows.
     const node = findNodeById(root, renamed.to);
     const dataKey = (node?.configuration as { dataKey?: unknown } | undefined)?.dataKey;
-    this.queueTestsRename(renamed, undefined, undefined, typeof dataKey === "string" && dataKey !== "");
+    // A row field's key moved with its id: a `pluck(<section>, "<key>")` follows it, read against the form now.
+    const pluckKeys = renamed.dataPath !== undefined ? pluckKeyMovesOf(root, [renamed.dataPath]) : [];
+    this.queueTestsRename({ from: renamed.from, to: renamed.to }, undefined, undefined, typeof dataKey === "string" && dataKey !== "", pluckKeys);
   }
 
   /**
@@ -7571,6 +7578,8 @@ export class DatumBuilderElement extends HTMLElementBase {
     if (!key) {
       return;
     }
+    // The row keys among the moves, with the sections that hold them as the form stands now.
+    const pluckKeys = pluckKeyMovesOf(this.ctrl.snapshot(), moves);
     const generation = this.testsGeneration;
     this.testsRenameChain = this.testsRenameChain.then(async () => {
       try {
@@ -7579,7 +7588,7 @@ export class DatumBuilderElement extends HTMLElementBase {
           return;
         }
         const signatures: readonly FormulaFunctionSignature[] = this.formulaFunctionsValue?.signatures() ?? [];
-        const next = module.moveValuePathsInTests(this.ctrl.tests(), moves, signatures);
+        const next = module.moveValuePathsInTests(this.ctrl.tests(), moves, signatures, pluckKeys);
         if (next !== undefined) {
           this.followInStep(key, () => this.ctrl.setTests(next), () => this.followDataMovedInTests(moves, renamed));
         }
@@ -7679,7 +7688,13 @@ export class DatumBuilderElement extends HTMLElementBase {
    * rewrite back, {@link followInStep}), and is a step of its own after other edits; a page's or
    * a journey's is always a step of its own.
    */
-  private queueTestsRename(renamed: { from: string; to: string }, kind: "page" | "journey" | undefined, journeyId?: string, formulaReadsOnly = false): void {
+  private queueTestsRename(
+    renamed: { from: string; to: string },
+    kind: "page" | "journey" | undefined,
+    journeyId?: string,
+    formulaReadsOnly = false,
+    pluckKeys: readonly PluckKeyMove[] = []
+  ): void {
     const generation = this.testsGeneration;
     this.testsRenameChain = this.testsRenameChain.then(async () => {
       try {
@@ -7700,7 +7715,7 @@ export class DatumBuilderElement extends HTMLElementBase {
           kind === undefined
             ? formulaReadsOnly
               ? module.renameInTests(current, renamed.from, renamed.to, signatures, { formulaReadsOnly })
-              : module.renameInTests(current, renamed.from, renamed.to, signatures)
+              : module.renameInTests(current, renamed.from, renamed.to, signatures, pluckKeys.length > 0 ? { pluckKeys } : {})
             : module.renameInTests(current, renamed.from, renamed.to, signatures, {
                 kind,
                 ...(journeyId !== undefined ? { journeyId } : {}),
@@ -7711,7 +7726,7 @@ export class DatumBuilderElement extends HTMLElementBase {
         }
         if (kind === undefined) {
           // A component's rename: the scenarios join its entry of the history while it is still the last thing done.
-          this.followInStep(renamed, () => this.ctrl.setTests(next), () => this.queueTestsRename(renamed, undefined, undefined, formulaReadsOnly));
+          this.followInStep(renamed, () => this.ctrl.setTests(next), () => this.queueTestsRename(renamed, undefined, undefined, formulaReadsOnly, pluckKeys));
         } else {
           this.ctrl.setTests(next);
         }
@@ -10162,14 +10177,8 @@ export class DatumBuilderElement extends HTMLElementBase {
     // Every overlay in the root, a mode's that is not on the page included (a PDF preview dialog
     // put up from the Form workspace); one added later inherits it from a `:host` rule
     // in the shadow root, never an inline style on the host (a framework may own the host's style).
-    let rule = this.rootNode?.querySelector<HTMLStyleElement>("style[data-shell-width]");
-    if (!rule && this.rootNode) {
-      rule = document.createElement("style");
-      rule.setAttribute("data-shell-width", "");
-      this.rootNode.append(rule);
-    }
-    if (rule) {
-      rule.textContent = `:host { --db-shell-w: ${value}; }`;
+    if (this.rootNode) {
+      setRootStyles(this.rootNode, "shell-width", `:host { --db-shell-w: ${value}; }`, { varying: true });
     }
     const overlays = new Set<HTMLElement>(this.activeMode?.overlays ?? []);
     for (const child of this.rootNode?.children ?? []) {
@@ -10189,11 +10198,7 @@ export class DatumBuilderElement extends HTMLElementBase {
     }
     this.applyShellWidth();
     if (mode.styles) {
-      const style = document.createElement("style");
-      style.setAttribute("data-mode-style", mode.id);
-      style.textContent = mode.styles;
-      this.rootNode.append(style);
-      this.modeStyleEl = style;
+      setRootStyles(this.rootNode, `mode:${mode.id}`, mode.styles);
     }
   }
 
@@ -10202,8 +10207,7 @@ export class DatumBuilderElement extends HTMLElementBase {
     for (const overlay of mode.overlays ?? []) {
       overlay.remove();
     }
-    this.modeStyleEl?.remove();
-    this.modeStyleEl = undefined;
+    setRootStyles(this.rootNode, `mode:${mode.id}`, undefined);
   }
 
   /** Shows a mode's surface on the canvas in the sheet's place, or the sheet again. */

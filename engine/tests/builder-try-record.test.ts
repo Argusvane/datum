@@ -574,7 +574,7 @@ describe("Assert this on the canvas", () => {
   it("carries the preview's day as given today spells it, and none while the preview has no day", async () => {
     const { canvas, stop } = await recording();
     const preview = canvas.previewRuntime()!;
-    // The canvas's preview has no day of its own: Record lends it the author's.
+    // The canvas's preview has no day of its own: Try it, which Record turns on, lends it the author's.
     const now = new Date();
     const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
     expect(preview.today()).toBe(day);
@@ -589,16 +589,19 @@ describe("Assert this on the canvas", () => {
     expect(preview.today()).toBe("");
   });
 
-  it("puts back only the day it lent when the recording ends", async () => {
+  it("keeps the lent day past the recording, and puts back only that day as Try it ends", async () => {
     const { canvas, stop } = await recording();
     const preview = canvas.previewRuntime()!;
     expect(preview.today()).not.toBe("");
+    // The day is Try it's, not the recording's: it stays while Try it is on.
     stop();
+    expect(preview.today()).not.toBe("");
+    canvas.previewing = false;
     expect(preview.today()).toBe("");
-    // A day set while recording (a showing's given would be one) is not the lent one: it stays.
-    const again = canvas.recordTry(() => undefined);
+    // A day set while trying (a showing's given would be one) is not the lent one: it stays.
+    canvas.recordTry(() => undefined);
     preview.setToday("2026-03-01");
-    again();
+    canvas.previewing = false;
     expect(preview.today()).toBe("2026-03-01");
   });
 

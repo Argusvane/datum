@@ -1,10 +1,11 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import "../src/builder.js";
 import type { DatumFormBuilderElement } from "../src/builder.js";
 import type { FormDefinition, JourneyConfiguration } from "@argusvane/datum-engine";
 
 import { modesReady, sampleDefinition, until } from "./helpers.js";
+import { hideConstructedSheets } from "./setup/constructed-sheets.js";
 
 /*
  * Try it with the map: the Journey card holds the journey's real
@@ -166,12 +167,14 @@ describe("loading the map and the column's width", () => {
 
 describe("Try it's Journey card holds the journey's map", () => {
   it("draws the real map, read-only, in a kept slot of the card, marked with the step the person is on", async () => {
+    // The rules are read back as <style> text: roots that take no constructed sheets.
+    onTestFinished(hideConstructedSheets());
     const element = mount({ ...sampleDefinition(), journey: threeSteps() });
     await tryIt(element);
     const map = mapOf(element)!;
     expect(map.hasAttribute("data-read-only")).toBe(true);
     // The map's styles are in the root it sits in, once, and the card's slot is the one place it stands.
-    expect(canvasRoot(element).querySelectorAll("style[data-journey-map-styles]")).toHaveLength(1);
+    expect(canvasRoot(element).querySelectorAll('style[data-datum-root-style="journey-map"]')).toHaveLength(1);
     expect(card(element)!.querySelectorAll("[data-journey-map]")).toHaveLength(1);
     // The path line and Restart stay; Show in Pages became Open this step.
     expect(card(element)!.querySelector("[data-try-journey-path]")!.textContent).toBe("1 About you · step 1 of 4");
@@ -329,6 +332,8 @@ describe("the map stays in its window", () => {
   }
 
   it("keeps the current step in view in a journey of twelve steps, scrolling the window alone", async () => {
+    // The rules are read back as <style> text: roots that take no constructed sheets.
+    onTestFinished(hideConstructedSheets());
     const element = mount(longJourney(12));
     await tryIt(element);
     const { pageScrolls } = stubGeometry(element);

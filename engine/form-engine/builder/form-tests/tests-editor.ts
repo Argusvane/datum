@@ -28,6 +28,7 @@
  * and the effects are created the first time an editor mounts, so the module's import has no
  * side effect a bundler keeps.
  */
+import { keepRootStylesFirst } from "../../render/web-component/root-styles.js";
 import { acceptCompletion, autocompletion, completionStatus, snippet, startCompletion, type Completion, type CompletionContext, type CompletionResult, type CompletionSection, type CompletionSource } from "@codemirror/autocomplete";
 import { HighlightStyle, StreamLanguage, syntaxHighlighting, type StreamParser } from "@codemirror/language";
 import { setDiagnostics, type Diagnostic } from "@codemirror/lint";
@@ -902,6 +903,8 @@ export const mountTestsEditor: MountTestsEditor = (parent, options) => {
       ]
     })
   });
+  // CodeMirror adopts its sheet at the front of the root; the root's own rules go back ahead of it, where its <style> stood.
+  keepRootStylesFirst(view.root);
 
   const lineOf = (target: EditorView): number => target.state.doc.lineAt(target.state.selection.main.head).number;
 

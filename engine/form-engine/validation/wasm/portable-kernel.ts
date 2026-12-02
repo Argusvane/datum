@@ -82,6 +82,7 @@ import { SEMANTIC_STATE_FUNCTIONS, kernelBaseSemanticState, kernelReadEnum, kern
 import {
   SUBMITTABLE_FOLD_FUNCTIONS,
   kernelCompiledRule,
+  kernelFoldCollectionOwner,
   kernelFoldHoldsOwnAnswer,
   kernelFoldInSection,
   kernelFoldRelaxUnreplayable,
@@ -92,6 +93,7 @@ import {
   kernelRecord,
   kernelRekeyById,
   kernelRuleSkipped,
+  kernelSectionEntries,
   type KernelFoldInput,
   type KernelFoldResult
 } from "../../core/state/submittable-fold.js";
@@ -2091,7 +2093,7 @@ export function kernelCollectionOwners(index: {
  * the submission left out, so the server cannot tell "the person
  * left it empty" from "the browser read it and withheld it". Only then is the calculation taken
  * on trust. `read` names a component by id. It is a withheld read when it names no data-holding
- * component of this form (a `host.` path, a repeating section's collection, an entry's `row.`
+ * component of this form (a `host.` path, a collection path that is not the section's id, an entry's `row.`
  * field, a name nothing owns), when the component sits in a repeating section, when a journey
  * runs (a page the path skips drops its answers, by default excluded), or when the component can
  * be hidden (`hidden`, or a `visibleWhen`, on it or an ancestor) and does not say a hidden answer is
@@ -2101,7 +2103,8 @@ export function kernelCollectionOwners(index: {
  * as a form without a journey judges it. Any other component, optional
  * or required, never hidden or one whose hidden answer is retained, is an input the browser
  * would have sent had it held an answer: its absence is the person's, and the calculation is
- * worked out over the empty operand, as the browser worked it out.
+ * worked out over the empty operand, as the browser worked it out. A section named by its id is
+ * judged as a component is, its empty list of entries the unanswered read.
  */
 export function kernelReadMayBeWithheld(
   read: string,
@@ -2201,10 +2204,17 @@ export function kernelReadMayBeWithheld(
  * submitted and `rowCount()` how many there are, and its result laid over the entry's own key,
  * so a forged `items[0].total` is replaced. A result in `recalculated`, an entry's calculation
  * taken on trust (it reads `host.`, runs in the browser, or reads an answer the entry lacks) in
- * `unreproduced`, both by the entry's key. An aggregate over the whole section
- * (`sum(items.total)`) names no answer here and is kept as sent. The entries are
+ * `unreproduced`, both by the entry's key. The entries are
  * read from the values as they came, so an entry a calculation alone would create does not
  * exist: an entry is one the person submitted a field of.
+ *
+ * A calculation that names a section (`sum(pluck(items, "total"))`) reads its entries as one list
+ * (`kernelSectionEntries`, as the browser does), each entry's results as this side worked them
+ * out, and is worked out again like any other. It runs after the calculations of the section's
+ * entries, and a cycle through them is named as one. A section with no entry is
+ * an unanswered read: when its entries might have been withheld (the section can be hidden and
+ * excluded, or a journey may skip it), the calculation is kept as sent, as for a field. A
+ * dotted read into a section (`sum(items.total)`) names no answer and is kept as sent.
  */
 export function kernelRecomputeCalculations(
   root: ComponentNode,
@@ -2248,6 +2258,14 @@ export function kernelRecomputeCalculations(
   const rowCalculated = kernelRecord() as Record<string, Record<string, true>>;
   const rowCollections = kernelRecord() as Record<string, true>;
   const rowFields = kernelPreparedGet(prepared, root, "rowFields", () => kernelRowFields(root));
+  // Collection path -> section id: the rules read each section's entries as a list under its id.
+  const owners = kernelPreparedGet(prepared, root, "collectionOwners", () => kernelCollectionOwners(index));
+  const sections = kernelRecord() as Record<string, true>;
+  for (const collection of Object.keys(owners)) {
+    sections[owners[collection] as string] = true;
+  }
+  /** Section id -> the calculations of its entries' fields: what a read of the section reads. */
+  const members = kernelRecord() as Record<string, string[]>;
   for (const id of index.order) {
     const node = kernelOwn(index.nodeById, id);
     if (node === undefined || id === root.id || !kernelClaimsData(node)) {
@@ -2284,6 +2302,12 @@ export function kernelRecomputeCalculations(
           const named = kernelOwn(rowCalculated, rowField.collection) ?? kernelRecord();
           named["row." + rowField.suffix.slice(1)] = true;
           rowCalculated[rowField.collection] = named;
+          const section = kernelOwn(owners, rowField.collection);
+          if (section !== undefined) {
+            const list = kernelOwn(members, section) ?? [];
+            list.push(id);
+            members[section] = list;
+          }
         } else {
           calculatedById[id] = true;
         }
@@ -2320,9 +2344,13 @@ export function kernelRecomputeCalculations(
       const node = calculated[at] as ComponentNode;
       for (const read of kernelExprReadPaths(expressions[node.id] as Expression)) {
         const input = kernelCalculationInput(read);
-        const place = input !== "" ? kernelOwn(slot, input) : undefined;
-        if (place !== undefined && place !== at && found.indexOf(place) < 0) {
-          found.push(place);
+        // A read of a section reads every calculation of its entries.
+        const inputs = input !== "" ? [input].concat(kernelOwn(members, input) ?? []) : [];
+        for (const one of inputs) {
+          const place = kernelOwn(slot, one);
+          if (place !== undefined && place !== at && found.indexOf(place) < 0) {
+            found.push(place);
+          }
         }
       }
       return found.sort((x: number, y: number) => x - y);
@@ -2388,13 +2416,13 @@ export function kernelRecomputeCalculations(
     // browser's does.
     // A write is read by the calculations after it in the same pass (they run sources first), so
     // both are rebuilt, once, before the next evaluation after a write.
-    let idValues = kernelRekeyById(kernelJsonAnswers(working), idsByPath);
+    let idValues = kernelRekeyById(kernelJsonAnswers(working), idsByPath, owners);
     // Each entry's answers keyed as the entry keys them, as of the start of the pass too.
     let rowValues = hasRows ? kernelRowValues(working, rowCollections) : undefined;
     let stale = false;
     for (const node of calculated) {
       if (stale) {
-        idValues = kernelRekeyById(kernelJsonAnswers(working), idsByPath);
+        idValues = kernelRekeyById(kernelJsonAnswers(working), idsByPath, owners);
         rowValues = hasRows ? kernelRowValues(working, rowCollections) : undefined;
         stale = false;
       }
@@ -2438,18 +2466,15 @@ export function kernelRecomputeCalculations(
         // this side works out: that one's answer is known here whatever it is, no answer
         // included, so `coalesce(ratio, 0)` over a `ratio` divided by a missing or zero
         // household is worked out again, not taken on trust.
-        // A read of a repeating section's collection path (`lines` in
-        // `sum(pluck(lines, "price"))`, the section's entries sent as `lines[0].price`,
-        // `lines[1].price`) names no component id and no stored answer, so it reads `undefined`
-        // here: the calculation is kept as sent and listed in `clientDerived`, held to its
-        // field's own checks but never worked out again on this side. Reproducing a section
-        // total server-side would need the entries gathered back into a list for the read, on
-        // both sides alike; that is a further ABI step, not done here.
+        // A read of a repeating section (`lines` in `sum(pluck(lines, "price"))`) is its entries
+        // as one list; a section with no entry is unanswered, for its entries may have been
+        // withheld as a field's answer may.
         let reproducible = true;
         const named = rowField !== undefined ? kernelOwn(rowCalculated, rowField.collection) : undefined;
         for (const read of kernelExprReadPaths(expression)) {
+          const got = kernelExprReadScopedPath(read, context);
           if (
-            kernelExprReadScopedPath(read, context) === undefined &&
+            (got === undefined || (Array.isArray(got) && got.length === 0 && kernelOwn(sections, read) === true)) &&
             !(hostKnown && read.indexOf("host.") === 0) &&
             kernelOwn(calculatedById, read) !== true &&
             (named === undefined || kernelOwn(named, read) !== true) &&
@@ -2490,6 +2515,11 @@ export function kernelRecomputeCalculations(
         const input = kernelCalculationInput(read);
         if (input !== "" && kernelOwn(calculatedById, input) === true) {
           reads.push(input);
+        }
+        // A read of a section reads the calculations of its entries: `total` summing a column
+        // that reads `total` back is a cycle.
+        for (const member of input !== "" ? (kernelOwn(members, input) ?? []) : []) {
+          reads.push(member);
         }
       }
       ids.push(node.id);
@@ -2967,7 +2997,13 @@ export function kernelFoldSubmission(
         if (answers[key] !== undefined && submittable[key] === undefined && kernelDefinesKey(knownShapes, key, definedMemo, shapesMemo)) {
           nextWithheld[key] = true;
           const owners = kernelOwn(idsByPath, key);
-          if (kernelOwn(readBy, key) === true || (owners !== undefined && owners.some((id: string) => kernelOwn(readBy, id) === true))) {
+          // An entry's answer is read by a calculation that names its section.
+          const section = kernelFoldCollectionOwner(input.collectionOwners, key);
+          if (
+            kernelOwn(readBy, key) === true ||
+            (owners !== undefined && owners.some((id: string) => kernelOwn(readBy, id) === true)) ||
+            (section !== undefined && kernelOwn(readBy, section) === true)
+          ) {
             read = true;
           }
         }
@@ -7264,6 +7300,12 @@ export function kernelFormTestOpLayout(
         for (let i = 0; i < item.ids.length; i += 1) {
           kernelFormTestServerPut(values, item.ids[i] as string, item.value);
         }
+      }
+      // Each section's entries as one list under its id, laid over last (`kernelRekeyById`).
+      const sections = kernelSectionEntries(answers, kernelCollectionOwners(kernelTreeIndex(shared.authored)));
+      const sectionIds = Object.keys(sections);
+      for (let s = 0; s < sectionIds.length; s += 1) {
+        kernelFormTestServerPut(values, sectionIds[s] as string, sections[sectionIds[s] as string]);
       }
     }
     const context: RuleEvaluationContext = { values, regexCache: { refuseRisky: true } };

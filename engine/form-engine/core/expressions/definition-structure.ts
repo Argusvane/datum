@@ -40,7 +40,7 @@
  */
 import { kernelIsPlainRecord, kernelMaxComponentDepth, kernelRegexNestingMax, kernelRegexPatternMax, kernelRegexTooDeep } from "./compile.js";
 import { kernelAnswerBounds } from "../schema/answer-kinds.js";
-import { kernelIsEngineType, kernelIsKindBase, kernelKindBase } from "../schema/component-kinds.js";
+import { kernelContainerBase, kernelIsEngineType, kernelIsKindBase, kernelKindBase } from "../schema/component-kinds.js";
 
 /** One finding about a definition's structure; see the module comment. */
 export interface DefinitionProblem {
@@ -123,6 +123,12 @@ export function kernelStructureSeverity(code: string): string {
     case "pdf.invalid":
       return "refuse";
     case "pdf.layout.invalid":
+      return "refuse";
+    case "component.tab.id.invalid":
+      return "refuse";
+    case "component.tab.id.prototype":
+      return "refuse";
+    case "component.tab.id.duplicate":
       return "refuse";
     case "chrome.part.id.missing":
       return "refuse";
@@ -296,6 +302,12 @@ export function kernelStructureMessage(code: string, limit: number | undefined, 
       return "All collection paths and data paths together may be at most " + cap + " characters.";
     case "component.pattern.tooLong":
       return "A pattern may be at most " + cap + " characters.";
+    case "component.tab.id.invalid":
+      return "A tab needs an id that starts with a letter and uses letters, digits, _ or - only (at most " + kernelStructureNameMax() + " characters): its content and its caption's translations are kept under it.";
+    case "component.tab.id.prototype":
+      return "A tab id cannot be a name every object has, such as constructor or toString: the tab's content could not be found under it.";
+    case "component.tab.id.duplicate":
+      return "Two tabs of one tab set have the same id; give each its own.";
     case "chrome.part.id.missing":
       return "A header or footer part needs an id of its own, the key its translations are kept under.";
     case "chrome.part.id.duplicate":
@@ -553,6 +565,53 @@ export function kernelStructureIsProtoName(name: unknown): boolean {
       return true;
     default:
       return false;
+  }
+}
+
+/**
+ * Whether `id` can name a tab: the component id grammar, and not a name every object has. A
+ * tab's id is the key of the slot its content lives in and of its caption's translations, so a
+ * name a plain object already answers would read the prototype's member in place of the slot.
+ * Mirrored by `readTabDescriptors` (render/core/tab-slots.ts), which reads no other.
+ */
+export function kernelStructureIsTabId(id: unknown): boolean {
+  return kernelStructureIsComponentId(id) && !kernelStructureIsProtoName(id);
+}
+
+/**
+ * A tabs container's `tabs` list: every entry a record with an id {@link kernelStructureIsTabId}
+ * takes, each id once. Each problem is named once for the container, as an option list's are.
+ */
+export function kernelStructureTabs(
+  tabs: unknown[],
+  log: { structure: DefinitionProblem[]; warnings: DefinitionProblem[]; leftOut: number; leftOutWarnings: number },
+  where: () => string
+): void {
+  let invalid = false;
+  let prototype = false;
+  let duplicate = false;
+  const seen = Object.create(null) as Record<string, true>;
+  for (let t = 0; t < tabs.length; t += 1) {
+    const tab: unknown = tabs[t];
+    const id = kernelIsPlainRecord(tab) ? kernelStructureOwn(tab, "id") : undefined;
+    if (id === "__proto__" || kernelStructureIsProtoName(id)) {
+      prototype = true;
+    } else if (!kernelStructureIsTabId(id)) {
+      invalid = true;
+    } else if (Object.prototype.hasOwnProperty.call(seen, id as string)) {
+      duplicate = true;
+    } else {
+      seen[id as string] = true;
+    }
+  }
+  if (prototype) {
+    kernelStructureAdd(log, "R", "component.tab.id.prototype", where);
+  }
+  if (invalid) {
+    kernelStructureAdd(log, "R", "component.tab.id.invalid", where);
+  }
+  if (duplicate) {
+    kernelStructureAdd(log, "R", "component.tab.id.duplicate", where);
   }
 }
 
@@ -1248,6 +1307,13 @@ export function kernelStructureNodes(
       }
     }
 
+    // A tabs container's tabs: each id the slot its content lives in, so one a reader cannot key
+    // its slots by, or one two tabs share, loses content.
+    const tabList = configuration === undefined || typeof type !== "string" || kernelContainerBase(type, kinds) !== "tabs" ? undefined : kernelStructureOwn(configuration, "tabs");
+    if (Array.isArray(tabList)) {
+      kernelStructureTabs(tabList, log, () => kernelStructureWhere(entries, e));
+    }
+
     // The place this component's answer is stored at (the engine's findDataKeyProblems).
     let prefix: StructurePlace | undefined = e === 0 ? placeRoot : childPrefix[entries.parent[e] as number];
     if (e === 0) {
@@ -1784,6 +1850,8 @@ export const STRUCTURE_FUNCTIONS: readonly ((...args: never[]) => unknown)[] = [
   kernelStructurePatternCompiles,
   kernelStructureIsDataKey,
   kernelStructureIsProtoName,
+  kernelStructureIsTabId,
+  kernelStructureTabs,
   kernelStructureHasProtoKey,
   kernelStructureOwn,
   kernelStructureLabel,

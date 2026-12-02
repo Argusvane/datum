@@ -142,6 +142,7 @@ export function createTestsRunner(options: TestsRunnerOptions): TestsRunner {
     const functions = options.functions?.();
     const signatures = options.signatures?.() ?? [];
     const builderSources = options.dataSources?.();
+    const plugged = functions !== undefined && Object.keys(functions).length > 0 ? functions : undefined;
     return (definition: FormDefinition, givens: FormTestRuntimeGivens) => {
       try {
         const modes = new SubmissionModeRegistry();
@@ -154,9 +155,11 @@ export function createTestsRunner(options: TestsRunnerOptions): TestsRunner {
           journeyEngine: EagerJourneyEngine,
           // Run-only: the runtime checks a submission against the kernel and never
           // introspects, and the full in-process host would pull the `test` op, the parser and
-          // the judge into the builder's eager entry.
-          wasmValidationHost: createInProcessRunHost([]),
-          ...(functions !== undefined && Object.keys(functions).length > 0 ? { formulaFunctions: registryOf(functions, signatures) } : {}),
+          // the judge into the builder's eager entry. The sandbox gets the plugin functions too:
+          // it checks every rule at check, submit and Continue, and a rule that calls one it does
+          // not know is refused there however well the runtime reads it.
+          wasmValidationHost: createInProcessRunHost(plugged !== undefined ? [{ id: "builder-plugins", version: "1", validators: [], functions: plugged }] : []),
+          ...(plugged !== undefined ? { formulaFunctions: registryOf(plugged, signatures) } : {}),
           ...(sources !== undefined ? { dataSources: sources } : {}),
           ...rest
         });

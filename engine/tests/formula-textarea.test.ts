@@ -281,8 +281,54 @@ describe("formulaEditorState: a formula full of unknown names", () => {
     expect(result.problems.every((problem) => problem.kind === "unknownField")).toBe(true);
   });
 
+  it("splits a long hyphenated name in a bounded time (1 s on a fast machine), and still finds the split", () => {
+    // Each hyphen is a place the name might split; reading both sides whole at each was quadratic
+    // (seconds for this name). The bound is mostly the parse of 160,000 characters.
+    const long = Array.from({ length: 40_000 }, () => "ab-c").join("-");
+    const started = Date.now();
+    const result = formulaEditorState(long, { fields: many, signatures });
+    expect(Date.now() - started).toBeLessThan(1000 * SLOW_FACTOR);
+    expect(result.problems).toHaveLength(1);
+    const dotted = Array.from({ length: 40_000 }, () => "a.b-c").join("-");
+    const startedDotted = Date.now();
+    formulaEditorState(dotted, { fields: many, signatures });
+    expect(Date.now() - startedDotted).toBeLessThan(1000 * SLOW_FACTOR);
+    const tail = formulaEditorState(`${long}-field_number_1-field_number_2.part`, { fields: many, signatures });
+    expect(tail.problems[0]?.suggestion).toBeUndefined();
+    expect(formulaEditorState("field_number_1-field_number_2.part", { fields: many, signatures }).problems[0]?.suggestion).toBe("field_number_1 - field_number_2.part");
+  });
+
   it("still suggests for a misspelt name among the first problems", () => {
     const result = formulaEditorState("field_numbr_7 = 1", { fields: many, signatures });
     expect(result.problems[0]?.suggestion).toBe("field_number_7");
+  });
+});
+
+describe("formulaEditorState: what the compile refuses, as the CodeMirror lint says it", () => {
+  const RISKY = 'matches(province, "(a+)+$")';
+
+  it("reports a risky matches pattern unless the host allows one", () => {
+    const refused = formulaEditorState(RISKY, { fields, signatures });
+    expect(refused.problems.map((problem) => [problem.kind, problem.message])).toEqual([["lint", expect.stringContaining("(a+)+$")]]);
+    expect(formulaEditorState(RISKY, { fields, signatures, riskyPatterns: "refuse" }).problems).toHaveLength(1);
+    expect(formulaEditorState(RISKY, { fields, signatures, riskyPatterns: "allow" }).problems).toEqual([]);
+  });
+
+  it("reports a condition that never comes to yes, only for a condition", () => {
+    expect(formulaEditorState("employees + 1", { fields, signatures, condition: true }).problems).toEqual([
+      { kind: "lint", message: expect.stringContaining("never holds"), start: 0, end: 13 }
+    ]);
+    expect(formulaEditorState("employees + 1", { fields, signatures }).problems).toEqual([]);
+    expect(formulaEditorState("employees > 1", { fields, signatures, condition: true }).problems).toEqual([]);
+  });
+
+  it("shows them under the fallback box", () => {
+    const parent = document.createElement("div");
+    document.body.appendChild(parent);
+    const box = mountFormulaTextarea(parent, { text: RISKY, label: "Formula", fields, functions: [...FORMULA_FUNCTION_ROWS], signatures, condition: true, onChange: () => {}, onCommit: () => {} });
+    expect(box.dom.querySelector(".formula-problems")?.textContent).toContain("(a+)+$");
+    box.setText("employees + 1");
+    expect(box.dom.querySelector(".formula-problems")?.textContent).toContain("never holds");
+    box.destroy();
   });
 });

@@ -279,6 +279,49 @@ describe("a page deleted or renamed in the designer", () => {
   });
 });
 
+describe("a form component renamed", () => {
+  /** The intake journey with a Check answers step that words the full-name row, translated in French. */
+  function reviewed(): { journeys: JourneyConfiguration; translations: FormTranslations } {
+    const journeys = seed();
+    const intake = journeys.journeys![0]!;
+    (intake.pages as unknown[]).push({ id: "check", kind: "review", components: [], review: { labels: { fullName: "Your name" } } });
+    const label = { kind: "journeys" as const, owner: "intake", path: ["pages", "check", "review", "labels", "fullName"] };
+    const map = translations();
+    map.fr!.journeys!.intake = { ...map.fr!.journeys!.intake, pages: { ...(map.fr!.journeys!.intake!.pages as object), check: { review: { labels: { fullName: entry("Votre nom", "Your name") } } } } };
+    expect(readTranslation(map, "fr", label)).toEqual(entry("Votre nom", "Your name"));
+    return { journeys, translations: map };
+  }
+  const rowAt = (id: string) => ({ kind: "journeys" as const, owner: "intake", path: ["pages", "check", "review", "labels", id] });
+
+  it("moves a Check answers row's translations with the id, announces them, and one Undo moves them back", async () => {
+    const { journeys, translations: map } = reviewed();
+    const form = new BuilderController({ initialRoot: formRoot() });
+    form.replaceTranslations(map, { silent: true });
+    const mode = createJourneyBuilderMode({ form, journey: journeys });
+    await mode.activate?.(context());
+    const heard: unknown[] = [];
+    form.on("change", (event) => heard.push(...(event.renamedIds ?? [])));
+    form.renameId("fullName", "applicant");
+    expect(Object.keys(mode.journeys[0]!.pages.find((page) => page.id === "check")!.review!.labels!)).toEqual(["applicant"]);
+    expect(readTranslation(form.translations(), "fr", rowAt("applicant"))).toEqual(entry("Votre nom", "Your name"));
+    expect(readTranslation(form.translations(), "fr", rowAt("fullName"))).toBeUndefined();
+    expect(heard).toContainEqual({ kind: "journeys", owner: "intake", within: "labels", path: ["pages", "check", "review", "labels"], from: "fullName", to: "applicant" });
+    form.undo();
+    expect(form.translations()).toEqual(map);
+  });
+
+  it("moves them when the Journeys mode is not loaded", () => {
+    const { translations: map } = reviewed();
+    const form = new BuilderController({ initialRoot: formRoot() });
+    form.replaceTranslations(map, { silent: true });
+    form.renameId("fullName", "applicant");
+    expect(readTranslation(form.translations(), "fr", rowAt("applicant"))).toEqual(entry("Votre nom", "Your name"));
+    expect(readTranslation(form.translations(), "fr", rowAt("fullName"))).toBeUndefined();
+    form.undo();
+    expect(form.translations()).toEqual(map);
+  });
+});
+
 describe("a journey made from the form", () => {
   it("carries the form title's translations to a one-page start's page title", async () => {
     const { form, mode } = await activated();

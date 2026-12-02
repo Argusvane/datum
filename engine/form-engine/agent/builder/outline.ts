@@ -22,6 +22,7 @@ import { ruleText } from "../../builder/property-editor/rule-source.js";
 import { cutString } from "../result-caps.js";
 import type { BuilderCallScope } from "./context.js";
 import type { FullNode, OutlineNode } from "./types.js";
+import { slotChildren } from "../../core/tree/slots.js";
 
 /** Labels in a row are cut here. */
 export const LABEL_CAP = 200;
@@ -49,7 +50,7 @@ function slotsByType(scope: BuilderCallScope): ReadonlyMap<string, readonly Slot
   return slots;
 }
 
-/** A node's label as the tree view words it, over the committed node: its label in the builder's locale (through the form's translations), else its id. */
+/** A node's label as the tree view words it, over the committed node: its label in the builder's locale (through the form's own translations, never the site's catalog), else its id. */
 function labelOfNode(node: ComponentNode, locale: string, sources: TextSources): string {
   const configuration = isRecord(node.configuration) ? node.configuration : {};
   const label = configuration.label;
@@ -71,7 +72,8 @@ export function committedView(scope: BuilderCallScope): NestedTreeNodeView {
   }
   const declared = slotsByType(scope);
   const locale = scope.controller.currentLocale();
-  const sources = { translations: scope.controller.translations(), catalog: scope.controller.translationCatalog() };
+  // The form's own translations alone: the site's catalog wording is never returned to an assistant.
+  const sources = { translations: scope.controller.translations() };
   const build = (node: ComponentNode, depth: number): NestedTreeNodeView => {
     const definitions = declared.get(node.type) ?? [];
     const slotIds = [...new Set([...(configuredSlotIds(node) ?? []), ...definitions.map((slot) => slot.id), ...Object.keys(node.children ?? {})])];
@@ -82,7 +84,7 @@ export function committedView(scope: BuilderCallScope): NestedTreeNodeView {
         definition,
         allowedTypes: definition?.allowedTypes,
         multiple: definition?.multiple ?? true,
-        children: (node.children?.[slotId] ?? []).map((child) => build(child, depth + 1))
+        children: (slotChildren(node, slotId) ?? []).map((child) => build(child, depth + 1))
       };
     });
     return { node, id: node.id, type: node.type, label: labelOfNode(node, locale, sources), depth, slots } as NestedTreeNodeView;

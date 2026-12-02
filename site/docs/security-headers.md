@@ -99,6 +99,8 @@ Content-Security-Policy:
   font-src 'self' blob: data:
 ```
 
+The same run attaches `<datum-form-builder>` and draws it under this policy: every workspace, the docked panels, a selection, a journey, a PDF layout, Try it and the command palette, with no violation. The builder adopts its rules as constructed sheets and sets the sizes it measures through the CSSOM, never a `style` attribute, so `style-src 'self'` without `'unsafe-inline'` holds for it as it does for the form.
+
 `'wasm-unsafe-eval'` is for the viewer's image decoders, as without pinning. Without `blob:` in `worker-src`, opening a PDF in the area editor fails, saying so, and the editor draws blank sheets. Without pinning, the viewer starts its worker from its URL: `worker-src` then names the folder's origin, and a folder on another origin is started through a `blob:` wrapper the viewer writes, so `blob:` as well.
 
 ## `allow-origins`

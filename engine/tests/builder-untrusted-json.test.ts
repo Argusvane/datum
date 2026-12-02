@@ -108,11 +108,14 @@ describe("the PDF box face draws a colour or nothing", () => {
   it("drops a fill or border that is not a hex colour", () => {
     const html = draw({ fill: "red;background-image:url(https://evil.example/x)", borderColor: "#000;position:fixed;inset:0" });
     expect(html).not.toMatch(/url\(|position|evil/);
-    expect(html).toContain("#999999");
-    expect(html).not.toContain("background:");
+    // Set through the CSSOM, which reads the colours back as rgb().
+    expect(html).toContain("rgb(153, 153, 153)");
+    expect(html).not.toContain("background");
   });
   it("keeps a hex colour", () => {
-    expect(draw({ fill: "#fa0", borderColor: "#112233" })).toMatch(/background:#fa0;.*#112233|#112233.*background:#fa0/);
+    const html = draw({ fill: "#fa0", borderColor: "#112233" });
+    expect(html).toContain("background: rgb(255, 170, 0)");
+    expect(html).toContain("border: 0.75px solid rgb(17, 34, 51)");
   });
 });
 

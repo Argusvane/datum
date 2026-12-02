@@ -866,7 +866,8 @@ export function requiredProblem(model: RenderComponentModel, path: string): TryP
  * through the tried form's translations at `journeys › <journey> › pages › <page> › title`), else the label of the first component it draws (the journey's own rule), else its id.
  */
 export function pageTitle(page: JourneyPage, locale: string, id: string, runtime?: TriedRuntime, journeyId?: string): string {
-  const sources = runtime !== undefined ? { translations: runtime.translations?.(), catalog: runtime.translationCatalog?.() } : undefined;
+  // The form's own translations alone: the site's catalog wording is never returned to an assistant.
+  const sources = runtime !== undefined ? { translations: runtime.translations?.() } : undefined;
   let title: string | undefined = page.title;
   if (title !== undefined && sources !== undefined && journeyId !== undefined) {
     title = resolveText(title, addressOf.journeyPage(journeyId, page.id, "title"), locale, sources);

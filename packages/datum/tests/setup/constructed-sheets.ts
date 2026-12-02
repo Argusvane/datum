@@ -17,3 +17,14 @@ export function hideConstructedSheets(): () => void {
     }
   };
 }
+
+/**
+ * Every rule a root draws with, as text: its `<style>` elements' and its adopted sheets' (those
+ * re-serialised). The builder adopts its rules where the root takes sheets, so a test that reads
+ * what a root is styled with reads both.
+ */
+export function rootCss(root: Document | ShadowRoot): string {
+  const elements = Array.from(root.querySelectorAll("style"), (style) => style.textContent ?? "");
+  const adopted = Array.from(root.adoptedStyleSheets ?? [], (sheet) => Array.from(sheet.cssRules, (rule) => rule.cssText).join("\n"));
+  return [...elements, ...adopted].join("\n");
+}

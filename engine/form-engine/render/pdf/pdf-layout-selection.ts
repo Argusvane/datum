@@ -21,7 +21,7 @@ import type { ComponentNode } from "../../core/schema/types.js";
 import { normalizeDataGrids } from "../../core/schema/data-grid.js";
 import { selectPdfLayout, type PdfConditionEvaluate, type PdfLayoutSelection } from "../../core/schema/pdf-layout.js";
 import { kernelJsonAnswers } from "../../core/state/submittable-fold.js";
-import { buildComponentIdsByPath, valuesByComponentId } from "../../core/tree/data-scope.js";
+import { buildCollectionOwners, buildComponentIdsByPath, valuesByComponentId } from "../../core/tree/data-scope.js";
 import { evaluateExpression, type RuleEvaluationContext } from "../../rules/evaluator/evaluator.js";
 import { kernelPartitionValues } from "../../validation/wasm/portable-kernel.js";
 import { pdfRegexCache } from "./template-text.js";
@@ -67,7 +67,7 @@ export interface SelectPdfLayoutForValuesOptions {
  * `values` are the submittable answers keyed by value path, as a submission carries them (a
  * browser's `FormRuntime.submittableValues()`, a server's judged record values); only when some
  * layout has a condition to try, they are cut to the keys the schema defines, read as JSON
- * carries them and re-keyed by component id.
+ * carries them and re-keyed by component id, each repeating section's entries a list under its id.
  */
 export function selectPdfLayoutForValues(
   definition: { root: ComponentNode; pdf?: unknown },
@@ -80,7 +80,8 @@ export function selectPdfLayoutForValues(
   const root = normalizeDataGrids(definition.root);
   return selectPdfLayout(root === definition.root ? definition : { ...definition, root }, {
     layoutId: options.layoutId,
-    values: () => valuesByComponentId(kernelJsonAnswers(kernelPartitionValues(values, root).known), buildComponentIdsByPath(root)),
+    values: () =>
+      valuesByComponentId(kernelJsonAnswers(kernelPartitionValues(values, root).known), buildComponentIdsByPath(root), buildCollectionOwners(root)),
     evaluate: pdfLayoutConditionEvaluator(options.today, options.functions, options.riskyPatterns),
     ...(options.functions ? { functions: Object.keys(options.functions) } : {})
   });

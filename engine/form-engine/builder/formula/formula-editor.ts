@@ -33,6 +33,7 @@
  * and the theme are created the first time an editor mounts, so the module's import has no
  * side effect a bundler keeps.
  */
+import { keepRootStylesFirst } from "../../render/web-component/root-styles.js";
 import { acceptCompletion, autocompletion, completionStatus, snippet, type Completion, type CompletionContext, type CompletionResult, type CompletionSection, type CompletionSource } from "@codemirror/autocomplete";
 import { HighlightStyle, StreamLanguage, syntaxHighlighting, type StreamParser } from "@codemirror/language";
 import { setDiagnostics, type Diagnostic } from "@codemirror/lint";
@@ -47,7 +48,7 @@ import type { BuilderTextOptions } from "../logic/builder-texts.js";
 import { builderText } from "./formula-texts-en.js";
 import { FORMULA_SNIPPET_GROUPS, feelName, snippetLabel, type FormulaFunctionRow, type FormulaSnippet } from "./feel-functions.js";
 import { isKnownFormulaPath, type FormulaField } from "./formula-fields.js";
-import { formulaEditorState, type FormulaEditor, type FormulaEditorProblem, type FormulaEditorOptions, type FormulaEditorState } from "./formula-textarea.js";
+import { formulaEditorState, riskyLiteralsIn, type FormulaEditor, type FormulaEditorProblem, type FormulaEditorOptions, type FormulaEditorState } from "./formula-textarea.js";
 
 export type { FormulaField } from "./formula-fields.js";
 export type { FormulaEditor, FormulaEditorOptions, FormulaEditorProblem, FormulaEditorState } from "./formula-textarea.js";
@@ -56,17 +57,6 @@ export type { FormulaEditor, FormulaEditorOptions, FormulaEditorProblem, Formula
 export interface CodeMirrorFormulaEditorOptions extends FormulaEditorOptions {
   /** Where the "Formula reference" link goes; absent, the editor draws no link (the builder has no page of its own to name). */
   referenceHref?: string;
-  /**
-   * The formula is a condition (`visibleWhen`, `requiredWhen`, `enabledWhen`, `readonlyWhen`,
-   * `navigationGating`, a journey or PDF `when`), which holds only for a yes-or-no `true`: the
-   * editor then warns when its result is provably something else. Absent: a value formula.
-   */
-  condition?: boolean;
-  /**
-   * `"allow"` when the host lets a `matches` pattern of a catastrophic shape run
-   * (`riskyPatterns`); the editor then does not warn about one. Absent or `"refuse"`: it does.
-   */
-  riskyPatterns?: "refuse" | "allow";
 }
 
 /** The CodeMirror editor: the shared interface, the parse state on demand, and a caret to place. */
@@ -357,54 +347,6 @@ export function lintFormula(
     }
   }
   return problems;
-}
-
-/**
- * Every literal pattern of a `matches(text, "pattern")` call in `expression` that the compile
- * refuses as risky, in document order ({@link kernelRiskyMatchesIn} stops at the first). A pattern
- * read from a field is not a literal and is not looked at. Explicit stack, so a long chain is no
- * recursion.
- */
-function riskyLiteralsIn(expression: Expression): string[] {
-  const found: string[] = [];
-  const stack: Expression[] = [expression];
-  while (stack.length > 0) {
-    const node = stack.pop() as Expression;
-    switch (node.kind) {
-      case "unary":
-        stack.push(node.operand);
-        break;
-      case "binary":
-      case "logical":
-      case "arithmetic":
-        stack.push(node.right, node.left);
-        break;
-      case "call": {
-        if (node.name === "matches" && node.args.length === 2) {
-          const pattern = node.args[1] as Expression;
-          if (pattern.kind === "literal" && typeof pattern.value === "string" && kernelRegexRisky(pattern.value)) {
-            found.push(pattern.value);
-          }
-        }
-        for (let a = node.args.length - 1; a >= 0; a -= 1) {
-          stack.push(node.args[a] as Expression);
-        }
-        break;
-      }
-      case "if":
-        if (node.else !== undefined) {
-          stack.push(node.else);
-        }
-        for (let c = node.cases.length - 1; c >= 0; c -= 1) {
-          const entry = node.cases[c] as { when: Expression; then: Expression };
-          stack.push(entry.then, entry.when);
-        }
-        break;
-      default:
-        break;
-    }
-  }
-  return found;
 }
 
 /** The text's tokens with their spans, read as the parser reads them. */
@@ -847,7 +789,9 @@ export function mountFormulaEditor(parent: HTMLElement, options: CodeMirrorFormu
   let destroyed = false;
 
   const analyse = (source: string): Analysis => {
-    const state = formulaEditorState(source, { fields, signatures: options.signatures, scopes: options.scopes, locale: options.locale, catalog: options.catalog });
+    // The condition and the pattern checks are lintFormula's here, which puts a pattern over
+    // its own text rather than over the whole formula.
+    const state = formulaEditorState(source, { fields, signatures: options.signatures, scopes: options.scopes, locale: options.locale, catalog: options.catalog, riskyPatterns: "allow" });
     const tokens = scanFormula(source);
     const lints = lintFormula(source, tokens, state.parsed, words, options.condition, options.riskyPatterns);
     if (lints.length > 0) {
@@ -1118,6 +1062,8 @@ export function mountFormulaEditor(parent: HTMLElement, options: CodeMirrorFormu
       ]
     })
   });
+  // CodeMirror adopts its sheet at the front of the root; the root's own rules go back ahead of it, where its <style> stood.
+  keepRootStylesFirst(view.root);
   markProblems();
 
   /** The suggestions popover's footer line, once the popover is in the DOM. */

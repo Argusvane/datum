@@ -2477,7 +2477,9 @@ form, before an untouched Submit button (`kept-submit-last:`); choice options gi
 get values derived from their labels (`derived-option-values:`). A checkbox or number property
 in a spec's `configuration` is read as `set_properties` reads it (`"true"` or a numeral is coerced
 with `coerced:`; `"yes"`, a boolean for a number or `"abc"` is `bad-input`), and `replace_form`
-reads its specs the same way. The checks run in one pass
+reads its specs the same way. A tabs entry's `configuration.tabs` must give each tab an id of the
+id grammar that is not a name every object has (`constructor`, `toString`) and no other tab of
+the list has; any other list is `bad-input` at `components[i].configuration.tabs`. The checks run in one pass
 before anything is placed (type, ids, slots, the inspector's own blockers, formulas, data paths,
 the structure limits), and a refusal's `hint` also names what else that pass found, so one more
 call fixes everything. `dryRun: true` stops there and answers what would be added.
@@ -2840,6 +2842,12 @@ the same way (`required takes a checkbox; write it at required`),
 so an object never replaces a boolean or a number. Values the inspector's Apply would refuse
 (a bad pattern, a minimum over its maximum, a bad data key) are refused `blocked-property`. An
 edit that changes nothing is written as nothing: `ok: true`, `written: []`, `undo.steps: 0`.
+A write to a tab set's `tabs` (the list, or `tabs.0.id`) that leaves a tab without an id of the
+id grammar, with a name every object has (`constructor`, `toString`) or with an id another tab
+has, or no list at all, is refused `bad-input` at the last edit that touched it.
+A write to one option (`options.2`, `options.0.value`) leaves a list that must already be the
+options the runtime reads, each `{ value, label }` with a text value; a bare text, a number or an
+entry with no value is `bad-input` (write the whole list at `options` to give options as text).
 
 With `target: "identity"` on the root, `propertyPath` is `id`, `version` or `schemaVersion` of the
 form itself (non-empty strings; the id at most 128 characters, the others 64). That change is
@@ -4573,7 +4581,7 @@ How each action behaves:
 - `preview` shows the canvas in a language without changing the form; it needs the page (`no-ui` on a bare controller).
 - A language is removed with `remove_part`, which asks the person.
 
-The person's state comes first: a pending edit in the Form panel or typed cells in the Languages workspace refuse the writes `unsaved-draft` (`componentId` is the root's id or `languages-texts`, with the `cells` count). The `languages` feature must be on (`translate` also accepts `translations`). The input cap is 512 KB, with at most 500 entries of 16 384 characters each.
+The person's state comes first: a pending edit in the Form panel or typed cells in the Languages workspace refuse the writes `unsaved-draft` (`componentId` is the root's id or `languages-texts`, with the `cells` count). The `languages` feature must be on and its workspace shown: a host that hides the Languages workspace (`hidden-workspaces`) refuses the writes `feature-off { feature: "languages", hidden: true }`, as `remove_part` refuses a language (`translate` also accepts the `translations` feature in either case). The input cap is 512 KB, with at most 500 entries of 16 384 characters each.
 
 Failure modes: for the call, `bad-input`, `too-large`, `builder-required`, `builder-unknown`, `builder-not-ready`, `stopped` (write actions only), `busy`, `stale`, `cancelled`, `no-ui`, `feature-off`, `unsaved-draft`, `locale-unsupported`, `invalid-language-code`, `source-locale-needed`, `nothing-written`, `chunk-unavailable`, `refused`, `internal`; per entry (in `refused`), `unknown-text`, `default-language`, `locale-unsupported`, `chunk-unavailable`.
 

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { rootCss } from "./setup/constructed-sheets.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { defineDatumBuilderElement, type DatumBuilderElement } from "../form-engine/builder/web-component/default-builder-element.js";
@@ -145,7 +146,7 @@ describe("the Tests strip item", () => {
     await openPanel(element);
     expect(wrap.dataset.openPanel).toBe("tests");
     expect(PANEL_DRAWER_WIDTHS.tests).toBe(360);
-    const sheet = shell(element).querySelector("style")!.textContent ?? "";
+    const sheet = rootCss(shell(element));
     expect(sheet).toContain('.wrap[data-open-panel="tests"] { --db-side-w: 360px; }');
     // Nothing is written on the wrap itself: a width the author dragged goes there and outranks the sheet.
     expect(wrap.style.getPropertyValue("--db-side-w")).toBe("");

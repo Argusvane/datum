@@ -15,6 +15,7 @@
  * ({@link ExchangeHost}), and this module adapts the rows to the exchange's shape. Escape closes
  * it (the dialog's own `cancel`, and a key handler for an engine that has no modal dialog).
  */
+import { rootStyleMarkup } from "../../render/web-component/root-styles.js";
 import type { BuilderController } from "../controller/builder-controller.js";
 import { languageCodeProblem, withLanguageAdded } from "../controller/language-edits.js";
 import type { BuilderTextKey, BuilderWords } from "../logic/builder-texts.js";
@@ -160,7 +161,7 @@ abstract class ExchangeDialog {
     const doc = host.root.ownerDocument;
     this.wrapper = doc.createElement("div");
     this.wrapper.setAttribute("data-languages-exchange", kind);
-    this.wrapper.innerHTML = `<style>${EXCHANGE_STYLES}</style><dialog class="ex" data-languages-exchange-dialog="${kind}" aria-labelledby="${this.titleId}"><div data-exchange-body></div><div class="sr-only" role="status" data-exchange-live></div></dialog>`;
+    this.wrapper.innerHTML = `${rootStyleMarkup(host.root, "languages-exchange", EXCHANGE_STYLES)}<dialog class="ex" data-languages-exchange-dialog="${kind}" aria-labelledby="${this.titleId}"><div data-exchange-body></div><div class="sr-only" role="status" data-exchange-live></div></dialog>`;
     this.dialog = this.wrapper.querySelector("dialog")!;
     this.body = this.wrapper.querySelector<HTMLElement>("[data-exchange-body]")!;
     this.live = this.wrapper.querySelector<HTMLElement>("[data-exchange-live]")!;

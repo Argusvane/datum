@@ -147,7 +147,9 @@ const BASE_BUDGETS_KB = {
   // the row-count check, the formula bounds, the form-test parser, judge and kernel driver for the
   // `test` op, the bind-time ABI probe, the per-request size term, the prepared-definition cache,
   // the host context read, the bounded journey walks and the freeze's guard on the global object.
-  "datum-wasm.js": 988,
+  // Raised to 990 for the third builder audit: a section read as the list of its entries, the tab id check and
+  // the own-key slot reads in the sandbox program (CI measured 989.2 KB).
+  "datum-wasm.js": 990,
   // The two PDF modules are one file each (vite.config.ts), so pdf-integrity and pdf-pages-integrity
   // can import the bytes they checked from a blob: URL. Measured with the integrity check inlined
   // (src/integrity.ts: the font, worker and data checks against the manifest): datum-pdf.js
@@ -155,7 +157,9 @@ const BASE_BUDGETS_KB = {
   // 511,671 B (499.7 KB), 4,511 B more. Each plus 3 KB, rounded up. datum-pdf.js raised by 1 KB
   // for the kernel's journey route compile and its r‖s reading of a certificate's signature (CI
   // measured 1586.2 KB).
-  "datum-pdf.js": 1587,
+  // Raised to 1590 for the same in the PDF program, and its section reads for a layout condition (CI measured
+  // 1588.6 KB).
+  "datum-pdf.js": 1590,
   "datum-pdf-pages.js": 503
 };
 const BUDGETS_KB = effectiveBudgets(BASE_BUDGETS_KB, guards, problems);
@@ -197,7 +201,13 @@ for (const [name, budget] of Object.entries(BUDGETS_KB)) {
 // list path check, the journey page count over unwritten trees, and the registry-content keys
 // (the last fourteen fixes with these, against main on one machine: datum-builder.js +3,306 B,
 // datum-form.js +151 B).
-const GZIP_BASE = { "datum-form.js": 208_677, "datum-builder.js": 527_167 };
+// Both were raised for the third builder audit's fixes, measured against main on one machine with
+// all of them in: the form's by 768 B (datum-form.js +695 B: a section read as the list of its
+// entries, the dependency graph's section reads, the row bounds the browser works out from text,
+// the tab id check and the own-key slot reads), the builder's by 6 KB (datum-builder.js +6,053 B:
+// its panels' constructed stylesheets for a strict style-src, the print slot rename follow, the
+// one-pass move check, the pluck key follow and the translation, schema and Try it fixes).
+const GZIP_BASE = { "datum-form.js": 209_445, "datum-builder.js": 533_311 };
 const GZIP_ALLOWANCE = 4 * 1024;
 const pairGzip = (name) => [name, ...coreOf(name.replace(/\.js$/, ""))].reduce((total, part) => total + gzipSync(readFileSync(join(dist, part)), { level: 9 }).length, 0);
 for (const [name, base] of Object.entries(GZIP_BASE)) {
@@ -228,7 +238,9 @@ const JOURNEY_DESIGNER_CHUNK_BUDGET_KB = 84; // measured 77,047 B (75.2 KB) plus
 // out of datum-builder.js, which keeps the PDF mode as a thin shell: the table of PDF component
 // English, the faces and the property tables sit in the chunk because the shell imports no module
 // that holds them. Measured 115,797 B (113.1 KB), plus 2 KB, rounded up.
-const PDF_DESIGNER_CHUNK_BUDGET_KB = 116;
+// Raised by 1 KB for the template root's own check, its area ids kept apart from the root, and
+// a text block's expression followed on a rename (115.1 KB measured on one machine, 113.6 on main).
+const PDF_DESIGNER_CHUNK_BUDGET_KB = 117;
 // The journey try session's chunk, which the designer's chunk loads ahead of Try it: the session
 // that keeps the runtime current, its Submit and checks, the Journey card's markup; the runtime it
 // builds comes from datum-builder.js, the page names and the tree's placement from the designer's

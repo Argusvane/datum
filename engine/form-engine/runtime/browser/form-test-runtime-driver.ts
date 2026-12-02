@@ -31,7 +31,7 @@ import type { ComponentNode, FormDefinition } from "../../core/schema/types.js";
 import type { EffectiveNodeState } from "../../core/state/effective-state.js";
 import type { SubmissionVersionContext } from "../../core/submission/canonical-submission.js";
 import { stringifyComponentPath } from "../../core/tree/component-path.js";
-import { buildComponentIdsByPath, buildRowKeys, collectionPathOf, valuesByComponentId } from "../../core/tree/data-scope.js";
+import { buildCollectionOwners, buildComponentIdsByPath, buildRowKeys, collectionPathOf, valuesByComponentId } from "../../core/tree/data-scope.js";
 import { defineDataSources, type DataSourceInputs } from "../../data/host/data-source-set.js";
 import { selectPdfLayoutForValues } from "../../render/pdf/pdf-layout-selection.js";
 import { evaluateExpression, kernelExprAsBoolean } from "../../rules/evaluator/evaluator.js";
@@ -379,6 +379,8 @@ export function createFormTestRuntimeDriver(definition: FormDefinition, options:
   for (const path of collectionPaths) {
     collectionLists[path] = true;
   }
+  // Collection path -> section id: an `expect` reads a section's entries as a list under its id.
+  const collectionOwners = buildCollectionOwners(root);
   const journeyIds = readJourneys(definition).map((journey) => journey.id);
   const signatures = [...formulaFunctionSignatures(), ...(options.signatures ?? [])];
   // The definition's rules as the inspect op lists them, read once: what reads the clock
@@ -873,7 +875,7 @@ export function createFormTestRuntimeDriver(definition: FormDefinition, options:
         byPath[key] = known[key];
       }
       const values = record<unknown>();
-      const byId = valuesByComponentId(view, idsByPath);
+      const byId = valuesByComponentId(view, idsByPath, collectionOwners);
       for (const key of Object.keys(byId)) {
         values[key] = byId[key];
       }

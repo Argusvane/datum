@@ -333,8 +333,9 @@ function singleChoiceOptionsOf(path: string, context: WordContext): { id: string
 
 /**
  * A value as the person filling the form would read it, by the literal's type: a text names the
- * option that stores it when there is one, only a real `null` reads as "empty", and a number or
- * true/false is spelt as written. A choice stores its option's value as text and `=` is strict,
+ * option that stores it when there is one, only a real `null` reads as "empty", a blank text no
+ * option stores reads as "blank" (written as it is, it would leave the sentence ending on "is"),
+ * and a number or true/false is spelt as written. A choice stores its option's value as text and `=` is strict,
  * so `tier = 2` never holds where `tier = "2"` does: under an equality (`strict`), a number
  * compared with a choice field reads "the number 2" rather than passing for the option.
  */
@@ -345,7 +346,10 @@ function valueText(raw: ClauseValue, path: string, context: WordContext, strict 
   if (typeof raw === "string") {
     const choice = choiceOptionsOf(path, context);
     const option = choice?.options.find((entry) => entry.value === raw);
-    return choice && option ? resolveText(option.label, addressOf.option(choice.id, option.value, "label"), context.locale, context.sources) : raw;
+    if (choice && option) {
+      return resolveText(option.label, addressOf.option(choice.id, option.value, "label"), context.locale, context.sources);
+    }
+    return raw === "" ? builderText("cond.value.blank", undefined, context.text) : raw;
   }
   const spelt = String(raw);
   return strict && typeof raw === "number" && singleChoiceOptionsOf(path, context) !== undefined

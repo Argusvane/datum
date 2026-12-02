@@ -33,6 +33,7 @@
  * While the copy differs from the tree the surface is the controller's leave guard, so a
  * workspace switch or the host's Save asks first, with the same prompt as the inspector's.
  */
+import { rootStyleMarkup } from "../../render/web-component/root-styles.js";
 import type { BuilderController, BuilderChangeReason } from "../controller/builder-controller.js";
 import { BuilderPreviewRuntime, type BuilderPreviewRuntimeOptions } from "../preview/builder-preview-runtime.js";
 import { builderTokens, composingKey, esc, unsavedChangesPromptHtml } from "../web-component/builder-shared.js";
@@ -671,7 +672,7 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
     }
     const controller = this.ctrl;
     if (!controller) {
-      this.root.innerHTML = `<style>${builderTokens()}${LOGIC_STYLES}${SURFACE_SHEET_STYLES}${FORMULA_EDITOR_STYLES}</style><div class="logic"><p class="empty">${esc(this.text("logic.noController"))}</p></div>`;
+      this.root.innerHTML = `${rootStyleMarkup(this.root, "surface", `${builderTokens()}${LOGIC_STYLES}${SURFACE_SHEET_STYLES}${FORMULA_EDITOR_STYLES}`)}<div class="logic"><p class="empty">${esc(this.text("logic.noController"))}</p></div>`;
       return;
     }
     const built = this.buildModel()!;
@@ -692,7 +693,7 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
     const focus = this.captureFocus();
     const boxHadFocus = this.editor?.hasFocus === true;
     const prompt = this.promptHtml(controller);
-    this.root.innerHTML = `<style>${builderTokens()}${LOGIC_STYLES}${SURFACE_SHEET_STYLES}${FORMULA_EDITOR_STYLES}</style>
+    this.root.innerHTML = `${rootStyleMarkup(this.root, "surface", `${builderTokens()}${LOGIC_STYLES}${SURFACE_SHEET_STYLES}${FORMULA_EDITOR_STYLES}`)}
       <div class="logic" data-logic${this.working ? " data-editing" : ""}>
         ${this.filtersHtml(model)}
         <section class="logic-list" aria-labelledby="logic-list-title">
@@ -2840,13 +2841,22 @@ function innerOfNot(rule: LogicRule): string {
   return text;
 }
 
-/** Whether every parenthesis in `text` closes inside it (so `not(a) or not(b)` is not read as one `not(…)`). */
+/**
+ * Whether every parenthesis in `text` closes inside it (so `not(a) or not(b)` is not read as one
+ * `not(…)`). A backslash in a quoted text escapes the character after it, as the parser reads
+ * it, so `"say \"("` holds its bracket.
+ */
 function balanced(text: string): boolean {
   let depth = 0;
   let quote: string | undefined;
+  let escaped = false;
   for (const char of text) {
     if (quote !== undefined) {
-      if (char === quote) {
+      if (escaped) {
+        escaped = false;
+      } else if (char === "\\") {
+        escaped = true;
+      } else if (char === quote) {
         quote = undefined;
       }
       continue;

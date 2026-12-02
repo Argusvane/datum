@@ -23,7 +23,9 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  * journey, a layout) has neither `owner` nor `within`; a key that lives inside an owner (an
  * option's value, a journey page's id, a layout node's id) names it: `owner` is the owner's id
  * and `within` the level below it (`options`, `pages`, `nodes`), so `from` and `to` are told
- * apart from the owners' ids.
+ * apart from the owners' ids. A key held deeper than one level below its owner (a Check answers
+ * step's row wording, keyed by component id under `pages › <page id> › review › labels`) has
+ * `path` too, the keys from the owner down to the level that holds it, of which `within` is the last.
  */
 export interface RenamedTextId {
   kind: TranslationKind;
@@ -31,6 +33,7 @@ export interface RenamedTextId {
   to: string;
   owner?: string;
   within?: string;
+  path?: string[];
 }
 
 /** A stable key for an address, to find a text by where it lives. */
@@ -237,6 +240,35 @@ export function tabLabelAddress(ownerId: string, tabId: string): TextAddress {
 }
 
 /**
+ * `map` with every Check answers step's row wording for the component `from` moved to `to`, in
+ * every language: a step words its rows by component id (`journeys › <journey id> › pages ›
+ * <page id> › review › labels › <component id>`), so a renamed component's row keeps its
+ * translations as the step's configuration keeps its wording. Read from the map, not from the
+ * journeys, so the move is the same whether or not the Journeys mode is loaded. Each row moved is
+ * pushed on `renamed` when the caller passes a list, for the change event.
+ */
+export function moveReviewLabelTexts(map: FormTranslations, from: string, to: string, renamed?: RenamedTextId[]): FormTranslations {
+  const rows = new Map<string, { journeyId: string; pageId: string }>();
+  for (const locale of Object.values(map)) {
+    for (const [journeyId, journey] of Object.entries(isRecord(locale) && isRecord(locale.journeys) ? locale.journeys : {})) {
+      for (const [pageId, page] of Object.entries(isRecord(journey) && isRecord(journey.pages) ? journey.pages : {})) {
+        const labels = isRecord(page) && isRecord(page.review) ? page.review.labels : undefined;
+        if (isRecord(labels) && Object.prototype.hasOwnProperty.call(labels, from)) {
+          rows.set(JSON.stringify([journeyId, pageId]), { journeyId, pageId });
+        }
+      }
+    }
+  }
+  let next = map;
+  for (const { journeyId, pageId } of rows.values()) {
+    const path = ["pages", pageId, "review", "labels"];
+    next = moveTranslations(next, { kind: "journeys", owner: journeyId, path: [...path, from] }, { kind: "journeys", owner: journeyId, path: [...path, to] });
+    renamed?.push({ kind: "journeys", owner: journeyId, within: "labels", path, from, to });
+  }
+  return next;
+}
+
+/**
  * `map` after the configuration of `ownerId` went from `before` to `after`: the
  * entries of an option, message, tab or header/footer part the edit took away are pruned in
  * every locale. An option list of the same length whose value changed at one place (and whose
@@ -299,6 +331,37 @@ export function sweepConfigurationTexts(
           moved.add(old.value);
         }
       }
+      // Values kept but traded among the options (two values swapped, each label where it was):
+      // neither value vanished, so neither rule above sees it, yet each label now stands at
+      // another value its words must follow. A label is followed only when it is the one option
+      // carrying it, before and after. The words go through a stand-in key first, so a swap
+      // never writes one option's words over the other's before those have moved.
+      const swaps: Array<[string, string]> = [];
+      for (const old of wasOptions) {
+        if (moved.has(old.value) || old.label === "" || !now.includes(old.value) || nowOptions.find((option) => option.value === old.value)?.label === old.label) {
+          continue;
+        }
+        const twins = nowOptions.filter((option) => option.label === old.label);
+        const to = twins.length === 1 && wasOptions.filter((option) => option.label === old.label).length === 1 ? twins[0]!.value : undefined;
+        if (to !== undefined && to !== old.value && was.includes(to) && wasOptions.find((option) => option.value === to)?.label !== old.label) {
+          swaps.push([old.value, to]);
+        }
+      }
+      const standIns = swaps.map((_, index) => {
+        let key = `swap-${index}`;
+        while (was.includes(key) || now.includes(key)) {
+          key = `${key}-`;
+        }
+        return key;
+      });
+      swaps.forEach(([from], index) => {
+        next = moveTranslations(next, inComponent(["options", from]), inComponent(["options", standIns[index]!]));
+      });
+      swaps.forEach(([from, to], index) => {
+        next = moveTranslations(next, inComponent(["options", standIns[index]!]), inComponent(["options", to]));
+        renamed?.push({ kind: "components", owner: ownerId, within: "options", from, to });
+        moved.add(from);
+      });
       for (const value of was) {
         if (!now.includes(value) && !moved.has(value)) {
           next = pruneTranslations(next, inComponent(["options", value]));

@@ -501,13 +501,13 @@ describe("a layout's condition over a form with a data grid", () => {
     }
   });
 
-  it("says a condition cannot count the grid's rows or read a cell, with the same findings as a section", () => {
-    const count = "len(lines)";
+  it("lets a condition count the grid's rows but not read a cell, with the same findings as a section", () => {
+    const count = 'len(lines) > 1 and contains(pluck(lines, "sku"), "A")';
     const cell = "sku";
     for (const type of ["dataGrid", "panel"]) {
       const context = { formRoot: form(type), locale: "en" };
       const counted = pdfLayoutConditionFindings(context, { layouts: [generated("g", count), generated("std")], defaultLayoutId: "std" });
-      expect(counted.map((finding) => finding.code), type).toEqual(["pdf-layout.condition.entry-field"]);
+      expect(counted.map((finding) => finding.code), type).toEqual([]);
       const read = pdfLayoutConditionFindings(context, { layouts: [generated("g", cell), generated("std")], defaultLayoutId: "std" });
       expect(read.map((finding) => finding.code), type).toEqual(["pdf-layout.condition.entry-field"]);
     }

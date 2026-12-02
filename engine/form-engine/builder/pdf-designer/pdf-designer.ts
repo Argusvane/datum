@@ -142,6 +142,33 @@ function rootUnnamed(root: ComponentNode): ComponentNode {
 }
 
 /**
+ * The document settings a generated layout may write at its top level or on its root. The
+ * renderer reads the top level first, so one written there would win over the root the
+ * inspector edits, and an edit to the page would never print.
+ */
+const DOCUMENT_SETTING_KEYS = ["page", "accessibility", "conformance", "attachments", "signature", "theme", "renditionDefaults", "limits"] as const;
+
+/**
+ * The layout with its top-level document settings moved onto its root, each over the root's
+ * own as it prints: one copy of each, where the designer edits it. The layout as given when it
+ * has none.
+ */
+function settingsOnRoot(layout: PdfGeneratedLayout): PdfGeneratedLayout {
+  const record = layout as unknown as Record<string, unknown>;
+  const moved = DOCUMENT_SETTING_KEYS.filter((key) => record[key] !== undefined);
+  if (moved.length === 0) {
+    return layout;
+  }
+  const rest: Record<string, unknown> = { ...record };
+  const configuration: Record<string, unknown> = { ...readConfig(layout.root) };
+  for (const key of moved) {
+    configuration[key] = record[key];
+    delete rest[key];
+  }
+  return { ...(rest as unknown as PdfGeneratedLayout), root: { ...layout.root, configuration } };
+}
+
+/**
  * The document root carrying the layout's condition in its configuration, where the
  * Rules tab edits it — or, with `when` absent, carrying none. The root as given when it already
  * says so. The engine reads a layout's `when` at its top level only, so a `when` found on the
@@ -224,7 +251,7 @@ export async function createPdfDesigner(options: PdfDesignerOptions): Promise<Pd
   const collections = bindableCollections(options.formRoot, locale, sources);
   // A layout started from the form carries the form's own words in the default language: the
   // designer edits the authored strings, and the Languages workspace translates them.
-  const given = options.layout ?? deriveDefaultPdfLayout(options.formRoot, { ...(options.title !== undefined ? { title: options.title } : {}) });
+  const given = settingsOnRoot(options.layout ?? deriveDefaultPdfLayout(options.formRoot, { ...(options.title !== undefined ? { title: options.title } : {}) }));
   // The layout's name rides on the root of the tree the builder edits, where the inspector's
   // "Layout name" box edits it, and comes back through `layoutFrom` to the top level — one
   // name, whichever side changes it, and one copy of it in the layout.

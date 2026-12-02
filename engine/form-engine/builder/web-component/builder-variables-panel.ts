@@ -27,6 +27,7 @@
  * A docked panel hears every controller change; this one repaints only when the tree's shape,
  * ids, labels or scoping changed, or the syntax did.
  */
+import { rootStyleMarkup } from "../../render/web-component/root-styles.js";
 import type { ComponentNode } from "../../core/schema/types.js";
 import { BUTTON_COMPONENT_TYPE } from "../../core/schema/button.js";
 import { HTML_COMPONENT_TYPE } from "../../core/schema/static-html.js";
@@ -649,7 +650,7 @@ export class DatumBuilderVariablesPanelElement extends BuilderPanelElement {
 
   protected render(): void {
     if (!this.ctrl) {
-      this.root.innerHTML = `<style>${builderTokens()}</style><div class="panel card-stack"><div class="card empty-state"><p>${esc(builderText("shell.noController", undefined, this.textOptions()))}</p></div></div>`;
+      this.root.innerHTML = `${rootStyleMarkup(this.root, "panel", builderTokens())}<div class="panel card-stack"><div class="card empty-state"><p>${esc(builderText("shell.noController", undefined, this.textOptions()))}</p></div></div>`;
       this.signature = undefined;
       return;
     }
@@ -667,7 +668,7 @@ export class DatumBuilderVariablesPanelElement extends BuilderPanelElement {
     const filterFocused = focused?.hasAttribute("data-variables-filter") === true;
     const caret: [number | null, number | null] | undefined = filterFocused ? [focused!.selectionStart, focused!.selectionEnd] : undefined;
     this.root.innerHTML = `
-      <style>${builderTokens()}${VARIABLES_STYLES}${this.iconCss()}</style>
+      ${rootStyleMarkup(this.root, "panel", `${builderTokens()}${VARIABLES_STYLES}${this.iconCss()}`)}
       <div class="panel card-stack" data-variables-syntax="${syntax}">
         <div class="card is-pinned">
         <h2 class="card-title variables-head">${esc(builderText("variables.title", undefined, this.textOptions()))}</h2>

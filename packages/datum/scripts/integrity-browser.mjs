@@ -1,5 +1,5 @@
-// The PDF modules and the pdf.js files held to their hashes, in a real browser, under a strict
-// Content-Security-Policy. A static server lays the built folder out as the npm package does
+// The PDF modules and the pdf.js files held to their hashes, and the builder drawn, in a real
+// browser, under a strict Content-Security-Policy. A static server lays the built folder out as the npm package does
 // (`/pkg/dist/...` and `/pkg/integrity.json` beside it) and serves each page with a policy that
 // names nothing but its own origin, `blob:` for the modules and the worker imported from the bytes
 // checked, and `'wasm-unsafe-eval'` for the image decoders. Headless Chromium, through Playwright:
@@ -13,7 +13,11 @@
 //                 page with a standard-14 font: both modules fetched, the worker fetched and started from
 //                 a blob: URL, the font fetched by the page and checked, nothing from pdfjs/iccs/;
 //   no-blob-worker the builder's page under a policy without blob: in worker-src: opening the PDF is
-//                 refused with the reason, rather than hanging.
+//                 refused with the reason, rather than hanging;
+//   builder-drawn <datum-form-builder> attached and drawn under the same policy (style-src 'self', no
+//                 'unsafe-inline'): every workspace, the docked panels, a selection, a journey and a
+//                 PDF layout opened, Try it and the command palette, with its rules in force (the
+//                 shell's bar is laid out by its own sheet) and no policy violation at all.
 //
 // Needs `npm run build` first (exit 2 otherwise). Exit 1 when a row fails.
 //
@@ -109,16 +113,69 @@ window.__result = (async () => {
 })();
 `;
 
+// The form the builder is drawn with: two languages, a journey and a PDF layout, so every workspace has something to show.
+const BUILDER_FORM = readFileSync(join(packageRoot, "visual", "builder-form.json"), "utf8");
+
+// The builder's page script: the element attached and walked through what it draws. Each step is
+// named on the page as it runs, so a violation says where it happened.
+const BUILDER_DRAWN_SCRIPT = `
+import "/pkg/dist/datum-builder.js";
+const until = async (test, ms = 15000) => {
+  const start = Date.now();
+  while (!test()) {
+    if (Date.now() - start > ms) throw new Error("timed out waiting for the builder to draw");
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+};
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const step = async (name, run, ms = 600) => {
+  window.__step = name;
+  const done = run();
+  if (done === false) throw new Error(name + " was refused");
+  await done;
+  await pause(ms);
+};
+const el = document.createElement("datum-form-builder");
+el.definition = ${BUILDER_FORM};
+document.body.append(el);
+window.__result = (async () => {
+  try {
+    await until(() => el.builder?.shadowRoot?.querySelector("datum-builder-canvas"));
+    const builder = el.builder;
+    const steps = [];
+    for (const workspace of ["form", "logic", "data", "languages", "journeys", "pdf", "print"]) {
+      await step("workspace " + workspace, () => builder.setWorkspace(workspace), 1000);
+      steps.push(workspace);
+    }
+    await step("workspace form", () => builder.setWorkspace("form"));
+    for (const panel of ["components", "outline", "variables", "tests", "chrome", "form", "view", "settings"]) {
+      await step("panel " + panel, () => { builder.panel = panel; });
+    }
+    await step("select fullName", () => builder.controller.select("fullName"));
+    await step("journey intake", () => builder.setWorkspace("journeys") && builder.selectDocument("journeys", "intake"), 1500);
+    await step("PDF layout standard", () => builder.setWorkspace("pdf") && builder.selectDocument("pdf", "standard"), 1500);
+    await step("Try it", () => builder.setWorkspace("form") && builder.setTrying(true), 1500);
+    await step("command palette", () => builder.openPalette());
+    const bar = builder.shadowRoot.querySelector("[data-shell='bar']");
+    return { ok: true, steps: steps.length, bar: bar ? getComputedStyle(bar).display : "missing" };
+  } catch (error) {
+    return { ok: false, step: window.__step, message: String(error?.message ?? error) };
+  }
+})();
+`;
+
 const PAGES = {
   "/form.html": [STRICT, "form.js"],
   "/form-wrong.html": [STRICT, "form-wrong.js"],
   "/builder.html": [STRICT, "builder.js"],
-  "/no-blob-worker.html": [NO_BLOB_WORKER, "builder.js"]
+  "/no-blob-worker.html": [NO_BLOB_WORKER, "builder.js"],
+  "/builder-drawn.html": [STRICT, "builder-drawn.js"]
 };
 const SCRIPTS = {
   "/form.js": FORM_SCRIPT(sri("datum-pdf.js")),
   "/form-wrong.js": FORM_SCRIPT(`sha384-${createHash("sha384").update("another build").digest("base64")}`),
-  "/builder.js": BUILDER_SCRIPT
+  "/builder.js": BUILDER_SCRIPT,
+  "/builder-drawn.js": BUILDER_DRAWN_SCRIPT
 };
 
 let log = [];
@@ -152,21 +209,23 @@ const executablePath = chromeFromEnvironment("integrity-browser");
 const browser = await chromium.launch({ headless: true, ...(executablePath ? { executablePath } : {}) });
 const rows = [];
 
-async function run(name, path, judge) {
+async function run(name, path, judge, timeout = 20000) {
   log = [];
   const page = await browser.newPage();
   const violations = [];
   const errors = [];
   await page.exposeFunction("__violation", (text) => violations.push(text));
   await page.addInitScript(() => {
-    document.addEventListener("securitypolicyviolation", (event) => window.__violation(`${event.violatedDirective} ${event.blockedURI}`));
+    document.addEventListener("securitypolicyviolation", (event) =>
+      window.__violation(`${event.violatedDirective} ${event.blockedURI}${event.sample ? ` "${event.sample}"` : ""}${window.__step ? ` (${window.__step})` : ""}`)
+    );
   });
   page.on("pageerror", (error) => errors.push(error.message));
   let result;
   try {
     await page.goto(`${origin}${path}`);
-    await page.waitForFunction(() => window.__result !== undefined, null, { timeout: 20000 });
-    result = await Promise.race([page.evaluate(() => window.__result), new Promise((resolve) => setTimeout(() => resolve({ ok: false, message: "timed out (20 s)" }), 20000))]);
+    await page.waitForFunction(() => window.__result !== undefined, null, { timeout });
+    result = await Promise.race([page.evaluate(() => window.__result), new Promise((resolve) => setTimeout(() => resolve({ ok: false, message: `timed out (${timeout / 1000} s)` }), timeout))]);
   } catch (error) {
     result = { ok: false, message: `the page did not run: ${error.message}` };
   }
@@ -212,6 +271,20 @@ await run("no-blob-worker", "/no-blob-worker.html", (result) => {
   else if (!/worker-src/.test(result.message)) problems.push(`refused, but not saying why: ${JSON.stringify(result)}`);
   return problems;
 });
+
+await run(
+  "builder-drawn",
+  "/builder-drawn.html",
+  (result, { violations, errors }) => {
+    const problems = [];
+    if (!result.ok) problems.push(`the builder did not draw: ${JSON.stringify(result)}`);
+    else if (result.bar !== "grid") problems.push(`the shell's own rules are not in force (its bar is display: ${result.bar})`);
+    if (violations.length > 0) problems.push(`policy violations: ${[...new Set(violations)].join("; ")}`);
+    if (errors.length > 0) problems.push(`page errors: ${errors.join("; ")}`);
+    return problems;
+  },
+  90000
+);
 
 await browser.close();
 server.close();

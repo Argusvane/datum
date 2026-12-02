@@ -1,9 +1,10 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import "../src/builder.js";
 import type { DatumFormBuilderElement } from "../src/builder.js";
 
 import { sampleDefinition, until } from "./helpers.js";
+import { hideConstructedSheets } from "./setup/constructed-sheets.js";
 
 /**
  * The phone's sheets answer gestures, and say what they are. jsdom has no touch and no layout: the cases dispatch pointer and touch
@@ -233,6 +234,8 @@ describe("More, the menu drawer and the results sheet", () => {
   });
 
   it("takes the menu drawer's horizontal pans from every part of it: pan-y on the drawer and its body", async () => {
+    // The rules are read back as <style> text: roots that take no constructed sheets.
+    onTestFinished(hideConstructedSheets());
     const element = await mount();
     const clock = holdClock();
     q(element, "[data-menu-open]").click();

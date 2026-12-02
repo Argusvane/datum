@@ -1,10 +1,11 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import "../src/builder.js";
 import type { DatumFormBuilderElement } from "../src/builder.js";
 import type { ComponentNode, FormDefinition, JourneyConfiguration } from "@argusvane/datum-engine";
 
 import { sampleDefinition, until } from "./helpers.js";
+import { hideConstructedSheets } from "./setup/constructed-sheets.js";
 
 /*
  * The Journeys mode's Map view: the journey as a flow map on the canvas, its own lazy
@@ -194,6 +195,8 @@ describe("<datum-form-builder> journeys: the Map view", () => {
   // First in the file on purpose: the map's chunk has not loaded yet, so the mock is what the
   // designer's first load meets. The load is retried after a failure, so the cases below load it.
   it("loads the map's chunk when a journey first opens on its map; a failed load is reported, leaves the view the author moved to, and loads on the next try", async () => {
+    // The rules are read back as <style> text: roots that take no constructed sheets.
+    onTestFinished(hideConstructedSheets());
     const element = mount();
     const errors: string[] = [];
     element.addEventListener("datum-error", (event) => errors.push((event as CustomEvent<{ message: string }>).detail.message));
