@@ -510,7 +510,14 @@ export function createPdfTemplateDesigner(options: PdfTemplateDesignerOptions): 
   // carries over, and one naming a field this PDF lacks is left behind.
   const mappingByName = new Map(layout.fields.map((mapping) => [mapping.pdfField, mapping]));
   const widgetIds = new Map<string, string>();
-  const taken = new Set<string>(["template", ...(layout.areas ?? []).map((area) => area.id)]);
+  // The root is the designer's own node, not the layout's: it takes an id no area holds, since an
+  // area's id is the layout's to keep and two nodes of one id would read as one.
+  const areaIds = new Set((layout.areas ?? []).map((area) => area.id));
+  let rootId = "template";
+  for (let n = 2; areaIds.has(rootId); n += 1) {
+    rootId = `template-${n}`;
+  }
+  const taken = new Set<string>([rootId, ...areaIds]);
   // Over a tree already open: its widgets' ids, by the field each names.
   const treeIds = new Map<string, string>();
   for (const node of options.tree ? childrenOf(options.tree, PDF_TEMPLATE_WIDGETS_SLOT) : []) {
@@ -554,7 +561,7 @@ export function createPdfTemplateDesigner(options: PdfTemplateDesignerOptions): 
 
   const { fields: _fields, areas: _areas, id: _id, kind: _kind, template, ...rootSettings } = layout;
   const root: ComponentNode = {
-    id: "template",
+    id: rootId,
     type: PDF_TEMPLATE_COMPONENT_TYPE,
     configuration: { ...rootSettings, template },
     children: { [PDF_TEMPLATE_WIDGETS_SLOT]: widgets, [PDF_TEMPLATE_AREAS_SLOT]: areas }
