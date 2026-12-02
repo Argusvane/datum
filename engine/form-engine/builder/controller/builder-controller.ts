@@ -141,10 +141,34 @@ export type {
   LocaleChanges,
   BuilderChangeEvent
 } from "./controller-types.js";
-export { paletteEntriesOf } from "./controller-palette.js";
 export { normalizeFormIdentity, normalizeTestsConfiguration, normalizeLocalizationConfiguration } from "./controller-form-settings.js";
 import { bindingClassChoices, bindingClassVocabulary, clearCssClassGroup, toggleCssClass, validateComponentCssClasses, type CssClassChoice } from "../property-editor/css-classes.js";
 import { PANEL_LOOK_CLASSES } from "../../render/live/look-classes.js";
+
+/**
+ * The palette entries a list of component definitions declares (`ComponentDefinition.palette`):
+ * one {@link BuilderComponentType} per definition that carries one, in the definitions'
+ * order. A definition without one is not the palette's to offer — the form root, a type the
+ * host lists itself through `componentTypes` — so it is skipped rather than given a made-up
+ * label. What a plugin's components (`FormPlugin.components`) contribute to the palette.
+ */
+export function paletteEntriesOf(definitions: readonly ComponentDefinition[]): BuilderComponentType[] {
+  const entries: BuilderComponentType[] = [];
+  for (const definition of definitions) {
+    const palette = definition.palette;
+    if (!palette) {
+      continue;
+    }
+    entries.push({
+      type: definition.type,
+      label: palette.label,
+      ...(palette.icon !== undefined ? { icon: palette.icon } : {}),
+      ...(palette.group !== undefined ? { group: palette.group } : {}),
+      ...(palette.binding !== undefined ? { binding: palette.binding } : {})
+    });
+  }
+  return entries;
+}
 
 /** Datum's own binding, when the builder holds no object for it: the classes `createDatumBinding()` declares by default. */
 const DATUM_OWN_CLASSES: Pick<LiveBinding, "cssClasses"> = { cssClasses: PANEL_LOOK_CLASSES };
