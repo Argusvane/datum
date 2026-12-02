@@ -26,7 +26,6 @@ import type { FormChromeConfiguration } from "../../core/schema/form-chrome.js";
 import { assertValidComponentId, componentIdProblem, isValidComponentId } from "../../core/tree/component-id.js";
 import { ComponentTree } from "../../core/tree/component-tree.js";
 import { kernelMaxComponentDepth } from "../../core/expressions/compile.js";
-import { kernelStructureLimitsInverted, kernelStructureMessage, kernelStructureNameMax, kernelStructureVersionMax } from "../../core/expressions/definition-structure.js";
 import { NESTING_MAX, nestsPast } from "../../core/tree/nesting.js";
 import { assertSafePropertyPath, isPrototypeName } from "../../core/tree/prototype-names.js";
 import { DATA_GRID_COMPONENT_TYPE, DATA_GRID_ROWS_CAP, normalizeDataGrids } from "../../core/schema/data-grid.js";
@@ -166,6 +165,7 @@ import { slotChildren } from "../../core/tree/slots.js";
 import { SCOPE_DATA_PROPERTY, scratchTreeOf, followCollectionPath, dataPlacesOf, replaceScratchConfiguration, movesData, rowBoundOf } from "./controller-data-paths.js";
 import { normalizeFormIdentity, normalizeTestsConfiguration, normalizeLocalizationConfiguration } from "./controller-form-settings.js";
 import { typesOf, DEFAULT_TYPES } from "./controller-palette.js";
+import { identityLimitProblems, newReservedPageId, reservedPageIdMessage, invertedLimitNotes } from "./controller-problems.js";
 import { canonicalJson, isPlainObject, writeRule, UNSET_WHEN_EMPTY, UNSET_WHEN_DEFAULT, removeNestedValue, setNestedValue, getNestedValue } from "./controller-property-paths.js";
 import { repointRulePaths, renameRules, renameLayoutLanguage } from "./controller-renames.js";
 import { defaultRoot, FORM_TOO_DEEP, assertOpenable, normalizeRoot, reusedNodes, collectIds, componentDepth, structureProblem, componentDepthProblem, componentLevels, collectNodes, treeShape, isSeededSubmit, ancestorsOf } from "./controller-tree-shape.js";
@@ -303,21 +303,6 @@ class DraftRenameCommand implements BuilderCommand {
 }
 
 /**
- * What is wrong with an identity's id and version against the kernel's limits, in words, by field
- * (the Identity section and {@link BuilderController.setIdentity} read the same limits).
- */
-function identityLimitProblems(identity: FormIdentity | undefined): { id?: string; version?: string } {
-  const problems: { id?: string; version?: string } = {};
-  if (identity && identity.id.trim().length > kernelStructureNameMax()) {
-    problems.id = `The id can be at most ${kernelStructureNameMax()} characters.`;
-  }
-  if (identity && identity.version.trim().length > kernelStructureVersionMax()) {
-    problems.version = `The version can be at most ${kernelStructureVersionMax()} characters.`;
-  }
-  return problems;
-}
-
-/**
  * `draft` with every path that differs between `before` and `after` set to `after`'s value
  * (removed where `after` has none), its other paths left as they are: a step through the
  * history re-set into an open draft. Objects are followed key by key; anything else (an
@@ -354,25 +339,6 @@ function restoreTouchedPaths(draft: unknown, before: unknown, after: unknown, ke
  * a moment after its step (a chunk's load), so a few dozen steps back is far more than enough.
  */
 const RECENT_STEPS_KEPT = 32;
-
-/**
- * The page id `after` (a configuration) gives its node that a map cannot key, when `before` did
- * not already have it. A journey page's texts are translated under its page id
- * (`translations.journeys.<journey>.pages.<page>`), and a map cannot hold a name every object has, so no write gives a page one; a page that already has one keeps it until renamed.
- */
-function newReservedPageId(before: unknown, after: unknown): string | undefined {
-  const next = isPlainObject(after) ? after.pageId : undefined;
-  if (typeof next !== "string" || !isPrototypeName(next.trim())) {
-    return undefined;
-  }
-  const previous = isPlainObject(before) ? before.pageId : undefined;
-  return previous === next ? undefined : next.trim();
-}
-
-/** The sentence the definition's structure check gives the same page id. */
-function reservedPageIdMessage(pageId: string): string {
-  return kernelStructureMessage("journey.page.id.reserved", undefined, pageId);
-}
 
 /**
  * A component re-seated from `from` to `to` in place, as a command of the history: its
@@ -419,29 +385,6 @@ function renameNodeCommand(tree: ComponentTree, from: string, to: string): Build
       }
     }
   };
-}
-
-/**
- * A note under the maximum when a field's limits contradict each other (`minLength` above
- * `maxLength`, a number's or a date's `min` above its `max`), as the definition's check reads
- * them and in its sentence: the run ignores such a pair, so it is a warning, never a problem
- * that holds a Save back.
- */
-function invertedLimitNotes(node: ComponentNode): BuilderNote[] {
-  if (!isPlainObject(node.configuration)) {
-    return [];
-  }
-  const configuration = node.configuration;
-  const code = "component.limits.inverted";
-  const message = kernelStructureMessage(code, undefined);
-  const notes: BuilderNote[] = [];
-  if (kernelStructureLimitsInverted(node.type, { minLength: configuration.minLength, maxLength: configuration.maxLength })) {
-    notes.push({ target: "maxLength", message, severity: "warning", code });
-  }
-  if (kernelStructureLimitsInverted(node.type, { min: configuration.min, max: configuration.max })) {
-    notes.push({ target: "max", message, severity: "warning", code });
-  }
-  return notes;
 }
 
 /**
