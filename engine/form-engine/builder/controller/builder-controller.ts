@@ -43,7 +43,7 @@ import {
   isDataScopeContainer,
   type DataKeyProblem
 } from "../../core/tree/data-scope.js";
-import { TABS_COMPONENT_TYPE, readTabDescriptors } from "../../render/core/tab-slots.js";
+import { TABS_COMPONENT_TYPE, readTabDescriptors } from "../../render/core/tab-descriptors.js";
 import { isInlineOption } from "../../core/schema/inline-options.js";
 import { newRemoteLoadToken } from "../web-component/remote-images.js";
 import { normalizeLocaleTag, resolveLocalizedText } from "../../core/localization/localized-text.js";

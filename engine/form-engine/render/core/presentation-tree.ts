@@ -28,7 +28,7 @@ import { holdsData, isDataScopeContainer } from "../../core/tree/data-scope.js";
 import { baseTypeOf, drawnBaseOf } from "../../registry/kinds.js";
 import { ALWAYS_CONTAINER_TYPES, LAYOUT_CONTAINER_TYPES } from "../../registry/engine-component-types.js";
 import { leftOffScreen } from "./print-options.js";
-import { readTabDescriptors } from "./tab-slots.js";
+import { readTabDescriptors } from "./tab-descriptors.js";
 import type { LayoutSpec, RenderCollectionRows, RenderComponentModel } from "./component-model.js";
 import type { RenderMode } from "./render-contracts.js";
 import type { RenderJourneyMeta } from "./journey-render.js";
