@@ -188,6 +188,9 @@ The caps behind the `tooMany` and `tooLong` codes are tabled in [Limits](/limits
 | `option.count.large` | warned | More than 500 options in one list: consider a data source |
 | `option.tooMany` | refused | More than 2,000 inline options on one component |
 | `option.total.tooMany` | refused | More than 50,000 inline options in the definition |
+| `component.tab.id.invalid` | refused | A tab of a tab set has no id, or one outside the id grammar (a letter, then letters, digits, `_` or `-`) |
+| `component.tab.id.prototype` | refused | A tab id is a name every object has, such as `constructor` or `toString` |
+| `component.tab.id.duplicate` | refused | Two tabs of one tab set share an `id` |
 | `chrome.part.id.missing` | refused | An authored header or footer part has no usable `id` |
 | `chrome.part.id.duplicate` | refused | Two header or footer parts share an `id` |
 | `localization.invalid` | refused | `localization` is not locale codes such as `en` or `fr-CA` in a list |

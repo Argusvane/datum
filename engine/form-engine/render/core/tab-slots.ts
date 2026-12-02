@@ -1,5 +1,6 @@
 import { GRID_COMPONENT_TYPE, gridColumnSlotIds } from "../../core/schema/grid.js";
 import { PDF_TABLE_COMPONENT_TYPE, pdfTableSlotIds } from "../../core/schema/pdf-layout.js";
+import { kernelStructureIsTabId } from "../../core/expressions/definition-structure.js";
 import type { ComponentNode } from "../../core/schema/types.js";
 
 export const TABS_COMPONENT_TYPE = "tabs";
@@ -15,6 +16,13 @@ export interface TabDescriptor {
   label: string | undefined;
 }
 
+/**
+ * The tabs a `tabs` container declares, in authored order. A tab whose id the structure check
+ * refuses (`kernelStructureIsTabId`: not an id, or a name every object has such as `toString`)
+ * is left out, and so is a second tab with an id already read: every reader keys the slots by
+ * these ids, and a name a plain object answers would find the prototype's member in place of a
+ * slot. The tab's content stays in the tree, where the builder still lists its slot.
+ */
 export function readTabDescriptors(node: ComponentNode): TabDescriptor[] {
   const configuration = node.configuration;
   const raw =
@@ -30,7 +38,7 @@ export function readTabDescriptors(node: ComponentNode): TabDescriptor[] {
       continue;
     }
     const id = (entry as { id?: unknown }).id;
-    if (typeof id !== "string" || id.length === 0) {
+    if (typeof id !== "string" || !kernelStructureIsTabId(id) || out.some((tab) => tab.id === id)) {
       continue;
     }
     const label = (entry as { label?: unknown }).label;

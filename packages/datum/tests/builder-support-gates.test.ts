@@ -49,3 +49,24 @@ describe("chrome part ids at load", () => {
     expect(definitionTreeProblem(chrome([part(undefined)]))).toBeUndefined();
   });
 });
+
+describe("tab ids at load", () => {
+  const withTabs = (tabs: unknown[]): any => {
+    const definition = form();
+    definition.root.children.content.push({ id: "sections", type: "tabs", configuration: { tabs }, children: {} });
+    return definition;
+  };
+
+  it("refuses a tab id every object has, so a hostile file cannot break the builder that opens it", () => {
+    for (const id of ["constructor", "toString", "hasOwnProperty"]) {
+      expect(definitionTreeProblem(withTabs([{ id, label: "Odd" }])), id).toMatch(/root > content > sections: A tab id cannot be a name every object has/);
+    }
+    expect(definitionTreeProblem(withTabs(JSON.parse('[{ "id": "__proto__" }]')))).toMatch(/A tab id cannot be a name every object has/);
+  });
+
+  it("opens a form whose tab ids are only repeated or out of grammar, which draws: the save check refuses it", () => {
+    expect(definitionTreeProblem(withTabs([{ id: "one" }, { id: "one" }]))).toBeUndefined();
+    expect(definitionTreeProblem(withTabs([{ id: "a b" }]))).toBeUndefined();
+    expect(definitionTreeProblem(withTabs([{ id: "one" }, { id: "two" }]))).toBeUndefined();
+  });
+});
