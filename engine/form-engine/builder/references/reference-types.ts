@@ -137,8 +137,9 @@ export interface Reference {
 /**
  * How a reader of the form reads a kind of reference:
  * - `id`: the component whose id it is, exactly;
- * - `bound-id`: a generated layout's binding, a component id (a PDF field's `componentId`) or a
- *   collection path (a repeat's), which the dependents read as a path either way;
+ * - `bound-id`: a generated layout's binding: a component id (a PDF field's `componentId`), which
+ *   names a component by its id or its value path outside any collection, exactly, as the
+ *   renderer resolves it; or a collection path (a repeat's), read as a path;
  * - `path`: a value path, by its leading name or the data path it reaches;
  * - `formula`: a stored rule, a formula or its object form, by the paths the parser reads;
  * - `condition`: a journey condition, a formula or an expression tree, by its form-scoped paths

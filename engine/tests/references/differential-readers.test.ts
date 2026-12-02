@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { dependentsOf, withoutDependents } from "../../form-engine/builder/controller/dependents.js";
 import { missingLayoutBindings } from "../../form-engine/builder/pdf-designer/layout-bindings.js";
 import type { ComponentNode, FormDefinition } from "../../form-engine/core/schema/types.js";
-import { withoutJourneyConditionsDeleteReadsNow, withoutPdfExpressions, withoutPrintSlots } from "./fixed-kinds.js";
+import { withoutJourneyConditionsDeleteReadsNow, withoutPdfExpressions, withoutPdfFieldBindings, withoutPrintSlots } from "./fixed-kinds.js";
 import { generatedDefinition, idsOf, repositoryDefinitions } from "./fixtures.js";
 import { dependentsOf as legacyDependentsOf, withoutDependents as legacyWithoutDependents } from "./legacy/dependents-legacy.js";
 import { missingLayoutBindings as legacyMissingLayoutBindings } from "./legacy/layout-bindings-legacy.js";
@@ -63,7 +63,9 @@ describe("the readers on the reference index read as before", () => {
 
   it("missingLayoutBindings, for every fixture as it is and with each component gone", () => {
     let checks = 0;
-    for (const { name, definition } of all) {
+    for (const { name, definition: whole } of all) {
+      // A field's binding now resolves by value path too, as the renderer resolves it (fixed-kinds.ts): out of the comparison.
+      const definition = { ...whole, pdf: withoutPdfFieldBindings(whole.pdf) };
       expect(missingLayoutBindings(definition.root, definition.pdf), name).toEqual(legacyMissingLayoutBindings(definition.root, definition.pdf));
       checks += 1;
       if (!definition.pdf) {

@@ -162,3 +162,28 @@ export function withoutRefusedJourneys<T>(journeys: T): T {
   }
   return copy as T;
 }
+
+/**
+ * For the layouts' missing bindings: a generated layout's field binding (`componentId`), which the
+ * legacy check read as an id alone, and now reads as the renderer resolves it (an id, else a value
+ * path outside any collection).
+ */
+export function withoutPdfFieldBindings<T>(pdf: T): T {
+  const copy = structuredClone(pdf);
+  eachPdfNode(copy, (node) => {
+    if (node.type === "pdf-field" && isRecord(node.configuration)) {
+      delete node.configuration.componentId;
+    }
+  });
+  return copy;
+}
+
+/**
+ * For an open designer's follow-up: a field's or a template source's component id that is no id
+ * (it holds a `.` or a `[`). A field's such binding is a value path, which now follows a move of
+ * the data as the renderer resolves it; a template source's names nothing, as the fill reads the
+ * id alone, and no longer follows as the leading name of a path in an open designer.
+ */
+export function isComponentIdThatIsNoId(key: string, value: unknown): boolean {
+  return (key === "componentId" || key === "source.componentId") && typeof value === "string" && /[.[]/.test(value);
+}

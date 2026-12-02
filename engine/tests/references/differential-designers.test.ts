@@ -14,7 +14,7 @@ import {
   journeyRenameEdits as legacyJourneyRenameEdits,
   journeyTreeRenames as legacyJourneyTreeRenames
 } from "./legacy/designer-trees-legacy.js";
-import { withoutScopedJourneyConditions } from "./fixed-kinds.js";
+import { isComponentIdThatIsNoId, withoutScopedJourneyConditions } from "./fixed-kinds.js";
 import { nextOp } from "./rewrite-ops.js";
 
 /**
@@ -40,16 +40,18 @@ type Opened = { tree: ComponentNode; kind: "generated" | "template" };
 
 /**
  * A layout as its designer opens it: one id per node, and the layout's condition on the root.
- * Now and then a field's or a source's component id reads a part of the component
- * (`amount.first`), which an open tree follows as a path.
+ * A field's or a source's component id that reads a part of the component (`amount.first`) is no
+ * longer made: an open tree follows it as the renderer resolves it now (fixed-kinds.ts).
  */
 function opened(layout: Record<string, unknown>, r: Rng): Opened | undefined {
   let n = 0;
   const part = (configuration: unknown): void => {
     const holder = configuration as { componentId?: unknown; source?: { componentId?: unknown } } | undefined;
     const at = holder?.source ?? holder;
-    if (typeof at?.componentId === "string" && r.chance(0.3)) {
-      at.componentId = `${at.componentId}.first`;
+    // A component id that is no id (`amount.first`) is followed as the renderer resolves it now (fixed-kinds.ts):
+    // the id is left whole, and the draw that made one is kept, so the rest of the sequence is as before.
+    if (typeof at?.componentId === "string") {
+      r.chance(0.3);
     }
   };
   const reId = (node: ComponentNode): ComponentNode => {
@@ -110,7 +112,11 @@ function draft(controller: BuilderController, r: Rng, ids: readonly string[]): v
       for (let count = 1 + r.int(3); count > 0; count -= 1) {
         const key = r.pick(keys);
         const committed = key.includes(".") ? (config.source as Record<string, unknown> | undefined)?.[key.slice("source.".length)] : config[key];
-        controller.setDraftProperty(node.id, key, draftValue(r, key, ids, committed));
+        const value = draftValue(r, key, ids, committed);
+        // A drafted component id that is no id is out of the comparison too (fixed-kinds.ts).
+        if (!isComponentIdThatIsNoId(key, value)) {
+          controller.setDraftProperty(node.id, key, value);
+        }
       }
     }
     for (const group of Object.values(node.children ?? {})) {

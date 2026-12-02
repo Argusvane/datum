@@ -129,6 +129,15 @@ export function removalOf(root: ComponentNode, componentId: string): Removal {
 }
 
 /**
+ * Whether a generated layout's field binding (`componentId`) names a component the removal takes,
+ * as the renderer resolves it (`PdfModelIndex.named`): its id exactly, or its value path outside
+ * any collection, exactly.
+ */
+export function componentIdReads(value: string, removal: Removal): boolean {
+  return removal.ids.has(value) || removal.paths.some((path) => path === value && !path.includes("[]"));
+}
+
+/**
  * Whether a placeholder of the printed form's header or footer reads an answer the removal takes:
  * one that reads an answer at all (`printSlotReadsAnswer`), at a value path that is, or lies
  * under, one of the subtree's (an entry's index read as `[]`), as its follow-up moves it
@@ -318,9 +327,11 @@ export function referenceReadsRemoval(reference: Reference, removal: Removal): b
     case "id":
       return target.type === "component" && removal.ids.has(target.id);
     case "bound-id":
+      // A field's component id names a component by its id or its value path outside any
+      // collection, exactly, as the renderer resolves it; a repeat's collection path is a path.
+      return target.type === "component" ? componentIdReads(target.id, removal) : pathReads(target.type === "value-path" ? target.path : undefined, removal.ids);
     case "path":
-      // A binding is read as a path whichever it holds: a component id, or a collection path.
-      return pathReads(target.type === "component" ? target.id : target.type === "value-path" ? target.path : undefined, removal.ids);
+      return pathReads(target.type === "value-path" ? target.path : undefined, removal.ids);
     case "formula": {
       const source = target.type === "formula" ? target.source : undefined;
       const rowKeys = reference.site.document === "form" && reference.site.nodeId !== undefined ? rowKeysOf(removal, reference.site.nodeId) : [];

@@ -10,6 +10,8 @@
  * so a deleted field shows at once and an Undo that brings it back clears the problem. A source
  * is looked at the way the designer reads it (`missingFromSource` in the template designer): a
  * `component` by its id, a `path` or a formula by the leading name of each path it reads. A
+ * generated layout's field names a component as the renderer resolves it: by its id or its value
+ * path outside any collection, exactly. A
  * placeholder is looked at as a path; a scoped one (`row.`, `host.`) and the PDF's own names
  * (`{{page}}`, `{{rowNumber}}`) read nothing of the form. The bindings are the reference index's
  * (`collectPdfReferences`), in the order the layouts and their bindings come.
@@ -22,7 +24,7 @@ import { journeyLeadingSegment } from "../../core/journey/journey-shared.js";
 import type { PdfConfiguration } from "../../core/schema/pdf-layout.js";
 import type { ComponentNode } from "../../core/schema/types.js";
 import { scanPlaceholders } from "../../core/text/placeholders.js";
-import { collectionPathOf, dataKeyOf } from "../../core/tree/data-scope.js";
+import { buildDataPaths, collectionPathOf, dataKeyOf } from "../../core/tree/data-scope.js";
 import { isPdfTemplateKeyword } from "../../render/pdf/template-text.js";
 import { extractDependencies } from "../../rules/dependencies/dependency-extractor.js";
 import { collectPdfReferences } from "../references/collect-pdf.js";
@@ -51,6 +53,8 @@ export function missingLayoutBindings(formRoot: ComponentNode, configuration: Pd
   const ids = new Set<string>();
   // The names a path may lead with: an id, a data key, or where a section keeps its entries.
   const names = new Set<string>();
+  // What a field's component id resolves by besides an id: a value path outside any collection.
+  const valuePaths = new Set([...buildDataPaths(formRoot).values()].filter((path) => !path.includes("[]")));
   const visit = (node: ComponentNode): void => {
     ids.add(node.id);
     names.add(node.id);
@@ -101,8 +105,8 @@ export function missingLayoutBindings(formRoot: ComponentNode, configuration: Pd
     const { target } = reference;
     switch (reference.kind) {
       case "pdf-binding":
-        // A field binds by id, a repeat or a table by path; an empty binding is no binding yet.
-        if (target.type === "component" && target.id !== "" && !ids.has(target.id)) {
+        // A field binds by id or value path, exactly, a repeat or a table by path; an empty binding is no binding yet.
+        if (target.type === "component" && target.id !== "" && !ids.has(target.id) && !valuePaths.has(target.id)) {
           lack(layout, target.id);
         } else if (target.type === "value-path" && target.path !== "") {
           checkPath(layout, target.path);

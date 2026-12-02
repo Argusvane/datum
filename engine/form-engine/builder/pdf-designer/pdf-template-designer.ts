@@ -1053,8 +1053,7 @@ export interface TemplateRenameUnparsed {
 /**
  * A form rename followed into an open template designer's tree: every widget and area whose
  * source is an `expression` has it rewritten through `renameInRuleSource`, a component source
- * as the leading name of a path (`renameComponentSource`'s `leading`, where the catalog matches
- * the id exactly), a path source by its data's move, a `template` fill's placeholders as value
+ * when it is the id exactly, as the catalog follows it (`renameComponentSource`), a path source by its data's move, a `template` fill's placeholders as value
  * paths (`renamePlaceholderPaths`), all of them together (one step of the tree's history,
  * or none with `unrecorded`, as the root's condition, `TreeRenameOptions`), and an unsaved
  * source in a node's draft is renamed too. The places are the reference index's
@@ -1086,7 +1085,7 @@ export function followRenameInTemplateTree(
     }
     // A component or path source follows too (the id or the leading name of the path), and a
     // template fill's placeholders, which read the form by value path as a path source does.
-    if (place?.kind === "pdf-source-component" && followStringProperty(controller, node, "source.componentId", (id) => renameComponentSource(id, from, to, "leading"), writes)) {
+    if (place?.kind === "pdf-source-component" && followStringProperty(controller, node, "source.componentId", (id) => renameComponentSource(id, from, to), writes)) {
       changed = true;
     } else if (place?.kind === "pdf-source-path" && followBindingProperty(controller, node, "source.path", "source.path", from, to, dataPath, writes)) {
       changed = true;

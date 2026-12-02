@@ -3,7 +3,9 @@ import { describe, expect, it } from "vitest";
 import { BuilderController, dependentLines } from "../form-engine/builder/controller/builder-controller.js";
 import { renameReferencesInConfiguration } from "../form-engine/builder/journey-designer/journey-config-rename.js";
 import { renamePlaceholderPaths } from "../form-engine/builder/formula/rename.js";
+import { missingLayoutBindings } from "../form-engine/builder/pdf-designer/layout-bindings.js";
 import { renamePdfLayoutConditions } from "../form-engine/builder/pdf-designer/layout-conditions.js";
+import { followRenameInTemplateTree } from "../form-engine/builder/pdf-designer/pdf-template-designer.js";
 import { missingPrintSlotBindings } from "../form-engine/builder/print/print-slot-bindings.js";
 import { sourceHash } from "../form-engine/core/localization/translations.js";
 import type { OutsideDocument } from "../form-engine/core/localization/locale-documents.js";
@@ -407,5 +409,66 @@ describe("a PDF text's `{{ancestor.…}}` placeholder", () => {
   it("is listed by a delete of the outer collection, as it is followed by its rename", () => {
     const { ctrl } = harness(sections(), { pdf: pdf() });
     expect(ctrl.dependentsOf("orders").map((entry) => entry.kind === "pdf" && `${entry.where}:${entry.detail}`)).toEqual(["node:outer", "node:inner", "text:t"]);
+  });
+});
+
+describe("a PDF field's and a template source's component id, as the renderer resolves them", () => {
+  // `grp` scopes its field's data: `inner` keeps its answer at `grp.inner`.
+  const scoped = (): ComponentNode => ({
+    ...form(),
+    children: {
+      content: [
+        { id: "amount", type: "text", configuration: { label: "Amount" } },
+        { id: "grp", type: "container", configuration: { label: "Group" }, children: { content: [{ id: "inner", type: "text", configuration: {} }] } }
+      ]
+    }
+  });
+  const pdf = (): unknown => ({
+    layouts: [
+      {
+        id: "letter",
+        kind: "generated",
+        name: "Letter",
+        root: {
+          id: "document",
+          type: "pdf-document",
+          configuration: {},
+          children: {
+            body: [
+              { id: "byPath", type: "pdf-field", configuration: { componentId: "grp.inner" } },
+              { id: "part", type: "pdf-field", configuration: { componentId: "amount.first" } },
+              { id: "byId", type: "pdf-field", configuration: { componentId: "amount" } }
+            ]
+          }
+        }
+      },
+      { id: "official", kind: "template", name: "Official", template: { kind: "inline", base64: "" }, fields: [{ pdfField: "A", source: { kind: "component", componentId: "amount.first" } }, { pdfField: "B", source: { kind: "component", componentId: "amount" } }] }
+    ]
+  });
+  const ids = (held: { value: unknown }): unknown[] => bodyOf(held.value).map((node) => node.configuration.componentId);
+
+  it("a field's id names a component by its id or its value path, exactly: the missing check, the delete and a move of data agree", () => {
+    const { ctrl, held } = harness(scoped(), { pdf: pdf() });
+    // `grp.inner` resolves (a value path); `amount.first` names no component and no value path.
+    expect(missingLayoutBindings(ctrl.snapshot(), held.pdf!.value as never)).toEqual([{ layoutId: "letter", name: "amount.first" }, { layoutId: "official", name: "amount.first" }]);
+    expect(ctrl.dependentsOf("amount").map((entry) => entry.kind === "pdf" && `${entry.where}:${entry.detail}`)).toEqual(["node:byId", "field:B"]);
+    expect(ctrl.dependentsOf("inner").map((entry) => entry.kind === "pdf" && `${entry.where}:${entry.detail}`)).toEqual(["node:byPath"]);
+    // A move of the field's data takes the value path with it.
+    ctrl.setProperty("grp", "dataKey", "g");
+    expect(ids(held.pdf!)).toEqual(["g.inner", "amount.first", "amount"]);
+    ctrl.undo();
+    expect(ids(held.pdf!)).toEqual(["grp.inner", "amount.first", "amount"]);
+  });
+
+  it("a template source's id follows a rename only as the whole id, in the catalog and in an open template designer alike", () => {
+    const template = (pdf() as { layouts: Array<{ fields: unknown[] }> }).layouts[1]!.fields;
+    const designer = new BuilderController({
+      initialRoot: { id: "template", type: "pdf-template", configuration: {}, children: { widgets: template.map((entry, at) => ({ id: `widget_${at}`, type: "pdf-widget", configuration: structuredClone(entry) as Record<string, unknown> })) } }
+    });
+    followRenameInTemplateTree(designer, "amount", "total");
+    expect(designer.snapshot().children!.widgets!.map((node) => (node.configuration as { source: { componentId: string } }).source.componentId)).toEqual(["amount.first", "total"]);
+    const { ctrl, held } = harness(scoped(), { pdf: pdf() });
+    ctrl.renameId("amount", "total");
+    expect((held.pdf!.value as { layouts: Array<{ fields?: Array<{ source: { componentId: string } }> }> }).layouts[1]!.fields!.map((field) => field.source.componentId)).toEqual(["amount.first", "total"]);
   });
 });

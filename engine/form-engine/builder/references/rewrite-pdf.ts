@@ -1,12 +1,13 @@
 /**
  * How the PDF layouts' references follow a component's rename and a move of the form's data. Each
  * kind is rewritten where the index found it: a layout's condition and a template's formula
- * sources over the parser's spans (`renameInRuleSource`), a field's component id exactly or as the
- * leading name of the path it is, a repeat's or a table's collection path and a template's path
+ * sources over the parser's spans (`renameInRuleSource`), a field's component id as the id it is
+ * or the value path it is, a template's component source as the id it is, a repeat's or a table's collection path and a template's path
  * source by the data's move when the rename carries one, else by the leading name, the
  * placeholders of a text by the same rule as a path, and a text block's expression tree by its
  * `path` nodes. A formula the parser rejects is left as written and reported.
  */
+import { isScopedExpressionPath } from "../../core/expressions/condition-shape.js";
 import { renameAnswerPath, renameFormulaPath, renameInRuleSource, renamePlaceholderPaths, unparsedFormulaNaming, type ValuePathMoves } from "../formula/rename.js";
 import type { PdfConfiguration } from "../../core/schema/pdf-layout.js";
 import { isRecord } from "../../core/util/values.js";
@@ -71,22 +72,32 @@ export function renamePlaceholdersIn(value: unknown, from: string, to: string, d
 }
 
 /**
- * A binding value with `from` renamed to `to`: a field's component id (`key` `componentId`) as
- * the leading name of a path, a collection path or a path source by the move of the data when
- * the rename carries one (`dataPath`), else by its leading name. A component id is no path, so
- * the data's move never applies to it.
+ * A binding value with `from` renamed to `to`: a collection path or a path source by the move of
+ * the data when the rename carries one (`dataPath`), else by its leading name. A field's
+ * component id (`key` `componentId`) names a component as the renderer resolves it
+ * (`PdfModelIndex.named`): by its id exactly, else by its value path outside any collection,
+ * exactly. So it follows the id when it is `from` itself; one with a `.` or a `[` is no id (an id
+ * holds neither), so it is a value path and follows as one does (a scoped path names no
+ * component and stays); any other is the id of another component, which the renderer finds
+ * first, and stays.
  */
 export function renameBinding(value: string, from: string, to: string, dataPath?: ValuePathMoves, key?: string): string {
-  return key === "componentId" ? renameFormulaPath(value, from, to) : renameAnswerPath(value, from, to, dataPath);
+  if (key !== "componentId") {
+    return renameAnswerPath(value, from, to, dataPath);
+  }
+  if (from !== "" && value === from) {
+    return to;
+  }
+  return !/[.[]/.test(value) || isScopedExpressionPath(value) ? value : renameAnswerPath(value, from, to, dataPath);
 }
 
 /**
- * A template source's component id with `from` renamed to `to`. The catalog follows it only when
- * it is `from` exactly (`exact`); an open template designer has always followed it as the leading
- * name of a path (`leading`), as a field's binding is. The two are kept apart on purpose.
+ * A template source's component id with `from` renamed to `to`: only when it is `from` exactly,
+ * as the template fill resolves it by id alone (`modelsById`), in the catalog and in an open
+ * template designer alike.
  */
-export function renameComponentSource(id: string, from: string, to: string, match: "exact" | "leading"): string {
-  return match === "leading" ? renameFormulaPath(id, from, to) : from !== to && id === from ? to : id;
+export function renameComponentSource(id: string, from: string, to: string): string {
+  return from !== to && id === from ? to : id;
 }
 
 /**
@@ -106,7 +117,7 @@ function renamedValue(reference: Reference, from: string, to: string, dataPath: 
     }
     case "component":
       // A field's binding follows the id as a path does; a template's component source only an exact match.
-      return reference.kind === "pdf-binding" ? renameBinding(target.id, from, to, dataPath, "componentId") : renameComponentSource(target.id, from, to, "exact");
+      return reference.kind === "pdf-binding" ? renameBinding(target.id, from, to, dataPath, "componentId") : renameComponentSource(target.id, from, to);
     case "value-path":
       return renameBinding(target.path, from, to, dataPath, reference.site.property);
     case "template":

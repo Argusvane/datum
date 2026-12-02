@@ -325,6 +325,11 @@ release across npm, Maven Central and PyPI. 0.1.0 is published to npm only. What
 - PDF builder: renaming a repeating section, or moving its data, rewrites `{{ancestor.<section>.<key>}}` in a text
   inside a nested repeat, as the outer repeat's binding is rewritten, instead of leaving it to print blank; deleting
   the section already listed it.
+- PDF builder: a generated layout's field bound by a value path (`group.field`) follows a rename or a move of the field's
+  data, is listed when the field is deleted, and is no longer listed among the layout's problems, as the PDF prints it;
+  one that names no component or value path (`field.part`) is no longer listed when that field is deleted.
+- PDF builder: an open template layout's field mapped from a component follows a rename only when it names the
+  component's whole id, as the saved layout always did and as the PDF fills it.
 
 ## [0.1.0] - 2026-11-26
 
