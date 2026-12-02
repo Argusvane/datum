@@ -353,6 +353,7 @@ export class CanvasPanZoom {
     }
   }
 
+  /** Scrolls the page so the sheet sits centered — an over-wide one shows both overflows evenly. */
   public centerSheetScroll(): void {
     const page = this.host.root.querySelector<HTMLElement>(".canvas-page");
     if (page) {

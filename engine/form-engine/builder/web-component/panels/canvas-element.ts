@@ -25,7 +25,6 @@ import { bindingById } from "../../../render/live/binding-registry.js";
 import { createDatumBinding } from "../../../render/live/datum/options.js";
 import { buildCanvasHooks, CANVAS_HOOK_STYLES } from "../canvas-hooks.js";
 import { BuilderPreviewRuntime } from "../../preview/builder-preview-runtime.js";
-import type { NestedTreeNodeView } from "../../tree-editor/nested-tree-view.js";
 // A type only: a value import from under form-tests/ would put the Tests chunk in the entry.
 import type { CanvasScenarioShowing, TestsAssertSnapshot, TestsCanvasRecording, TestsRecordListener } from "../../form-tests/tests-model.js";
 import type { BuilderDrawingSource } from "../../property-editor/inspector-model.js";
@@ -55,6 +54,7 @@ import { writeText } from "./canvas-shared.js";
 import { CanvasPanZoom, CANVAS_ZOOM_STEP, CANVAS_ZOOM_MAX, PAN_STEP, type CanvasPanZoomHost } from "./canvas-pan-zoom.js";
 import { CanvasDrop, type CanvasDropHost } from "./canvas-drop.js";
 import { CanvasSelection, readingOrder, SELECTION_ACTIONS, type CanvasSelectionHost } from "./canvas-selection.js";
+import { CanvasBar, type CanvasBarHost } from "./canvas-bar.js";
 
 /**
  * The id of the row of a Check answers step's list a press on the step's heading region landed
@@ -220,10 +220,6 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
    * bar's zoom tools drive it (and how) and whether Try it applies. Unset while the sheet shows.
    */
   private surfaceShown: { zoom?: ((to: number | "fit") => void) | undefined; zoomable: boolean; tryable: boolean; selectionBar: boolean } | undefined;
-  /** The active mode's worded actions in the bar (see {@link setModeActions}), and the mode's name for their folded card. */
-  private modeActionsValue: HTMLElement[] = [];
-  private modeActionsLabel: string | undefined;
-  private modeActionsObserver: MutationObserver | undefined;
   /** Puts the selection bar's and the canvas bar's one Tab stop right at once (see {@link rovingToolbar}). */
   private syncSelectionTools: (() => void) | undefined;
   private syncCanvasTools: (() => void) | undefined;
@@ -277,8 +273,8 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
   private zoomValue = 1;
   /** The sheet's zoom and pan, its gestures and the bar's zoom readout (canvas-pan-zoom.ts). */
   private readonly panZoom = new CanvasPanZoom(this.panZoomHost());
-  /** Which step the stepper shows, per steps container, until the preview's markup says otherwise. */
-  private stepperAt = new Map<string, number>();
+  /** A mode's actions in the bar, its folded tools and the stepper (canvas-bar.ts). */
+  private readonly bar = new CanvasBar(this.barHost());
   /** Watches the preview's markup so a repaint's fields are taken out of the Tab order again in edit mode. */
   private inertWatch: MutationObserver | undefined;
   /** Stops the remote-picture guard on the renderer's shadow root. */
@@ -371,6 +367,29 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
     };
   }
 
+  /** What {@link bar} reads of this canvas, read when it is needed. */
+  private barHost(): CanvasBarHost {
+    const canvas = this;
+    return {
+      get root() {
+        return canvas.root;
+      },
+      get words() {
+        return canvas.words;
+      },
+      get rendererEl() {
+        return canvas.rendererEl;
+      },
+      get panZoom() {
+        return canvas.panZoom;
+      },
+      get syncCanvasTools() {
+        return canvas.syncCanvasTools;
+      },
+      sheetController: () => canvas.sheetController()
+    };
+  }
+
   /** What {@link panZoom} reads and writes of this canvas, read when it is needed. */
   private panZoomHost(): CanvasPanZoomHost {
     const canvas = this;
@@ -419,17 +438,17 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
         canvas.panEndedAt = value;
       },
       get modeActionsValue() {
-        return canvas.modeActionsValue;
+        return canvas.bar.modeActionsValue;
       },
       get modeActionsLabel() {
-        return canvas.modeActionsLabel;
+        return canvas.bar.modeActionsLabel;
       },
       get previewingValue() {
         return canvas.previewingValue;
       },
       shownSurface: () => canvas.shownSurface(),
       sheetController: () => canvas.sheetController(),
-      syncCanvasBarShown: () => canvas.syncCanvasBarShown(),
+      syncCanvasBarShown: () => canvas.bar.syncCanvasBarShown(),
       announce: (text) => canvas.announce(text)
     };
   }
@@ -554,26 +573,6 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
     this.panZoom.panTo(x, y);
   }
 
-  /** Scrolls the page so the sheet sits centered — an over-wide one shows both overflows evenly. */
-  /**
-   * Opens or puts away the tools a narrow canvas folds behind one button: opening takes focus to
-   * the first of them (the bar is one Tab stop, so the card is reached from its button).
-   */
-  private toggleCanvasMore(open: boolean, focusToggle = false): void {
-    const more = this.root.querySelector<HTMLElement>("[data-canvas-more]");
-    const bar = this.root.querySelector<HTMLElement>("[data-canvas-bar]");
-    more?.setAttribute("aria-expanded", String(open));
-    bar?.toggleAttribute("data-more-open", open);
-    if (open) {
-      [...this.root.querySelectorAll<HTMLButtonElement>("[data-canvas-more-pop] button")].find((tool) => !tool.disabled && !tool.closest("[hidden]"))?.focus();
-    }
-    if (focusToggle) {
-      more?.focus();
-    }
-    // A card put away from outside holds the bar's stop on a tool no longer drawn: the stop comes back to the bar.
-    this.syncCanvasTools?.();
-  }
-
   /**
    * The active mode's worded actions in the bar, from the shell: the primary one
    * (`data-builder-primary`, Preview PDF) an accent pill before Try it, the others worded tools
@@ -581,41 +580,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
    * mode's own, moved here, never copied; `modeLabel` names the folded card.
    */
   public setModeActions(controls: readonly HTMLElement[], modeLabel?: string): void {
-    for (const old of this.modeActionsValue) {
-      if (!controls.includes(old) && old.getRootNode() === this.root) {
-        old.remove();
-      }
-    }
-    this.modeActionsValue = [...controls];
-    this.modeActionsLabel = modeLabel;
-    // A mode shows and hides its actions as its document allows: the fold's button and the bar follow.
-    this.modeActionsObserver?.disconnect();
-    if (controls.length > 0 && typeof MutationObserver === "function") {
-      this.modeActionsObserver ??= new MutationObserver(() => this.panZoom.applyZoom());
-      for (const control of controls) {
-        this.modeActionsObserver.observe(control, { attributes: true, attributeFilter: ["hidden"] });
-      }
-    }
-    this.placeModeActions();
-  }
-
-  private placeModeActions(): void {
-    const tools = this.root.querySelector<HTMLElement>("[data-canvas-actions]");
-    const tryIt = this.root.querySelector<HTMLElement>("[data-try-it]");
-    if (!tools || !tryIt) {
-      return;
-    }
-    for (const control of this.modeActionsValue) {
-      const primary = control.hasAttribute("data-builder-primary");
-      control.classList.add(...(primary ? ["canvas-try"] : ["canvas-tool", "canvas-word"]));
-      // Moves only what is not already home: re-inserting a focused button would blur it.
-      if (primary && control.nextElementSibling !== tryIt) {
-        tryIt.before(control);
-      } else if (!primary && control.parentElement !== tools) {
-        tools.append(control);
-      }
-    }
-    this.panZoom.applyZoom();
+    this.bar.setModeActions(controls, modeLabel);
   }
 
   /** The canvas's zoom, 1 at the form's own size. */
@@ -1239,7 +1204,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       this.syncCanvasTools = rovingToolbar(this.root.querySelector<HTMLElement>("[data-canvas-bar]")!, "button", true);
       this.syncSelectionTools = rovingToolbar(this.root.querySelector<HTMLElement>("[data-selection-bar]")!);
       // A mode's actions handed over before the bar was drawn.
-      this.placeModeActions();
+      this.bar.placeModeActions();
       this.rendererEl.printTheme = this.printThemeValue;
       // The drag grips are drawn inside the renderer's shadow root, so the set's CSS goes there too.
       this.rendererEl.extraStyles = CANVAS_CHROME_STYLES + CANVAS_HOOK_STYLES + (icons.css ?? "");
@@ -1565,7 +1530,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
     }
     this.root.querySelector(".panel--canvas")?.toggleAttribute("data-previewing", previewing);
     // The stepper walks the tree drawn: the form's while it is tried over a mode's.
-    this.syncStepper(this.sheetController() ?? controller);
+    this.bar.syncStepper(this.sheetController() ?? controller);
 
     // The phone tier: the renderer hides the drag grips, the selection bar gains Edit.
     const phone = this.hasAttribute("data-phone");
@@ -1616,111 +1581,6 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
     this.selection.syncDeleteLabel();
     // Keep the bar's one Tab stop on an enabled button, the one last used where it still is.
     this.syncSelectionTools?.();
-  }
-
-  /**
-   * The steps container the stepper walks ("Step 2 of 4 · Business details"): the one
-   * around the selection, else the form's first. Its steps are its children.
-   */
-  private stepperSubject(controller: BuilderController): { id: string; steps: NestedTreeNodeView[] } | undefined {
-    const order = readingOrder(controller.canvasTreeView());
-    const byId = new Map(order.map((entry) => [entry.id, entry]));
-    let at = controller.selectedComponentId();
-    while (at !== undefined) {
-      const node = byId.get(at);
-      if (node?.type === "steps") {
-        break;
-      }
-      at = controller.parentOf(at)?.parentId;
-    }
-    const container = (at !== undefined ? byId.get(at) : undefined) ?? order.find((entry) => entry.type === "steps");
-    if (!container) {
-      return undefined;
-    }
-    const steps = container.slots.flatMap((slot) => slot.children);
-    return steps.length > 0 ? { id: container.id, steps } : undefined;
-  }
-
-  /** The step the preview shows for a container: the step drawn (the renderer draws the shown one), else the one last chosen here. */
-  private stepperIndex(subject: { id: string; steps: NestedTreeNodeView[] }): number {
-    const root = this.rendererEl?.shadowRoot;
-    const drawn = new Set(
-      [...(root?.querySelectorAll<HTMLElement>('.datum-live-container[data-kind="step"][data-container-id]') ?? [])]
-        .filter((panel) => !panel.hidden && panel.closest("[hidden]") === null)
-        .map((panel) => panel.dataset.containerId)
-    );
-    const fromMarkup = subject.steps.findIndex((step) => drawn.has(step.id));
-    const index = fromMarkup >= 0 ? fromMarkup : (this.stepperAt.get(subject.id) ?? 0);
-    return Math.min(Math.max(index, 0), subject.steps.length - 1);
-  }
-
-  /**
-   * The canvas bar is put away while nothing in it shows (the journey map's surface has its own
-   * zoom, no Try it and no steps to walk), so no empty pill is left at the canvas's top corner.
-   * The room kept above the page for it goes with it.
-   */
-  private syncCanvasBarShown(): void {
-    const bar = this.root.querySelector<HTMLElement>("[data-canvas-bar]");
-    if (!bar) {
-      return;
-    }
-    const shown =
-      this.modeActionsValue.some((control) => !control.hidden) ||
-      ["[data-canvas-stepper]", "[data-previewing-note]", "[data-canvas-devices]", "[data-canvas-zoom]", "[data-try-it]"].some((selector) => {
-        const part = bar.querySelector<HTMLElement>(selector);
-        return part !== null && !part.hidden;
-      });
-    if (bar.hidden === shown) {
-      bar.hidden = !shown;
-    }
-    // No bar, no row kept for it above the page: the surface (the journey map) starts at the top.
-    this.root.querySelector<HTMLElement>(".panel--canvas")?.toggleAttribute("data-canvas-bar-shown", shown);
-  }
-
-  private syncStepper(controller: BuilderController, index?: number): void {
-    const stepper = this.root.querySelector<HTMLElement>("[data-canvas-stepper]");
-    if (!stepper) {
-      return;
-    }
-    // A canvas that walks steps of its own (a journey's, one at a time) says where it is.
-    const own = controller.canvasStepper();
-    if (own) {
-      stepper.hidden = false;
-      this.syncCanvasBarShown();
-      writeText(this.root.querySelector<HTMLElement>("[data-stepper-text]")!, this.words.text("canvas.stepper", { n: own.index + 1, total: own.total, label: own.label }));
-      stepper.querySelector<HTMLButtonElement>('[data-stepper-go="-1"]')!.disabled = own.index <= 0;
-      stepper.querySelector<HTMLButtonElement>('[data-stepper-go="1"]')!.disabled = own.index >= own.total - 1;
-      return;
-    }
-    const subject = this.stepperSubject(controller);
-    stepper.hidden = subject === undefined;
-    this.syncCanvasBarShown();
-    if (!subject) {
-      return;
-    }
-    const at = index ?? this.stepperIndex(subject);
-    const step = subject.steps[at]!;
-    writeText(this.root.querySelector<HTMLElement>("[data-stepper-text]")!, this.words.text("canvas.stepper", { n: at + 1, total: subject.steps.length, label: step.label || step.id }));
-    stepper.querySelector<HTMLButtonElement>('[data-stepper-go="-1"]')!.disabled = at === 0;
-    stepper.querySelector<HTMLButtonElement>('[data-stepper-go="1"]')!.disabled = at >= subject.steps.length - 1;
-  }
-
-  /** Previous or next: the preview opens that step (as its indicator would), the selection stays. */
-  private goStep(delta: number): void {
-    const controller = this.sheetController();
-    const own = controller?.canvasStepper();
-    if (own) {
-      own.go(delta < 0 ? -1 : 1);
-      return;
-    }
-    const subject = controller ? this.stepperSubject(controller) : undefined;
-    if (!controller || !subject) {
-      return;
-    }
-    const next = Math.min(Math.max(this.stepperIndex(subject) + delta, 0), subject.steps.length - 1);
-    this.stepperAt.set(subject.id, next);
-    this.rendererEl?.revealComponent(subject.steps[next]!.id);
-    this.syncStepper(controller, next);
   }
 
   /**
@@ -1812,7 +1672,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       this.syncSheetColour();
       const controller = this.sheetController();
       if (controller) {
-        this.syncStepper(controller);
+        this.bar.syncStepper(controller);
         this.syncDrawing(controller);
       }
     });
@@ -2273,14 +2133,14 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       // anywhere else puts them away again.
       const more = this.root.querySelector<HTMLElement>("[data-canvas-more]");
       if (path.some((el) => el?.dataset?.canvasMore !== undefined)) {
-        this.toggleCanvasMore(more?.getAttribute("aria-expanded") !== "true");
+        this.bar.toggleCanvasMore(more?.getAttribute("aria-expanded") !== "true");
         return;
       }
       if (more?.getAttribute("aria-expanded") === "true") {
         // A click outside the card puts it away; a mode's action run from it too, focus back on the button.
         const action = path.some((el) => el?.dataset?.canvasActions !== undefined);
         if (action || !path.some((el) => el?.dataset?.canvasMorePop !== undefined)) {
-          this.toggleCanvasMore(false, action);
+          this.bar.toggleCanvasMore(false, action);
         }
       }
       // The canvas bar and the selection bar.
@@ -2302,7 +2162,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       }
       const stepperGo = path.find((el) => el?.dataset?.stepperGo !== undefined);
       if (stepperGo) {
-        this.goStep(Number(stepperGo.dataset.stepperGo));
+        this.bar.goStep(Number(stepperGo.dataset.stepperGo));
         return;
       }
       if (path.some((el) => el?.dataset?.tryIt !== undefined)) {
@@ -2509,7 +2369,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       if (keyEvent.key === "Escape" && this.root.querySelector("[data-canvas-more]")?.getAttribute("aria-expanded") === "true") {
         keyEvent.preventDefault();
         keyEvent.stopPropagation();
-        this.toggleCanvasMore(false, true);
+        this.bar.toggleCanvasMore(false, true);
         return;
       }
       // The selection bar is one Tab stop, its arrows roved by rovingToolbar; Escape goes back to the canvas.
