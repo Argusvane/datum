@@ -2490,7 +2490,13 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
       }
       this.syncLocalization(entry);
       if (built.valuesJson !== valuesJson) {
+        // A designer started over while the previews refreshed (the host replaced the layout)
+        // is the rebuild's to finish: this refresh was of the one it replaced.
+        const refreshed = hold(() => entry.designer);
         await entry.designer.refresh(values);
+        if (!refreshed()) {
+          return;
+        }
         built.valuesJson = valuesJson;
         // A bare "preview" change leaves the canvas's renderer as it was when the tree is the
         // same (it repaints only on a new tree, theme or renderer set), so the sheet kept the old

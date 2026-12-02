@@ -355,6 +355,9 @@ release across npm, Maven Central and PyPI. 0.1.0 is published to npm only. What
 - PDF builder: an Add started while the designer's chunk was still loading ends with nothing made when the host removes
   the PDF mode meanwhile, so its popover no longer opens over the Form workspace once the chunk arrives, and a layout
   made from it no longer adds a step to the form's history and change events for a side that is off.
+- PDF builder: replacing the layout on the page (`replaceLayout`, an assistant's catalog change) while its field
+  previews refresh over new answers no longer throws when the refresh finishes, which refused the PDF workspace's
+  activation with `builder-mode-error` or left an unhandled rejection.
 
 ## [0.1.0] - 2026-11-26
 

@@ -1327,3 +1327,25 @@ describe("applyCatalogForAgent, openState and whenOpenReady", () => {
     expect(await empty.mode.whenOpenReady(10)).toBe("ready");
   });
 });
+
+describe("the layout on the page started over while its field previews refresh", () => {
+  afterEach(() => {
+    document.body.innerHTML = "";
+  });
+
+  it("lets the activation land on the designer built again, without a throw", async () => {
+    let values: Record<string, unknown> = { firstName: "Ada" };
+    const { mode, context } = await modeOnPage({ pdf: { layouts: [modeLayout("a", "Summary")] }, values: () => values });
+    await untilTrue(() => mode.ready);
+    mode.deactivate!();
+    // New answers: the next activation refreshes the previews, and waits for that.
+    values = { firstName: "Grace" };
+    const activated = mode.activate!(context);
+    // Meanwhile the host replaces the layout: its designer is built again from scratch.
+    const replaced = modeLayout("a", "Summary");
+    replaced.root.configuration = { title: "Again" };
+    mode.replaceLayout("a", replaced);
+    await expect(activated).resolves.toBeUndefined();
+    await untilTrue(() => mode.ready && mode.designer !== undefined);
+  });
+});
