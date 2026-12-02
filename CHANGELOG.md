@@ -404,6 +404,9 @@ release across npm, Maven Central and PyPI. 0.1.0 is published to npm only. What
 - PDF builder: Create form fields reports nothing mapped, and writes no mappings, when the layout's designer is disposed
   or rebuilt while it runs (the host removed the PDF mode or replaced the layout); the fields it added to the form are
   still listed under `added`.
+- Builder: a Data import held behind the unsaved-edits prompt is dropped when the host moves the builder in the page
+  (which builds its markup again), as after Stay: the draft stays, and the import no longer builds the form later while
+  its notice and `builder-data-model-apply` went to the Data surface no longer on the page.
 
 ## [0.1.0] - 2026-11-26
 

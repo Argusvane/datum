@@ -339,3 +339,23 @@ describe("the Import dialog when the host takes Import away", () => {
     expect(contentIds(element)).toEqual(before);
   });
 });
+
+describe("an import held behind the unsaved-edits prompt when the builder is moved", () => {
+  it("goes with the surface it was asked from: the prompt goes, the draft stays, nothing is built", async () => {
+    const element = await mountInData();
+    const controller = element.builder!.controller;
+    controller.select("fullName");
+    controller.setDraftProperty("fullName", "label", "Your name");
+    const dialog = openImport(element);
+    paste(element, JSON.stringify({ fullName: "Ada", phone: "555-0100" }));
+    await until(() => dialog.querySelector("[data-model-add]"));
+    dialog.querySelector<HTMLButtonElement>("[data-model-add]")!.click();
+    expect(controller.unsavedChangesPrompt()).toBeDefined();
+    // The host moves the builder: its markup, the Data surface's included, is built again.
+    document.body.append(element);
+    await until(() => surface(element)?.querySelector("[data-data-row]"));
+    expect(controller.unsavedChangesPrompt()).toBeUndefined();
+    expect(controller.hasPendingChanges("fullName")).toBe(true);
+    expect(contentIds(element)).not.toContain("phone");
+  });
+});

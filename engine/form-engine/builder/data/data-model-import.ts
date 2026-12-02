@@ -21,6 +21,7 @@ import { areaWords } from "./data-texts-en.js";
 // The planner's pieces without the DOM: the browser-assistant tools load the
 // same module, so a field they build from a sample is the one Add missing fields builds here.
 import { dataModelClassifier, dataModelGenerateOptions, formDataModel } from "./data-model-plan.js";
+import { hold, holds, type Ticket } from "../held.js";
 
 export { formDataModel } from "./data-model-plan.js";
 
@@ -299,6 +300,8 @@ export class DataModelImporter {
   private readText = "";
   private readCache: { key: string; result: ReadDataModelResult } | undefined;
   private readTimer: ReturnType<typeof setTimeout> | undefined;
+  /** A build held behind the unsaved-edits prompt, held against that prompt (see `apply`). */
+  private heldBuild: Ticket | undefined;
 
   public constructor(private readonly host: DataModelImporterHost) {}
 
@@ -588,6 +591,12 @@ export class DataModelImporter {
   }
 
   public dispose(): void {
+    // A build held behind the unsaved-edits prompt goes with the surface it was asked from: its
+    // answer would report to markup no longer on the page. The draft stays, as after a Stay.
+    if (this.heldBuild?.()) {
+      this.host.controller()?.answerUnsavedChangesPrompt("stay");
+    }
+    this.heldBuild = undefined;
     if (this.readTimer !== undefined) {
       clearTimeout(this.readTimer);
       this.readTimer = undefined;
@@ -678,6 +687,7 @@ export class DataModelImporter {
     const classify = dataModelClassifier(controller);
     let skipped: SkippedPlace[] = [];
     const finish = (result: InsertComponentsResult): void => {
+      this.heldBuild = undefined;
       this.confirmingReplace = false;
       const w = this.words;
       if (result.ok) {
@@ -723,6 +733,9 @@ export class DataModelImporter {
       );
     }
     if (!ran) {
+      // The prompt this build waits behind, as it stood: one the author answered, or another
+      // action took over, is not this build's any more.
+      this.heldBuild = hold(holds(() => controller.unsavedChangesPrompt() !== undefined), () => controller.unsavedChangesPrompt()?.componentId, () => controller.unsavedChangesPrompt()?.action);
       this.statusText = this.words.text("data.import.held");
       this.host.announce(this.statusText);
       this.host.paint();
