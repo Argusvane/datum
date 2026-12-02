@@ -23,6 +23,7 @@ import type { PdfConfiguration } from "../../core/schema/pdf-layout.js";
 import { builderPlural, builderText, type BuilderTextOptions } from "../logic/builder-texts.js";
 import { isRecord } from "../../core/util/values.js";
 import { collectReferences } from "../references/collect.js";
+import { formNodeAt } from "../references/collect-form.js";
 import { applyDocumentEdits, type DocumentEdit } from "../references/document-edits.js";
 import { referenceReadsRemoval, removalOf, textWithout, textsOf, type Removal } from "../references/removal.js";
 import type { Reference, ReferenceKindId } from "../references/reference-types.js";
@@ -121,15 +122,6 @@ function nameOfText(value: unknown): string | undefined {
   return typeof value === "string" && value.trim() !== "" ? value : undefined;
 }
 
-/** The node of the tree at `path` (from the root, as a reference's site has it). */
-function nodeAt(root: ComponentNode, path: readonly (string | number)[]): ComponentNode {
-  let node = root;
-  for (let at = 0; at + 2 < path.length && path[at] === "children"; at += 3) {
-    node = node.children![path[at + 1] as string]![path[at + 2] as number]!;
-  }
-  return node;
-}
-
 /**
  * The references of `source` a delete of `removal` looks at, with whether each reads what it
  * takes: the rules of components outside the removal, the journeys' and the layouts'. A template
@@ -168,7 +160,7 @@ export function dependentsOf(source: DependentsSource, componentId: string): Dep
   for (const reference of readersOf(source, removal)) {
     const { site } = reference;
     if (reference.kind === "rule") {
-      out.push({ kind: "rule", componentId: site.nodeId!, name: nameOfNode(nodeAt(source.root, site.path)), rule: site.property! });
+      out.push({ kind: "rule", componentId: site.nodeId!, name: nameOfNode(formNodeAt(source.root, site.path)), rule: site.property! });
     } else if (site.document === "journeys") {
       const key = JSON.stringify([site.journey!.index, site.page!.index]);
       let page = pages.get(key);
@@ -231,7 +223,7 @@ export function withoutDependents(source: DependentsSource, componentId: string)
     if (reference.kind === "rule") {
       const at = JSON.stringify(reference.site.path.slice(0, -2));
       if (!dropped.has(at)) {
-        dropped.set(at, { node: nodeAt(source.root, reference.site.path), keys: new Set() });
+        dropped.set(at, { node: formNodeAt(source.root, reference.site.path), keys: new Set() });
       }
       dropped.get(at)!.keys.add(reference.site.property!);
     }

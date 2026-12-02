@@ -1,12 +1,16 @@
 import { describe, expect, it } from "vitest";
 
 import { renameEntry, renameJourneyReferences, renameReferencesInConfiguration } from "../../form-engine/builder/journey-designer/journey-config-rename.js";
+import { pluckKeyMovesOf, rowKeyMoveOf } from "../../form-engine/builder/formula/rename.js";
 import { renamePdfLayoutConditions } from "../../form-engine/builder/pdf-designer/layout-conditions.js";
+import { moveRowKeysInRules, renameRules, ruleHolders } from "../../form-engine/builder/references/rewrite-rules.js";
+import { buildRowCollections } from "../../form-engine/core/tree/data-scope.js";
 import type { Journey } from "../../form-engine/core/schema/journey.js";
 import type { FormDefinition } from "../../form-engine/core/schema/types.js";
 import { generatedDefinition, repositoryDefinitions, rng } from "./fixtures.js";
 import { renameEntry as legacyRenameEntry, renameJourneyReferences as legacyRenameJourneyReferences, renameReferencesInConfiguration as legacyRenameReferencesInConfiguration } from "./legacy/journey-rename-legacy.js";
 import { renamePdfLayoutConditions as legacyRenamePdfLayoutConditions } from "./legacy/pdf-rename-legacy.js";
+import { moveRowKeysInRules as legacyMoveRowKeysInRules, renameRules as legacyRenameRules } from "./legacy/rules-rename-legacy.js";
 import { nextOp } from "./rewrite-ops.js";
 
 /**
@@ -102,5 +106,48 @@ describe("the rewriters on the reference index rewrite as before", () => {
       }
     });
     expect(operations).toBeGreaterThan(2000);
+  });
+
+  it(`renameRules and the rules' row-key and pluck moves: ${STEPS} renames and moves of data per definition`, () => {
+    let operations = 0;
+    all.forEach(({ name, definition }, at) => {
+      const r = rng(at + 13);
+      const root = structuredClone(definition.root);
+      for (let step = 0; step < STEPS; step += 1) {
+        const op = nextOp(root, r);
+        if (!op) {
+          break;
+        }
+        const moves = op.kind === "rename" ? (op.dataPath ? [op.dataPath] : []) : op.moves;
+        const keysByCollection = new Map<string, Array<{ from: string; to: string }>>();
+        for (const move of moves) {
+          const row = rowKeyMoveOf(move);
+          if (row) {
+            keysByCollection.set(row.collection, [...(keysByCollection.get(row.collection) ?? []), { from: row.from, to: row.to }]);
+          }
+        }
+        const rows = buildRowCollections(root);
+        const plucked = pluckKeyMovesOf(root, moves);
+        // Each holder's rules move, then (for a rename) follow the id, as the controller makes them.
+        for (const { node, rules } of ruleHolders(root)) {
+          const collection = rows.get(node.id);
+          const keys = collection === undefined ? undefined : keysByCollection.get(collection);
+          const moved = !keys && plucked.length === 0 ? rules : moveRowKeysInRules(rules, keys, plucked);
+          const legacyMoved = legacyMoveRowKeysInRules(rules, keys, plucked);
+          expect(JSON.stringify(moved), `${name} step ${step}`).toBe(JSON.stringify(legacyMoved));
+          let next = moved;
+          if (op.kind === "rename") {
+            const renamed = renameRules(moved, op.from, op.to);
+            const before = legacyRenameRules(moved, op.from, op.to);
+            expect(JSON.stringify(renamed), `${name} step ${step}`).toBe(JSON.stringify(before));
+            expect(renamed.rules === moved).toBe(before.rules === moved);
+            next = renamed.rules;
+          }
+          node.rules = next;
+          operations += 1;
+        }
+      }
+    });
+    expect(operations).toBeGreaterThan(5000);
   });
 });

@@ -16,6 +16,15 @@ export const PRINT_SLOTS: ReadonlyArray<{ band: "header" | "footer"; slot: "star
   { band: "footer", slot: "end" }
 ];
 
+/** The component at `path` (a reference's site in the form, or the path to a component) under `root`. */
+export function formNodeAt(root: ComponentNode, path: readonly PathSegment[]): ComponentNode {
+  let node = root;
+  for (let at = 0; at + 2 < path.length && path[at] === "children"; at += 3) {
+    node = node.children![path[at + 1] as string]![path[at + 2] as number]!;
+  }
+  return node;
+}
+
 /** Every reference of the form's tree under `root`, appended to `out`. */
 export function collectFormReferences(root: ComponentNode, out: Reference[] = []): Reference[] {
   const print = isRecord(root.configuration) && isRecord(root.configuration.print) ? root.configuration.print : undefined;

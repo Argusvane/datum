@@ -6,7 +6,8 @@
  * language. Kept apart from the controller, which holds the steps these make.
  */
 import type { ComponentRules } from "../../core/schema/types.js";
-import { renameIdInRuleSource, repointLeadingIds, unparsedFormulaNaming, moveValuePath, pluckKeyMovesOf, renamePluckKeysInRuleSource, renameRowKeysInRuleSource, rowKeyMoveOf, type ValuePathMove } from "../formula/rename.js";
+import { repointLeadingIds, moveValuePath, pluckKeyMovesOf, rowKeyMoveOf, type ValuePathMove } from "../formula/rename.js";
+import { moveRowKeysInRules, renameRules, ruleHolders } from "../references/rewrite-rules.js";
 import { assertValidComponentId } from "../../core/tree/component-id.js";
 import { ComponentTree } from "../../core/tree/component-tree.js";
 import { buildDataPaths, buildRowCollections, holdsData } from "../../core/tree/data-scope.js";
@@ -22,7 +23,6 @@ import { draftRulesCommand } from "./controller-drafts.js";
 import type { ControllerInternals } from "./controller-internals.js";
 import { translationsCommand } from "./controller-languages.js";
 import { isPlainObject } from "./controller-property-paths.js";
-import { collectNodes } from "./controller-tree-shape.js";
 import type { BuilderRenameNote } from "./controller-types.js";
 import { moveReviewLabelTexts, type RenamedTextId } from "./translation-rules.js";
 
@@ -31,29 +31,7 @@ export function repointRulePaths(rules: ComponentRules, renames: ReadonlyMap<str
   return Object.fromEntries(Object.entries(rules).map(([key, rule]) => [key, repointLeadingIds(rule, renames)])) as ComponentRules;
 }
 
-/**
- * `rules` with every rule that reads `from` rewritten to read `to` (`renameIdInRuleSource`: a
- * formula string over the parser's spans, the object form through its formula), the same object
- * when none does; and, per rule, a formula that spells `from` but does
- * not parse, left as written. Every key of the object is a rule, so every key is read. A read of
- * a row's key (`row.sku`) is not the id's: it follows the keys the rename moved instead.
- */
-export function renameRules(rules: ComponentRules, from: string, to: string): { rules: ComponentRules; unparsed: Array<{ rule: string; formula: string }> } {
-  const unparsed: Array<{ rule: string; formula: string }> = [];
-  let next: Record<string, unknown> | undefined;
-  for (const [key, rule] of Object.entries(rules)) {
-    const formula = unparsedFormulaNaming(rule, from);
-    if (formula !== undefined) {
-      unparsed.push({ rule: key, formula });
-    }
-    const renamed = renameIdInRuleSource(rule, from, to);
-    if (renamed !== rule) {
-      next ??= { ...rules };
-      next[key] = renamed;
-    }
-  }
-  return { rules: next === undefined ? rules : (next as ComponentRules), unparsed };
-}
+export { renameRules } from "../references/rewrite-rules.js";
 
 /**
  * The PDF layouts' block with every layout's own document language (`accessibility.lang`) that was
@@ -355,21 +333,13 @@ export function followRowKeys(controller: ControllerInternals, tree: ComponentTr
     const follow = (id: string, current: ComponentRules): ComponentRules => {
       const collection = rows.get(id);
       const keys = collection === undefined ? undefined : keysByCollection.get(collection);
-      if (!keys && plucked.length === 0) {
-        return current;
-      }
-      return Object.fromEntries(
-        Object.entries(current).map(([key, rule]) => [key, renamePluckKeysInRuleSource(keys ? renameRowKeysInRuleSource(rule, keys) : rule, plucked)])
-      ) as ComponentRules;
+      return !keys && plucked.length === 0 ? current : moveRowKeysInRules(current, keys, plucked);
     };
-    for (const node of collectNodes(tree.getRoot())) {
-      if (isPlainObject(node.rules)) {
-        const current = node.rules as ComponentRules;
-        const next = follow(node.id, current);
-        if (Object.entries(next).some(([key, rule]) => rule !== (current as Record<string, unknown>)[key])) {
-          commands.push(new SetRulesCommand(tree, node.id, next));
-          rewritten.push(node.id);
-        }
+    for (const { node, rules: current } of ruleHolders(tree.getRoot())) {
+      const next = follow(node.id, current);
+      if (Object.entries(next).some(([key, rule]) => rule !== (current as Record<string, unknown>)[key])) {
+        commands.push(new SetRulesCommand(tree, node.id, next));
+        rewritten.push(node.id);
       }
     }
     // The drafts' rules follow as a part of the step too, so its Undo takes them back.
@@ -496,13 +466,10 @@ export function followRenameInRules(controller: ControllerInternals, tree: Compo
     }
   };
   const commands: BuilderCommand[] = [];
-  for (const node of collectNodes(tree.getRoot())) {
-    if (!isPlainObject(node.rules)) {
-      continue;
-    }
-    const followed = renameRules(node.rules as ComponentRules, from, to);
+  for (const { node, rules: current } of ruleHolders(tree.getRoot())) {
+    const followed = renameRules(current, from, to);
     report(node.id, followed.unparsed);
-    if (followed.rules !== node.rules) {
+    if (followed.rules !== current) {
       commands.push(new SetRulesCommand(tree, node.id, followed.rules));
       rules.push(node.id);
     }
