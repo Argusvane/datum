@@ -211,7 +211,11 @@ for (const [name, budget] of Object.entries(BUDGETS_KB)) {
 // functions take the element or controller itself, through an internals type, rather than helper
 // objects or hand-on methods whose member names the minifier keeps (datum-builder.js 2,846 B
 // smaller than before the split, on one machine).
-const GZIP_BASE = { "datum-form.js": 209_445, "datum-builder.js": 533_311 };
+// The builder's was raised by 2,561 B when renames and deletes were made to agree across every
+// reference kind, measured against main on one machine (datum-builder.js +2,561 B: the delete
+// prompt's new lines and notes, the expression, Check answers, print slot and test readers on the
+// delete path, the translated PDF text follow and the print slots' missing-answer check).
+const GZIP_BASE = { "datum-form.js": 209_445, "datum-builder.js": 535_872 };
 const GZIP_ALLOWANCE = 4 * 1024;
 const pairGzip = (name) => [name, ...coreOf(name.replace(/\.js$/, ""))].reduce((total, part) => total + gzipSync(readFileSync(join(dist, part)), { level: 9 }).length, 0);
 for (const [name, base] of Object.entries(GZIP_BASE)) {
