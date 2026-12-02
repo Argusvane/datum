@@ -132,6 +132,7 @@ import { kernelCompileDefinition, kernelComponentTooDeep, kernelComponentTreeFau
 import { kernelParseFormula } from "../../core/expressions/formula.js";
 import { formulaFunctionSignatures } from "../../core/expressions/function-table.js";
 import type { FormulaFunctionRegistry } from "../../registry/formula-functions/formula-function-registry.js";
+import { isRecord, isPlainObject } from "../../core/util/values.js";
 
 /**
  * The definition the runtime refuses under `formulaErrors: "fail"`: a rule whose formula does
@@ -215,20 +216,12 @@ function sameSubmitRequest(a: unknown, b: unknown): boolean {
   if (Array.isArray(a) && Array.isArray(b)) {
     return a.length === b.length && a.every((entry, index) => sameSubmitRequest(entry, b[index]));
   }
-  if (!isPlainData(a) || !isPlainData(b)) {
+  if (!isPlainObject(a) || !isPlainObject(b)) {
     return false;
   }
   const keys = Object.keys(a).filter((key) => a[key] !== undefined);
   const otherKeys = Object.keys(b).filter((key) => b[key] !== undefined);
   return keys.length === otherKeys.length && keys.every((key) => Object.hasOwn(b, key) && sameSubmitRequest(a[key], b[key]));
-}
-
-function isPlainData(value: unknown): value is Record<string, unknown> {
-  if (typeof value !== "object" || value === null) {
-    return false;
-  }
-  const prototype = Object.getPrototypeOf(value);
-  return prototype === Object.prototype || prototype === null;
 }
 
 /**
@@ -284,15 +277,6 @@ function entryKeyOf(key: string, collectionPath: string): { index: number; field
 /** Whether the value path `path` is an answer of the collection entry at `entryPath` (`items[1]`, not `items[10]`). */
 function inEntry(path: string, entryPath: string): boolean {
   return path === entryPath || path.startsWith(`${entryPath}.`) || path.startsWith(`${entryPath}[`);
-}
-
-/**
- * Whether a host-supplied catalog is a record at all. The type says it is when present, but a
- * JavaScript embedder can hand `null` or a list; that is no catalog (the map words the text),
- * never a throw inside a validation run.
- */
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 /**

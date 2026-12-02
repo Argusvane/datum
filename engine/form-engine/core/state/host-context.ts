@@ -1,3 +1,5 @@
+import { isPlainObject } from "../util/values.js";
+
 /**
  * A host context (what the rules' `host.` paths read) as the runtimes keep it: plain JSON data,
  * copied, so nothing the page holds on to can change it behind the runtime's back. A value JSON
@@ -22,11 +24,6 @@ export interface PlainHostContext {
   context: Record<string, unknown> | undefined;
   /** What was left out and why, one line each, in the order met; empty when nothing was. */
   problems: string[];
-}
-
-function isPlainObject(value: object): boolean {
-  const prototype = Object.getPrototypeOf(value) as unknown;
-  return prototype === Object.prototype || prototype === null;
 }
 
 /** `value` as `<datum-form>` keeps it: see the module comment. `null` and `undefined` are no context. */

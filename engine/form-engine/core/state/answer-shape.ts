@@ -1,3 +1,5 @@
+import { isPlainObject } from "../util/values.js";
+
 /**
  * What a single answer may be, how a checkbox's or a checkbox group's answer is stored, and
  * when two answers are one: the runtime's write path reads them all, so a value the renderer
@@ -81,14 +83,6 @@ export function checkboxesAnswer(value: unknown, options: readonly string[]): un
   return record;
 }
 
-function isPlainRecord(value: unknown): value is Record<string, unknown> {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    return false;
-  }
-  const prototype = Object.getPrototypeOf(value) as unknown;
-  return prototype === Object.prototype || prototype === null;
-}
-
 /**
  * Whether two answers are the same: the same value (`Object.is`, so `NaN` is itself and `0` is
  * not `-0`), or plain data with the same content — lists item by item, plain records key by key
@@ -114,7 +108,7 @@ export function sameAnswer(a: unknown, b: unknown, depth = 0): boolean {
     }
     return true;
   }
-  if (!isPlainRecord(a) || !isPlainRecord(b)) {
+  if (!isPlainObject(a) || !isPlainObject(b)) {
     return false;
   }
   const keys = Object.keys(a);
