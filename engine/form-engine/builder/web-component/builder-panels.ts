@@ -237,8 +237,8 @@ function requiredWhenGap(controller: BuilderController, node: ComponentNode, nod
   return undefined;
 }
 
-/** The calendar day of `date` where the author sits, as `YYYY-MM-DD` (the day Record lends a preview that has none). */
-function recordingCalendarDay(date: Date): string {
+/** The calendar day of `date` where the author sits, as `YYYY-MM-DD` (the day Try it lends a preview that has none). */
+function authorCalendarDay(date: Date): string {
   const month = String(date.getMonth() + 1).padStart(2, "0");
   const day = String(date.getDate()).padStart(2, "0");
   return `${date.getFullYear()}-${month}-${day}`;
@@ -2713,8 +2713,6 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       // Ended while Try it started.
       return () => undefined;
     }
-    // Lent before the runtime is listened to, so the rules worked out again on that day are not recorded.
-    this.lendRecordingDay();
     if (this.tryIt) {
       this.tryIt.recordingChanged();
     } else if (this.canvasFeaturesValue.tryIt) {
@@ -2756,37 +2754,38 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
     }
     this.recordingListener = undefined;
     this.tryIt?.recordingChanged();
-    // After what was held back went out: those lines were recorded on the lent day.
-    const giveBack = this.recordingDayUndo;
-    this.recordingDayUndo = undefined;
-    giveBack?.();
     this.dispatchEvent(new CustomEvent<{ recording: boolean }>("canvas-record-change", { detail: { recording: false }, bubbles: true, composed: true }));
   }
 
-  /** Puts back the preview's day after a recording that lent it one; see {@link lendRecordingDay}. */
-  private recordingDayUndo: (() => void) | undefined;
+  /** Puts back the preview's day after Try it lent it one; see {@link syncTryDay}. */
+  private tryDayUndo: (() => void) | undefined;
 
   /**
-   * A recording on a preview with no day runs on the author's calendar day, put back when it ends
-   *: the canvas's preview has no day of its own, so a form
-   * that reads the clock would be tried with none, and the test written from it could only end
-   * `scenario.clockUnset`. With the day lent, the rules on screen read the day the snapshot
-   * carries, and the panel writes it as the test's `given today` line. A preview that already
-   * has a day keeps it; a mode's session runs a runtime of its own and is left alone.
+   * Try it runs on the author's calendar day, as the form's runtime takes the local day when its
+   * host gives none: the canvas's preview has no day of its own, so a rule reading `today()` or
+   * `age()` would be tried with none and decide otherwise than the form, and a test recorded
+   * from it could only end `scenario.clockUnset`. With the day lent, the rules on screen read
+   * the day a recording's snapshot carries, and the panel writes it as the test's `given today`
+   * line. Lent as Try it starts and taken back as it ends, so editing reads no clock. A preview
+   * that already has a day (a showing's `given today`) keeps it; a mode's session runs a runtime
+   * of its own and is left alone. Only the day lent is taken back: one set since is its own.
    */
-  private lendRecordingDay(): void {
-    const preview = this.preview;
-    if (!preview || this.trySession || preview.today() !== "") {
+  private syncTryDay(preview: BuilderPreviewRuntime): void {
+    if (this.previewingValue && !this.trySession) {
+      if (this.tryDayUndo === undefined && preview.today() === "") {
+        const day = authorCalendarDay(new Date());
+        preview.setToday(day);
+        this.tryDayUndo = () => {
+          if (preview.today() === day) {
+            preview.setToday(undefined);
+          }
+        };
+      }
       return;
     }
-    const day = recordingCalendarDay(new Date());
-    preview.setToday(day);
-    // Only the day lent is taken back: a showing's day set since (it ends the recording first) is its own.
-    this.recordingDayUndo = () => {
-      if (preview.today() === day) {
-        preview.setToday(undefined);
-      }
-    };
+    const giveBack = this.tryDayUndo;
+    this.tryDayUndo = undefined;
+    giveBack?.();
   }
 
   /** The Try panel follows the answers typed into a session's runtime, as it does the preview's. */
@@ -3154,6 +3153,9 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
         this.sessionFailedFor = trying.mode;
         console.warn(`datum-builder: the "${trying.mode.id}" mode's Try it did not start; the form is tried on the canvas's preview.`, error);
       }
+    }
+    if (preview) {
+      this.syncTryDay(preview);
     }
     // Each of the renderer's inputs only when it changed: every assignment draws again (a binding
     // or its files mount the form again), and a commit whose draft the canvas already previewed
