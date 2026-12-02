@@ -4,8 +4,7 @@
  * and the module-level helpers only it reads. The Form panel extends it in a file of its own.
  */
 import { BuilderController, type BuilderChangeEvent, type BuilderChangeReason } from "../../controller/builder-controller.js";
-import { BuilderWords, builderText, type BuilderTextCatalog, type BuilderTextKey, type BuilderTextOptions } from "../../logic/builder-texts.js";
-import { kernelRegexRisky } from "../../../core/expressions/compile.js";
+import { BuilderWords, type BuilderTextCatalog, type BuilderTextKey, type BuilderTextOptions } from "../../logic/builder-texts.js";
 import { supportedLocaleCodes } from "../../../core/localization/supported-locales.js";
 import { INLINE_OPTIONS_PROPERTY } from "../../../core/schema/inline-options.js";
 import type { DefinitionBudget } from "../../definition-budget.js";
@@ -15,15 +14,12 @@ import type { ComponentNode } from "../../../core/schema/types.js";
 import { parseExpressionJson } from "../../property-editor/rules-model.js";
 import type { BuilderFormSettingReadOnlyRow, BuilderFormSettingRow, BuilderInspectorAction, BuilderModeChoice, BuilderModeFinding, BuilderModeRules, BuilderOpenModeDetail } from "../builder-modes.js";
 import {
-  applyBlockers,
   inspectorHints,
-  inspectorWarnings,
   PATTERN_PRESET_PATH,
   rewordPatternPreset,
   suggestedPatternPreset,
   drawnInspectorModel,
-  type InspectorModel,
-  type InspectorNotice
+  type InspectorModel
 } from "../../property-editor/inspector-model.js";
 import { cssClassTokens } from "../../property-editor/css-classes.js";
 import { renderIcon } from "../../../render/icons/icon-set.js";
@@ -38,7 +34,6 @@ import {
   OPTIONS_EDITOR_STYLES,
   type TranslationCoverageEntry,
   translationCoverageOf,
-  inspectorFooterHtml,
   problemCountText,
   problemText,
   propertiesPanelHtml,
@@ -62,12 +57,13 @@ import {
 } from "./panel-shared.js";
 import { BuilderPanelElement, PANEL_TITLE_STYLES } from "./panel-element.js";
 import { InspectorOptionsDialog, type InspectorOptionsDialogHost } from "./inspector-options-dialog.js";
-import { InspectorRules, FIELD_FORMULA_PREFIX, type InspectorRulesHost } from "./inspector-rules.js";
+import { InspectorRules, type InspectorRulesHost } from "./inspector-rules.js";
 import { numberBoxValue, type ExpressionWorkingState, emptyExpressionState, type RulesWorkingState, emptyRulesState } from "./inspector-shared.js";
 import { captureFocus, focusOf, restoreFocus, syncBoxesToPainted, type FocusedControl } from "./inspector-focus.js";
 import { InspectorJson, type InspectorJsonHost } from "./inspector-json.js";
 import { InspectorModeParts, INSPECTOR_MODE_ACTION_STYLES, MODE_CHOICE_STYLES, MODE_FINDINGS_STYLES, FINDING_FOCUS_LIFE_MS, type InspectorModePartsHost } from "./inspector-mode-parts.js";
 import { InspectorFieldEdits, type InspectorFieldEditsHost } from "./inspector-field-edits.js";
+import { InspectorProblems, type InspectorProblemsHost } from "./inspector-problems.js";
 
 /** The sections the properties panel draws for `model`: without the boxes the canvas's binding does not draw. */
 function drawnModel(model: InspectorModel | undefined): InspectorModel | undefined {
@@ -416,8 +412,6 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
   private openedSections = new Set<string>();
   /** Live text of the panel's filter box; rows not matching it are hidden, not removed. */
   private propertyFilter = "";
-  /** Whether the footer's list of problems is open (the count opens it when there are several). */
-  private problemListOpen = false;
   private rulesState: RulesWorkingState = emptyRulesState("");
   /** Where the Rules tab's rules come from; see {@link ruleSource}. */
   private ruleSourceValue: BuilderModeRules | undefined;
@@ -453,6 +447,8 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
   private readonly jsonView = new InspectorJson(this.jsonViewHost());
   /** The Field tab's file, value map and Pattern preset edits (inspector-field-edits.ts). */
   private readonly fieldEdits = new InspectorFieldEdits(this.fieldEditsHost());
+  /** What holds a Save back, and the footer that says so (inspector-problems.ts). */
+  private readonly problems = new InspectorProblems(this.problemsHost());
   /** The options and messages dialog (inspector-options-dialog.ts). */
   private readonly optionsDialog = new InspectorOptionsDialog(this.optionsDialogHost());
   /** The Logic tab's rules and the formula boxes, with their editors (inspector-rules.ts). */
@@ -784,6 +780,34 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     };
   }
 
+  /** What {@link problems} reads of this inspector, read when it is needed. */
+  private problemsHost(): InspectorProblemsHost {
+    const inspector = this;
+    return {
+      get root() {
+        return inspector.root;
+      },
+      get ctrl() {
+        return inspector.ctrl;
+      },
+      get words() {
+        return inspector.words;
+      },
+      get rulesTab() {
+        return inspector.rulesTab;
+      },
+      get jsonView() {
+        return inspector.jsonView;
+      },
+      get modeParts() {
+        return inspector.modeParts;
+      },
+      wordsFor: (fallbackLocale) => inspector.wordsFor(fallbackLocale),
+      expressions: (nodeId) => inspector.expressions(nodeId),
+      subjectHasRules: () => inspector.subjectHasRules()
+    };
+  }
+
   /** What {@link fieldEdits} reads of this inspector, read when it is needed. */
   private fieldEditsHost(): InspectorFieldEditsHost {
     const inspector = this;
@@ -870,7 +894,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
       rules: (nodeId) => inspector.rules(nodeId),
       paint: () => inspector.paint(),
       afterPress: (run) => inspector.afterPress(run),
-      refreshFooterLive: (nodeId) => inspector.refreshFooterLive(nodeId)
+      refreshFooterLive: (nodeId) => inspector.problems.refreshFooterLive(nodeId)
     };
   }
 
@@ -986,7 +1010,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     if (!controller || nodeId === undefined) {
       return;
     }
-    if (this.panelProblems(controller, nodeId, controller.inspectorModel(nodeId)).length > 0) {
+    if (this.problems.panelProblems(controller, nodeId, controller.inspectorModel(nodeId)).length > 0) {
       this.showProblem();
       return;
     }
@@ -1048,11 +1072,11 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
       id,
       // This panel's own component's problems — another's never repaint it (nor hold its Save).
       controller.problemsOf(id),
-      this.riskyPatternOf(id) ?? null,
+      this.problems.riskyPatternOf(id) ?? null,
       // What holds Apply back and the advice under Label: a keystroke that
       // makes or mends one repaints this panel, so the message under the box comes and goes.
-      this.applyBlockersOf(id),
-      this.warningsOf(id),
+      this.problems.applyBlockersOf(id),
+      this.problems.warningsOf(id),
       controller.cssClassWarningOf(id),
       isRoot ? controller.draftIdentity() : null,
       // The pointer line under the texts: the languages the form declares and which
@@ -1108,8 +1132,8 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
         this.subjectKey = key;
         // The footer reads only the pending flag (the problems are in the key): redrawn when
         // the flag moved, not on every keystroke.
-        if (!!this.ctrl?.hasPendingChanges(typing.nodeId) !== this.footerDirty) {
-          this.refreshFooterLive(typing.nodeId);
+        if (!!this.ctrl?.hasPendingChanges(typing.nodeId) !== this.problems.footerDirty) {
+          this.problems.refreshFooterLive(typing.nodeId);
         }
         return;
       }
@@ -1215,13 +1239,13 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     const held = controller?.unsavedChangesPrompt();
     // What holds this component's Save back: the controller's reading of the draft, and what
     // this panel could not read (an expression or a rule that does not parse).
-    const problems = controller && committedId !== undefined ? this.panelProblems(controller, committedId, completeModel) : [];
+    const problems = controller && committedId !== undefined ? this.problems.panelProblems(controller, committedId, completeModel) : [];
     if (problems.length < 2) {
-      this.problemListOpen = false;
+      this.problems.problemListOpen = false;
     }
     const prompt =
       held && controller && !held.external && held.componentId === committedId && !this.promptsElsewhereValue
-        ? describeUnsavedChanges(controller, held, this.localProblems(committedId, completeModel).map((problem) => problem.message))
+        ? describeUnsavedChanges(controller, held, this.problems.localProblems(committedId, completeModel).map((problem) => problem.message))
         : undefined;
     if (prompt) {
       this.pendingDeleteId = undefined;
@@ -1310,7 +1334,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
             // then the advice under Label, read with the box and never counted.
             notes: [
               ...(controller?.notesOf(committedId) ?? []),
-              ...(committedId !== undefined ? this.warningsOf(committedId).map((warning) => ({ target: warning.fieldId, message: warning.message, severity: "warning" as const })) : [])
+              ...(committedId !== undefined ? this.problems.warningsOf(committedId).map((warning) => ({ target: warning.fieldId, message: warning.message, severity: "warning" as const })) : [])
             ],
             // A line above the sections when a rule calculates the answer.
             ...(node ? { hints: inspectorHints(node, this.wordsFor(undefined)).map((hint) => hint.message) } : {}),
@@ -1390,7 +1414,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
               : {})
           })))}
         </div>
-        ${this.footerHtml(controller, committedId, node, isRoot, problems)}
+        ${this.problems.footerHtml(controller, committedId, node, isRoot, problems)}
         <div class="sr-status" role="status" aria-live="polite" data-inspector-status></div>
         ${prompt ? unsavedChangesPromptHtml(prompt, this.wordsFor(undefined)) : deleteConfirmHtml(pending, this.wordsFor(undefined))}
         ${this.optionsDialog.optionsEditor ? optionsEditorHtml({ ...this.optionsDialog.optionsEditor, words: this.wordsFor(undefined) }) + this.optionsDialog.optionsDiscardHtml() : ""}
@@ -1402,13 +1426,13 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
       // (refreshFooterLive): an Escape or a Discard that takes the draft back to what was
       // painted puts the footer back too, rather than leaving "Not applied" and a live Apply
       // over a box that has nothing to apply.
-      if (this.footerRedrawn && committedId !== undefined) {
-        this.refreshFooterLive(committedId);
-        this.footerRedrawn = false;
+      if (this.problems.footerRedrawn && committedId !== undefined) {
+        this.problems.refreshFooterLive(committedId);
+        this.problems.footerRedrawn = false;
       }
       return;
     }
-    this.footerRedrawn = false;
+    this.problems.footerRedrawn = false;
     // The markup is about to be replaced; the JSON editor living in it is lifted out first,
     // to go back into the new markup's place for it.
     const jsonLifted = this.jsonView.liftJsonViewer();
@@ -1549,7 +1573,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     // A Save with a problem saves nothing: it takes the author to the first problem instead,
     // as an invalid submit takes a person to the first invalid field.
     const nodeId = this.subjectId();
-    const problems = nodeId !== undefined ? this.panelProblems(this.ctrl, nodeId, this.ctrl.inspectorModel(nodeId)) : [];
+    const problems = nodeId !== undefined ? this.problems.panelProblems(this.ctrl, nodeId, this.ctrl.inspectorModel(nodeId)) : [];
     const first = problems[0];
     if (first) {
       const words = this.wordsFor(undefined);
@@ -1557,149 +1581,6 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
       return;
     }
     this.ctrl.commitDraft(this.subjectId());
-  }
-
-  /**
-   * What holds a Save of `nodeId`'s draft back, in the order the panel shows the boxes — the
-   * id, then the fields section by section, then the rules — each named for the footer's list:
-   * the controller's problems for that component (never another's), and what this panel
-   * itself could not read (an expression or a rule whose JSON does not parse, so Save would
-   * quietly keep the last one that did).
-   */
-  private panelProblems(
-    controller: BuilderController,
-    nodeId: string,
-    model: InspectorModel | undefined
-  ): Array<{ target: string; label: string; message: string }> {
-    const order = new Map<string, number>();
-    for (const section of model?.sections ?? []) {
-      for (const field of section.fields) {
-        order.set(field.propertyPath, order.size);
-      }
-    }
-    const own = controller.problemsOf(nodeId).map((problem) => ({ target: problem.target as string, message: problem.message }));
-    const local = this.localProblems(nodeId, model).filter((problem) => !own.some((entry) => entry.target === problem.target));
-    const rank = (target: string): number =>
-      target === "id" ? -1 : target === "json" ? 2e6 : target.startsWith("rules:") ? 1e6 : (order.get(target) ?? 1e5);
-    return [...own, ...local]
-      .sort((a, b) => rank(a.target) - rank(b.target))
-      .map((problem) => ({ ...problem, label: this.problemLabel(problem.target, model) }));
-  }
-
-  /** What keeps Apply from taking `nodeId`'s draft (`applyBlockers`), in the builder's words; empty when Apply is free. */
-  private applyBlockersOf(nodeId: string): InspectorNotice[] {
-    const node = this.ctrl?.editedNode(nodeId);
-    return node ? applyBlockers(node, this.wordsFor(undefined)) : [];
-  }
-
-  /** The advice under Label for `nodeId` as drafted (`inspectorWarnings`): never blocking, never counted. */
-  private warningsOf(nodeId: string): InspectorNotice[] {
-    const node = this.ctrl?.editedNode(nodeId);
-    return node ? inspectorWarnings(node, this.wordsFor(undefined)) : [];
-  }
-
-  /** The Pattern the draft of `nodeId` holds when it is of a catastrophic shape (`kernelRegexRisky`), else `undefined`. */
-  private riskyPatternOf(nodeId: string): string | undefined {
-    const pattern = (this.ctrl?.editedNode(nodeId)?.configuration as { pattern?: unknown } | undefined)?.pattern;
-    return typeof pattern === "string" && pattern !== "" && kernelRegexRisky(pattern) ? pattern : undefined;
-  }
-
-  /** What this panel could not read for `nodeId`: expression boxes and rule JSON that do not parse. */
-  private localProblems(nodeId: string, model: InspectorModel | undefined): Array<{ target: string; message: string }> {
-    const out: Array<{ target: string; message: string }> = [];
-    for (const [path, message] of this.expressions(nodeId).errors) {
-      out.push({ target: path, message });
-    }
-    if (model && (this.subjectHasRules() || this.rulesTab.fieldFormulaDescriptors(nodeId).length > 0)) {
-      // A rule the draft changed whose formula does not parse, read with the functions
-      // the host wired; the controller reports the same for `rules[key]`, and wins on a shared target.
-      for (const [key, message] of this.rulesTab.ruleParseProblems(nodeId)) {
-        // A Field tab formula is addressed by its property, as the tree owner's problems about it are.
-        out.push({ target: key.startsWith(FIELD_FORMULA_PREFIX) ? key.slice(FIELD_FORMULA_PREFIX.length) : `rules:${key}`, message });
-      }
-    }
-    // What Apply cannot take: a Pattern that is no regular expression, a minimum above
-    // its maximum. Each sits under its box like any problem; these alone also disable Apply.
-    const blockers = model !== undefined ? this.applyBlockersOf(nodeId) : [];
-    for (const blocker of blockers) {
-      out.push({ target: blocker.fieldId, message: blocker.message });
-    }
-    // A Pattern box whose text repeats a repeat (or a back-reference) can take very long on some answers; the
-    // runtime and the sandbox do not run it unless the host allows risky patterns (`kernelRegexRisky`).
-    // A Pattern that does not compile at all says that alone.
-    const risky = model !== undefined && !blockers.some((blocker) => blocker.fieldId === "pattern") ? this.riskyPatternOf(nodeId) : undefined;
-    if (risky !== undefined) {
-      out.push({ target: "pattern", message: builderText("field.pattern.risky", { pattern: risky }, this.wordsFor(undefined)) });
-    }
-    // JSON typed in the JSON view that does not apply: the draft holds the last that did.
-    const json = this.jsonView.jsonProblem(nodeId);
-    if (json) {
-      out.push({ target: "json", message: json.line !== undefined ? this.words.text("panel.json.problem", { line: json.line, column: json.column ?? 0, message: json.message }) : json.message });
-    }
-    return out;
-  }
-
-  /** What the footer's list calls the box a problem sits under: "ID", the field's label, "Rules · Visible when". */
-  private problemLabel(target: string, model: InspectorModel | undefined): string {
-    if (target === "id") {
-      return this.words.text("inspector.id");
-    }
-    if (target === "json") {
-      return this.words.text("panel.problem.json");
-    }
-    if (target === "identity.id") {
-      return this.words.text("identity.formId");
-    }
-    if (target === "identity.version") {
-      return this.words.text("identity.version");
-    }
-    if (target.startsWith("rules:")) {
-      const key = target.slice("rules:".length);
-      if (key.startsWith(FIELD_FORMULA_PREFIX)) {
-        const path = key.slice(FIELD_FORMULA_PREFIX.length);
-        return model?.sections.flatMap((section) => section.fields).find((field) => field.propertyPath === path)?.label ?? path;
-      }
-      const descriptor = model ? this.rulesTab.ruleDescriptorsFor(model.nodeType).find((entry) => entry.key === key) : undefined;
-      return this.words.text("panel.problem.rules", { label: descriptor?.label ?? key });
-    }
-    for (const section of model?.sections ?? []) {
-      const field = section.fields.find((entry) => entry.propertyPath === target);
-      if (field) {
-        return field.label;
-      }
-    }
-    return target;
-  }
-
-  /** The box a problem is about, in the markup as it stands. */
-  private problemElement(target: string): HTMLElement | null {
-    const quote = (value: string): string => value.replace(/["\\]/g, "\\$&");
-    if (target === "id") {
-      return this.root.querySelector<HTMLElement>('input[data-prop="id"]');
-    }
-    if (target === "json") {
-      return this.jsonView.jsonViewer?.viewer.contentDom ?? this.root.querySelector<HTMLElement>("textarea[data-json-edit]");
-    }
-    if (target === "identity.id" || target === "identity.version") {
-      return this.root.querySelector<HTMLElement>(`input[data-identity-field="${target.slice("identity.".length)}"]`);
-    }
-    if (target.startsWith("rules:")) {
-      const rule = target.slice("rules:".length);
-      const key = quote(rule);
-      // The box first (the editor over it, else the textarea); a rule that is off has only its pills.
-      return (
-        this.rulesTab.formulaEditors.get(rule)?.editor.contentDom ??
-        this.root.querySelector<HTMLElement>(`textarea[data-rule-formula][data-rule="${key}"]`) ??
-        this.root.querySelector<HTMLElement>(`details[data-rule-section="${key}"] button[data-rule-mode]`)
-      );
-    }
-    const path = quote(target);
-    // A formula drawn in the Field tab is addressed by its property: the editor over it, else its textarea.
-    const formula = this.rulesTab.formulaEditors.get(`${FIELD_FORMULA_PREFIX}${target}`)?.editor.contentDom ?? this.root.querySelector<HTMLElement>(`textarea[data-rule-formula][data-rule="${quote(`${FIELD_FORMULA_PREFIX}${target}`)}"]`);
-    if (formula) {
-      return formula;
-    }
-    return this.root.querySelector<HTMLElement>(`input[data-prop="${path}"]:not([type="file"]), select[data-prop="${path}"], textarea[data-prop="${path}"]`);
   }
 
   /**
@@ -1713,7 +1594,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     if (!controller || nodeId === undefined) {
       return;
     }
-    this.problemListOpen = false;
+    this.problems.problemListOpen = false;
     const rule = target.startsWith("rules:") ? target.slice("rules:".length) : undefined;
     const tab: InspectorTab = target === "json" ? "json" : rule !== undefined ? "rules" : "properties";
     const model = controller.inspectorModel(nodeId);
@@ -1738,7 +1619,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
       }
     }
     this.paint();
-    const element = this.problemElement(target);
+    const element = this.problems.problemElement(target);
     if (element && (element.closest<HTMLElement>(".property-row")?.hidden || element.closest<HTMLElement>("details.inspector-section")?.hidden)) {
       // A filter that hides the box would hide the problem too.
       this.propertyFilter = "";
@@ -1766,7 +1647,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     }
     const status = this.root.querySelector<HTMLElement>("[data-inspector-status]");
     if (status) {
-      const problem = this.panelProblems(controller, nodeId, model).find((entry) => entry.target === target);
+      const problem = this.problems.panelProblems(controller, nodeId, model).find((entry) => entry.target === target);
       status.textContent = announcement ?? (problem ? problemText(problem, this.wordsFor(undefined)) : "");
     }
   }
@@ -1782,7 +1663,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     if (!controller || nodeId === undefined) {
       return;
     }
-    const problems = this.panelProblems(controller, nodeId, controller.inspectorModel(nodeId));
+    const problems = this.problems.panelProblems(controller, nodeId, controller.inspectorModel(nodeId));
     const problem = problems.find((entry) => entry.target === target) ?? problems[0];
     if (problem) {
       this.goToProblem(problem.target, problemText(problem, this.wordsFor(undefined)));
@@ -1826,53 +1707,6 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
         details.open = false;
       }
     }
-  }
-
-  /** Whether the footer as last drawn showed the draft as waiting to be applied. */
-  private footerDirty: boolean | undefined;
-  /** Whether the footer was redrawn in place since the panel's markup was last written (see {@link render}). */
-  private footerRedrawn = false;
-
-  /** Redraws the footer alone (Apply, Discard, Not applied, the problem summary) after a live write. */
-  private refreshFooterLive(nodeId: string): void {
-    const controller = this.ctrl;
-    if (!controller) {
-      return;
-    }
-    const footer = this.root.querySelector<HTMLElement>(".inspector-footer");
-    if (footer) {
-      const node = controller.editedNode(nodeId);
-      const problems = this.panelProblems(controller, nodeId, controller.inspectorModel(nodeId));
-      if (problems.length < 2) {
-        this.problemListOpen = false;
-      }
-      footer.outerHTML = this.footerHtml(controller, nodeId, node, nodeId === controller.rootId(), problems);
-      this.footerRedrawn = true;
-    }
-  }
-
-  /** The footer under the panel: Discard / Apply with the summary of what holds Apply back. */
-  private footerHtml(
-    controller: BuilderController | undefined,
-    committedId: string | undefined,
-    node: ComponentNode | undefined,
-    isRoot: boolean,
-    problems: Array<{ target: string; label: string; message: string }>
-  ): string {
-    const dirty = !!controller?.hasPendingChanges(committedId);
-    this.footerDirty = dirty;
-    return inspectorFooterHtml({
-      hasSelection: !!node,
-      dirty,
-      // A mode's button that stands in for Delete ("Take it off this step") is the
-      // selection's Delete: the footer offers none beside it.
-      deletable: !!controller && !isRoot && !!node && !controller.isFixedNode(node.id) && !this.modeParts.modeActionReplacesDelete(),
-      problems,
-      problemsOpen: this.problemListOpen,
-      // The one exception to "never disable Save for a problem": Apply is disabled while a value it cannot take is in a box.
-      applyBlocked: committedId !== undefined && this.applyBlockersOf(committedId).length > 0,
-      words: this.wordsFor(undefined)
-    });
   }
 
   // --- form-level formula policy -------------------------------------------
@@ -2232,13 +2066,13 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
       if (target.closest?.("[data-inspector-problems]")) {
         const controller = this.ctrl;
         const nodeId = this.subjectId();
-        const problems = controller && nodeId !== undefined ? this.panelProblems(controller, nodeId, controller.inspectorModel(nodeId)) : [];
+        const problems = controller && nodeId !== undefined ? this.problems.panelProblems(controller, nodeId, controller.inspectorModel(nodeId)) : [];
         if (problems.length === 1) {
           this.showProblem(problems[0]!.target);
         } else if (problems.length > 1) {
-          this.problemListOpen = !this.problemListOpen;
+          this.problems.problemListOpen = !this.problems.problemListOpen;
           this.paint();
-          this.root.querySelector<HTMLElement>(this.problemListOpen ? "[data-problem-go]" : "[data-inspector-problems]")?.focus();
+          this.root.querySelector<HTMLElement>(this.problems.problemListOpen ? "[data-problem-go]" : "[data-inspector-problems]")?.focus();
         }
         return;
       }
