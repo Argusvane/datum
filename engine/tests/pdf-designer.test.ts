@@ -1035,6 +1035,20 @@ describe("suggestMappings and createFormFields for the assistant", () => {
     expect(stepsOf(mode.controller)).toBe(2);
   });
 
+  it("maps nothing, and says so, once the layout's designer was disposed while the pickers refreshed", async () => {
+    const form = new BuilderController({ initialRoot: structuredClone(MODE_FORM) });
+    const { mode, paper } = await templateOnPage(form);
+    const around = vi.fn((step: () => void) => step());
+    const pending = mode.createFormFields({ around });
+    // The host removes the PDF mode while the pickers are made again over the fields just added.
+    mode.dispose!();
+    const result = await pending;
+    expect(result.added).toHaveLength(1);
+    expect(result).toMatchObject({ mapped: 0, matched: 0 });
+    expect(around).toHaveBeenCalledTimes(1);
+    expect(paper().fields).toEqual([]);
+  });
+
   it("runs the form's insert and the layout's write through around, each whole, and nothing across the waits", async () => {
     const form = new BuilderController({ initialRoot: structuredClone(MODE_FORM) });
     const { mode, paper } = await templateOnPage(form);

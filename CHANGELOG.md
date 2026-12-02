@@ -401,6 +401,9 @@ release across npm, Maven Central and PyPI. 0.1.0 is published to npm only. What
   silently: no receipt, errors or server problems from the last form land on the new one, `builder-try-submit` is not
   sent with the last form's answers, and the next Submit runs as usual. An assistant's check dropped this way is refused
   with an error. The answers Try it carries across a load stay as they were.
+- PDF builder: Create form fields reports nothing mapped, and writes no mappings, when the layout's designer is disposed
+  or rebuilt while it runs (the host removed the PDF mode or replaced the layout); the fields it added to the form are
+  still listed under `added`.
 
 ## [0.1.0] - 2026-11-26
 

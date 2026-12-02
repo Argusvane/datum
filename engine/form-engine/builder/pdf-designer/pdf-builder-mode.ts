@@ -1653,6 +1653,8 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
     // A field filled from a component the form no longer has (an undo on the Form tab, say)
     // prints nothing: it is built for again like a field nothing fills.
     const unmapped = this.unmappedTemplateFields(entry, designer, form.snapshot());
+    // The layout the fields are made for: its designer disposed or rebuilt across the waits below gets no mappings.
+    const ticket = hold(() => entry.token);
     let plan: TemplateFormFieldsPlan | undefined;
     let held = false;
     const inserted = await new Promise<InsertComponentsResult>((resolve) => {
@@ -1690,7 +1692,14 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
       return refuse(this.text("pdf.fill.refused", { reason: inserted.error ?? this.text("pdf.fill.refusedDefault") }), held ? "holding" : "refused");
     }
     // The pickers a widget is filled from list the fields just added before any names one.
-    await this.refreshTemplateComponents(entry, form.snapshot());
+    if (ticket()) {
+      await this.refreshTemplateComponents(entry, form.snapshot());
+    }
+    if (!ticket()) {
+      // The layout's designer went meanwhile (the mode removed, the layout replaced): the fields
+      // are in the form, and nothing on this layout is filled from them.
+      return { added: inserted.ids, mapped: 0, matched: 0, skipped: plan.skipped };
+    }
     const current = entry.template ?? designer;
     const tree = entry.controller.snapshot();
     const edits: Array<{ componentId: string; propertyPath: string; value: unknown }> = [];
