@@ -342,6 +342,9 @@ release across npm, Maven Central and PyPI. 0.1.0 is published to npm only. What
 - Builder: the inspector's options dialog goes with its rows when the host loads another form or the inspector moves to
   another component, so it no longer comes back over the next selection and its Apply no longer writes the old form's
   options into the new one.
+- Builder: the canvas's Move to… dialog closes when the form under it changes what it lists (the host loads another
+  form, another mode takes the canvas, a component is added, moved or removed there), so its Move no longer lands a
+  component by places and positions the form no longer has.
 
 ## [0.1.0] - 2026-11-26
 

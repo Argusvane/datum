@@ -459,6 +459,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
     super.controller = controller;
     // Another controller's tree under the prompt (a mode switch): it named a component of the old one.
     syncDeleteConfirm(this.internals);
+    this.mover?.syncDialog();
   }
 
   public override get controller(): BuilderController | undefined {
@@ -477,6 +478,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
     }
     // A form loaded from scratch is another form, even where an id and its label are the same.
     syncDeleteConfirm(this.internals, reason === "init");
+    this.mover?.syncDialog();
     if (this.pendingEditOptions !== undefined && !this.ctrl?.unsavedChangesPrompt()) {
       // The prompt that held the hint's selection is gone. Apply and Discard follow with a
       // selection event (which settles the target); Keep editing and a refused Apply send none,
