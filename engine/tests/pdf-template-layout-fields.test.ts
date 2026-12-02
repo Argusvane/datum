@@ -64,6 +64,26 @@ describe("template layouts: field types, areas and form fields", () => {
     expect(designer.layoutFrom(controller.snapshot()).fields).toEqual(fields);
   });
 
+  it("keeps a null literal, which blanks the field, and a format's number of decimals written as a number", () => {
+    const fields = [
+      { pdfField: "Full Name", source: { kind: "literal", value: null } },
+      { pdfField: "Agree", source: { kind: "component", componentId: "fullName" }, format: { kind: "number", pattern: 2 } }
+    ] as unknown as PdfTemplateLayout["fields"];
+    const { designer, controller } = open({ fields });
+    expect(designer.layoutFrom(controller.snapshot()).fields).toEqual(fields);
+    // The inspector shows a literal with an empty box.
+    const valueField = controller.inspectorModel(designer.widgetIdFor("Full Name")!)!.sections.flatMap((section) => section.fields).find((field) => field.propertyPath === "source.value");
+    expect(valueField).toBeDefined();
+    expect(valueField!.value ?? "").toBe("");
+    // An edit elsewhere writes the layout again: both survive it.
+    controller.setProperty(designer.widgetIdFor("Agree")!, "checkedValue", "Yes");
+    expect(designer.layoutFrom(controller.snapshot()).fields).toEqual([fields[0], { ...fields[1], checkedValue: "Yes" }]);
+    // An area nothing fills yet still holds the null literal, and the editor shows no source picked.
+    const withArea = open({ areas: [{ ...AREA, source: { kind: "literal", value: null } }] as PdfTemplateArea[] });
+    expect(withArea.controller.getProperty("area_1", "source")).toEqual({ kind: "" });
+    expect(withArea.designer.layoutFrom(withArea.controller.snapshot()).areas![0]!.source).toEqual({ kind: "literal", value: null });
+  });
+
   it("keeps an area typed off its page on the page at Save, in one undo step, and says so for a page the PDF lacks", () => {
     const { designer, controller } = open({ areas: [{ ...AREA }] as PdfTemplateArea[] });
     controller.select("area_1");

@@ -206,8 +206,12 @@ export interface StaleValueMapWidget extends StaleValueMapEntries {
 
 // --- the mapping as node configuration ---------------------------------------------------
 
-/** A binding's source, checked value, value map and format as the inspector edits them. */
-function bindingToConfig(binding: PdfMappingBinding | undefined): Record_ {
+/**
+ * A binding's source, checked value, value map and format as the inspector edits them. An
+ * area's null literal is the editor's own "nothing yet" (`nullIsUnset`); a field's is the
+ * author's, and blanks the field the PDF may have filled in.
+ */
+function bindingToConfig(binding: PdfMappingBinding | undefined, nullIsUnset = false): Record_ {
   const out: Record_ = {};
   const source = binding?.source;
   if (!source) {
@@ -221,9 +225,9 @@ function bindingToConfig(binding: PdfMappingBinding | undefined): Record_ {
         out.source = { kind: "template", text: source.text };
         break;
       case "literal":
-        // A null literal is the editor's own "nothing yet"; anything else keeps its type (a
-        // `true` prints "Yes", a "true" prints the word), and the box shows it as text.
-        out.source = source.value === null ? { kind: "" } : { kind: "literal", value: source.value };
+        // A literal keeps its type (a `true` prints "Yes", a "true" prints the word), and the
+        // box shows it as text.
+        out.source = source.value === null && nullIsUnset ? { kind: "" } : { kind: "literal", value: source.value };
         break;
       case "path":
         out.source = { kind: "path", path: source.path };
@@ -263,7 +267,7 @@ function sourceFromConfig(config: Record_): PdfFieldMappingSource | undefined {
     }
     case "literal": {
       const value = source.value;
-      return { kind: "literal", value: typeof value === "string" || typeof value === "boolean" || (typeof value === "number" && Number.isFinite(value)) ? value : "" };
+      return { kind: "literal", value: value === null || typeof value === "string" || typeof value === "boolean" || (typeof value === "number" && Number.isFinite(value)) ? value : "" };
     }
     case "path": {
       const path = nonEmpty(source.path);
@@ -290,7 +294,8 @@ function bindingExtrasFromConfig(config: Record_): Pick<PdfMappingBinding, "chec
   const format = isRecord(config.format) ? config.format : undefined;
   const kind = format?.kind;
   if (kind === "text" || kind === "number" || kind === "date" || kind === "boolean") {
-    const pattern = nonEmpty(format?.pattern);
+    // A number of decimals written as a number prints as the same digits in a string do.
+    const pattern = typeof format?.pattern === "number" && Number.isFinite(format.pattern) ? format.pattern : nonEmpty(format?.pattern);
     out.format = { kind, ...(pattern !== undefined ? { pattern } : {}) } as PdfValueFormat;
   }
   return out;
@@ -443,7 +448,7 @@ function areaToNode(area: PdfTemplateArea, pageOf: (index: number) => PageSize |
       page: area.page,
       // Another PDF's pages (a swap, a layout written elsewhere): kept on the page it names.
       rect: { ...placedRect(area.rect, pageOf(area.page)) },
-      ...bindingToConfig(area),
+      ...bindingToConfig(area, true),
       ...(area.draw ? { draw: { ...area.draw } } : {}),
       ...(area.field ? { field: { enabled: true, ...area.field } } : {})
     }
