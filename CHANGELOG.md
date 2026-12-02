@@ -372,6 +372,9 @@ release across npm, Maven Central and PyPI. 0.1.0 is published to npm only. What
   journeys loaded since, with a step in the form's history and change events.
 - Builder: a Journeys Add started while the designer's code was still loading ends with nothing made when the host
   removes the Journeys mode meanwhile, so its popover no longer opens over the Form workspace for a mode that is gone.
+- Builder: a journey finding's "Ask it here" that waits for the page-only fields to load again places nothing once
+  another journey is opened or the host loads other journeys meanwhile, instead of putting the question in the journey
+  on the page by then.
 
 ## [0.1.0] - 2026-11-26
 

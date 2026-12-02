@@ -3547,3 +3547,31 @@ describe("a new journey asked for while the designer's chunk loads", () => {
     expect(form.canUndo()).toBe(false);
   });
 });
+
+describe("Ask it here while the page-only fields load again", () => {
+  const AUTHORING_MODULE = "../form-engine/builder/journey-designer/journey-authoring.js";
+
+  afterEach(() => {
+    vi.doUnmock(AUTHORING_MODULE);
+    vi.resetModules();
+  });
+
+  it("places nothing in the journeys the host loaded since", async () => {
+    vi.resetModules();
+    vi.doMock(AUTHORING_MODULE, () => {
+      throw new Error("chunk missing");
+    });
+    const fresh = await import("../form-engine/builder/journey-designer/journey-builder-mode.js");
+    const form = formController();
+    const journeys = (): JourneyConfiguration => ({ journeys: [{ id: "a", pages: [{ id: "one", components: ["fullName"] }] }] });
+    const mode = fresh.createJourneyBuilderMode({ form, journey: journeys(), onError: () => undefined });
+    await mode.activate?.(context());
+    // The page-only fields failed once: the next ask loads them again, and waits.
+    vi.doUnmock(AUTHORING_MODULE);
+    const asked = mode.askUnassigned("notes");
+    mode.reseed(journeys());
+    expect(await asked).toBe(false);
+    const pages = (mode.journeyConfiguration?.journeys?.[0]?.pages ?? []) as Array<{ components?: string[] }>;
+    expect(pages.flatMap((page) => page.components ?? [])).not.toContain("notes");
+  });
+});

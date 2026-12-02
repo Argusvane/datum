@@ -1811,9 +1811,12 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
   }
 
   public async askUnassigned(componentId: string): Promise<boolean> {
+    // Asked of the journey on the page: another one opened, or other journeys loaded, while the
+    // designer came is not where the author asked for the question.
+    const ticket = hold(() => this.given, () => this.model.selected()?.id);
     const designer = await this.ensureDesigner();
     const entry = this.builtEntry();
-    if (!entry || componentId === "") {
+    if (!entry || componentId === "" || !ticket()) {
       return false;
     }
     const controller = entry.controller;
