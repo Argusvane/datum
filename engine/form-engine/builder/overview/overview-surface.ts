@@ -8,6 +8,7 @@
  *
  * It reads the whole definition and writes nothing: opening a card hands over to the designer.
  */
+import { rootStyleMarkup } from "../../render/web-component/root-styles.js";
 import type { BuilderController } from "../controller/builder-controller.js";
 import { builderTokens, esc } from "../web-component/builder-shared.js";
 import { HTMLElementBase, canDefineCustomElements } from "../../render/web-component/custom-element-base.js";
@@ -191,7 +192,7 @@ export class DatumBuilderOverviewElement extends HTMLElementBase {
     }
     const definition = this.definitionSource?.() ?? (this.ctrl ? ({ id: "form", version: "1", root: this.ctrl.snapshot() } as FormDefinition) : undefined);
     if (!definition) {
-      this.root.innerHTML = `<style>${builderTokens()}${OVERVIEW_STYLES}</style><div class="overview"><p class="empty">${esc(this.words.text("overview.empty"))}</p></div>`;
+      this.root.innerHTML = `${rootStyleMarkup(this.root, "surface", `${builderTokens()}${OVERVIEW_STYLES}`)}<div class="overview"><p class="empty">${esc(this.words.text("overview.empty"))}</p></div>`;
       return;
     }
     // The preview language names the cards: a journey or a layout reads in the language
@@ -207,7 +208,7 @@ export class DatumBuilderOverviewElement extends HTMLElementBase {
           heading: focused.id === "overview-heading"
         }
       : undefined;
-    this.root.innerHTML = `<style>${builderTokens()}${OVERVIEW_STYLES}</style>
+    this.root.innerHTML = `${rootStyleMarkup(this.root, "surface", `${builderTokens()}${OVERVIEW_STYLES}`)}
       <div class="overview" data-overview-section="${this.sectionValue}">${section}</div>`;
     if (kept) {
       const again =

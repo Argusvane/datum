@@ -30,6 +30,23 @@ export function captureDialogFrame(dialog: HTMLDialogElement | null | undefined,
 }
 
 /**
+ * Puts a dialog drawn again after an edit back where the author left it. Through the CSSOM, not a
+ * `style` attribute in the dialog's markup, which a page whose `style-src` has no
+ * `'unsafe-inline'` refuses.
+ */
+export function applyDialogFrame(dialog: HTMLDialogElement, frame: OptionsEditorFrame | undefined): void {
+  if (!frame) {
+    return;
+  }
+  dialog.style.inset = "auto";
+  dialog.style.margin = "0";
+  dialog.style.left = `${frame.left}px`;
+  dialog.style.top = `${frame.top}px`;
+  dialog.style.width = `${frame.width}px`;
+  dialog.style.height = `${frame.height}px`;
+}
+
+/**
  * Dragging the title bar moves the dialog; its buttons keep their own click behaviour. The
  * dialog is pinned to explicit coordinates on the first move, so from then on the browser's
  * resize edits those same values. `onEnd` runs when the pointer is released, for the caller

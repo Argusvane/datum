@@ -13,7 +13,8 @@ import type { NestedTreeNodeView } from "../tree-editor/nested-tree-view.js";
 import { canDefineCustomElements } from "../../render/web-component/custom-element-base.js";
 import { BuilderPanelElement } from "./builder-panels.js";
 import { BuilderWords, type BuilderTextCatalog } from "../logic/builder-texts.js";
-import { builderTokens, esc, treeTabHtml, TREE_STYLES } from "./builder-shared.js";
+import { applyTreeIndents, builderTokens, esc, treeTabHtml, TREE_STYLES } from "./builder-shared.js";
+import { rootStyleMarkup } from "../../render/web-component/root-styles.js";
 
 export const DATUM_BUILDER_OUTLINE_TAG = "datum-builder-outline";
 
@@ -78,7 +79,7 @@ export class DatumBuilderOutlineElement extends BuilderPanelElement {
 
   protected render(): void {
     if (!this.ctrl) {
-      this.root.innerHTML = `<style>${builderTokens()}</style><div class="panel card-stack"><div class="card empty-state"><p>${esc(this.words.text("shell.noController"))}</p></div></div>`;
+      this.root.innerHTML = `${rootStyleMarkup(this.root, "panel", builderTokens())}<div class="panel card-stack"><div class="card empty-state"><p>${esc(this.words.text("shell.noController"))}</p></div></div>`;
       this.signature = undefined;
       return;
     }
@@ -91,7 +92,7 @@ export class DatumBuilderOutlineElement extends BuilderPanelElement {
     }
     this.signature = signature;
     this.root.innerHTML = `
-      <style>${builderTokens()}${TREE_STYLES}${this.iconCss()}</style>
+      ${rootStyleMarkup(this.root, "panel", `${builderTokens()}${TREE_STYLES}${this.iconCss()}`)}
       <div class="panel card-stack">
         <div class="card"><h2 class="card-title">${esc(this.words.text("outline.title"))}</h2></div>
         <div class="card" data-outline-list>${treeTabHtml(view, {
@@ -102,6 +103,7 @@ export class DatumBuilderOutlineElement extends BuilderPanelElement {
           ...(view.type === "journey" ? { note: this.words.text("outline.journeyNote") } : {})
         })}</div>
       </div>`;
+    applyTreeIndents(this.root);
     this.bind();
     // The selected row is brought into view: a selection made on the canvas or from the
     // palette may sit far down a long form.

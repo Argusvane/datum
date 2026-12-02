@@ -12,6 +12,7 @@
  * when what it would draw changed (the rows, the filter, the words), not on every controller
  * change a draft keystroke elsewhere brings.
  */
+import { rootStyleMarkup } from "../../render/web-component/root-styles.js";
 import { canDefineCustomElements } from "../../render/web-component/custom-element-base.js";
 import { writeDragPayload } from "../drag-drop/html5-drag-drop.js";
 import { BuilderWords, type BuilderTextCatalog } from "../logic/builder-texts.js";
@@ -142,7 +143,7 @@ export class DatumBuilderFormFieldsElement extends BuilderPanelElement {
     this.built = true;
     this.signature = undefined;
     this.root.innerHTML = `
-      <style>${builderTokens()}${FORM_FIELDS_STYLES}${this.iconCss()}</style>
+      ${rootStyleMarkup(this.root, "panel", `${builderTokens()}${FORM_FIELDS_STYLES}${this.iconCss()}`)}
       <div class="panel card-stack">
         <div class="card is-pinned"><h2 class="card-title">${esc(this.words.text("shell.fields.title"))}</h2><input class="fields-filter" type="search" data-fields-filter placeholder="${esc(this.words.text("shell.fields.filter.placeholder"))}" aria-label="${esc(this.words.text("shell.fields.filter.label"))}" value="${esc(this.filter)}" autocomplete="off" spellcheck="false"></div>
         <div class="fields-list" data-fields-list></div>

@@ -25,7 +25,10 @@ beyond that is the design system's business.
 | The PDF fonts (`<datum-form pdf>`, `fonts/` beside `datum-pdf.js`) and the images a PDF embeds | `fetch()` | `connect-src` |
 
 So a strict `style-src 'self'` without `'unsafe-inline'` does not stop the form's own sheets or
-the design system's: `<datum-form>` adopts its own rules as a constructed sheet too.
+the design system's: `<datum-form>` adopts its own rules as a constructed sheet too. So does the
+builder: `<datum-form-builder>` adopts every panel's rules as constructed sheets and sets the sizes
+it measures through the CSSOM, never a `style` attribute (`npm run integrity:browser` in
+`packages/datum` draws it under that policy and fails on any violation).
 
 Without `'wasm-unsafe-eval'` in `script-src`, the validation sandbox does not load: the form
 draws and raises `datum-error` ("The validation sandbox could not be loaded"). Without

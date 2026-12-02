@@ -31,6 +31,7 @@
  * component in Form) from the surface, and sends the same event the other way (a panel's "Open in
  * Languages"): that copy does not bubble and filters the Texts to the component.
  */
+import { rootStyleMarkup } from "../../render/web-component/root-styles.js";
 import type { BuilderChangeEvent, BuilderController, TranslatableText } from "../controller/builder-controller.js";
 import { languageCodeIssue, languageRenameIssue, type LanguageCodeIssue } from "../controller/language-edits.js";
 import type { BuilderTextCatalog, BuilderTextKey } from "../logic/builder-texts.js";
@@ -740,7 +741,7 @@ export class DatumBuilderLanguagesElement extends HTMLElementBase {
   private frame(): HTMLElement {
     let main = this.root.querySelector<HTMLElement>("[data-languages-main]");
     if (!main) {
-      this.root.innerHTML = `<style>${builderTokens()}${LANGUAGES_STYLES}</style>
+      this.root.innerHTML = `${rootStyleMarkup(this.root, "surface", `${builderTokens()}${LANGUAGES_STYLES}`)}
         <div class="languages" data-languages-main></div>
         <p class="sr-only" aria-live="polite" data-languages-live></p>`;
       main = this.root.querySelector<HTMLElement>("[data-languages-main]")!;

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { hideConstructedSheets } from "./setup/constructed-sheets.js";
 import { createJourneyMap, journeyMapEdgeId, journeyMapStylesInto, JOURNEY_MAP_STYLES, type JourneyMap, type JourneyMapContext, type JourneyMapSubject } from "../form-engine/builder/journey-map/journey-map.js";
 import type { Journey } from "../form-engine/core/schema/journey.js";
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
@@ -488,18 +489,38 @@ describe("a flow map in a host page", () => {
 });
 
 describe("journeyMapStylesInto", () => {
-  it("puts the map's stylesheet into a shadow root or a document's head once", () => {
+  it("adopts the map's stylesheet into a shadow root or a document once", () => {
     const host = document.createElement("div");
     document.body.append(host);
     const root = host.attachShadow({ mode: "open" });
-    const first = journeyMapStylesInto(root);
-    expect(journeyMapStylesInto(root)).toBe(first);
-    expect(root.querySelectorAll("style[data-journey-map-styles]")).toHaveLength(1);
-    expect(first.textContent).toBe(JOURNEY_MAP_STYLES);
-    const inDocument = journeyMapStylesInto(document);
-    expect(inDocument.parentElement).toBe(document.head);
-    expect(journeyMapStylesInto(document)).toBe(inDocument);
-    expect(document.querySelectorAll("style[data-journey-map-styles]")).toHaveLength(1);
-    inDocument.remove();
+    journeyMapStylesInto(root);
+    journeyMapStylesInto(root);
+    // No <style> element, which a style-src without 'unsafe-inline' refuses: one adopted sheet.
+    expect(root.querySelectorAll("style")).toHaveLength(0);
+    expect(root.adoptedStyleSheets).toHaveLength(1);
+    const before = document.adoptedStyleSheets.length;
+    journeyMapStylesInto(document);
+    journeyMapStylesInto(document);
+    expect(document.adoptedStyleSheets).toHaveLength(before + 1);
+    // One sheet per document, shared by every root the map is drawn in.
+    expect(document.adoptedStyleSheets).toContain(root.adoptedStyleSheets[0]);
+    expect(document.querySelectorAll("style")).toHaveLength(0);
+    host.remove();
+  });
+
+  it("puts a <style> in the root once where sheets cannot be adopted", () => {
+    const restore = hideConstructedSheets();
+    try {
+      const host = document.createElement("div");
+      document.body.append(host);
+      const root = host.attachShadow({ mode: "open" });
+      journeyMapStylesInto(root);
+      journeyMapStylesInto(root);
+      expect(root.querySelectorAll("style")).toHaveLength(1);
+      expect(root.querySelector("style")!.textContent).toBe(JOURNEY_MAP_STYLES);
+      host.remove();
+    } finally {
+      restore();
+    }
   });
 });

@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 /*
  * The builder catalogue's element host in jsdom: `<datum-form-builder features="all agent">` registers the
@@ -43,6 +43,7 @@ import { createFakeModelContext } from "@argusvane/datum-engine/testing";
 import { DATUM_BUILDER_TAG_NAME, pdfLayoutConditionFindings, type FormDefinition } from "@argusvane/datum-engine";
 
 import { sampleDefinition, until } from "./helpers.js";
+import { hideConstructedSheets } from "./setup/constructed-sheets.js";
 
 type Row = Record<string, unknown>;
 
@@ -317,6 +318,8 @@ describe("open", () => {
 
 describe("the banner, the notice and the live region", () => {
   it("exist once in the wrapper's shadow root, outside the shell, across a features toggle", async () => {
+    // The rules are read back as <style> text: roots that take no constructed sheets.
+    onTestFinished(hideConstructedSheets());
     const mounted = await mount();
     await mounted.ok("add_components", { components: [field("first")] });
     expect(notice(mounted.element)!.hidden).toBe(false);
@@ -328,7 +331,7 @@ describe("the banner, the notice and the live region", () => {
     await mounted.element.agentTools();
     await mounted.ok("add_components", { components: [field("second")] });
     await mounted.ok("begin_session", { purpose: "Again" });
-    for (const selector of ["[data-agent-banner]", "[data-agent-notice]", "[data-agent-live]", "style[data-agent-styles]"]) {
+    for (const selector of ["[data-agent-banner]", "[data-agent-notice]", "[data-agent-live]", 'style[data-datum-root-style="agent"]']) {
       expect(root(mounted.element).querySelectorAll(selector)).toHaveLength(1);
       expect(mounted.element.builder!.shadowRoot!.querySelector(selector)).toBeNull();
     }

@@ -1,6 +1,7 @@
 import { HTMLElementBase, canDefineCustomElements } from "./custom-element-base.js";
 import type { LocaleOption } from "../../core/localization/supported-locales.js";
 import { resolveFormText } from "../../core/localization/form-texts.js";
+import { rootStyleMarkup } from "./root-styles.js";
 
 export const DATUM_LOCALE_SELECT_TAG = "datum-locale-select";
 
@@ -11,6 +12,13 @@ function esc(value: string): string {
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
 }
+
+const LOCALE_SELECT_STYLES = `
+  select {
+    border: 1px solid #a9bbcb; background: #eef3f8;
+    border-radius: 6px; padding: 3px 6px; font-size: 12px; cursor: pointer;
+  }
+`;
 
 /**
  * Standalone locale switcher: set `.locales` / `.value`, listen for `locale-change`. Renders
@@ -71,12 +79,7 @@ export class DatumLocaleSelectElement extends HTMLElementBase {
     const name = esc(this.getAttribute("label") ?? resolveFormText(undefined, "localeLabel", this.current || "en"));
     const showLabel = this.hasAttribute("show-label");
     this.root.innerHTML = `
-      <style>
-        select {
-          border: 1px solid #a9bbcb; background: #eef3f8;
-          border-radius: 6px; padding: 3px 6px; font-size: 12px; cursor: pointer;
-        }
-      </style>
+      ${rootStyleMarkup(this.root, "locale-select", LOCALE_SELECT_STYLES)}
       ${
         // With `show-label` the visible words are a real label and the select is named by them
         // (aria-labelledby cannot reach across the shadow root from the page's own heading).

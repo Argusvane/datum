@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { BuilderController, BuilderPreviewRuntime, addressOf } from "@argusvane/datum-engine";
 import type { FormDefinition } from "@argusvane/datum-engine";
 
@@ -6,6 +6,7 @@ import "../src/builder.js";
 import type { DatumFormBuilderElement } from "../src/builder.js";
 
 import { sampleDefinition, until } from "./helpers.js";
+import { hideConstructedSheets } from "./setup/constructed-sheets.js";
 
 /**
  * The Logic workspace with the formula builder: every
@@ -776,6 +777,8 @@ describe("the Logic workspace", () => {
 
 describe("the Logic filters at the narrow tiers", () => {
   it("wraps the kind chips and gives New rule the row under them, so no chip hides behind the button", async () => {
+    // The rules are read back as <style> text: roots that take no constructed sheets.
+    onTestFinished(hideConstructedSheets());
     const element = await mountInLogic();
     const css = [...logic(element).querySelectorAll("style")].map((style) => style.textContent).join("\n");
     expect(css).toMatch(/:host\(\[data-phone\]\) \.filter-list \{ flex-wrap: wrap; overflow-x: visible; \}/);
@@ -789,6 +792,8 @@ describe("the Logic filters at the narrow tiers", () => {
   });
 
   it("marks the workspace while a strip drawer is open, and the CSS pads the surface by the drawer's width", async () => {
+    // The rules are read back as <style> text: roots that take no constructed sheets.
+    onTestFinished(hideConstructedSheets());
     const element = await mountInLogic();
     const builder = element.builder!;
     const wrap = shell(element).querySelector<HTMLElement>('[data-shell="wrap"]')!;

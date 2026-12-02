@@ -18,6 +18,7 @@
  * mounted in — a shadow root or the document — as an adopted sheet, which survives a panel
  * replacing its markup.
  */
+import { keepRootStylesFirst } from "../../render/web-component/root-styles.js";
 import { json } from "@codemirror/lang-json";
 import { HighlightStyle, bracketMatching, foldGutter, indentOnInput, syntaxHighlighting } from "@codemirror/language";
 import { Annotation, type AnnotationType, type EditorSelection, EditorState, type Extension, type Text } from "@codemirror/state";
@@ -290,6 +291,8 @@ export function mountJsonViewer(parent: HTMLElement, text: string, options: Json
       ]
     })
   });
+  // CodeMirror adopts its sheet at the front of the root; the root's own rules go back ahead of it, where its <style> stood.
+  keepRootStylesFirst(view.root);
   return {
     dom: view.dom,
     contentDom: view.contentDOM,

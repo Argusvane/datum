@@ -27,6 +27,7 @@ import { encodeBase64 } from "../../render/core/file-storage.js";
 import { HTMLElementBase, canDefineCustomElements } from "../../render/web-component/custom-element-base.js";
 import { writeDragPayload } from "../drag-drop/html5-drag-drop.js";
 import { defineDatumLocaleSelectElement } from "../../render/web-component/locale-select-element.js";
+import { adoptRootStyles, rootStyleMarkup, setRootStyles } from "../../render/web-component/root-styles.js";
 import {
   DATUM_FORM_RENDERER_TAG,
   DatumFormRendererElement,
@@ -120,6 +121,7 @@ import {
   STYLE_SECTION_IDS,
   unsavedChangesPromptHtml,
   optionsEditorHtml,
+  applyTreeIndents,
   optionsRowHasText,
   OPTIONS_EDITOR_STYLES,
   type TranslationCoverageEntry,
@@ -162,7 +164,7 @@ import {
   hasComponentJsonChanges,
   readComponentJson
 } from "../property-editor/component-json.js";
-import { beginDialogDrag, captureDialogFrame, openDialogModally } from "./dialog-frame.js";
+import { applyDialogFrame, beginDialogDrag, captureDialogFrame, openDialogModally } from "./dialog-frame.js";
 import { isEvaluableExpression } from "../../core/expressions/condition-shape.js";
 import { kernelFoldHoldsOwnAnswer, kernelJsonAnswers } from "../../core/state/submittable-fold.js";
 import { DATA_KEY_PROPERTY, buildValuePaths, holdsData } from "../../core/tree/data-scope.js";
@@ -909,7 +911,7 @@ export class DatumBuilderToolbarElement extends BuilderPanelElement {
     // header, and the heading only repeated what a column of component buttons already says.
     // Nor a collapse control: the shell's activity strip opens and closes the panel.
     const markup = `
-      <style>${builderTokens()}${TOOLBAR_STYLES}${PANEL_TITLE_STYLES}${PALETTE_NAV_STYLES}${this.iconCss()}</style>
+      ${rootStyleMarkup(this.root, "panel", `${builderTokens()}${TOOLBAR_STYLES}${PANEL_TITLE_STYLES}${PALETTE_NAV_STYLES}${this.iconCss()}`)}
       <div class="panel card-stack">
         <div class="card is-pinned panel-head panel-head--bare">
           <h2 class="panel-title panel-title--hidden">${esc(this.words.text("components.title"))}</h2>
@@ -1838,11 +1840,8 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
 
   /** The chunk's styles, appended to the shadow root once (the canvas's own sheet carries only the panel's place). */
   private ensureTryStyles(): void {
-    if (this.tryCss !== undefined && !this.root.querySelector("style[data-try-styles]")) {
-      const style = document.createElement("style");
-      style.setAttribute("data-try-styles", "");
-      style.textContent = this.tryCss;
-      this.root.append(style);
+    if (this.tryCss !== undefined) {
+      setRootStyles(this.root, "try", this.tryCss);
     }
   }
 
@@ -2931,7 +2930,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
     // A change from anywhere else (an edit, an undo, a click, Try it) ends a keyboard move.
     this.mover?.end(true);
     if (!this.ctrl) {
-      this.root.innerHTML = `<style>${builderTokens()}</style><div class="panel"><p class="empty">${esc(this.words.text("shell.noController"))}</p></div>`;
+      this.root.innerHTML = `${rootStyleMarkup(this.root, "panel", builderTokens())}<div class="panel"><p class="empty">${esc(this.words.text("shell.noController"))}</p></div>`;
       this.rendererEl = undefined;
       this.watchRenderer();
       this.preview = undefined;
@@ -3015,8 +3014,8 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       const icons = this.iconSet();
       const t = (key: BuilderTextKey, params?: Record<string, string | number>): string => esc(this.words.text(key, params));
       this.root.innerHTML = `
-        <style>${builderTokens()}${CANVAS_PANEL_STYLES}${TRY_PANEL_PLACE_STYLES}</style>
-        <style data-icon-css>${icons.css ?? ""}</style>
+        ${rootStyleMarkup(this.root, "panel", `${builderTokens()}${CANVAS_PANEL_STYLES}${TRY_PANEL_PLACE_STYLES}`)}
+        ${adoptRootStyles(this.root, "icons", icons.css) ? "" : `<style data-icon-css>${icons.css ?? ""}</style>`}
         <div class="panel panel--canvas">
           <p id="canvas-keys" class="sr-only">${t("canvas.keys")}</p>
           <p class="sr-only" aria-live="polite" data-canvas-announce></p>
@@ -4091,6 +4090,16 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       this.applyZoom();
       return;
     }
+    // The surface's styles are the canvas root's to adopt where it can; a <style> beside the surface where it cannot.
+    if (surface && adoptRootStyles(this.root, "surface", this.surfaceStyles)) {
+      if (surface.parentElement !== host) {
+        host.replaceChildren(surface);
+      }
+      host.hidden = false;
+      page.toggleAttribute("data-surface", true);
+      this.applyZoom();
+      return;
+    }
     if (surface) {
       let style = host.querySelector<HTMLStyleElement>("style[data-surface-styles]");
       if (this.surfaceStyles === undefined) {
@@ -4114,6 +4123,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       return;
     }
     host.replaceChildren();
+    adoptRootStyles(this.root, "surface", undefined);
     host.hidden = true;
     page.toggleAttribute("data-surface", false);
     this.applyZoom();
@@ -4306,6 +4316,8 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
     const style = this.root.querySelector<HTMLStyleElement>("style[data-icon-css]");
     if (style) {
       style.textContent = icons.css ?? "";
+    } else {
+      adoptRootStyles(this.root, "icons", icons.css);
     }
     this.rendererEl.extraStyles = CANVAS_CHROME_STYLES + CANVAS_HOOK_STYLES + (icons.css ?? "");
     this.paint();
@@ -7228,8 +7240,8 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
       this.unmountJsonViewer();
       this.unmountFormulaEditors();
       if (
-        this.writeMarkup(`<style>${builderTokens()}${INSPECTOR_STUB_STYLES}</style>
-        <div class="panel panel--stub" style="width:44px;display:grid;justify-items:center">
+        this.writeMarkup(`${rootStyleMarkup(this.root, "panel", `${builderTokens()}${INSPECTOR_STUB_STYLES}`)}
+        <div class="panel panel--stub">
           <button class="icon-btn" data-panel-toggle data-tip-side="start" data-tip="${esc(this.words.text("inspector.showProperties"))}" aria-label="${esc(this.words.text("inspector.showProperties"))}">${renderIcon(this.iconSet(), "properties-panel")}</button>
         </div>`)
       ) {
@@ -7324,7 +7336,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
       controller && isRoot && this.primaryValue ? controller.draftIdentity() : undefined;
 
     const markup = `
-      <style>${builderTokens()}${PROPERTIES_STYLES}${OPTIONS_EDITOR_STYLES}${PANEL_TITLE_STYLES}${this.modeActionsValue.length > 0 ? INSPECTOR_MODE_ACTION_STYLES : ""}${this.modeFindingsValue.length > 0 ? MODE_FINDINGS_STYLES : ""}${this.modeChoicesValue.length > 0 ? MODE_CHOICE_STYLES : ""}</style>
+      ${rootStyleMarkup(this.root, "panel", `${builderTokens()}${PROPERTIES_STYLES}${OPTIONS_EDITOR_STYLES}${PANEL_TITLE_STYLES}${this.modeActionsValue.length > 0 ? INSPECTOR_MODE_ACTION_STYLES : ""}${this.modeFindingsValue.length > 0 ? MODE_FINDINGS_STYLES : ""}${this.modeChoicesValue.length > 0 ? MODE_CHOICE_STYLES : ""}`)}
       <div class="panel">
         <div class="inspector-top">
         ${
@@ -7498,6 +7510,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     const scrollTop = view === this.paintedView ? this.root.querySelector<HTMLElement>(".inspector-body")?.scrollTop : undefined;
     this.paintedView = view;
     this.writeMarkup(markup);
+    applyTreeIndents(this.root);
     if (scrollTop) {
       const body = this.root.querySelector<HTMLElement>(".inspector-body");
       if (body) {
@@ -7527,6 +7540,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     if (!dialog) {
       return;
     }
+    applyDialogFrame(dialog, this.optionsEditor?.frame);
     // Focus goes to the key box.
     openDialogModally(
       dialog,

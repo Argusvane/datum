@@ -295,7 +295,8 @@ describe("createPdfDesigner", () => {
     const canvas = await mountDesignerCanvas(controller);
     const html = canvas.html();
     expect(html).toContain('class="datum-pdf-sheet"');
-    expect(html).toContain("--datum-pdf-ratio:1.4143");
+    // Set through the CSSOM, not a style attribute in the template (a strict style-src refuses those).
+    expect(html).toContain("--datum-pdf-ratio: 1.4143");
     expect(html).toContain('data-bound="firstName"');
     expect(html).toContain('<div class="datum-pdf-field__preview">');
     // The bound field's own drawing, over the sample answers.
@@ -961,7 +962,9 @@ describe("previewReport: the preview dialog, reported", () => {
     const report = await mode.previewReport({ layoutId: "a", root });
     expect(report).toMatchObject({ layoutId: "a" });
     expect(dialog.getRootNode()).toBe(root);
-    expect(root.querySelector('style[data-mode-style="pdf-preview"]')).not.toBeNull();
+    // Its styles go with it, as a sheet adopted into that root, not a <style> a strict style-src refuses.
+    expect(root.querySelector("style")).toBeNull();
+    expect(root.adoptedStyleSheets).toHaveLength(1);
   });
 
   it("reports a render that failed, and the dialog says so", async () => {

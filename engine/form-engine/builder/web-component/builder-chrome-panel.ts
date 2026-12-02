@@ -15,6 +15,7 @@
  * A docked panel hears every controller change, so it repaints only for what it shows: the
  * two regions as drafted, whether the root is dirty, and a prompt naming the root.
  */
+import { rootStyleMarkup } from "../../render/web-component/root-styles.js";
 import { BuilderController, type BuilderChangeEvent, type BuilderChangeReason } from "../controller/builder-controller.js";
 import {
   readFormChromeParts,
@@ -606,14 +607,14 @@ export class DatumBuilderChromePanelElement extends BuilderPanelElement {
     this.stateKeyClean = keys?.clean;
     const head = `<div class="panel-head chrome-head"><h2 class="panel-title"><strong>${esc(this.words.text("chrome.title"))}</strong></h2></div>`;
     if (!controller) {
-      this.writeMarkup(`<style>${builderTokens()}</style><div class="panel"><p class="empty">${esc(this.words.text("shell.noController"))}</p></div>`);
+      this.writeMarkup(`${rootStyleMarkup(this.root, "panel", builderTokens())}<div class="panel"><p class="empty">${esc(this.words.text("shell.noController"))}</p></div>`);
       return;
     }
     if (!this.primaryValue) {
       // Another mode's document (a PDF layout) has no chrome: the shell hides this
       // panel's strip item on such a tab, so this is a panel used on its own.
       this.writeMarkup(
-        `<style>${builderTokens()}${CHROME_PANEL_STYLES}${PANEL_TITLE_STYLES}</style><div class="panel panel--chrome">${head}<p class="empty">${esc(this.words.text("chrome.notPrimary"))}</p></div>`
+        `${rootStyleMarkup(this.root, "panel", `${builderTokens()}${CHROME_PANEL_STYLES}${PANEL_TITLE_STYLES}`)}<div class="panel panel--chrome">${head}<p class="empty">${esc(this.words.text("chrome.notPrimary"))}</p></div>`
       );
       return;
     }
@@ -656,7 +657,7 @@ export class DatumBuilderChromePanelElement extends BuilderPanelElement {
     const prompt = held && !held.external && held.componentId === rootId ? describeUnsavedChanges(controller, held) : undefined;
     const focus = this.captureFocus();
     const markup = `
-      <style>${builderTokens()}${CHROME_PANEL_STYLES}${PANEL_TITLE_STYLES}</style>
+      ${rootStyleMarkup(this.root, "panel", `${builderTokens()}${CHROME_PANEL_STYLES}${PANEL_TITLE_STYLES}`)}
       <div class="panel panel--chrome">
         <div class="inspector-top">
         ${head}

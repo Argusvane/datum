@@ -47,6 +47,7 @@ import {
   isCaretControl,
   pdfLayoutConditionFindings,
   resolveLocalizedText,
+  setRootStyles,
   type BuilderController,
   type BuilderWorkspace,
   type DatumBuilderElement,
@@ -134,12 +135,8 @@ class BuilderAgentUi {
       this.live = root.querySelector<HTMLElement>("[data-agent-live]") ?? undefined;
     }
     const words = wordsOf(this.wrapper);
-    if (!root.querySelector("style[data-agent-styles]")) {
-      const style = document.createElement("style");
-      style.setAttribute("data-agent-styles", "");
-      style.textContent = BUILDER_AGENT_STYLES;
-      root.append(style);
-    }
+    // Adopted where the root takes sheets, so it draws under a style-src without 'unsafe-inline'.
+    setRootStyles(root, "agent", BUILDER_AGENT_STYLES);
     // Beside the Download warning, above the builder: the first things in the element, outside
     // the shell that goes inert. Without the builder yet (an attachment before the first
     // connection), at the end; the wrapper's first build replaces them and they are made again.

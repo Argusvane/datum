@@ -4,6 +4,7 @@
  * chunk of its own the first time it opens (`palette-loader.ts`). The shell builds the commands;
  * each runs through the same method its control calls, so nothing here is a second path.
  */
+import { rootStyleMarkup } from "../../render/web-component/root-styles.js";
 import { builderTokens, esc } from "../web-component/builder-shared.js";
 import { HTMLElementBase, canDefineCustomElements } from "../../render/web-component/custom-element-base.js";
 import { rankCommands, type BuilderCommand, type BuilderCommandGroup, type RankedCommand } from "./palette-filter.js";
@@ -121,7 +122,7 @@ export class DatumBuilderPaletteElement extends HTMLElementBase {
     this.drawnVersion = this.wordsVersion;
     const w = this.words;
     const commands = esc(w.text("palette.label"));
-    this.root.innerHTML = `<style>${builderTokens()}${PALETTE_STYLES}</style>
+    this.root.innerHTML = `${rootStyleMarkup(this.root, "surface", `${builderTokens()}${PALETTE_STYLES}`)}
       <dialog class="palette" aria-label="${commands}" data-palette>
         <div class="palette-box">
           <input type="text" data-palette-input role="combobox" aria-expanded="true" aria-controls="palette-list"

@@ -46,6 +46,7 @@ import {
   DATUM_LOCALE_SELECT_TAG,
   type DatumLocaleSelectElement
 } from "../../render/web-component/locale-select-element.js";
+import { adoptRootStyles, rootStyleMarkup, setRootStyles } from "../../render/web-component/root-styles.js";
 import {
   PRIMARY_BUILDER_MODE,
   type BuilderDocument,
@@ -1640,7 +1641,6 @@ export class DatumBuilderElement extends HTMLElementBase {
   private readonly formSettingsUnsubs = new Map<BuilderMode, () => void>();
   /** Which bar button opened the shared menu popover: the document's menu or the +. */
   private documentMenuOpener: "menu" | undefined;
-  private modeStyleEl: HTMLStyleElement | undefined;
   /** The controller the panels and the bar are pointed at, so a re-point is only done on a change. */
   private pointedController: BuilderController | undefined;
   private barUnsub: Array<() => void> = [];
@@ -2298,10 +2298,9 @@ export class DatumBuilderElement extends HTMLElementBase {
     }
     this.overviewAddDown?.();
     const overlays = mode.overlays ?? [];
-    const style = document.createElement("style");
-    style.setAttribute("data-mode-style", `${mode.id}-add`);
-    style.textContent = mode.styles ?? "";
-    this.rootNode.append(...overlays, style);
+    const stylePart = `mode-add:${mode.id}`;
+    this.rootNode.append(...overlays);
+    setRootStyles(this.rootNode, stylePart, mode.styles);
     for (const overlay of overlays) {
       if (this.shellWidth > 0) {
         overlay.style.setProperty("--db-shell-w", `${this.shellWidth}px`);
@@ -2321,7 +2320,7 @@ export class DatumBuilderElement extends HTMLElementBase {
       if (this.overviewAddDown === down) {
         this.overviewAddDown = undefined;
       }
-      style.remove();
+      setRootStyles(this.rootNode, stylePart, undefined);
       // Once the mode is on the page its chrome is its own again.
       if (this.activeMode !== mode) {
         for (const overlay of overlays) {
@@ -4576,6 +4575,8 @@ export class DatumBuilderElement extends HTMLElementBase {
     const style = this.rootNode.querySelector<HTMLStyleElement>("style[data-icon-css]");
     if (style) {
       style.textContent = icons.css ?? "";
+    } else {
+      adoptRootStyles(this.rootNode, "icons", icons.css);
     }
     this.syncBar();
   }
@@ -4949,9 +4950,13 @@ export class DatumBuilderElement extends HTMLElementBase {
     this.disposeSheetGestures();
     this.hostSlotHomes = [];
     this.surfaceSheets.clear();
+    // Adopted sheets, not <style> elements, so the shell draws under a style-src without 'unsafe-inline'.
+    // The shell's rules first and the icon set's after them, as the two elements stood.
+    const shellStyles = rootStyleMarkup(this.rootNode, "shell", wrapperStyles());
+    const iconStyles = adoptRootStyles(this.rootNode, "icons", icons.css) ? "" : `<style data-icon-css>${icons.css ?? ""}</style>`;
     this.rootNode.innerHTML = `
-      <style>${wrapperStyles()}</style>
-      <style data-icon-css>${icons.css ?? ""}</style>
+      ${shellStyles}
+      ${iconStyles}
       <div class="wrap" part="wrap" data-shell="wrap">
         <div class="bar" part="bar" data-shell="bar">
           <div class="bar-lead" data-bar-lead>
@@ -10172,14 +10177,8 @@ export class DatumBuilderElement extends HTMLElementBase {
     // Every overlay in the root, a mode's that is not on the page included (a PDF preview dialog
     // put up from the Form workspace); one added later inherits it from a `:host` rule
     // in the shadow root, never an inline style on the host (a framework may own the host's style).
-    let rule = this.rootNode?.querySelector<HTMLStyleElement>("style[data-shell-width]");
-    if (!rule && this.rootNode) {
-      rule = document.createElement("style");
-      rule.setAttribute("data-shell-width", "");
-      this.rootNode.append(rule);
-    }
-    if (rule) {
-      rule.textContent = `:host { --db-shell-w: ${value}; }`;
+    if (this.rootNode) {
+      setRootStyles(this.rootNode, "shell-width", `:host { --db-shell-w: ${value}; }`, { varying: true });
     }
     const overlays = new Set<HTMLElement>(this.activeMode?.overlays ?? []);
     for (const child of this.rootNode?.children ?? []) {
@@ -10199,11 +10198,7 @@ export class DatumBuilderElement extends HTMLElementBase {
     }
     this.applyShellWidth();
     if (mode.styles) {
-      const style = document.createElement("style");
-      style.setAttribute("data-mode-style", mode.id);
-      style.textContent = mode.styles;
-      this.rootNode.append(style);
-      this.modeStyleEl = style;
+      setRootStyles(this.rootNode, `mode:${mode.id}`, mode.styles);
     }
   }
 
@@ -10212,8 +10207,7 @@ export class DatumBuilderElement extends HTMLElementBase {
     for (const overlay of mode.overlays ?? []) {
       overlay.remove();
     }
-    this.modeStyleEl?.remove();
-    this.modeStyleEl = undefined;
+    setRootStyles(this.rootNode, `mode:${mode.id}`, undefined);
   }
 
   /** Shows a mode's surface on the canvas in the sheet's place, or the sheet again. */

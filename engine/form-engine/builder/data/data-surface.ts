@@ -15,6 +15,7 @@
  * what the text would add or change, then Add missing fields or Replace form contents, each
  * one undo step.
  */
+import { rootStyleMarkup } from "../../render/web-component/root-styles.js";
 import type { BuilderController, BuilderChangeReason } from "../controller/builder-controller.js";
 import { type BuilderTextCatalog, type BuilderTextKey } from "../logic/builder-texts.js";
 import { areaWords } from "./data-texts-en.js";
@@ -30,6 +31,7 @@ import { buildSchemaTable, filterSchemaRows, type SchemaRow, type SchemaTable } 
 import {
   DATA_MODEL_IMPORT_FOCUS_KEYS,
   DATA_MODEL_IMPORT_STYLES,
+  applyDataModelDepths,
   DataModelImporter,
   focusedResultsKey,
   restoreResultsFocus,
@@ -286,7 +288,7 @@ export class DatumBuilderDataElement extends HTMLElementBase {
   private frame(): HTMLElement {
     let main = this.root.querySelector<HTMLElement>("[data-data-main]");
     if (!main) {
-      this.root.innerHTML = `<style>${builderTokens()}${DATA_STYLES}${SURFACE_SHEET_STYLES}${DATA_MODEL_IMPORT_STYLES}${IMPORT_DIALOG_STYLES}</style>
+      this.root.innerHTML = `${rootStyleMarkup(this.root, "surface", `${builderTokens()}${DATA_STYLES}${SURFACE_SHEET_STYLES}${DATA_MODEL_IMPORT_STYLES}${IMPORT_DIALOG_STYLES}`)}
         <div class="data" data-data-main></div>
         <p class="sr-only" aria-live="polite" data-data-live></p>
         <dialog class="import-dialog" aria-labelledby="data-import-title" data-import-dialog>
@@ -785,6 +787,7 @@ export class DatumBuilderDataElement extends HTMLElementBase {
     const body = dialog.querySelector<HTMLElement>("[data-import-body]")!;
     if (!body.querySelector("[data-model-input]")) {
       body.innerHTML = this.importer.frameHtml("data-import-error");
+      applyDataModelDepths(body);
       this.importResultsKey = undefined;
     }
     if (typeof dialog.showModal === "function") {
@@ -834,6 +837,7 @@ export class DatumBuilderDataElement extends HTMLElementBase {
       if (region) {
         const focus = focusedResultsKey(dialog, this.root.activeElement, DATA_MODEL_IMPORT_FOCUS_KEYS);
         region.innerHTML = results.html;
+        applyDataModelDepths(region);
         this.importResultsKey = results.key;
         restoreResultsFocus(dialog, focus);
       }

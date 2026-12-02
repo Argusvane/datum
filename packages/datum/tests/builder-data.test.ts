@@ -1,9 +1,10 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import "../src/builder.js";
 import type { DatumFormBuilderElement } from "../src/builder.js";
 
 import { sampleDefinition, until } from "./helpers.js";
+import { hideConstructedSheets } from "./setup/constructed-sheets.js";
 
 /**
  * The Data workspace: the schema table, its views, and the answer's storage settings
@@ -305,6 +306,8 @@ describe("the checks on the server", () => {
 
 describe("the Data row drawer at the narrow tiers", () => {
   it("has a Close in its head, shown wherever the drawer overlays the table, not only on a phone", async () => {
+    // The rules are read back as <style> text: roots that take no constructed sheets.
+    onTestFinished(hideConstructedSheets());
     const element = await mountInData();
     data(element).querySelector<HTMLButtonElement>('[data-data-row="fullName"]')!.click();
     await until(() => data(element).querySelector("[data-data-editor]"));

@@ -1,4 +1,5 @@
 import type { BuilderController, BuilderMoveTarget } from "../controller/builder-controller.js";
+import { rootStyleMarkup } from "../../render/web-component/root-styles.js";
 import type { BuilderTextKey, BuilderWords } from "../logic/builder-texts.js";
 import type { NestedTreeNodeView } from "../tree-editor/nested-tree-view.js";
 import { drawnComponentId, zoneItems } from "../web-component/builder-shared.js";
@@ -133,7 +134,7 @@ export class CanvasMove {
       })
       .join("");
     slot.innerHTML = `<dialog class="db-confirm db-move" aria-labelledby="db-move-title" data-prompt data-move-prompt>
-        <style>${MOVE_DIALOG_STYLES}</style>
+        ${rootStyleMarkup(this.host.root, "move-dialog", MOVE_DIALOG_STYLES)}
         <h4 id="db-move-title">${esc(this.text("move.title", { name }))}</h4>${nowhere ? `<p data-move-nowhere>${esc(this.text("move.nowhere", { name }))}</p>` : ""}
         <label class="db-move-field"><span>${esc(this.text("move.target"))}</span><select data-move-target>${options}</select></label>
         <label class="db-move-field"><span>${esc(this.text("move.position"))}</span><select data-move-position></select></label>

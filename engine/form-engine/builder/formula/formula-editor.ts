@@ -33,6 +33,7 @@
  * and the theme are created the first time an editor mounts, so the module's import has no
  * side effect a bundler keeps.
  */
+import { keepRootStylesFirst } from "../../render/web-component/root-styles.js";
 import { acceptCompletion, autocompletion, completionStatus, snippet, type Completion, type CompletionContext, type CompletionResult, type CompletionSection, type CompletionSource } from "@codemirror/autocomplete";
 import { HighlightStyle, StreamLanguage, syntaxHighlighting, type StreamParser } from "@codemirror/language";
 import { setDiagnostics, type Diagnostic } from "@codemirror/lint";
@@ -1061,6 +1062,8 @@ export function mountFormulaEditor(parent: HTMLElement, options: CodeMirrorFormu
       ]
     })
   });
+  // CodeMirror adopts its sheet at the front of the root; the root's own rules go back ahead of it, where its <style> stood.
+  keepRootStylesFirst(view.root);
   markProblems();
 
   /** The suggestions popover's footer line, once the popover is in the DOM. */

@@ -21,6 +21,7 @@
  * around the picture (the bar, the status, the words) reads the type scale's tokens.
  * No backticks in the comments below: this is a template literal.
  */
+import { setRootStyles } from "../../render/web-component/root-styles.js";
 
 /** The class on the map's root element, and the bundle checks' sentinel for the map's chunk. */
 export const JOURNEY_MAP_ROOT_CLASS = "datum-journey-map";
@@ -273,24 +274,12 @@ export const JOURNEY_MAP_STYLES = `
   }
 `;
 
-/** The attribute that marks the map's stylesheet in a root, so it is put there once. */
-const STYLES_MARK = "data-journey-map-styles";
-
 /**
  * Puts the map's stylesheet into `root` once, for a map drawn there: a shadow root (a panel's
- * tree, as the canvas's own surface styles are), or a document, in its head, for a map in the
- * page itself. A root that has it already gets nothing more; the sheet it has is returned.
+ * tree, as the canvas's own surface styles are), or a document, for a map in the page itself.
+ * An adopted sheet where the root takes one (a page whose `style-src` has no `'unsafe-inline'`
+ * refuses a `<style>`), else a `<style>` at the end of the root or the document's head.
  */
-export function journeyMapStylesInto(root: ShadowRoot | Document): HTMLStyleElement {
-  const found = root.querySelector<HTMLStyleElement>(`style[${STYLES_MARK}]`);
-  if (found) {
-    return found;
-  }
-  const doc = (root as ShadowRoot).ownerDocument ?? (root as Document);
-  const style = doc.createElement("style");
-  style.setAttribute(STYLES_MARK, "");
-  style.textContent = JOURNEY_MAP_STYLES;
-  const host = (root as Document).head ?? root;
-  host.append(style);
-  return style;
+export function journeyMapStylesInto(root: ShadowRoot | Document): void {
+  setRootStyles(root, "journey-map", JOURNEY_MAP_STYLES);
 }

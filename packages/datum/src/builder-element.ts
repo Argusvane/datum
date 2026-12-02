@@ -76,7 +76,8 @@ import {
   type PdfTemplateResolver,
   type PdfThemeDefinition,
   type PrintTheme,
-  type TranslationCatalog
+  type TranslationCatalog,
+  rootStyleMarkup
 } from "@argusvane/datum-engine";
 
 import type { DatumFormDataSources } from "./form-element.js";
@@ -457,6 +458,29 @@ function hasSubmitButton(node: FormDefinition["root"]): boolean {
 const NO_SUBMIT_WARNING_KEY = "shell.file.noSubmitWarning";
 /** The tokens this element's own shadow root reads (status card, Download notice, assistant banner), set on its host while dark. */
 const SCHEME_LOOK_TOKENS: readonly string[] = ["--db-surface", "--db-ink", "--db-warn-soft", "--db-warn-line", "--db-focus", "--db-line-card"];
+
+/** The wrapper's own rules, adopted into its shadow root (a `<style>` only where sheets cannot be adopted). */
+const BUILDER_WRAPPER_STYLES = `
+  :host { display: block; }
+  datum-builder { display: block; }
+  /*
+   * A contained builder fills this element's box. The box is the page's to size — a
+   * height, or a flex/grid cell — and 720px is what it gets when the page says nothing.
+   * The inner builder takes the full height by percentage as well as by flex, so it is
+   * still bounded when the page's own stylesheet makes this element a plain block.
+   */
+  :host([layout="contained"]) { display: flex; flex-direction: column; height: 720px; min-height: 460px; }
+  :host([layout="contained"]) datum-builder { flex: 1 1 auto; min-height: 0; height: 100%; }
+  datum-builder[hidden], [data-mode-status][hidden] { display: none; }
+  /* A side whose chunk is loading or failed: a card in the builder's place or above it. */
+  [data-mode-status] { display: grid; gap: 8px; padding: 8px 12px; font: inherit; color: var(--db-ink, inherit); background: var(--db-surface, transparent); }
+  [data-mode-status] p { margin: 0; }
+  [data-mode-status] > div { display: grid; gap: 4px; justify-items: start; padding: 8px 12px; border: 1px solid currentColor; border-radius: 4px; }
+  /* A Download that left something out (no Submit button) says so above the builder until dismissed. */
+  [data-file-warning] { display: flex; align-items: center; gap: 12px; margin: 0 0 8px; padding: 8px 12px; font: inherit; border: 1px solid var(--db-warn-line, currentColor); border-radius: 4px; color: var(--db-ink, inherit); background: var(--db-warn-soft, transparent); }
+  [data-file-warning][hidden] { display: none; }
+  [data-file-warning] p { flex: 1 1 auto; margin: 0; }
+`;
 
 /**
  * The form builder as one element a page configures with a form definition and plain data:
@@ -3063,27 +3087,7 @@ export class DatumFormBuilderElement extends ElementBase {
 
   private buildDom(): void {
     this.root.innerHTML = `
-      <style>
-        :host { display: block; }
-        datum-builder { display: block; }
-        /*
-         * A contained builder fills this element's box. The box is the page's to size — a
-         * height, or a flex/grid cell — and 720px is what it gets when the page says nothing.
-         * The inner builder takes the full height by percentage as well as by flex, so it is
-         * still bounded when the page's own stylesheet makes this element a plain block.
-         */
-        :host([layout="contained"]) { display: flex; flex-direction: column; height: 720px; min-height: 460px; }
-        :host([layout="contained"]) datum-builder { flex: 1 1 auto; min-height: 0; height: 100%; }
-        datum-builder[hidden], [data-mode-status][hidden] { display: none; }
-        /* A side whose chunk is loading or failed: a card in the builder's place or above it. */
-        [data-mode-status] { display: grid; gap: 8px; padding: 8px 12px; font: inherit; color: var(--db-ink, inherit); background: var(--db-surface, transparent); }
-        [data-mode-status] p { margin: 0; }
-        [data-mode-status] > div { display: grid; gap: 4px; justify-items: start; padding: 8px 12px; border: 1px solid currentColor; border-radius: 4px; }
-        /* A Download that left something out (no Submit button) says so above the builder until dismissed. */
-        [data-file-warning] { display: flex; align-items: center; gap: 12px; margin: 0 0 8px; padding: 8px 12px; font: inherit; border: 1px solid var(--db-warn-line, currentColor); border-radius: 4px; color: var(--db-ink, inherit); background: var(--db-warn-soft, transparent); }
-        [data-file-warning][hidden] { display: none; }
-        [data-file-warning] p { flex: 1 1 auto; margin: 0; }
-      </style>
+      ${rootStyleMarkup(this.root, "wrapper", BUILDER_WRAPPER_STYLES)}
       <div data-mode-status hidden></div>
       <div data-file-warning role="status" hidden><p data-file-warning-message></p><button type="button" data-file-warning-dismiss>Dismiss</button></div>
       <datum-builder${this.innerBuilderAttributes()}>

@@ -33,7 +33,8 @@ import {
   type FormTextResolver,
   type JourneyRenderKit,
   type LanguagePack,
-  type RuntimeRenderOptions
+  type RuntimeRenderOptions,
+  setRootStyles
 } from "@argusvane/datum-engine";
 import type { DatumFormRendererElement } from "@argusvane/datum-engine";
 
@@ -119,12 +120,8 @@ class AgentUi {
       this.live = root.querySelector<HTMLElement>("[data-agent-live]") ?? undefined;
     }
     if (this.banner === undefined) {
-      if (!root.querySelector("style[data-agent-styles]")) {
-        const style = document.createElement("style");
-        style.setAttribute("data-agent-styles", "");
-        style.textContent = AGENT_UI_STYLES;
-        root.append(style);
-      }
+      // Adopted where the root takes sheets, so it draws under a style-src without 'unsafe-inline'.
+      setRootStyles(root, "agent", AGENT_UI_STYLES);
       const banner = document.createElement("div");
       banner.setAttribute("data-agent-banner", "");
       banner.setAttribute("role", "region");
