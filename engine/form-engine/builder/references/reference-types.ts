@@ -101,11 +101,11 @@ export interface ReferenceSite {
   /** The language of a translation. */
   locale?: string;
   /**
-   * A test scenario entry (its position and id, and the journey its scenario runs when it says
-   * so with `given journey`), the span of the reference in the entry's source, and the kind of
+   * A test scenario entry (its position and id, its scenario's name, and the journey it runs
+   * when it says so with `given journey`), the span of the reference in the entry's source, and the kind of
    * step on the reference's line (`expectValue`, `expectFormula`, …) when it is a step's.
    */
-  scenario?: { index: number; id: string; journey?: string };
+  scenario?: { index: number; id: string; journey?: string; name?: string };
   span?: { line: number; start: number; end: number };
   statement?: string;
 }

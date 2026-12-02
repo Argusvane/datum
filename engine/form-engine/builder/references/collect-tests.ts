@@ -14,8 +14,8 @@
  *   journey's own and is left out; a `journey` name is a journey.
  * - `given locale = "<code>"` names a language, the code's span inside its quotes.
  *
- * Kept out of the builder's main chunk: it needs the test language's parser, which the Tests
- * chunk brings.
+ * The test language's parser is in the builder's core: the Tests chunk renames through this
+ * collector, and a delete lists the scenarios that read what it takes (`dependents.ts`).
  */
 import type { FormulaFunctionSignature } from "../../core/expressions/formula-types.js";
 import { formulaFunctionSignatures } from "../../core/expressions/function-table.js";
@@ -56,7 +56,7 @@ export function collectTestReferences(tests: FormTestConfiguration | undefined, 
     }
     for (const scenario of parsed.scenarios) {
       const given = scenario.givens.find((entry) => entry.kind === "given" && entry.key === "journey");
-      const scenarioSite = { index, id: entry.id, ...(given !== undefined && given.kind === "given" && given.key === "journey" ? { journey: given.value } : {}) };
+      const scenarioSite = { index, id: entry.id, ...(given !== undefined && given.kind === "given" && given.key === "journey" ? { journey: given.value } : {}), name: scenario.name };
       const statements = new Map<number, string>();
       for (const step of scenario.steps) {
         statements.set(step.line, step.kind);

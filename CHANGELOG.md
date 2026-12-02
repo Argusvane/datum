@@ -332,6 +332,10 @@ release across npm, Maven Central and PyPI. 0.1.0 is published to npm only. What
   component's whole id, as the saved layout always did and as the PDF fills it.
 - Builder: deleting a field of a repeating section or data grid takes it out of the section's row fields
   (`collection.itemFields`), so new rows no longer carry a key for a field the form no longer has; Undo puts it back.
+- Builder: deleting a field lists each test scenario that reads it, as "Test “…” reads it and will fail (tests are
+  never changed)". A delete never edits a test: with only tests listed the prompt offers no *Also remove references*
+  box, and a note says tests stay as written even when it is ticked. The assistant's `get_component` lists them among
+  the dependents, and `remove_components` reports them under `testsAffected` without refusing for them.
 
 ## [0.1.0] - 2026-11-26
 

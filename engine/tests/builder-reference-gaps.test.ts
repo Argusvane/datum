@@ -7,6 +7,9 @@ import { missingLayoutBindings } from "../form-engine/builder/pdf-designer/layou
 import { renamePdfLayoutConditions } from "../form-engine/builder/pdf-designer/layout-conditions.js";
 import { followRenameInTemplateTree } from "../form-engine/builder/pdf-designer/pdf-template-designer.js";
 import { missingPrintSlotBindings } from "../form-engine/builder/print/print-slot-bindings.js";
+import { describeDelete } from "../form-engine/builder/web-component/panels/panel-shared.js";
+import { deleteConfirmHtml } from "../form-engine/builder/web-component/builder-shared.js";
+import type { FormTestConfiguration } from "../form-engine/core/form-tests/form-test-types.js";
 import { sourceHash } from "../form-engine/core/localization/translations.js";
 import type { OutsideDocument } from "../form-engine/core/localization/locale-documents.js";
 import type { ComponentDefinition } from "../form-engine/core/schema/contracts.js";
@@ -510,5 +513,65 @@ describe("a repeating section's row fields", () => {
     expect(fieldsOf(ctrl)).toEqual(["qty"]);
     ctrl.undo();
     expect(fieldsOf(ctrl)).toEqual(["sku", "qty", "note"]);
+  });
+});
+
+describe("a form test that reads a deleted field", () => {
+  const withSection = (): ComponentNode => ({
+    ...form(),
+    children: {
+      content: [
+        ...form().children!.content!,
+        { id: "items", type: "repeatingSection", configuration: { label: "Items" }, collection: {}, children: { content: [{ id: "sku", type: "text", configuration: { dataKey: "code" } }] } }
+      ]
+    }
+  });
+  const tests = (): FormTestConfiguration => ({
+    scenarios: [
+      { id: "s1", source: 'test "reads amount"\n  set amount = 2\n  expect other = 1\n' },
+      { id: "s2", source: 'test "adds a row"\n  add row to items with code = 1\n' },
+      { id: "s3", source: 'test "formula"\n  expect amount + 1 = 3\n' },
+      { id: "s4", source: 'test "other only"\n  set other = 1\n' }
+    ]
+  });
+  const make = (journeys?: unknown) => {
+    const made = harness(withSection(), { journeys });
+    made.ctrl.setTests(tests(), { silent: true });
+    return made;
+  };
+
+  it("is listed by the delete, worded as never changed, once per scenario", () => {
+    const { ctrl } = make();
+    expect(ctrl.dependentsOf("amount")).toEqual([
+      { kind: "test", testId: "s1", testName: "reads amount" },
+      { kind: "test", testId: "s3", testName: "formula" }
+    ]);
+    expect(ctrl.dependentsOf("sku")).toEqual([{ kind: "test", testId: "s2", testName: "adds a row" }]);
+    expect(ctrl.dependentsOf("items").map((entry) => entry.kind === "test" && entry.testId)).toEqual(["s2"]);
+    expect(dependentLines(ctrl.dependentsOf("amount"))).toEqual([
+      "Test “reads amount” reads it and will fail (tests are never changed)",
+      "Test “formula” reads it and will fail (tests are never changed)"
+    ]);
+  });
+
+  it("offers no box to remove references when only tests read it, and says a ticked box leaves tests alone", () => {
+    const { ctrl } = make();
+    const onlyTests = deleteConfirmHtml(describeDelete(ctrl, "amount"));
+    expect(onlyTests).toContain("Test “reads amount” reads it and will fail (tests are never changed)");
+    expect(onlyTests).not.toContain("data-confirm-also-remove");
+    expect(onlyTests).toContain("Tests are never changed by a delete: edit or remove them in Tests.");
+    const mixed = deleteConfirmHtml(describeDelete(make({ journeys: [{ id: "j", name: "J", pages: [{ id: "p", title: "P", components: ["amount"] }] }] }).ctrl, "amount"));
+    expect(mixed).toContain("data-confirm-also-remove");
+    expect(mixed).toContain("Tests are never changed by a delete, even with references removed: edit or remove them in Tests.");
+  });
+
+  it("is left as written by a delete with its references, and by its Undo and Redo", () => {
+    const { ctrl } = make();
+    ctrl.remove("amount", { removeReferences: true });
+    expect(ctrl.tests()).toEqual(tests());
+    ctrl.undo();
+    expect(ctrl.tests()).toEqual(tests());
+    ctrl.redo();
+    expect(ctrl.tests()).toEqual(tests());
   });
 });

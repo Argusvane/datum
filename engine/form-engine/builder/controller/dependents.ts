@@ -1,7 +1,8 @@
 /**
  * What else in a form leans on a component, for the delete confirmation and its "Also remove
  * references" choice: the rules of other components that read
- * it, the journey pages that list or condition on it, and the PDF layouts that bind to it.
+ * it, the journey pages that list or condition on it, and the PDF layouts that bind to it; and the
+ * test scenarios that read it, which are listed and never changed.
  *
  * Two pure functions over a {@link DependentsSource} (the tree, plus the journeys' and the
  * layouts' blocks as the modes hold them): {@link dependentsOf} says what depends on a
@@ -19,6 +20,8 @@
 import type { ComponentNode, ComponentRules } from "../../core/schema/types.js";
 import type { JourneyConfiguration } from "../../core/schema/journey.js";
 import type { PdfConfiguration } from "../../core/schema/pdf-layout.js";
+import type { FormTestConfiguration } from "../../core/form-tests/form-test-types.js";
+import { collectTestReferences } from "../references/collect-tests.js";
 import { builderPlural, builderText, type BuilderTextOptions } from "../logic/builder-texts.js";
 import { isRecord } from "../../core/util/values.js";
 import { collectFormReferences, formNodeAt } from "../references/collect-form.js";
@@ -38,6 +41,8 @@ export interface DependentsSource {
   journey?: JourneyConfiguration | undefined;
   /** The PDF layouts' block, when the form has the PDF mode's. */
   pdf?: PdfConfiguration | undefined;
+  /** The form's test scenarios: listed when one reads what a delete takes, never changed. */
+  tests?: FormTestConfiguration | undefined;
 }
 
 /** A rule of another component that reads the component. */
@@ -83,7 +88,22 @@ export interface PrintDependent {
   band: "header" | "footer";
 }
 
-export type Dependent = RuleDependent | JourneyDependent | PdfDependent | PrintDependent;
+/**
+ * A test scenario that reads the component: it will fail once the component is gone. Listed,
+ * never changed: no delete, with its references or without, edits a test.
+ */
+export interface TestDependent {
+  kind: "test";
+  /** The scenario entry's id. */
+  testId: string;
+  /** Its name (`test "<name>"`), else its id. */
+  testName: string;
+}
+
+export type Dependent = RuleDependent | JourneyDependent | PdfDependent | PrintDependent | TestDependent;
+
+/** The kinds of a scenario's reference that name a component or its data, as the test runner reads them; a `pluck` key and a page, journey or language name none. */
+const TEST_KINDS: ReadonlySet<ReferenceKindId> = new Set(["test-path", "test-collection", "test-row-key", "test-formula-read"]);
 
 /** What each owner holds once the references to a component are cleared. `undefined` blocks: unchanged. */
 export interface WithoutDependents {
@@ -163,8 +183,9 @@ function readersOf(source: DependentsSource, removal: Removal): Reference[] {
  * Everything outside `componentId` and what is inside it that names it: other components'
  * rules, the print header and footer, journey pages, PDF layouts. A rule inside the subtree about
  * the subtree goes with it and is no dependent. In the order the form has them: the tree's (its
- * rules, then the header and footer, once each), then the journeys', then the layouts'; each place
- * once per kind of reference.
+ * rules, then the header and footer, once each), then the journeys', then the layouts', then the
+ * test scenarios that read it (each once; a delete never changes them); each place once per kind
+ * of reference.
  */
 export function dependentsOf(source: DependentsSource, componentId: string): Dependent[] {
   const removal = removalOf(source.root, componentId);
@@ -216,6 +237,15 @@ export function dependentsOf(source: DependentsSource, componentId: string): Dep
       for (const found of layout.found.filter((entry) => entry.where === where)) {
         out.push({ kind: "pdf", layoutId: layout.layoutId, layoutName: layout.layoutName, where, ...(found.detail !== undefined ? { detail: found.detail } : {}) });
       }
+    }
+  }
+  // Last, the test scenarios that read it, each once: the test runner fails a read of a field the form lacks.
+  const tests = new Set<number>();
+  for (const reference of collectTestReferences(source.tests)) {
+    const scenario = reference.site.scenario!;
+    if (!tests.has(scenario.index) && TEST_KINDS.has(reference.kind) && referenceReadsRemoval(reference, removal)) {
+      tests.add(scenario.index);
+      out.push({ kind: "test", testId: scenario.id, testName: nameOfText(scenario.name) ?? scenario.id });
     }
   }
   return out;
@@ -352,6 +382,8 @@ export function dependentLines(dependents: readonly Dependent[], words?: Builder
         );
       case "print":
         return builderText(`confirm.delete.dependents.print.${dependent.band}`, undefined, words);
+      case "test":
+        return builderText("confirm.delete.dependents.test", { name: dependent.testName }, words);
     }
   });
 }

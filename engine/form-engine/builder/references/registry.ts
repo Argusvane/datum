@@ -9,6 +9,7 @@
  * chunk that needs one document's references does not take the others'.
  */
 import type { ReferenceKind, ReferenceKindId } from "./reference-types.js";
+import { TEST_REFERENCE_KINDS } from "./registry-tests.js";
 
 /**
  * The kinds the builder reads on every edit, by document: the form's own, the journeys', the
@@ -85,9 +86,9 @@ export const REFERENCE_KINDS: readonly ReferenceKind[] = [
   { id: "translation-pdf-text", document: "translations", reads: "template" }
 ];
 
-const BY_ID: ReadonlyMap<ReferenceKindId, ReferenceKind> = new Map(REFERENCE_KINDS.map((kind) => [kind.id, kind]));
+const BY_ID: ReadonlyMap<ReferenceKindId, ReferenceKind> = new Map([...REFERENCE_KINDS, ...TEST_REFERENCE_KINDS].map((kind) => [kind.id, kind]));
 
-/** The registry entry of `id`. */
+/** The registry entry of `id`, a test scenario's kinds (`registry-tests.ts`) included. */
 export function referenceKind(id: ReferenceKindId): ReferenceKind {
   return BY_ID.get(id)!;
 }

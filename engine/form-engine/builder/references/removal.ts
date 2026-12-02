@@ -318,7 +318,7 @@ export function textWithout(value: unknown, ids: ReadonlySet<string>): unknown {
  * id by the subtree's ids, a binding or a path by their ids and data paths, a formula by its
  * paths (a rule of the form also by the keys of its row), a journey condition by its form-scoped
  * paths, a template text by its placeholders, an expression tree by its `path` nodes, a key of a
- * map by the subtree's ids. A kind read in none of these ways (a worked-out value's formula over
+ * map by the subtree's ids, a row key by the keys the removed fields have in the row it names. A kind read in none of these ways (a worked-out value's formula over
  * the page's own fields, a page, a language) reads nothing a removal takes.
  */
 export function referenceReadsRemoval(reference: Reference, removal: Removal): boolean {
@@ -345,6 +345,9 @@ export function referenceReadsRemoval(reference: Reference, removal: Removal): b
       return target.type === "template" && answerTextReads(target.text, removal);
     case "expression":
       return target.type === "expression" && expressionReads(target.tree, removal.ids);
+    case "row-key":
+      // A key in the row of a collection, as written (`add row to items with sku = 1`): one of the removed fields' keys in that row.
+      return target.type === "row-key" && target.collection !== undefined && (removal.rowKeys.get(target.collection) ?? []).includes(target.key);
     case "key":
       // A map keyed by a component's id (a Check answers row's wording): the id itself.
       return target.type === "component" && removal.ids.has(target.id);

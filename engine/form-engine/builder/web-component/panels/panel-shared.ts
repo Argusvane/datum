@@ -55,14 +55,24 @@ export function describeDelete(
   // that row shows none (a mode's own node ids).
   const row = controller.idRow(componentId);
   const idShown = row?.mode === "hidden" ? false : row?.mode === "static" && row.text !== undefined ? row.text : undefined;
-  // What else names it: listed, with the box that clears them in the same undo step.
+  // What else names it: listed, with the box that clears them in the same undo step (never a test).
   const dependents = controller.dependentsOf(componentId);
   return {
     componentId,
     label: view.label,
     descendantCount: count(view),
     ...(idShown !== undefined ? { idShown } : {}),
-    ...(dependents.length > 0 ? { dependents: { heading: dependentsHeading(dependents.length, words), lines: dependentLines(dependents, words) } } : {})
+    ...(dependents.length > 0
+      ? {
+          dependents: {
+            heading: dependentsHeading(dependents.length, words),
+            lines: dependentLines(dependents, words),
+            // A test is listed, never cleared: the box is offered for what else names it.
+            clears: dependents.some((dependent) => dependent.kind !== "test"),
+            tests: dependents.some((dependent) => dependent.kind === "test")
+          }
+        }
+      : {})
   };
 }
 
