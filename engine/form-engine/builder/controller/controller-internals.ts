@@ -28,6 +28,7 @@ export interface ControllerInternals {
   cssClassWarning: BuilderController["cssClassWarning"];
   dataKeyError: BuilderController["dataKeyError"];
   dataMovedToAnnounce: BuilderController["dataMovedToAnnounce"];
+  dependentsSource: BuilderController["dependentsSource"];
   draftProperty: BuilderController["draftProperty"];
   readonly drafts: BuilderController["drafts"];
   drawingNotes: BuilderController["drawingNotes"];
@@ -71,6 +72,7 @@ export interface ControllerInternals {
   redoneStep: BuilderController["redoneStep"];
   refreshCssClassChecks: BuilderController["refreshCssClassChecks"];
   releaseHeldAction: BuilderController["releaseHeldAction"];
+  remove: BuilderController["remove"];
   renamedIdsToAnnounce: BuilderController["renamedIdsToAnnounce"];
   renamedToAnnounce: BuilderController["renamedToAnnounce"];
   readonly renameFollowsRulesOption: BuilderController["renameFollowsRulesOption"];

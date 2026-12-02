@@ -67,7 +67,6 @@ import {
 import {
   CompositeCommand,
   RegistryBackedTreeEditor,
-  RemoveComponentCommand,
   ReplaceChildrenCommand,
   SetPropertyCommand,
   SetRulesCommand,
@@ -96,17 +95,18 @@ import { createComponentEditorContext } from "../property-editor/component-edito
 import { BuilderWords, type BuilderTextCatalog } from "../logic/builder-texts.js";
 import { composePropertyEditor } from "../property-editor/editor-composer.js";
 import { normalizeTrySubmission, type TrySubmissionSettings, type TrySubmissionUpdate } from "./try-submission.js";
-import { dependentsOf, removalOf, rowKeysOf, rulesWithout, withoutDependents, type Dependent, type DependentsSource } from "./dependents.js";
+import { dependentsOf, withoutDependents, type Dependent, type DependentsSource } from "./dependents.js";
 import { replaceScratchConfiguration, movesData, dataPlaceErrorFor, assertFitsAt, dataPathProblemAfter } from "./controller-data-paths.js";
-import { type ComponentDraft, ensureDraft, hasPendingChanges, setDraftProperty, commitDraft, keepDraftsInStep, draftRulesCommand, stepThroughHistory } from "./controller-drafts.js";
+import { type ComponentDraft, ensureDraft, hasPendingChanges, setDraftProperty, commitDraft, keepDraftsInStep, stepThroughHistory } from "./controller-drafts.js";
 import { normalizeFormIdentity, normalizeTestsConfiguration, normalizeLocalizationConfiguration } from "./controller-form-settings.js";
-import { addNode, beforeSeededSubmit, insertComponents, replaceContent, replaceComponent, pruneOwnersCommand, copyOf } from "./controller-inserts.js";
+import { addNode, beforeSeededSubmit, insertComponents, replaceContent, replaceComponent, copyOf } from "./controller-inserts.js";
 import type { ControllerInternals } from "./controller-internals.js";
-import { outsideCommand, followLocales, translationsCommand, rewriteTranslations, setTranslations, reconcileTranslations, addLocale, relabelLocale, removeLocale, makeDefaultLocale, renameLocale, leaveLocaleIfGone, setLocalization } from "./controller-languages.js";
+import { followLocales, translationsCommand, rewriteTranslations, setTranslations, reconcileTranslations, addLocale, relabelLocale, removeLocale, makeDefaultLocale, renameLocale, leaveLocaleIfGone, setLocalization } from "./controller-languages.js";
 import { typesOf, DEFAULT_TYPES } from "./controller-palette.js";
-import { slotTakes, fixedMoveReason, isFixedType, slotMinReason, moveTargetsIn, moveToResult, isOwnPlace, moveIndexAfterRemoval } from "./controller-placement.js";
+import { slotTakes, fixedMoveReason, isFixedType, moveTargetsIn, moveToResult, isOwnPlace, moveIndexAfterRemoval } from "./controller-placement.js";
 import { identityLimitProblems, validateId, problemsOf, refuseReservedPageId, refuseRepeatedChromeId, notesOf } from "./controller-problems.js";
 import { canonicalJson, isPlainObject, writeRule, setNestedValue, getNestedValue } from "./controller-property-paths.js";
+import { remove, removeComponents, removeEachWithReferences } from "./controller-removal.js";
 import { renameWith, executeMovingData, followRename } from "./controller-renames.js";
 import { textsOf } from "./controller-texts.js";
 import { defaultRoot, assertOpenable, normalizeRoot, collectIds, componentDepthProblem, collectNodes } from "./controller-tree-shape.js";
@@ -438,6 +438,7 @@ export class BuilderController {
     set dataMovedToAnnounce(value: ControllerInternals["dataMovedToAnnounce"]) {
       controller.dataMovedToAnnounce = value;
     },
+    dependentsSource: (...args) => controller.dependentsSource(...args),
     draftProperty: (...args) => controller.draftProperty(...args),
     get drafts() {
       return controller.drafts;
@@ -560,6 +561,7 @@ export class BuilderController {
     },
     refreshCssClassChecks: (...args) => controller.refreshCssClassChecks(...args),
     releaseHeldAction: (...args) => controller.releaseHeldAction(...args),
+    remove: (...args) => controller.remove(...args),
     get renamedIdsToAnnounce() {
       return controller.renamedIdsToAnnounce;
     },
@@ -3276,24 +3278,6 @@ export class BuilderController {
   }
 
   /**
-   * The commands that clear what names `componentId`: the rules of other components, and the
-   * journeys' and layouts' blocks through the modes' documents (the same seam a language change
-   * rewrites them by, so an Undo carries just this change back onto what the author did there since).
-   */
-  private referenceClearing(componentId: string): BuilderCommand[] {
-    const cleared = withoutDependents(this.dependentsSource(), componentId);
-    const tree = this.editor.componentTree();
-    const commands: BuilderCommand[] = cleared.rules.map((entry) => new SetRulesCommand(tree, entry.componentId, entry.rules));
-    const outside = outsideCommand(this.internals, (document, value) =>
-      document.id === "journeys" && cleared.journey !== undefined ? cleared.journey : document.id === "pdf" && cleared.pdf !== undefined ? cleared.pdf : value
-    );
-    if (outside) {
-      commands.push(outside);
-    }
-    return commands;
-  }
-
-  /**
    * Removes the component and its subtree (one undo entry). With `removeReferences` the
    * references to it go in the same entry — rules that read it, journey questions and conditions,
    * PDF bindings ({@link withoutDependents}) — so one Undo brings back the component and
@@ -3301,48 +3285,7 @@ export class BuilderController {
    * already says so (a rule's field gone, a journey page's question, a PDF field's source).
    */
   public remove(componentId: string, options: { removeReferences?: boolean } = {}): void {
-    if (this.isFixedNode(componentId)) {
-      throw new Error(`Component "${componentId}" cannot be removed`);
-    }
-    const short = slotMinReason(this.internals, componentId);
-    if (short !== undefined) {
-      throw new Error(short);
-    }
-    // Only a host can remove anything while the prompt is up (the panel is covered), and
-    // what the author was about to do may no longer make sense afterwards.
-    this.heldAction = undefined;
-    const removed = this.editor.componentTree().find(componentId);
-    // What the subtree's fields are called in their rows, before they go: an open draft's rules read them by key.
-    const taken = removed ? removalOf(this.editor.componentTree().getRoot(), componentId) : undefined;
-    const removal = new RemoveComponentCommand(this.editor.componentTree(), componentId);
-    const references = options.removeReferences && removed ? this.referenceClearing(componentId) : [];
-    // The references first and the removal last: an Undo puts the component back before it
-    // puts the rules and blocks that name it back. Its translations go in the same entry, from
-    // every language (delete prunes), and come back with it.
-    const prune = removed ? pruneOwnersCommand(this.internals, collectIds(removed)) : undefined;
-    // A rule an open draft holds would write the reference back at its Save, whether or not
-    // the committed tree had one to clear. Cleared in the same entry, an Undo gives it back.
-    const drafted = options.removeReferences && removed && taken ? draftRulesCommand(this.internals, (id, rules) => rulesWithout(rules, taken.ids, rowKeysOf(taken, id))) : undefined;
-    const steps = [...(drafted ? [drafted] : []), ...references, ...(prune ? [prune] : []), removal];
-    this.editor.execute(steps.length > 1 ? new CompositeCommand("REMOVE_COMPONENT", steps) : removal);
-    // A draft for a component that no longer exists would be committed onto nothing, so it
-    // goes with the subtree it belonged to.
-    this.drafts.delete(componentId);
-    if (removed) {
-      for (const node of collectIds(removed)) {
-        this.drafts.delete(node);
-      }
-    }
-    // The selection goes with the subtree: the removed component, or one inside it (a button in
-    // a group, a field in a panel) — the inspector would otherwise read a component that is gone.
-    if (this.selectedId !== undefined && (this.selectedId === componentId || !this.editor.componentTree().find(this.selectedId))) {
-      this.selectedId = undefined;
-      this.idError = undefined;
-      this.cssClassError = undefined;
-      this.cssClassWarning = undefined;
-      this.dataKeyError = undefined;
-    }
-    this.emitChange("remove");
+    return remove(this.internals, componentId, options);
   }
 
   /**
@@ -3353,70 +3296,7 @@ export class BuilderController {
    * order given; nothing removed is no edit and no change.
    */
   public removeComponents(componentIds: readonly string[]): string[] {
-    const tree = this.editor.componentTree();
-    const rootId = this.rootId();
-    // What can go: the root, a fixed node or an id not in the tree never does, and so takes
-    // nothing along with it either.
-    const listed = new Set(componentIds.filter((id) => id !== rootId && tree.find(id) !== undefined && !this.isFixedNode(id)));
-    const within = (id: string): boolean => {
-      // Whether an ancestor of `id` is listed too, and so takes it along.
-      let parentId = tree.locate(id)?.parentId;
-      while (parentId !== undefined) {
-        if (listed.has(parentId)) {
-          return true;
-        }
-        parentId = tree.locate(parentId)?.parentId;
-      }
-      return false;
-    };
-    // A slot keeps its `min`: of the ones listed from one slot, those it cannot spare stay, and
-    // the canvas says why, as it says why a drop was refused.
-    const leaving = new Map<string, number>();
-    let short: string | undefined;
-    const ids = [...listed].filter((id) => {
-      if (within(id)) {
-        return false;
-      }
-      const place = this.parentOf(id);
-      const key = place ? `${place.parentId}\u0000${place.slotId}` : "";
-      const reason = slotMinReason(this.internals, id, leaving.get(key) ?? 0);
-      if (reason !== undefined) {
-        short ??= reason;
-        return false;
-      }
-      leaving.set(key, (leaving.get(key) ?? 0) + 1);
-      return true;
-    });
-    if (short !== undefined) {
-      this.dropError = short;
-      if (ids.length === 0) {
-        this.emitChange("edit");
-      }
-    }
-    if (ids.length === 0) {
-      return [];
-    }
-    this.heldAction = undefined;
-    const gone = new Set(ids.flatMap((id) => collectIds(tree.find(id)!)));
-    const commands: BuilderCommand[] = ids.map((id) => new RemoveComponentCommand(tree, id));
-    const prune = pruneOwnersCommand(this.internals, gone);
-    if (prune) {
-      commands.push(prune);
-    }
-    const [only] = commands;
-    this.editor.execute(commands.length === 1 && only ? only : new CompositeCommand("REMOVE_COMPONENT", commands));
-    for (const id of gone) {
-      this.drafts.delete(id);
-    }
-    if (this.selectedId !== undefined && gone.has(this.selectedId)) {
-      this.selectedId = undefined;
-      this.idError = undefined;
-      this.cssClassError = undefined;
-      this.cssClassWarning = undefined;
-      this.dataKeyError = undefined;
-    }
-    this.emitChange("remove");
-    return ids;
+    return removeComponents(this.internals, componentIds);
   }
 
   /**
@@ -3448,34 +3328,11 @@ export class BuilderController {
       "remove",
       (follow) => {
         const ids = typeof componentIds === "function" ? componentIds() : componentIds.map((id) => follow(id));
-        const removed = options.removeReferences ? this.removeEachWithReferences(ids) : this.removeComponents(ids);
+        const removed = options.removeReferences ? removeEachWithReferences(this.internals, ids) : this.removeComponents(ids);
         options.onResult?.(removed);
       },
       vanishing
     );
-  }
-
-  /** {@link remove} with `removeReferences` for each of `componentIds` the tree can give up; the ids removed. */
-  private removeEachWithReferences(componentIds: readonly string[]): string[] {
-    const removed: string[] = [];
-    let short: string | undefined;
-    for (const id of componentIds) {
-      if (id !== this.rootId() && !this.isFixedNode(id) && this.editor.componentTree().find(id)) {
-        // A slot keeps its `min`: what it cannot spare stays, and the canvas says why.
-        const reason = slotMinReason(this.internals, id);
-        if (reason !== undefined) {
-          short ??= reason;
-          continue;
-        }
-        this.remove(id, { removeReferences: true });
-        removed.push(id);
-      }
-    }
-    if (short !== undefined) {
-      this.dropError = short;
-      this.emitChange("edit");
-    }
-    return removed;
   }
 
   // --- structure: move, duplicate, add after (the selection's actions) ------------------
