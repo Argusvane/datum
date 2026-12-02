@@ -564,6 +564,8 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
   private context: BuilderModeContext | undefined;
   /** Whether the mode is the page's: the sheet's field previews only refresh then. */
   private active = false;
+  /** Set once the mode is disposed (the host removed it): work that was waiting lands nothing. */
+  private disposed = false;
   /** Where focus goes when the preview dialog closes: Try it's Preview PDF, or the bar's. */
   private previewOrigin: "bar" | "try" = "bar";
   private readonly entries = new Map<string, LayoutEntry>();
@@ -803,6 +805,7 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
   }
 
   public dispose(): void {
+    this.disposed = true;
     this.formMutationOff?.();
     this.formMutationOff = undefined;
     this.heardForm = undefined;
@@ -2462,6 +2465,8 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
     if (!this.model.selected()) {
       return;
     }
+    // A mode disposed while the chunk came (the host removed it) builds nothing.
+    const ticket = hold(() => this.disposed);
     if (!this.chunk) {
       // A layout is to be designed: the designers are the chunk's. A failed load was reported
       // (`ensureChunk`) and is tried again on the next visit.
@@ -2474,7 +2479,7 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
     }
     // Read after the wait: the page may have moved to another layout meanwhile.
     const selected = this.model.selected();
-    if (!selected) {
+    if (!selected || !ticket()) {
       return;
     }
     const entry = this.entryFor(selected.id);

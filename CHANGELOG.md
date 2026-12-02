@@ -349,6 +349,9 @@ release across npm, Maven Central and PyPI. 0.1.0 is published to npm only. What
   form's tests of the same ids, its summary and the strip's failing count no longer describe the last form.
 - Builder: a test asked for in the Tests panel while another held an unapplied edit no longer opens by itself after a
   later Close and Discard, once the editor was closed by another form loading or the panel going.
+- PDF builder: a PDF mode the host removes (`features="-pdf"`, `pdf="off"`) while the designer's chunk is still loading
+  no longer builds a designer for the layout it was opening when the chunk arrives, so it no longer fetches the PDF
+  executor or the template, nor sends `datum-pdf-designer-ready` for a side that is off.
 
 ## [0.1.0] - 2026-11-26
 
