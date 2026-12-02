@@ -40,7 +40,7 @@ import type {
   TrySubmitStatus,
   TryWasmStatus
 } from "./try-it-types.js";
-import { hold } from "../held.js";
+import { formLoad, hold } from "../held.js";
 
 // The view's type is declared beside the seam a mode's cards are drawn from.
 export type { TryPanelView } from "./try-it-types.js";
@@ -1446,12 +1446,14 @@ export function createTryIt(options: TryItOptions & TryItWordsOptions): TryItCon
    * server's lines not already said word for word. `chosen`: the person's switch was on while the
    * validator loaded (`checkForAgent`), so a load that was refused reads as failed, not off.
    */
-  async function checkNow(chosen = false): Promise<TryCheckOutcome> {
+  async function checkNow(chosen = false): Promise<TryCheckOutcome | undefined> {
     const controller = options.controller();
     const runtime = triedRuntime();
     if (!controller || !runtime) {
       return { problems: [], server: "off" };
     }
+    // Another form loaded while the checks ran: what they found is the last form's, and is dropped.
+    const ticket = hold(formLoad(options.controller));
     const root = runtime.formRoot();
     const locale = controller.currentLocale();
     const tried = answers();
@@ -1459,8 +1461,14 @@ export function createTryIt(options: TryItOptions & TryItWordsOptions): TryItCon
     // A mode's session checks its own way when it can (a journey's pages), without moving.
     const session = options.session?.();
     const found = session?.check ? await session.check() : describeProblems(root, browserErrors(root, tried), locale, words(), textSourcesOf(controller));
+    if (!ticket()) {
+      return undefined;
+    }
     problems = found;
     const serverErrors = await runServerChecks(root, tried, locale);
+    if (!ticket()) {
+      return undefined;
+    }
     // Worded as the server's card words them (`runServerChecks`), from this run's own answer.
     const serverFound = serverErrors !== undefined ? describeProblems(root, serverErrors, locale, words(), textSourcesOf(controller)) : [];
     render();
@@ -1484,7 +1492,11 @@ export function createTryIt(options: TryItOptions & TryItWordsOptions): TryItCon
       // `turnServerChecksOn` awaited this load first, so the switch is on by the time this resumes.
       await loading;
     }
-    return checkNow(loading !== undefined);
+    const outcome = await checkNow(loading !== undefined);
+    if (!outcome) {
+      throw new Error("The check was dropped: another form was loaded before it finished.");
+    }
+    return outcome;
   }
 
   /** The browser's checks on the answers, as Check now and Submit run them. */
@@ -1528,11 +1540,20 @@ export function createTryIt(options: TryItOptions & TryItWordsOptions): TryItCon
     const running: typeof server = { on: true, busy: true };
     server = running;
     render();
+    const ticket = hold(formLoad(options.controller));
     try {
       const kinds = formKinds(options.controller());
       // The host values of Try it's Settings, so the server's checks judge a `host.` rule as the preview does.
       const hostContext = options.trySettings()?.tryHostContext();
       const outcome = await checks.run({ root, answers: tried, locale, ...(kinds !== undefined ? { kinds } : {}), ...(hostContext !== undefined ? { hostContext } : {}) });
+      if (!ticket()) {
+        // Another form loaded while they ran: their problems are the last form's.
+        if (server === running) {
+          server = { on: true, busy: false };
+          render();
+        }
+        return undefined;
+      }
       if (server !== running) {
         // Another run, or the checks turned off, took the panel's state: this run keeps none of it,
         // but a run the checks are still on for still answers its own caller.
@@ -1542,7 +1563,7 @@ export function createTryIt(options: TryItOptions & TryItWordsOptions): TryItCon
       return outcome.errors;
     } catch (error) {
       if (server === running) {
-        server = { on: true, busy: false, failure: words().text("try.server.failed", { reason: error instanceof Error ? error.message : String(error) }) };
+        server = ticket() ? { on: true, busy: false, failure: words().text("try.server.failed", { reason: error instanceof Error ? error.message : String(error) }) } : { on: true, busy: false };
       }
       return undefined;
     }
@@ -1689,6 +1710,19 @@ export function createTryIt(options: TryItOptions & TryItWordsOptions): TryItCon
       return "no-form";
     }
     const run = (submitRun = {});
+    // Held against this run and the form it was pressed on: Back to editing ends the run itself
+    // (clearSubmit); another form loaded under it ends it here, with nothing landed or said.
+    const ticket = hold(() => submitRun, formLoad(options.controller));
+    const live = (): boolean => {
+      if (ticket()) {
+        return true;
+      }
+      if (submitRun === run) {
+        clearSubmit();
+        render();
+      }
+      return false;
+    };
     // What was typed before Submit was pressed is a line before it; what settles while it is in
     // flight waits for its line, which carries the outcome when it lands.
     flushRecording();
@@ -1719,7 +1753,7 @@ export function createTryIt(options: TryItOptions & TryItWordsOptions): TryItCon
       }
       problems = outcome.problems;
       const serverErrors = (await runServerChecks(root, tried, locale)) ?? [];
-      if (submitRun !== run) {
+      if (!live()) {
         return "dropped";
       }
       if (outcome.problems.length > 0 || serverErrors.length > 0) {
@@ -1750,12 +1784,12 @@ export function createTryIt(options: TryItOptions & TryItWordsOptions): TryItCon
         }
         return detail;
       }
-      return standIn(run, settings, tried, quiet);
+      return standIn(live, settings, tried, quiet);
     }
     const browser = browserErrors(root, tried);
     problems = describeProblems(root, browser, locale, words(), textSourcesOf(controller));
     const serverErrors = await runServerChecks(root, tried, locale);
-    if (submitRun !== run) {
+    if (!live()) {
       return "dropped";
     }
     // The server's verdict on a field the browser already faulted for the same reason is said once.
@@ -1769,7 +1803,7 @@ export function createTryIt(options: TryItOptions & TryItWordsOptions): TryItCon
       }
       return detail;
     }
-    return standIn(run, settings, tried, quiet);
+    return standIn(live, settings, tried, quiet);
   }
 
   /** The checks' errors as the form shows them, one id each. */
@@ -1786,7 +1820,7 @@ export function createTryIt(options: TryItOptions & TryItWordsOptions): TryItCon
    * answer, on whichever runtime is tried.
    */
   async function standIn(
-    run: object,
+    live: () => boolean,
     settings: ReturnType<BuilderController["trySubmission"]>,
     tried: Record<string, unknown>,
     quiet: boolean
@@ -1799,7 +1833,7 @@ export function createTryIt(options: TryItOptions & TryItWordsOptions): TryItCon
     renderer.texts = settings.statusText.trim() ? { submitting: settings.statusText.trim() } : undefined;
     renderer.submitting = true;
     await new Promise((resolve) => setTimeout(resolve, settings.delayMs));
-    if (submitRun !== run) {
+    if (!live()) {
       return "dropped";
     }
     renderer.submitting = false;
