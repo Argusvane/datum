@@ -72,6 +72,7 @@ export interface FileActionsHost extends HTMLElement {
   schemeToggleOffered(): boolean;
   toggleScheme(): void;
   syncHostSeparator(): void;
+  closeFileMenu(focusToggle?: boolean): void;
   runSave(trigger?: "agent"): Promise<BuilderSaveOutcome>;
   saving: boolean;
   localeTargets: Map<string, string>;
@@ -138,7 +139,7 @@ export function syncFileActions(shell: FileActionsHost): void {
   if (group.hidden) {
     showFileError(shell, undefined);
     closeFileConfirm(shell);
-    closeFileMenu(shell);
+    shell.closeFileMenu();
   }
   shell.syncHostSeparator();
 }
@@ -203,9 +204,9 @@ export function onFileMenuKeyDown(shell: FileActionsHost, event: KeyboardEvent):
   if (event.key === "Escape") {
     event.preventDefault();
     event.stopPropagation();
-    closeFileMenu(shell, true);
+    shell.closeFileMenu(true);
   } else if (event.key === "Tab") {
-    closeFileMenu(shell);
+    shell.closeFileMenu();
   } else if (["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key) && items.length > 0) {
     event.preventDefault();
     const next =
@@ -367,7 +368,7 @@ export function onFileActionsClick(shell: FileActionsHost, event: Event): void {
   const has = (key: string): HTMLElement | undefined => path.find((el) => el?.dataset?.[key] !== undefined);
   if (has("fileMenu")) {
     if (fileMenuEl(shell)?.hidden === false) {
-      closeFileMenu(shell);
+      shell.closeFileMenu();
     } else {
       openFileMenu(shell);
     }
@@ -376,7 +377,7 @@ export function onFileActionsClick(shell: FileActionsHost, event: Event): void {
   // An item puts the menu away first; focus goes back to the menu's button, where a
   // confirmation also hands it back.
   if (path.some((el) => el?.getAttribute?.("role") === "menuitem")) {
-    closeFileMenu(shell, true);
+    shell.closeFileMenu(true);
   }
   if (has("fileScheme")) {
     shell.toggleScheme();

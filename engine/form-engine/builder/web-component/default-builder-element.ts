@@ -43,17 +43,12 @@ import { adoptRootStyles, rootStyleMarkup, setRootStyles } from "../../render/we
 import {
   PRIMARY_BUILDER_MODE,
   type BuilderDocument,
-  type BuilderDocumentChangeDetail,
   type BuilderMode,
-  type BuilderModeChangeDetail,
-  type BuilderModeContext,
   type BuilderModeFormFields,
   type BuilderModeInspection,
   type CanvasSurfaceOptions,
-  type BuilderModeErrorDetail,
   type BuilderOpenModeDetail
 } from "./builder-modes.js";
-import { addressOf, resolveText } from "../../core/localization/translations.js";
 import { declaredDefaultLocale, localeDisplayName, supportedLocaleCodes } from "../../core/localization/supported-locales.js";
 import {
   DATUM_BUILDER_CANVAS_TAG,
@@ -64,7 +59,6 @@ import {
   DatumBuilderCanvasElement,
   DatumBuilderFormPanelElement,
   type BuilderOpenPanelDetail,
-  type FormPanelModeSettings,
   DatumBuilderPropertiesElement,
   DatumBuilderToolbarElement
 } from "./builder-panels.js";
@@ -152,7 +146,7 @@ import {
 } from "./shell/workspace-ids.js";
 import { wrapperStyles } from "./shell/shell-styles.js";
 import { glyphSlot, saveGlyph, isApplePlatform, fullWindowGlyph } from "./shell/glyphs-and-keys.js";
-import { documentNoun, documentKind, capitalized } from "./shell/document-words.js";
+import { documentNoun, documentKind } from "./shell/document-words.js";
 import {
   type ShellPanel,
   SHELL_PANELS,
@@ -181,6 +175,35 @@ import {
   runSave,
   type FileActionsHost
 } from "./shell/file-actions.js";
+import {
+  modeSettingsGroups,
+  addDocument,
+  addFromOverview,
+  modeLabel,
+  supersedeActivation,
+  modeTabLabel,
+  isTabSelected,
+  renderDocuments,
+  documentMenuEl,
+  toggleDocumentMenu,
+  closeDocumentMenu,
+  runDocumentAction,
+  removeNoteHtml,
+  focusDocumentLabel,
+  commitRename,
+  reflectMode,
+  activateMode,
+  placeModeActions,
+  attachModeChrome,
+  applySurface,
+  addMode,
+  removeMode,
+  setMode,
+  selectDocument,
+  documentTabs,
+  runPhoneDocumentAction,
+  type ModesAndDocumentsHost
+} from "./shell/modes-and-documents.js";
 
 // The builder's `features` list is a pure model; a bundle's element reads it through
 // these, and a host can parse a list the way the builder will.
@@ -346,7 +369,8 @@ const FEATURE_WORD_KEYS: ReadonlySet<string> = new Set(["shell.bottom.try", "vie
 export class DatumBuilderElement
   extends HTMLElementBase
   implements
-    FileActionsHost
+    FileActionsHost,
+    ModesAndDocumentsHost
 {
   readonly rootNode: ShadowRoot;
   readonly ctrl = new BuilderController();
@@ -372,12 +396,12 @@ export class DatumBuilderElement
   /** The Form fields source the panel was last pointed at (the mode's `formFields`) and the way its notices are heard. */
   private fieldsSource: BuilderModeFormFields | undefined;
   private fieldsOff: (() => void) | undefined;
-  private canvasEl!: DatumBuilderCanvasElement;
+  canvasEl!: DatumBuilderCanvasElement;
   private serverChecksValue: TryItServerChecksSource | undefined;
   private tryPdfValue: TryItPdfSource | undefined;
   private propertiesEl!: DatumBuilderPropertiesElement;
   /** The strip's Form panel: the inspector, fixed to the controller's root. */
-  private formSettingsEl!: DatumBuilderFormPanelElement;
+  formSettingsEl!: DatumBuilderFormPanelElement;
   /**
    * The Header & footer panel: the form root's chrome, in the side column. Set once
    * its chunk has loaded and the element in the side column is upgraded and fed;
@@ -451,27 +475,27 @@ export class DatumBuilderElement
   /** The form's rule text the "reads host values" line was last worked out from, so a change that moved nothing costs no scan. */
   private hostReadsSignature: string | undefined;
   /** What the documents dropdown last drew, so a controller change that moves none of it repaints nothing. */
-  private documentsSignature: string | undefined;
-  private wrapEl!: HTMLDivElement;
-  private documentsEl!: HTMLDivElement;
-  private modeActionsEl!: HTMLElement;
+  documentsSignature: string | undefined;
+  wrapEl!: HTMLDivElement;
+  documentsEl!: HTMLDivElement;
+  modeActionsEl!: HTMLElement;
 
-  private readonly modeMap = new Map<string, BuilderMode>();
-  private activeMode: BuilderMode;
-  private modeToken = 0;
-  private showModeSwitchValue = true;
-  private readonly hiddenModes = new Set<string>();
+  readonly modeMap = new Map<string, BuilderMode>();
+  activeMode: BuilderMode;
+  modeToken = 0;
+  showModeSwitchValue = true;
+  readonly hiddenModes = new Set<string>();
   /** Each mode's canvas surface, kept while the mode is inactive. */
-  private readonly surfaces = new Map<BuilderMode, HTMLElement | undefined>();
+  readonly surfaces = new Map<BuilderMode, HTMLElement | undefined>();
   /** What each mode's surface says about the canvas bar's tools. */
-  private readonly surfaceOptions = new Map<BuilderMode, CanvasSurfaceOptions | undefined>();
-  private readonly documentUnsubs = new Map<BuilderMode, () => void>();
+  readonly surfaceOptions = new Map<BuilderMode, CanvasSurfaceOptions | undefined>();
+  readonly documentUnsubs = new Map<BuilderMode, () => void>();
   /** How many documents each mode listed when it last told the shell, so a list that empties is seen. */
-  private readonly documentCounts = new Map<BuilderMode, number>();
+  readonly documentCounts = new Map<BuilderMode, number>();
   /** Each mode's subscription to its rows on the Form panel (`BuilderMode.formSettings`). */
-  private readonly formSettingsUnsubs = new Map<BuilderMode, () => void>();
+  readonly formSettingsUnsubs = new Map<BuilderMode, () => void>();
   /** Which bar button opened the shared menu popover: the document's menu or the +. */
-  private documentMenuOpener: "menu" | undefined;
+  documentMenuOpener: "menu" | undefined;
   /** The controller the panels and the bar are pointed at, so a re-point is only done on a change. */
   private pointedController: BuilderController | undefined;
   private barUnsub: Array<() => void> = [];
@@ -485,7 +509,7 @@ export class DatumBuilderElement
    */
   private autoPalette = true;
   /** The workspace on the page, the last one that is not a designer's, and each one's open panel. */
-  private workspaceValue: BuilderWorkspace = "form";
+  workspaceValue: BuilderWorkspace = "form";
   private lastFormWorkspace: FormWorkspace = "form";
   private readonly workspacePanels = new Map<BuilderWorkspace, DatumBuilderPanel | undefined>();
   private hiddenWorkspacesValue: BuilderWorkspace[] = [];
@@ -502,7 +526,7 @@ export class DatumBuilderElement
   /** Problem counts a host or the wrapper reports per workspace (journey diagnostics, layout rules); Data adds the form's own. */
   private workspaceProblemsValue: Partial<Record<BuilderWorkspace, number>> = {};
   /** The document whose name is being edited in place, in the dropdown's face. */
-  private renaming: { mode: BuilderMode; id: string } | undefined;
+  renaming: { mode: BuilderMode; id: string } | undefined;
 
   private drag: { kind: "side" | "props"; startX: number; startW: number } | undefined;
   private unsub: Array<() => void> = [];
@@ -527,12 +551,12 @@ export class DatumBuilderElement
   /** Logic's surface, once its chunk has loaded. */
   private logicEl: DatumBuilderLogicElement | undefined;
   /** The plugin functions the host wired, listed with the built-ins everywhere a formula is written. */
-  private formulaFunctionsValue: FormulaFunctionsSource | undefined;
+  formulaFunctionsValue: FormulaFunctionsSource | undefined;
   private formulaReferenceHrefValue: string | undefined;
   /** See {@link embedBudget}. */
   private embedBudgetValue: ((extraBytes: number) => DefinitionBudget | undefined) | undefined;
-  private textLocaleValue: string | undefined;
-  private textCatalogValue: BuilderTextCatalog | undefined;
+  textLocaleValue: string | undefined;
+  textCatalogValue: BuilderTextCatalog | undefined;
   /** The builder's words for the shell chrome: the same locale and catalog the panels take. */
   readonly words = new BuilderWords();
 
@@ -552,18 +576,18 @@ export class DatumBuilderElement
   private recentCommands: string[] = [];
   private readonly commandSources = new Set<BuilderCommandSource>();
   /** The Journeys and PDF overviews' surface, once its chunk has loaded. */
-  private overviewEl: DatumBuilderOverviewElement | undefined;
+  overviewEl: DatumBuilderOverviewElement | undefined;
   private overviewLoading = false;
-  private overviewShown = false;
+  overviewShown = false;
   private designerShown = false;
   /** Set while the form comes back for an overview ("‹ Layouts", a designer tab): the mode change keeps the workspace, on its overview. */
-  private returningToOverview = false;
+  returningToOverview = false;
   /** Takes down a mode's popover and styles, put up for an add started from an overview. */
-  private overviewAddDown: (() => void) | undefined;
+  overviewAddDown: (() => void) | undefined;
   /** The mode a switch is activating, until it lands or another choice supersedes it. */
-  private activating: BuilderMode | undefined;
+  activating: BuilderMode | undefined;
   /** Set while {@link reflectMode} writes the `mode` attribute, which is the shell's own write and no host's choice. */
-  private reflectingMode = false;
+  reflectingMode = false;
   /** The document whose card takes focus once the overview is drawn (its chunk was still loading). */
   private pendingOverviewFocus: { documentId: string | undefined } | undefined;
   /** Data's surface, once its chunk has loaded. */
@@ -577,11 +601,11 @@ export class DatumBuilderElement
   private printThemeValue: PrintTheme | undefined;
   private printSourcesValue: PrintWorkspaceSources | undefined;
   private widthObserver: ResizeObserver | undefined;
-  private shellWidth = 0;
+  shellWidth = 0;
   /** The marks {@link highlightComponents} set, until its timer takes them away. */
   private agentHighlight: { root: ShadowRoot; observer: MutationObserver | undefined; timer: ReturnType<typeof setTimeout> } | undefined;
   /** The phone tier: set beside `narrow` by the width observer. */
-  private phone = false;
+  phone = false;
   /** Set while the phone's attributes are on anything, so the first sync off the phone clears them. */
   private phoneTouched = false;
   private menuOpen = false;
@@ -646,9 +670,9 @@ export class DatumBuilderElement
     this.wireController();
     // A re-connect rebuilds the DOM: the active mode's chrome comes back with it.
     if (this.activeMode.id !== PRIMARY_BUILDER_MODE) {
-      this.attachModeChrome(this.activeMode);
+      attachModeChrome(this, this.activeMode);
       this.wrapEl.dataset.mode = this.activeMode.id;
-      this.applySurface(this.surfaces.get(this.activeMode));
+      applySurface(this, this.surfaces.get(this.activeMode));
     }
     this.restorePanels();
     // The palette opens on an empty form only, unless a remembered layout (restorePanels) already chose.
@@ -769,7 +793,7 @@ export class DatumBuilderElement
         // The host naming the mode on the page again: a switch still activating gives way to it,
         // as in setMode. The shell's own write of the attribute (reflectMode) is no choice.
         if (!this.reflectingMode) {
-          this.supersedeActivation();
+          supersedeActivation(this);
         }
         return;
       }
@@ -780,7 +804,7 @@ export class DatumBuilderElement
         return;
       }
       if (!this.setMode(id)) {
-        this.reflectMode();
+        reflectMode(this);
       }
     }
   }
@@ -817,83 +841,7 @@ export class DatumBuilderElement
    * takes away and brings back keeps its place; a name not registered, or the form's, appends it.
    */
   public addMode(mode: BuilderMode, options: { before?: string | undefined } = {}): void {
-    if (mode.id === PRIMARY_BUILDER_MODE) {
-      throw new Error(`"${PRIMARY_BUILDER_MODE}" is the builder's own mode`);
-    }
-    if (this.modeMap.has(mode.id)) {
-      throw new Error(`A builder mode with the id "${mode.id}" already exists`);
-    }
-    const before = options.before;
-    if (before !== undefined && before !== PRIMARY_BUILDER_MODE && this.modeMap.has(before)) {
-      // The map's order is the bar's: rebuilt with the new mode ahead of the one named.
-      const registered = [...this.modeMap];
-      this.modeMap.clear();
-      for (const [id, existing] of registered) {
-        if (id === before) {
-          this.modeMap.set(mode.id, mode);
-        }
-        this.modeMap.set(id, existing);
-      }
-    } else {
-      this.modeMap.set(mode.id, mode);
-    }
-    if (this.formulaFunctionsValue !== undefined) {
-      mode.formulaFunctions = this.formulaFunctionsValue;
-    }
-    // The designer a mode loads reads the builder's words through this, live (a mode given its own keeps it).
-    mode.textCatalog ??= () => this.textCatalogValue;
-    if (mode.documents) {
-      this.documentCounts.set(mode, mode.documents.list().length);
-      this.documentUnsubs.set(
-        mode,
-        mode.documents.subscribe(() => {
-          const count = mode.documents?.list().length ?? 0;
-          const before = this.documentCounts.get(mode) ?? count;
-          this.documentCounts.set(mode, count);
-          // The mode on the page lost its last document: there is nothing of it to
-          // edit, so the form comes back. A mode opened with none stays, showing its own empty
-          // state, and so does one whose page has the form put away (`workspaces="pdf"`,
-          // whose last layout can go).
-          if (mode === this.activeMode && before > 0 && count === 0 && !this.hiddenModes.has(PRIMARY_BUILDER_MODE)) {
-            // Back to the mode's overview, which says there are none and offers New.
-            // Focus on the Delete pressed, or already dropped with its menu, lands on the overview.
-            const focusHere = this.deepActiveElement() !== undefined || document.activeElement === null || document.activeElement === document.body;
-            this.returningToOverview = workspaceForMode(mode.id) === this.workspaceValue;
-            this.returnToForm(mode);
-            this.renderDocuments();
-            if (focusHere) {
-              this.rescueFocus(undefined);
-            }
-            this.emitDocumentChange();
-            return;
-          }
-          this.renderDocuments();
-          // A document added or removed by any route: the overview's cards follow.
-          if (this.overviewShown) {
-            this.overviewEl?.refresh();
-          }
-          // The mode moved to another document on its own (an addition, a removal): the
-          // panels follow its controller.
-          if (mode === this.activeMode) {
-            this.applyPanelControllers();
-          }
-        })
-      );
-    }
-    if (mode.formSettings) {
-      this.formSettingsUnsubs.set(
-        mode,
-        mode.formSettings.subscribe(() => this.applyModeSettings())
-      );
-      this.applyModeSettings();
-    }
-    this.renderDocuments();
-    this.applyWorkspace();
-    // A PDF mode arriving takes over Try it's Preview PDF: an open panel says so.
-    this.canvasEl?.tryRefresh();
-    if (this.wrapEl && this.getAttribute("mode") === mode.id) {
-      this.setMode(mode.id);
-    }
+    addMode(this, mode, options);
   }
 
   /**
@@ -902,93 +850,7 @@ export class DatumBuilderElement
    * The form itself cannot be removed.
    */
   public removeMode(id: string): void {
-    if (id === PRIMARY_BUILDER_MODE) {
-      throw new Error(`"${PRIMARY_BUILDER_MODE}" is the builder's own mode`);
-    }
-    const mode = this.modeMap.get(id);
-    if (!mode) {
-      return;
-    }
-    if (mode === this.activeMode) {
-      this.returnToForm(mode);
-    } else if (mode === this.activating) {
-      this.supersedeActivation();
-    }
-    this.modeMap.delete(id);
-    this.surfaces.delete(mode);
-    this.surfaceOptions.delete(mode);
-    this.documentUnsubs.get(mode)?.();
-    this.documentUnsubs.delete(mode);
-    this.documentCounts.delete(mode);
-    const settingsUnsub = this.formSettingsUnsubs.get(mode);
-    if (settingsUnsub) {
-      settingsUnsub();
-      this.formSettingsUnsubs.delete(mode);
-      this.applyModeSettings();
-    }
-    mode.dispose?.();
-    // The mode's workspace goes with it: its overview, if on the page, gives way to the form's last workspace.
-    if (!this.availableWorkspaces().includes(this.workspaceValue)) {
-      this.enterWorkspace(this.formWorkspaceToReturn(), { fromMode: true });
-    }
-    this.renderDocuments();
-    this.applyWorkspace();
-    // The PDF mode going takes its Preview PDF out of an open Try it panel.
-    this.canvasEl?.tryRefresh();
-  }
-
-  /**
-   * Takes `mode`, the one on the page, down and puts the form back — at once, not through the
-   * unsaved-edits guard: the host removed the mode, or the mode's last document went (and
-   * with it anything drafted on it).
-   */
-  private returnToForm(mode: BuilderMode): void {
-    this.endTrying();
-    this.modeToken += 1;
-    const superseded = this.activating;
-    this.activating = undefined;
-    this.setDocumentFaceBusy(false);
-    mode.deactivate?.();
-    this.detachModeChrome(mode);
-    this.activeMode = this.modeMap.get(PRIMARY_BUILDER_MODE)!;
-    this.takeDownSuperseded(superseded);
-    if (this.wrapEl) {
-      this.applyPanelControllers();
-      this.applySurface(undefined);
-      delete this.wrapEl.dataset.mode;
-    }
-    this.reflectMode();
-    this.dispatchEvent(
-      new CustomEvent<BuilderModeChangeDetail>("builder-mode-change", {
-        detail: { mode: PRIMARY_BUILDER_MODE, previous: mode.id },
-        bubbles: true,
-        composed: true
-      })
-    );
-  }
-
-  /** Every mode's rows for the Form panel, in the bar's order. */
-  private modeSettingsGroups(): FormPanelModeSettings[] {
-    const groups: FormPanelModeSettings[] = [];
-    for (const mode of this.modeMap.values()) {
-      if (mode.id !== PRIMARY_BUILDER_MODE && mode.formSettings) {
-        const readOnlyRows = mode.formSettings.readOnlyRows?.() ?? [];
-        groups.push({
-          mode: mode.id,
-          title: mode.formSettings.title,
-          rows: mode.formSettings.rows(),
-          ...(readOnlyRows.length > 0 ? { readOnlyRows } : {})
-        });
-      }
-    }
-    return groups;
-  }
-
-  /** Hands the Form panel the modes' rows as they stand; it draws them on the form's own tab. */
-  private applyModeSettings(): void {
-    if (this.formSettingsEl) {
-      this.formSettingsEl.modeSettings = this.modeSettingsGroups();
-    }
+    removeMode(this, id);
   }
 
   /** The registered modes, the form first, as the bar lists them. */
@@ -1010,27 +872,7 @@ export class DatumBuilderElement
    * dealt with (the same prompt as leaving the builder). Returns whether the switch started now.
    */
   public setMode(id: string): boolean {
-    const mode = this.modeMap.get(id);
-    if (!mode) {
-      throw new Error(`No builder mode has the id "${id}"`);
-    }
-    if (mode === this.activeMode) {
-      // The mode already on the page is the author's choice: a switch still activating gives way to it.
-      this.supersedeActivation();
-      return true;
-    }
-    // An excluded workspace is never entered, and its chunk never fetched.
-    if (this.modeExcluded(id)) {
-      return false;
-    }
-    // A designer with nothing to design opens on its overview instead, which offers New.
-    const workspace = workspaceForMode(id);
-    if (workspace && mode.documents && mode.documents.list().length === 0 && !this.hiddenModes.has(PRIMARY_BUILDER_MODE)) {
-      return this.setWorkspace(workspace);
-    }
-    return this.activeMode.controller.requestLeave(() => {
-      void this.activateMode(mode);
-    });
+    return setMode(this, id);
   }
 
   /**
@@ -1039,143 +881,7 @@ export class DatumBuilderElement
    * started now.
    */
   public selectDocument(modeId: string, documentId: string): boolean {
-    const mode = this.modeMap.get(modeId);
-    if (!mode) {
-      throw new Error(`No builder mode has the id "${modeId}"`);
-    }
-    if (this.modeExcluded(modeId)) {
-      return false;
-    }
-    if (mode !== this.activeMode) {
-      return this.activeMode.controller.requestLeave(() => {
-        void this.activateMode(mode, documentId);
-      });
-    }
-    if (!mode.documents || mode.documents.selectedId() === documentId) {
-      // The document already on the page, as setMode's mode: a switch still activating gives way to it.
-      this.supersedeActivation();
-      return true;
-    }
-    return mode.controller.requestLeave(() => {
-      void this.moveToDocument(mode, documentId);
-    });
-  }
-
-  /**
-   * A new document (the palette's, a host's `newDocument`): the mode's own add flow (a popover,
-   * a dialog). With the mode on the page it is anchored on the document label. A journey or a
-   * layout otherwise starts from its workspace's overview, as that overview's New
-   * does, once the active controller's unsaved edits are dealt with. Another mode moves the
-   * page to it first, its chrome being up only while it is active; the label is looked up when
-   * the flow starts, since the switch redraws it.
-   */
-  private addDocument(mode: BuilderMode, kind?: string): void {
-    const add = mode.documents?.add;
-    if (!add || this.modeExcluded(mode.id)) {
-      return;
-    }
-    if (mode === this.activeMode) {
-      // The new document is selected once made: unsaved edits on the one on the page are settled first.
-      mode.controller.requestLeave(() => {
-        if (this.activeMode === mode) {
-          void add(this.addAnchor(), kind);
-        }
-      });
-      return;
-    }
-    // A designer's mode adds from its overview: the workspace's overview, the flow over it.
-    const workspace = workspaceForMode(mode.id);
-    if (workspace && this.availableWorkspaces().includes(workspace) && !this.hiddenModes.has(PRIMARY_BUILDER_MODE)) {
-      this.activeController.requestLeave(() => {
-        // The host may have removed the mode, and its workspace with it, while the prompt held the add.
-        if (this.modeMap.get(mode.id) !== mode || !this.availableWorkspaces().includes(workspace)) {
-          return;
-        }
-        this.enterWorkspace(workspace);
-        void this.addFromOverview(mode, undefined, kind);
-      });
-      return;
-    }
-    this.activeMode.controller.requestLeave(() => {
-      void this.activateMode(mode).then(() => {
-        if (this.activeMode === mode) {
-          void add(this.addAnchor(), kind);
-        }
-      });
-    });
-  }
-
-  /**
-   * An overview's New: the mode's add flow over the overview, the form still the
-   * page's mode. Only the mode's overlays and styles go up for it. The designer opens on the
-   * document made; a flow left with nothing made leaves the overview as it was.
-   */
-  private async addFromOverview(mode: BuilderMode, anchor: HTMLElement | undefined, kind?: string): Promise<void> {
-    const documents = mode.documents;
-    if (!documents?.add) {
-      return;
-    }
-    if (mode === this.activeMode) {
-      void documents.add(anchor, kind);
-      return;
-    }
-    try {
-      await documents.prepareAdd?.();
-    } catch {
-      // The flow reports its own failure to load when it starts.
-    }
-    if (mode === this.activeMode || this.modeMap.get(mode.id) !== mode) {
-      return;
-    }
-    this.overviewAddDown?.();
-    const overlays = mode.overlays ?? [];
-    const stylePart = `mode-add:${mode.id}`;
-    this.rootNode.append(...overlays);
-    setRootStyles(this.rootNode, stylePart, mode.styles);
-    for (const overlay of overlays) {
-      if (this.shellWidth > 0) {
-        overlay.style.setProperty("--db-shell-w", `${this.shellWidth}px`);
-      }
-    }
-    let ended = false;
-    // A mode that never calls onEnd still opens its new document: the list gains it.
-    const known = new Set(documents.list().map((entry) => entry.id));
-    const unsubscribe = documents.subscribe(() => {
-      const made = documents.list().find((entry) => !known.has(entry.id));
-      if (made) {
-        end(made.id);
-      }
-    });
-    const down = (): void => {
-      unsubscribe();
-      if (this.overviewAddDown === down) {
-        this.overviewAddDown = undefined;
-      }
-      setRootStyles(this.rootNode, stylePart, undefined);
-      // Once the mode is on the page its chrome is its own again.
-      if (this.activeMode !== mode) {
-        for (const overlay of overlays) {
-          overlay.remove();
-        }
-      }
-    };
-    this.overviewAddDown = down;
-    const end = (documentId: string | undefined): void => {
-      if (ended) {
-        return;
-      }
-      ended = true;
-      down();
-      if (documentId !== undefined && this.modeMap.get(mode.id) === mode) {
-        // On an overview the form holds no unapplied draft (entering the workspace asked), so nothing is at stake.
-        void this.activateMode(mode, documentId);
-      }
-    };
-    try {
-      await documents.add(anchor, kind, { fromOverview: true, onEnd: end });
-    } catch {
-      end(undefined);
-    }
+    return selectDocument(this, modeId, documentId);
   }
 
   /**
@@ -1189,7 +895,7 @@ export class DatumBuilderElement
     if (!mode?.documents?.add || this.hiddenModes.has(modeId) || this.modeExcluded(modeId)) {
       return false;
     }
-    this.addDocument(mode, kind);
+    addDocument(this, mode, kind);
     return true;
   }
 
@@ -1218,11 +924,6 @@ export class DatumBuilderElement
     if (this.canvasEl) {
       this.canvasEl.tryPdf = value;
     }
-  }
-
-  /** Where a new document's popover opens: under the document label, the bar's centre, at every width. */
-  private addAnchor(): HTMLElement | undefined {
-    return this.rootNode.querySelector<HTMLElement>("[data-document-face]") ?? undefined;
   }
 
   // --- workspaces -----------------------------------------------
@@ -1270,17 +971,8 @@ export class DatumBuilderElement
   }
 
   /** A workspace's name on the bar, in the builder's words. */
-  private workspaceLabel(id: BuilderWorkspace): string {
+  workspaceLabel(id: BuilderWorkspace): string {
     return this.words.text(`shell.workspace.${id}`);
-  }
-
-  /** A mode's name: its workspace's words for the form and the designers, else the mode's own label. */
-  private modeLabel(mode: BuilderMode): string {
-    if (mode.id === PRIMARY_BUILDER_MODE) {
-      return this.workspaceLabel("form");
-    }
-    const workspace = workspaceForMode(mode.id);
-    return workspace ? this.workspaceLabel(workspace) : mode.label;
   }
 
   /** A card the surface's host shows while its chunk loads or when it fails (Retry). */
@@ -1349,7 +1041,7 @@ export class DatumBuilderElement
    * Whether a mode belongs to a designer workspace the builder leaves out (`features`,
    * `hidden-workspaces`): such a mode stays registered but is never put on the page, nor offered.
    */
-  private modeExcluded(modeId: string): boolean {
+  modeExcluded(modeId: string): boolean {
     const workspace = workspaceForMode(modeId);
     return workspace !== undefined && !this.availableWorkspaces().includes(workspace);
   }
@@ -1359,7 +1051,7 @@ export class DatumBuilderElement
    * author was on, unless the `features` list has since taken it away (then the Form workspace),
    * so an excluded workspace is never entered, and its chunk never fetched.
    */
-  private formWorkspaceToReturn(): BuilderWorkspace {
+  formWorkspaceToReturn(): BuilderWorkspace {
     const available = this.availableWorkspaces();
     if (available.includes(this.lastFormWorkspace)) {
       return this.lastFormWorkspace;
@@ -1792,7 +1484,7 @@ export class DatumBuilderElement
    * otherwise the form comes back on the page: a form workspace edits it, and Journeys and PDF
    * open on their overview, the form the page's mode until a card opens a designer.
    */
-  private enterWorkspace(id: BuilderWorkspace, options: { fromMode?: boolean } = {}): void {
+  enterWorkspace(id: BuilderWorkspace, options: { fromMode?: boolean } = {}): void {
     const previous = this.workspaceValue;
     if (id === previous) {
       return;
@@ -1808,7 +1500,7 @@ export class DatumBuilderElement
     }
     if (!options.fromMode) {
       // The author's choice wins over a designer still activating (an overview card's Open whose chunk is coming).
-      this.supersedeActivation();
+      supersedeActivation(this);
     }
     if (!options.fromMode && this.activeMode.id !== PRIMARY_BUILDER_MODE) {
       // From a designer: the form back; into a designer's workspace (the other one's tab), on its overview.
@@ -2054,22 +1746,22 @@ export class DatumBuilderElement
           id: `document:${mode.id}:${document.id}`,
           label: this.words.text("shell.command.open", { name: document.label }),
           group: "documents",
-          keywords: [this.modeLabel(mode), document.id],
+          keywords: [modeLabel(this, mode), document.id],
           run: () => {
             this.selectDocument(mode.id, document.id);
           }
         });
       }
       if (documents.add) {
-        const kinds = documents.addKinds ?? [{ id: "", noun: this.modeLabel(mode).toLowerCase() }];
+        const kinds = documents.addKinds ?? [{ id: "", noun: modeLabel(this, mode).toLowerCase() }];
         for (const kind of kinds) {
           commands.push({
             id: `document:add:${mode.id}:${kind.id}`,
             label: this.words.text("shell.command.new", { noun: kind.noun }),
             group: "documents",
-            keywords: [this.modeLabel(mode)],
+            keywords: [modeLabel(this, mode)],
             run: () => {
-              this.addDocument(mode, kind.id || undefined);
+              addDocument(this, mode, kind.id || undefined);
             }
           });
         }
@@ -2138,7 +1830,7 @@ export class DatumBuilderElement
   }
 
   /** Whether a designer's workspace is showing its overview: the workspace on, no document's designer on the page. */
-  private onOverview(): boolean {
+  onOverview(): boolean {
     return isDesignerWorkspace(this.workspaceValue) && this.activeMode.id === PRIMARY_BUILDER_MODE;
   }
 
@@ -2149,7 +1841,7 @@ export class DatumBuilderElement
    */
   private bringFormBack(toOverview: boolean): void {
     this.returningToOverview = toOverview;
-    void this.activateMode(this.modeMap.get(PRIMARY_BUILDER_MODE)!).finally(() => {
+    void activateMode(this, this.modeMap.get(PRIMARY_BUILDER_MODE)!).finally(() => {
       this.returningToOverview = false;
     });
   }
@@ -2191,38 +1883,10 @@ export class DatumBuilderElement
   }
 
   /**
-   * A switch still activating gives way to a choice made since: it lands nothing when its turn
-   * comes, and its mode is taken down ({@link takeDownSuperseded}).
-   */
-  private supersedeActivation(): void {
-    const superseded = this.activating;
-    if (superseded === undefined) {
-      return;
-    }
-    this.activating = undefined;
-    this.modeToken += 1;
-    this.setDocumentFaceBusy(false);
-    this.takeDownSuperseded(superseded);
-  }
-
-  /**
-   * Deactivates `mode`, whose switch gave way to another choice or failed: what its `activate`
-   * set up (a designer hearing the form's edits as made on its page, its listener on the shell)
-   * must not stay while another mode is on the page. Asked as soon as the switch gives way, and
-   * again once its `activate` settles, for what it set up after that. The mode on the page, and
-   * one a newer switch is activating again, are left as they are.
-   */
-  private takeDownSuperseded(mode: BuilderMode | undefined): void {
-    if (mode !== undefined && mode !== this.activeMode && mode !== this.activating) {
-      mode.deactivate?.();
-    }
-  }
-
-  /**
    * Ends Try it at the start of a mode, document or workspace switch, so `data-trying`
    * and the form drawn in a designer's place never carry into what comes next.
    */
-  private endTrying(): void {
+  endTrying(): void {
     if (this.canvasEl?.previewing) {
       this.canvasEl.previewing = false;
     }
@@ -2281,7 +1945,7 @@ export class DatumBuilderElement
   }
 
   /** Whether `element` is drawn as far as the markup says: connected, with no `hidden` on it or above it, through shadow roots. */
-  private shownDeep(element: Element | undefined): boolean {
+  shownDeep(element: Element | undefined): boolean {
     let node: Element | undefined = element;
     if (!node?.isConnected) {
       return false;
@@ -2302,7 +1966,7 @@ export class DatumBuilderElement
   }
 
   /** The element with focus inside the builder, when it is one the author can see. */
-  private shownFocus(): HTMLElement | undefined {
+  shownFocus(): HTMLElement | undefined {
     const active = this.deepActiveElement();
     return active && this.shownDeep(active) ? active : undefined;
   }
@@ -2313,7 +1977,7 @@ export class DatumBuilderElement
    * Delete) lands somewhere drawn: the overview's card for the document just left, else its New;
    * a designer's canvas; otherwise the workspace's own control. Focus elsewhere is left alone.
    */
-  private rescueFocus(left: { modeId: string; documentId: string | undefined } | undefined): void {
+  rescueFocus(left: { modeId: string; documentId: string | undefined } | undefined): void {
     if (!this.wrapEl || this.shownFocus()) {
       return;
     }
@@ -2850,13 +2514,13 @@ export class DatumBuilderElement
       // The sources list and the width and theme tooltips are built from the controller's state.
       this.sourcesSignature = undefined;
       this.syncBar();
-      this.placeModeActions();
+      placeModeActions(this);
       // What the code (not a data-t key) writes: the tabs' problem names, the file menu, the full-window button, the document label, the drawer.
       this.applyWorkspaceCounts();
       syncFileActions(this);
       this.syncSaveCue();
       this.syncFullWindow();
-      this.renderDocuments();
+      renderDocuments(this);
       this.syncTopRow();
       if (this.menuOpen) {
         this.renderMenu();
@@ -3056,7 +2720,7 @@ export class DatumBuilderElement
     }
   }
 
-  private applyWorkspace(): void {
+  applyWorkspace(): void {
     if (!this.wrapEl) {
       return;
     }
@@ -3131,7 +2795,7 @@ export class DatumBuilderElement
 
   public set showModeSwitch(value: boolean) {
     this.showModeSwitchValue = value;
-    this.renderDocuments();
+    renderDocuments(this);
     if (this.documentsEl) {
       this.syncOverviewBack();
     }
@@ -3150,7 +2814,7 @@ export class DatumBuilderElement
     for (const id of value) {
       this.hiddenModes.add(id);
     }
-    this.renderDocuments();
+    renderDocuments(this);
   }
 
   /**
@@ -4195,7 +3859,7 @@ export class DatumBuilderElement
     // since a disconnect unbound it: the re-point below is made in full, whatever was pointed before.
     this.pointedController = undefined;
     this.fieldsSource = undefined;
-    this.renderDocuments();
+    renderDocuments(this);
     this.applyPanelControllers();
     this.applyTheme();
     this.applyLayout();
@@ -4396,7 +4060,7 @@ export class DatumBuilderElement
       if (mode?.documents?.add) {
         // The popover opens under the overview's own New (the event comes from the overview element itself).
         const anchor = this.overviewEl?.shadowRoot?.querySelector<HTMLElement>(`[data-overview-add="${mode.id}"]`) ?? undefined;
-        void this.addFromOverview(mode, anchor);
+        void addFromOverview(this, mode, anchor);
       }
     });
     // "‹ Journeys" / "‹ Layouts" on the bar in a designer: the form back on the page, the workspace kept, on its overview.
@@ -4618,7 +4282,7 @@ export class DatumBuilderElement
           this.syncInspector();
         }
         // The form's tab is its title, which an edit on the Form panel moves.
-        this.renderDocuments();
+        renderDocuments(this);
       })
     );
     this.barUnsub.push(
@@ -5176,17 +4840,17 @@ export class DatumBuilderElement
       return;
     }
     if (has("documentMenu")) {
-      this.toggleDocumentMenu();
+      toggleDocumentMenu(this);
       return;
     }
     const action = has("documentAction");
     if (action) {
-      this.runDocumentAction(action);
+      runDocumentAction(this, action);
       return;
     }
     if (has("documentRemoveKeep")) {
-      this.closeDocumentMenu();
-      this.focusDocumentLabel();
+      closeDocumentMenu(this);
+      focusDocumentLabel(this);
       return;
     }
     if (has("documentRename")) {
@@ -5194,7 +4858,7 @@ export class DatumBuilderElement
       return;
     }
     if (!has("documentMenuPopover")) {
-      this.closeDocumentMenu();
+      closeDocumentMenu(this);
     }
   }
 
@@ -5208,13 +4872,13 @@ export class DatumBuilderElement
     if (target?.dataset?.documentRename !== undefined) {
       if (event.key === "Enter") {
         event.preventDefault();
-        this.commitRename((target as HTMLInputElement).value);
-        this.focusDocumentLabel();
+        commitRename(this, (target as HTMLInputElement).value);
+        focusDocumentLabel(this);
       } else if (event.key === "Escape") {
         event.preventDefault();
         this.renaming = undefined;
-        this.renderDocuments();
-        this.focusDocumentLabel();
+        renderDocuments(this);
+        focusDocumentLabel(this);
       }
       return;
     }
@@ -5224,21 +4888,21 @@ export class DatumBuilderElement
       this.closeSheet();
       return;
     }
-    if (event.key === "Escape" && !this.documentMenuEl().hidden) {
+    if (event.key === "Escape" && !documentMenuEl(this).hidden) {
       event.preventDefault();
       // Focus goes back to the label that opened it.
-      this.closeDocumentMenu();
+      closeDocumentMenu(this);
       this.rootNode.querySelector<HTMLElement>("[data-document-menu]")?.focus();
       return;
     }
     // The document's menu: the arrows walk its items,
     // wrapping, and Home and End jump to the ends, as a menu's do.
     if (
-      !this.documentMenuEl().hidden &&
+      !documentMenuEl(this).hidden &&
       target?.getAttribute?.("role") === "menuitem" &&
       (event.key === "ArrowDown" || event.key === "ArrowUp" || event.key === "Home" || event.key === "End")
     ) {
-      const items = [...this.documentMenuEl().querySelectorAll<HTMLElement>("[role=menuitem]:not([disabled])")];
+      const items = [...documentMenuEl(this).querySelectorAll<HTMLElement>("[role=menuitem]:not([disabled])")];
       const index = items.indexOf(target);
       if (index >= 0) {
         event.preventDefault();
@@ -5273,7 +4937,7 @@ export class DatumBuilderElement
     const target = event.target as HTMLElement;
     if (target?.dataset?.documentRename !== undefined && this.renaming) {
       // Leaving the box commits what was typed, like a spreadsheet cell.
-      this.commitRename((target as HTMLInputElement).value);
+      commitRename(this, (target as HTMLInputElement).value);
     }
   }
 
@@ -6325,7 +5989,7 @@ export class DatumBuilderElement
       this.rootNode.querySelector<HTMLElement>("[data-more-sheet]")?.toggleAttribute("hidden", true);
     }
     this.applyPhoneToParts();
-    this.placeModeActions();
+    placeModeActions(this);
     this.moveHostSlots(on);
     this.syncPhone();
     if (on && this.activeMode.id !== PRIMARY_BUILDER_MODE) {
@@ -6410,7 +6074,7 @@ export class DatumBuilderElement
   }
 
   /** Brings the phone's parts up to date: the top row, the bottom bar, the sheet that is up. */
-  private syncPhone(): void {
+  syncPhone(): void {
     if (!this.wrapEl || (!this.phone && !this.phoneTouched)) {
       return;
     }
@@ -6423,7 +6087,7 @@ export class DatumBuilderElement
   }
 
   /** The top row (spec 3.1): Menu named by the workspace and its problems, or a designer's back title. */
-  private syncTopRow(): void {
+  syncTopRow(): void {
     if (!this.phone || !this.wrapEl) {
       return;
     }
@@ -6452,8 +6116,8 @@ export class DatumBuilderElement
     if (!designer) {
       return;
     }
-    const active = this.documentTabs().find((tab) => this.isTabSelected(tab));
-    const name = active?.document?.label ?? this.modeLabel(this.activeMode);
+    const active = this.documentTabs().find((tab) => isTabSelected(this, tab));
+    const name = active?.document?.label ?? modeLabel(this, this.activeMode);
     const kind = [active ? documentKind(this.activeMode, active.document, this.words) : "", active?.document?.isDefault === true ? this.words.text("shell.doc.default") : ""].filter(Boolean).join(" · ");
     const overview = this.words.text(isDesignerWorkspace(id) ? (id === "pdf" ? "shell.phone.place.layouts" : "shell.phone.place.journeys") : "shell.phone.place.overview");
     back.querySelector<HTMLElement>("[data-document-back-name]")!.textContent = name;
@@ -6925,7 +6589,7 @@ export class DatumBuilderElement
   }
 
   /** The element with focus, through every shadow root on the way down; the host's own light DOM too. */
-  private deepActiveElement(): HTMLElement | undefined {
+  deepActiveElement(): HTMLElement | undefined {
     let element: Element | null = this.rootNode.activeElement;
     if (!element) {
       const outside = document.activeElement;
@@ -7373,7 +7037,7 @@ export class DatumBuilderElement
   }
 
   /** A PDF page drawn to fit a phone's width: after the designer has drawn it. */
-  private fitDesignerSoon(): void {
+  fitDesignerSoon(): void {
     setTimeout(() => {
       if (this.phone && this.activeMode.id !== PRIMARY_BUILDER_MODE) {
         // The canvas fits a fixed sheet wider than itself on its own; this is the
@@ -7446,7 +7110,7 @@ export class DatumBuilderElement
     if (!title || !state || !sections) {
       return;
     }
-    title.textContent = this.modeTabLabel(this.modeMap.get(PRIMARY_BUILDER_MODE)!);
+    title.textContent = modeTabLabel(this, this.modeMap.get(PRIMARY_BUILDER_MODE)!);
     const saved = this.saveStateValue === "unsaved" ? this.words.text("shell.menu.unsaved") : this.saveStateValue === "saved" ? this.words.text("shell.menu.saved") : "";
     state.textContent = saved;
     state.hidden = saved === "";
@@ -7489,7 +7153,7 @@ export class DatumBuilderElement
         rows.push({ go: "overview", label: this.words.text(workspace === "pdf" ? "shell.menu.allLayouts" : "shell.menu.allJourneys"), icon: PHONE_MENU_ICONS.overview });
       }
       sections.push({ id: "documents", heading: this.words.text(workspace === "pdf" ? "shell.menu.layouts" : "shell.menu.journeys"), rows });
-      const active = this.documentTabs().find((tab) => this.isTabSelected(tab));
+      const active = this.documentTabs().find((tab) => isTabSelected(this, tab));
       if (mode && this.activeMode === mode && active?.document && documents) {
         const list = documents.list();
         const place = list.findIndex((document) => document.id === active.document!.id);
@@ -7571,9 +7235,9 @@ export class DatumBuilderElement
     }
     if (verb === "docaction" && argument === "remove" && row.dataset.confirm === undefined) {
       // Asked in place, under the row (see removeNoteHtml); the drawer stays up meanwhile.
-      const active = this.documentTabs().find((tab) => this.isTabSelected(tab));
+      const active = this.documentTabs().find((tab) => isTabSelected(this, tab));
       if (active?.document && !row.nextElementSibling?.hasAttribute("data-remove-note")) {
-        row.insertAdjacentHTML("afterend", this.removeNoteHtml(active.mode, active.document, "data-menu-go=\"docaction:remove\"", "data-menu-remove-keep"));
+        row.insertAdjacentHTML("afterend", removeNoteHtml(this, active.mode, active.document, "data-menu-go=\"docaction:remove\"", "data-menu-remove-keep"));
       }
       row.nextElementSibling?.querySelector<HTMLElement>("[data-menu-remove-keep]")?.focus();
       return;
@@ -7636,49 +7300,6 @@ export class DatumBuilderElement
       case "full-window":
         this.fullWindow = !this.fullWindow;
         opener.focus();
-        return;
-      default:
-        return;
-    }
-  }
-
-  /**
-   * Runs a document action held behind the unsaved-edits prompt, when the author answers it, only
-   * while its mode is still registered: the host may have removed (and disposed) the mode meanwhile.
-   */
-  private whileRegistered(mode: BuilderMode, run: () => void): void {
-    if (this.modeMap.get(mode.id) === mode) {
-      run();
-    }
-  }
-
-  /** The drawer's options for the document on the page: the bar's document menu, on a phone. */
-  private runPhoneDocumentAction(action: string): void {
-    const active = this.documentTabs().find((tab) => this.isTabSelected(tab));
-    const documents = active?.document ? active.mode.documents : undefined;
-    if (!active?.document || !documents) {
-      return;
-    }
-    const mode = active.mode;
-    const id = active.document.id;
-    switch (action) {
-      case "rename":
-        // The rename box takes the top row while it is up (the phone's CSS shows it there).
-        this.renaming = { mode, id };
-        this.renderDocuments();
-        return;
-      case "duplicate":
-        mode.controller.requestLeave(() => this.whileRegistered(mode, () => documents.duplicate?.(id)));
-        return;
-      case "default":
-        documents.setDefault?.(id);
-        return;
-      case "move-up":
-      case "move-down":
-        documents.move?.(id, action === "move-up" ? -1 : 1);
-        return;
-      case "remove":
-        mode.controller.requestLeave(() => this.whileRegistered(mode, () => documents.remove?.(id)));
         return;
       default:
         return;
@@ -7875,198 +7496,11 @@ export class DatumBuilderElement
 
   // --- the document tabs ---------------------------------------------
 
-  /**
-   * The tabs the bar shows, in order: each mode's documents, or the mode itself. Hidden modes,
-   * and the modes of an excluded workspace, are left out.
-   */
-  private documentTabs(): Array<{ mode: BuilderMode; document?: BuilderDocument }> {
-    const tabs: Array<{ mode: BuilderMode; document?: BuilderDocument }> = [];
-    for (const mode of this.modeMap.values()) {
-      if (this.hiddenModes.has(mode.id) || this.modeExcluded(mode.id)) {
-        continue;
-      }
-      const list = mode.documents?.list() ?? [];
-      if (list.length > 0) {
-        for (const document of list) {
-          tabs.push({ mode, document });
-        }
-      } else {
-        // A mode without documents is one entry, its label — so is one whose list is empty,
-        // which is still a place to go, and names the face while it is on the page.
-        tabs.push({ mode });
-      }
-    }
-    return tabs;
-  }
-
-  /**
-   * What a mode's own tab says. The builder's own tree is the *form*, so its tab carries the
-   * form's title — an author with a form and three PDF layouts on the bar reads four document
-   * names, not "Form" and three. The title is taken drafted, so the tab follows what is being
-   * typed the way the canvas does, and falls back to the mode's label while the form has no
-   * title yet. Another mode's tab keeps its own label.
-   */
-  private modeTabLabel(mode: BuilderMode): string {
-    if (mode.id !== PRIMARY_BUILDER_MODE) {
-      return this.modeLabel(mode);
-    }
-    const controller = mode.controller;
-    // The drafted title is a string in the default language; the tab words it for the preview language.
-    const drafted = controller.draftProperty(controller.rootId(), "title");
-    const title =
-      typeof drafted === "string" && drafted.length > 0
-        ? resolveText(drafted, addressOf.form("title"), controller.currentLocale(), { translations: controller.translations(), catalog: controller.translationCatalog() })
-        : "";
-    return title.trim().length > 0 ? title.trim() : this.modeLabel(mode);
-  }
-
-  private isTabSelected(tab: { mode: BuilderMode; document?: BuilderDocument }): boolean {
-    if (tab.mode !== this.activeMode) {
-      return false;
-    }
-    return tab.document === undefined || tab.document.id === tab.mode.documents?.selectedId();
-  }
-
-  private renderDocuments(): void {
-    const container = this.documentsEl;
-    if (!container) {
-      return;
-    }
-    const tabs = this.documentTabs();
-    const active = tabs.find((tab) => this.isTabSelected(tab));
-    const hidden = !this.showModeSwitchValue || !active;
-    // A page that lays out its own switch (showModeSwitch off) still gets the way back out of a designer: only the document's face goes.
-    const backOnly = hidden && !!active && isDesignerWorkspace(this.workspaceValue) && !this.onOverview();
-    const documents = active?.document ? active.mode.documents : undefined;
-    const hasOptions = !!documents && !!(documents.rename || documents.duplicate || documents.remove || documents.setDefault || documents.move);
-    /*
-     * The form's label carries the form's title, so this runs on every controller change —
-     * every keystroke of a property edit among them. Repaint only when something the label
-     * shows moved, as the outline does: rebuilding it under an author mid-rename
-     * would take the caret with it.
-     */
-    const signature = JSON.stringify([
-      hidden,
-      backOnly,
-      hasOptions,
-      this.renaming ? [this.renaming.mode.id, this.renaming.id] : null,
-      active
-        ? [active.mode.id, active.document?.id ?? null, active.document?.label ?? this.modeTabLabel(active.mode), active.document?.isDefault ?? null, active.document?.badge ?? null]
-        : null,
-      this.textLocaleValue ?? null
-    ]);
-    if (signature === this.documentsSignature) {
-      return;
-    }
-    this.documentsSignature = signature;
-    container.hidden = hidden && !backOnly;
-    const wrap = container.querySelector<HTMLElement>("[data-document-picker-wrap]")!;
-    wrap.hidden = hidden;
-    const activeLabel = active ? (active.document?.label ?? this.modeTabLabel(active.mode)) : "";
-    // Rename edits the document on the page (the menu is its), in the label's place.
-    const renaming = !!this.renaming && !!active?.document && this.renaming.mode === active.mode && this.renaming.id === active.document.id;
-    if (this.renaming && !renaming) {
-      this.renaming = undefined;
-    }
-    if (!hasOptions && this.documentMenuOpener === "menu") {
-      this.closeDocumentMenu();
-    }
-    // The words for the document on the page are its mode's: "Layout name", "Journey options" — or the document's own word.
-    const activeNoun = capitalized(active ? documentNoun(active.mode, active.document, this.words) : this.words.text("shell.doc.noun"));
-    // A mode with no document yet is named by its label alone ("Journeys"): there is no document to have a kind.
-    const kind = active && (active.document || active.mode.id === PRIMARY_BUILDER_MODE) ? documentKind(active.mode, active.document, this.words) : "";
-    // A badge that only repeats the kind (say, a "Journey" badge on a journey) is said once, as the kind.
-    const badge = active?.document?.badge?.trim();
-    const badges = [...(active?.document?.isDefault === true ? [this.words.text("shell.doc.default")] : []), ...(badge && badge !== kind ? [badge] : [])];
-    const inner = `<span class="document-face-name" data-document-picker-name title="${escapeHtml(activeLabel)}">${escapeHtml(activeLabel)}</span>${kind ? `<span class="document-face-type" data-document-kind title="${escapeHtml(kind)}">${escapeHtml(kind)}</span>` : ""}${badges
-      .map((badge) => `<span class="document-face-badge" title="${escapeHtml(badge)}">${escapeHtml(badge)}</span>`)
-      .join("")}`;
-    const open = this.documentMenuOpener === "menu" && !this.documentMenuEl().hidden;
-    wrap.innerHTML = renaming
-      ? `<input class="document-rename" data-document-rename value="${escapeHtml(activeLabel)}" aria-label="${escapeHtml(this.words.text("shell.doc.name", { noun: activeNoun }))}" />`
-      : hasOptions
-        ? `<button type="button" class="document-face" data-document-face data-document-menu aria-haspopup="menu" aria-expanded="${open}" title="${escapeHtml(this.words.text("shell.doc.options", { noun: activeNoun }))}">${inner}</button>`
-        : `<span class="document-face" data-document-face title="${escapeHtml(activeLabel)}">${inner}</span>`;
-    if (renaming) {
-      const box = wrap.querySelector<HTMLInputElement>("[data-document-rename]");
-      box?.focus();
-      box?.select();
-    }
-    this.syncTopRow();
-  }
-
-  /** Marks the label busy while a switch is under way; the repaint that follows a success clears it. */
-  private setDocumentFaceBusy(busy: boolean): void {
-    const face = this.rootNode?.querySelector<HTMLElement>("[data-document-face]");
-    if (busy) {
-      face?.setAttribute("aria-busy", "true");
-    } else {
-      face?.removeAttribute("aria-busy");
-    }
-  }
-
-  private documentMenuEl(): HTMLElement {
-    return this.documentsEl.querySelector<HTMLElement>("[data-document-menu-popover]")!;
-  }
-
-  private toggleDocumentMenu(): void {
-    const menu = this.documentMenuEl();
-    if (!menu.hidden) {
-      this.closeDocumentMenu();
-      return;
-    }
-    closeFileMenu(this);
-    const active = this.documentTabs().find((tab) => this.isTabSelected(tab));
-    const documents = active?.document ? active.mode.documents : undefined;
-    if (!active?.document || !documents) {
-      return;
-    }
-    const item = (action: string, label: string, disabled = false, describedBy?: string): string =>
-      `<button type="button" class="menu-item" role="menuitem" data-document-action="${action}"${disabled ? " disabled" : ""}${describedBy ? ` aria-describedby="${describedBy}"` : ""}>${label}</button>`;
-    // Where the document stands among its mode's: Move up and Move down are off at the ends.
-    const place = documents.move ? documents.list().findIndex((document) => document.id === active.document!.id) : -1;
-    const count = documents.move ? documents.list().length : 0;
-    // Its place, read with each move item: the menu comes back after a move with focus on the
-    // item again, so a screen reader hears where the document now stands.
-    const placeNote =
-      documents.move && place >= 0
-        ? `<span id="document-place-note" data-document-place hidden>${escapeHtml(this.words.text("shell.doc.place", { name: active.document.label, noun: documentNoun(active.mode, active.document, this.words), place: place + 1, count }))}</span>`
-        : "";
-    menu.setAttribute("role", "menu");
-    menu.innerHTML = [
-      documents.rename ? item("rename", escapeHtml(this.words.text("shell.doc.rename"))) : "",
-      documents.duplicate ? item("duplicate", escapeHtml(this.words.text("shell.doc.duplicate"))) : "",
-      documents.move ? item("move-up", escapeHtml(this.words.text("shell.doc.moveUp")), place <= 0, placeNote ? "document-place-note" : undefined) : "",
-      documents.move ? item("move-down", escapeHtml(this.words.text("shell.doc.moveDown")), place < 0 || place >= count - 1, placeNote ? "document-place-note" : undefined) : "",
-      documents.setDefault ? item("default", escapeHtml(this.words.text("shell.doc.setDefault")), active.document.isDefault === true) : "",
-      documents.remove ? item("remove", escapeHtml(this.words.text("shell.doc.delete"))) : "",
-      placeNote
-    ].join("");
-    menu.setAttribute("aria-label", this.words.text("shell.doc.options", { noun: capitalized(documentNoun(active.mode, active.document, this.words)) }));
-    menu.hidden = false;
-    this.documentMenuOpener = "menu";
-    this.rootNode.querySelector<HTMLElement>("[data-document-menu]")?.setAttribute("aria-expanded", "true");
-    menu.querySelector<HTMLElement>("button:not([disabled])")?.focus();
-    window.addEventListener("click", this.onWindowClick);
-  }
-
-  closeDocumentMenu(): void {
-    const menu = this.documentMenuEl();
-    if (!menu || menu.hidden) {
-      return;
-    }
-    menu.hidden = true;
-    menu.innerHTML = "";
-    this.rootNode.querySelector<HTMLElement>("[data-document-menu]")?.setAttribute("aria-expanded", "false");
-    this.documentMenuOpener = undefined;
-    window.removeEventListener("click", this.onWindowClick);
-  }
-
   /** A click outside the shell entirely takes the document's menu down. */
-  private readonly onWindowClick = (event: MouseEvent): void => {
+  readonly onWindowClick = (event: MouseEvent): void => {
     const path = event.composedPath();
     if (!path.includes(this)) {
-      this.closeDocumentMenu();
+      closeDocumentMenu(this);
     }
   };
 
@@ -8078,318 +7512,9 @@ export class DatumBuilderElement
     }
   };
 
-  private runDocumentAction(button: HTMLElement): void {
-    const active = this.documentTabs().find((tab) => this.isTabSelected(tab));
-    const documents = active?.document ? active.mode.documents : undefined;
-    if (!active?.document || !documents) {
-      this.closeDocumentMenu();
-      return;
-    }
-    const mode = active.mode;
-    const id = active.document.id;
-    switch (button.dataset.documentAction) {
-      case "rename":
-        this.closeDocumentMenu();
-        this.renaming = { mode, id };
-        this.renderDocuments();
-        return;
-      case "duplicate":
-        this.closeDocumentMenu();
-        // The copy is selected once made: unsaved edits on the original are settled first.
-        mode.controller.requestLeave(() => this.whileRegistered(mode, () => documents.duplicate?.(id)));
-        return;
-      case "default":
-        this.closeDocumentMenu();
-        documents.setDefault?.(id);
-        return;
-      case "move-up":
-      case "move-down": {
-        const action = button.dataset.documentAction;
-        this.closeDocumentMenu();
-        documents.move?.(id, action === "move-up" ? -1 : 1);
-        // The menu comes back on the same item, so a document can go several places in a row,
-        // from the keyboard too. At an end the item is off, and focus takes the other move item
-        // rather than the first one on — a repeated Enter there would start a rename.
-        this.toggleDocumentMenu();
-        const opposite = action === "move-up" ? "move-down" : "move-up";
-        const menu = this.documentMenuEl();
-        (
-          menu.querySelector<HTMLElement>(`[data-document-action="${action}"]:not([disabled])`) ??
-          menu.querySelector<HTMLElement>(`[data-document-action="${opposite}"]:not([disabled])`)
-        )?.focus();
-        return;
-      }
-      case "remove": {
-        // Undo brings a removed document back (one step of the form's history), so the menu asks
-        // in place, as every such confirmation does: the warning note, Cancel first.
-        if (button.dataset.confirm === undefined) {
-          const menu = this.documentMenuEl();
-          menu.removeAttribute("role");
-          menu.removeAttribute("aria-label");
-          menu.innerHTML = this.removeNoteHtml(mode, active.document, "data-document-action=\"remove\"", "data-document-remove-keep");
-          menu.querySelector<HTMLElement>("[data-document-remove-keep]")?.focus();
-          return;
-        }
-        this.closeDocumentMenu();
-        mode.controller.requestLeave(() => this.whileRegistered(mode, () => documents.remove?.(id)));
-        return;
-      }
-      default:
-        this.closeDocumentMenu();
-    }
-  }
-
-  /** The inline confirmation of a document's removal: what goes, then Cancel and Delete (the second carries `data-confirm`). */
-  private removeNoteHtml(mode: BuilderMode, document: BuilderDocument, deleteAttribute: string, keepAttribute: string): string {
-    const title = escapeHtml(this.words.text("shell.doc.deleteNamed", { name: document.label }));
-    return `<div class="note confirm" data-tone="warning" role="group" aria-label="${title}" aria-describedby="doc-remove-why" data-remove-note>
-        <p><strong>${title}</strong></p>
-        <p id="doc-remove-why">${escapeHtml(this.words.text("shell.doc.deleteNote", { noun: documentNoun(mode, document, this.words) }))}</p>
-        <div class="confirm-actions">
-          <button type="button" class="btn small" ${keepAttribute}>${escapeHtml(this.words.text("common.cancel"))}</button>
-          <button type="button" class="btn small danger" ${deleteAttribute} data-confirm>${escapeHtml(this.words.text("common.delete"))}</button>
-        </div>
-      </div>`;
-  }
-
-  /**
-   * Focus after a rename box goes (Enter, Escape): the document's label it stood in for, or on a
-   * phone, where the label is not drawn, the back title (else Menu).
-   */
-  private focusDocumentLabel(): void {
-    const target = this.phone
-      ? [this.rootNode.querySelector<HTMLElement>("[data-document-back]"), this.rootNode.querySelector<HTMLElement>("[data-menu-open]")].find(
-          (candidate): candidate is HTMLElement => !!candidate && this.shownDeep(candidate)
-        )
-      : (this.rootNode.querySelector<HTMLElement>("button[data-document-face]") ?? undefined);
-    target?.focus({ preventScroll: true });
-  }
-
-  private commitRename(value: string): void {
-    const renaming = this.renaming;
-    if (!renaming) {
-      return;
-    }
-    this.renaming = undefined;
-    const name = value.trim();
-    const current = renaming.mode.documents?.list().find((document) => document.id === renaming.id);
-    if (current && name !== "" && name !== current.label) {
-      renaming.mode.documents?.rename?.(renaming.id, name);
-    }
-    this.renderDocuments();
-  }
-
-  /** Mirrors the mode on the page onto the `mode` attribute. */
-  private reflectMode(): void {
-    if (this.getAttribute("mode") !== this.activeMode.id) {
-      this.reflectingMode = true;
-      try {
-        this.setAttribute("mode", this.activeMode.id);
-      } finally {
-        this.reflectingMode = false;
-      }
-    }
-    // The workspace follows a mode change from anywhere: the dropdown, setMode, the
-    // mode attribute, a host's removeMode. A designer's mode has its own workspace; the
-    // form is the others', except on an overview, where the form is on the page by design.
-    const designer = workspaceForMode(this.activeMode.id);
-    if (designer && this.workspaceValue !== designer) {
-      this.enterWorkspace(designer, { fromMode: true });
-    } else if (this.activeMode.id === PRIMARY_BUILDER_MODE && isDesignerWorkspace(this.workspaceValue) && !this.returningToOverview) {
-      this.enterWorkspace(this.formWorkspaceToReturn(), { fromMode: true });
-    }
-    this.returningToOverview = false;
-    // The designer's way back to its overview, and the overview itself, follow the mode.
-    this.applyWorkspace();
-    // A phone draws a designer's page to its width.
-    if (this.phone && this.activeMode.id !== PRIMARY_BUILDER_MODE) {
-      this.fitDesignerSoon();
-    }
-  }
-
-  private modeContext(mode: BuilderMode): BuilderModeContext {
-    return {
-      host: this,
-      root: this.rootNode,
-      showCanvasSurface: (surface, options) => {
-        this.surfaces.set(mode, surface);
-        this.surfaceOptions.set(mode, options);
-        if (this.activeMode === mode) {
-          this.applySurface(surface);
-          // Whether the surface takes Try it moves the phone's Try it button and drawer rows.
-          this.syncPhone();
-        }
-      },
-      // A mode's own move away from what the inspector edits on another controller.
-      holdForInspector: (run) => (this.activeMode === mode ? this.holdInspected(run) : (run(), true))
-    };
-  }
-
-  /**
-   * Switches to `mode`: its own `activate` first (the tab shows busy; a failure leaves the
-   * page as it was), then, when asked, the mode's document; then the old mode's chrome comes
-   * down, the panels are re-pointed and the new mode's chrome goes up. A newer switch
-   * supersedes one still activating; a mode whose switch is superseded or fails is deactivated
-   * again, so it is never left active off the page.
-   */
-  private async activateMode(mode: BuilderMode, documentId?: string): Promise<void> {
-    // A switch held behind the unsaved-edits prompt runs when it is answered: the host may have
-    // removed (and disposed) the mode meanwhile, and a removed mode is never put on the page.
-    // Nor is the mode of a workspace left out (`features`, `hidden-workspaces`), even since.
-    if (this.modeMap.get(mode.id) !== mode || this.modeExcluded(mode.id)) {
-      return;
-    }
-    this.endTrying();
-    const token = (this.modeToken += 1);
-    const previous = this.activeMode;
-    const superseded = this.activating;
-    this.activating = mode;
-    this.takeDownSuperseded(superseded);
-    // Focus on what the author pressed (a card's Open, "‹ Journeys") is put somewhere drawn once the switch lands.
-    const hadFocus = this.shownFocus() !== undefined;
-    const left = previous.documents ? { modeId: previous.id, documentId: previous.documents.selectedId() } : undefined;
-    this.setDocumentFaceBusy(true);
-    try {
-      await mode.activate?.(this.modeContext(mode));
-      if (documentId !== undefined && mode.documents && mode.documents.selectedId() !== documentId) {
-        await mode.documents.select(documentId);
-      }
-    } catch (error) {
-      if (token === this.modeToken) {
-        this.activating = undefined;
-        this.setDocumentFaceBusy(false);
-        this.dispatchEvent(
-          new CustomEvent<BuilderModeErrorDetail>("builder-mode-error", { detail: { mode: mode.id, error }, bubbles: true, composed: true })
-        );
-      }
-      // Its `activate` may have run some way, or all the way before the document failed.
-      this.takeDownSuperseded(mode);
-      return;
-    }
-    if (token !== this.modeToken) {
-      this.takeDownSuperseded(mode);
-      return;
-    }
-    // Try it pressed while the mode activated ends before the panels move.
-    this.endTrying();
-    this.activating = undefined;
-    this.setDocumentFaceBusy(false);
-    previous.deactivate?.();
-    this.detachModeChrome(previous);
-    this.activeMode = mode;
-    this.applyPanelControllers();
-    this.attachModeChrome(mode);
-    this.applySurface(this.surfaces.get(mode));
-    if (mode.id === PRIMARY_BUILDER_MODE) {
-      delete this.wrapEl.dataset.mode;
-    } else {
-      this.wrapEl.dataset.mode = mode.id;
-    }
-    this.reflectMode();
-    this.renderDocuments();
-    if (hadFocus) {
-      this.rescueFocus(left);
-    }
-    this.dispatchEvent(
-      new CustomEvent<BuilderModeChangeDetail>("builder-mode-change", {
-        detail: { mode: mode.id, previous: previous.id },
-        bubbles: true,
-        composed: true
-      })
-    );
-    this.emitDocumentChange();
-  }
-
-  /** Moves the active mode to another of its documents; the tab shows busy meanwhile. */
-  private async moveToDocument(mode: BuilderMode, documentId: string): Promise<void> {
-    // As activateMode: a move held behind the prompt opens nothing in a mode removed meanwhile.
-    if (this.modeMap.get(mode.id) !== mode) {
-      return;
-    }
-    this.endTrying();
-    const token = (this.modeToken += 1);
-    // A mode switch still activating is superseded by this move.
-    const superseded = this.activating;
-    this.activating = undefined;
-    this.takeDownSuperseded(superseded);
-    this.setDocumentFaceBusy(true);
-    try {
-      await mode.documents?.select(documentId);
-    } catch (error) {
-      if (token === this.modeToken) {
-        this.setDocumentFaceBusy(false);
-        this.dispatchEvent(
-          new CustomEvent<BuilderModeErrorDetail>("builder-mode-error", { detail: { mode: mode.id, error }, bubbles: true, composed: true })
-        );
-      }
-      return;
-    }
-    if (token !== this.modeToken || mode !== this.activeMode) {
-      return;
-    }
-    // Try it pressed while the document loaded ends before the panels move.
-    this.endTrying();
-    this.setDocumentFaceBusy(false);
-    this.applyPanelControllers();
-    this.renderDocuments();
-    this.emitDocumentChange();
-  }
-
-  private emitDocumentChange(): void {
-    this.dispatchEvent(
-      new CustomEvent<BuilderDocumentChangeDetail>("builder-document-change", {
-        detail: { mode: this.activeMode.id, document: this.activeMode.documents?.selectedId() },
-        bubbles: true,
-        composed: true
-      })
-    );
-  }
-
-  /**
-   * Where the active mode's controls go: a `data-segmented` child (the mode's views,
-   * navigation) on the bar, in the shell's pill; every other one (its worded actions) in the
-   * canvas's toolbar. On a phone, whose canvas has no toolbar, every one stays in the bar's
-   * group, which the menu drawer takes.
-   */
-  private placeModeActions(mode: BuilderMode | undefined = this.activeMode): void {
-    const host = this.modeActionsEl;
-    if (!host || !mode) {
-      return;
-    }
-    const toCanvas: HTMLElement[] = [];
-    for (const control of mode.barActions ?? []) {
-      control.removeAttribute("slot");
-      if (control instanceof HTMLButtonElement) {
-        control.classList.add("bar-btn");
-      }
-      if (control.hasAttribute("data-segmented")) {
-        control.classList.add("bar-seg");
-        for (const button of control.querySelectorAll("button")) {
-          button.classList.add("bar-btn");
-        }
-      } else if (!this.phone) {
-        toCanvas.push(control);
-        continue;
-      }
-      // Moves only what is not already home: re-inserting a focused button would blur it.
-      if (control.parentElement !== host) {
-        host.append(control);
-      }
-    }
-    this.canvasEl?.setModeActions(toCanvas, this.modeLabel(mode));
-  }
-
-  /** Puts the mode's controls away again, from the bar and the canvas's toolbar. */
-  private detachModeActions(mode: BuilderMode): void {
-    this.canvasEl?.setModeActions([]);
-    for (const control of mode.barActions ?? []) {
-      control.remove();
-    }
-  }
-
 
   /** The shell's width on every overlay a mode put in the shadow root (they sit outside .wrap). */
-  private applyShellWidth(): void {
+  applyShellWidth(): void {
     if (this.shellWidth <= 0) {
       return;
     }
@@ -8412,38 +7537,8 @@ export class DatumBuilderElement
     }
   }
 
-  private attachModeChrome(mode: BuilderMode): void {
-    this.placeModeActions(mode);
-    for (const overlay of mode.overlays ?? []) {
-      this.rootNode.append(overlay);
-    }
-    this.applyShellWidth();
-    if (mode.styles) {
-      setRootStyles(this.rootNode, `mode:${mode.id}`, mode.styles);
-    }
-  }
-
-  private detachModeChrome(mode: BuilderMode): void {
-    this.detachModeActions(mode);
-    for (const overlay of mode.overlays ?? []) {
-      overlay.remove();
-    }
-    setRootStyles(this.rootNode, `mode:${mode.id}`, undefined);
-  }
-
-  /** Shows a mode's surface on the canvas in the sheet's place, or the sheet again. */
-  private applySurface(surface: HTMLElement | undefined): void {
-    if (!this.canvasEl) {
-      return;
-    }
-    // The mode's stylesheet goes with the surface: the canvas panel's shadow root is not
-    // reached by the copy in this shell's root.
-    this.canvasEl.showSurface(surface, this.activeMode.styles, this.surfaceOptions.get(this.activeMode));
-    this.wrapEl.toggleAttribute("data-surface", surface !== undefined);
-  }
-
   /** Points the panels and the bar at the mode on the page (its selected document's controller). */
-  private applyPanelControllers(): void {
+  applyPanelControllers(): void {
     const controller = this.activeMode.controller;
     /*
      * Each of the assignments below is a paint on its own — a panel repaints for its
@@ -8637,7 +7732,7 @@ export class DatumBuilderElement
    * `stay`. A newer move replaces one still waiting: the latest is the one that counts. Answers
    * whether `run` ran now.
    */
-  private holdInspected(run: () => void, stay: () => void = () => undefined): boolean {
+  holdInspected(run: () => void, stay: () => void = () => undefined): boolean {
     const held = this.inspected;
     if (!held || !held.controller.hasPendingChanges(held.componentId)) {
       run();
@@ -8793,10 +7888,10 @@ export class DatumBuilderElement
       this.variablesPanelEl.journeyController = this.activeMode.id === DESIGNER_WORKSPACES.journeys ? controller : undefined;
     }
     // Other modes' rows on the form's settings, drawn on the form's own tab.
-    this.formSettingsEl.modeSettings = this.modeSettingsGroups();
+    this.formSettingsEl.modeSettings = modeSettingsGroups(this);
     // What the Form panel calls what it edits: the form, or the mode's own word for a document.
     this.formSettingsEl.settingsLabel =
-      this.activeMode.inspector?.settingsLabel ?? (primary ? this.workspaceLabel("form") : this.modeLabel(this.activeMode));
+      this.activeMode.inspector?.settingsLabel ?? (primary ? this.workspaceLabel("form") : modeLabel(this, this.activeMode));
     this.applyPanelIcons();
     if (this.pointedController !== controller) {
       this.pointedController = controller;
@@ -9045,8 +8140,25 @@ export class DatumBuilderElement
   // hands it on.
 
   // shell/file-actions.ts
+  closeFileMenu(focusToggle = false): void {
+    closeFileMenu(this, focusToggle);
+  }
+
   runSave(trigger?: "agent"): Promise<BuilderSaveOutcome> {
     return runSave(this, trigger);
+  }
+
+  // shell/modes-and-documents.ts
+  private runPhoneDocumentAction(action: string): void {
+    runPhoneDocumentAction(this, action);
+  }
+
+  documentTabs(): Array<{ mode: BuilderMode; document?: BuilderDocument }> {
+    return documentTabs(this);
+  }
+
+  closeDocumentMenu(): void {
+    closeDocumentMenu(this);
   }
 }
 
