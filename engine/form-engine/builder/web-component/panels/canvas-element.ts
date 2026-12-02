@@ -9,7 +9,6 @@ import type { BuilderMode, CanvasSurfaceOptions } from "../builder-modes.js";
 import type { PdfConfiguration } from "../../../core/schema/pdf-layout.js";
 import { BuilderWords, type BuilderTextCatalog, type BuilderTextKey, type BuilderTextOptions } from "../../logic/builder-texts.js";
 import { SEAMLESS_FRAME_ID, readFormChromeConfiguration, resolveFrame, type FormChromeConfiguration } from "../../../core/schema/form-chrome.js";
-import { writeDragPayload } from "../../drag-drop/html5-drag-drop.js";
 import { adoptRootStyles, rootStyleMarkup } from "../../../render/web-component/root-styles.js";
 import {
   DATUM_FORM_RENDERER_TAG,
@@ -32,7 +31,6 @@ import type { NestedTreeNodeView } from "../../tree-editor/nested-tree-view.js";
 import type { CanvasScenarioShowing, TestsAssertSnapshot, TestsCanvasRecording, TestsRecordListener } from "../../form-tests/tests-model.js";
 import type { BuilderDrawingSource } from "../../property-editor/inspector-model.js";
 import { formulaSignatures } from "../../formula/feel-functions.js";
-import { BUILDER_DRAG_MIME_TYPE } from "../../drag-drop/html5-drag-drop.js";
 import { FormEventType } from "../../../core/events/event-types.js";
 import type {
   TryCheckOutcome,
@@ -44,17 +42,12 @@ import {
   builderTokens,
   declaredSlotsByComponent,
   slotEmptyHintsByComponent,
-  dropZoneOnPath,
-  markDropZones,
   placeMarker,
-  slotPlaces,
-  zoneInsertion,
   deleteConfirmHtml,
   esc,
   CANVAS_PANEL_STYLES,
   CANVAS_CHROME_STYLES
 } from "../builder-shared.js";
-import { isStarterSubmitButton } from "../starter-submit.js";
 import { rovingToolbar } from "../toolbar-roving.js";
 import { kernelJsonAnswers } from "../../../core/state/submittable-fold.js";
 import { guardRemoteImages, isRemoteContentConfirmed, newRemoteLoadToken, remoteImageCreationScope } from "../remote-images.js";
@@ -65,6 +58,7 @@ import type { DatumBuilderPropertiesElement } from "./inspector-element.js";
 import { CanvasTry, type CanvasTryHost } from "./canvas-try.js";
 import { writeText } from "./canvas-shared.js";
 import { CanvasPanZoom, CANVAS_ZOOM_STEP, CANVAS_ZOOM_MAX, PAN_STEP, type CanvasPanZoomHost } from "./canvas-pan-zoom.js";
+import { CanvasDrop, type CanvasDropHost } from "./canvas-drop.js";
 
 /**
  * The id of the row of a Check answers step's list a press on the step's heading region landed
@@ -294,16 +288,8 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
    * A seam: jsdom has no layout, so a test replaces it with fixed numbers.
    */
   public measureFit: () => { sheetWidth: number; sheetHeight: number; roomWidth: number; roomHeight: number } = () => this.panZoom.measureLayout();
-  /** Reused insertion marker; positioned imperatively during a drag (no innerHTML churn). */
-  private marker: HTMLElement | undefined;
-  private activeZone: HTMLElement | undefined;
-  /** Each drawn component's place in its slot, read off the tree while a drag is over a zone. */
-  private dragPlaces: Map<string, number> | undefined;
-  private dropTarget: { parentId: string; slotId: string; index: number } | undefined;
-  /** The node whose drag is in flight; the `.db-dragging` class lands on it a tick after
-   * `dragstart` (see below), so this must outlive the handler — and be cleared on `dragend`
-   * so a drag the browser aborted cannot mark the node after the fact. */
-  private dragSourceNode: HTMLElement | undefined;
+  /** Drag and drop over the sheet: its zones, the marker, the drop (canvas-drop.ts). */
+  private readonly drop = new CanvasDrop(this.dropHost());
   /**
    * Where the author has moved the sheet from its centred place, in screen pixels (a drag on
    * empty canvas, a middle-button drag, Shift with an arrow key), and the drag in flight. A
@@ -389,6 +375,29 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
   constructor() {
     super();
     defineDatumFormRendererElement();
+  }
+
+  /** What {@link drop} reads of this canvas, read when it is needed. */
+  private dropHost(): CanvasDropHost {
+    const canvas = this;
+    return {
+      get root() {
+        return canvas.root;
+      },
+      get ctrl() {
+        return canvas.ctrl;
+      },
+      get rendererEl() {
+        return canvas.rendererEl;
+      },
+      get previewingValue() {
+        return canvas.previewingValue;
+      },
+      get words() {
+        return canvas.words;
+      },
+      sheetController: () => canvas.sheetController()
+    };
   }
 
   /** What {@link panZoom} reads and writes of this canvas, read when it is needed. */
@@ -668,22 +677,6 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
     if (region) {
       region.textContent = text;
     }
-  }
-
-  private ensureMarker(): HTMLElement {
-    if (!this.marker || !this.marker.isConnected) {
-      this.marker = document.createElement("div");
-      this.marker.className = "db-marker";
-    }
-    return this.marker;
-  }
-
-  private clearDropIndicator(): void {
-    this.marker?.remove();
-    this.activeZone?.removeAttribute("data-db-drag-over");
-    this.activeZone = undefined;
-    this.dragPlaces = undefined;
-    this.dropTarget = undefined;
   }
 
   /**
@@ -1802,49 +1795,6 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
   }
 
   /**
-   * Marks the drop zones on what was just drawn: where the binding drew each slot's
-   * components, an empty slot's own zone, the root's. Only while editing: the form previewed or
-   * tried is a person's, and takes no drops.
-   */
-  private markZones(): void {
-    const root = this.rendererEl?.shadowRoot;
-    const controller = this.sheetController();
-    if (!root || !controller) {
-      return;
-    }
-    const prompt = this.root.querySelector<HTMLElement>("[data-canvas-empty-root]");
-    if (this.previewingValue || this.rendererEl?.canvasHooks === undefined) {
-      for (const element of root.querySelectorAll<HTMLElement>("[data-db-zone]")) {
-        for (const name of ["data-dropzone", "data-parent-id", "data-slot-id", "data-axis", "data-db-zone", "data-db-root"]) {
-          element.removeAttribute(name);
-        }
-      }
-      if (prompt) {
-        prompt.hidden = true;
-      }
-      return;
-    }
-    const view = controller.canvasTreeView();
-    markDropZones(root, view);
-    // A form with nothing in it draws nothing: the canvas says where the first component goes,
-    // in the root's own words for its slot (a journey's, a PDF document's) when it has some.
-    // A drop anywhere on the sheet lands in the root's zone. A form holding only the Submit button
-    // a new form starts with is as good as empty: the prompt stays until something else is placed.
-    if (prompt) {
-      const primary = view.slots[0]?.slotId;
-      const children = view.slots.flatMap((slot) => slot.children);
-      const startingOnly = view.type === "form" && children.length === 1 && isStarterSubmitButton(children[0]!.node);
-      const empty = (children.length === 0 || startingOnly) && root.querySelector(`[data-dropzone]:not([data-db-zone])[data-parent-id="${view.id.replace(/["\\]/g, "\\$&")}"]`) === null;
-      // A blank hint says nothing (a journey's Check answers or exit step, which asks no field): no prompt.
-      const text = empty ? ((primary !== undefined ? slotEmptyHintsByComponent(view).get(view.id)?.get(primary) : undefined) ?? this.words.text("canvas.dropRoot")) : "";
-      prompt.hidden = !empty || text === "";
-      if (empty && text !== "") {
-        writeText(prompt, text);
-      }
-    }
-  }
-
-  /**
    * The sheet in the form's own page colour (see .canvas-surface): the binding's surface lands
    * on the drawn form inside the renderer's shadow root, so it is read off there after a draw.
    * A transparent form (Datum's light look) leaves the sheet its own white.
@@ -1887,7 +1837,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
     queueMicrotask(() => {
       this.inertQueued = false;
       this.applyEditInertness();
-      this.markZones();
+      this.drop.markZones();
       this.syncSheetColour();
       const controller = this.sheetController();
       if (controller) {
@@ -2145,16 +2095,16 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       announce: (text) => this.announce(text),
       revealComponent: (componentId) => this.rendererEl?.revealComponent(componentId),
       showMarker: (zone, before) => {
-        if (this.activeZone && this.activeZone !== zone) {
-          this.activeZone.removeAttribute("data-db-drag-over");
+        if (this.drop.activeZone && this.drop.activeZone !== zone) {
+          this.drop.activeZone.removeAttribute("data-db-drag-over");
         }
-        this.activeZone = zone;
+        this.drop.activeZone = zone;
         zone.setAttribute("data-db-drag-over", "");
-        const marker = this.ensureMarker();
+        const marker = this.drop.ensureMarker();
         placeMarker(marker, zone, before, undefined, zone.dataset.axis === "horizontal" ? "horizontal" : "vertical");
         return marker;
       },
-      clearMarker: () => this.clearDropIndicator(),
+      clearMarker: () => this.drop.clearDropIndicator(),
       focusCanvas: () => this.root.querySelector<HTMLElement>(".canvas-page")?.focus(),
       rtl: () => getComputedStyle(this).direction === "rtl"
     };
@@ -2527,39 +2477,6 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
   }
 
   /**
-   * Whether a drag carries a builder payload. `dataTransfer.getData` is empty until `drop`
-   * (the browser withholds a drag's data while it is in flight), but `types` is readable — so
-   * this is the only way to tell one of our drags from a file or a text selection during
-   * `dragover`, and it keeps the canvas from swallowing drags that are not ours.
-   */
-  private isBuilderDrag(transfer: DataTransfer | null): boolean {
-    if (!transfer) {
-      return false;
-    }
-    const types = transfer.types;
-    return types ? Array.from(types).includes(BUILDER_DRAG_MIME_TYPE) : false;
-  }
-
-  /**
-   * The root's own drop zone, used when a drag is over the canvas but no closer zone: the
-   * first slot the root declares — a form's `content`, a PDF document's `body` — so a drop on
-   * blank paper appends to the document. Taking the root's first zone in document order
-   * instead put every such drop on the PDF sheet into the header band, which the page draws
-   * first. That first zone remains the answer for a root whose slots the tree does not list.
-   */
-  private rootDropZone(): HTMLElement | undefined {
-    const rootId = this.ctrl?.canvasRootId();
-    if (!rootId) {
-      return undefined;
-    }
-    const zones = [
-      ...(this.rendererEl?.shadowRoot?.querySelectorAll<HTMLElement>("[data-dropzone]") ?? [])
-    ].filter((zone) => zone.dataset.parentId === rootId);
-    const primary = this.ctrl?.canvasTreeView().slots[0]?.slotId;
-    return zones.find((zone) => zone.dataset.slotId === primary) ?? zones[0];
-  }
-
-  /**
    * Watches the renderer element's shadow root: edit-mode inertness and the remote-picture guard.
    * Runs for every renderer element the canvas creates (a no-controller render drops it and a
    * later render builds another), and again if the root was not there yet; the previous watchers go.
@@ -2859,119 +2776,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
 
     this.panZoom.bindGestures();
 
-    this.root.addEventListener("dragstart", (event) => {
-      const dragEvent = event as DragEvent;
-      const path = dragEvent.composedPath() as HTMLElement[];
-      const handle = path.find((el) => el?.dataset?.dbHandle !== undefined);
-      const componentId = handle?.dataset.dbHandle;
-      const node = path.find((el) => el?.classList?.contains?.("db-node"));
-      if (!dragEvent.dataTransfer || !componentId || !this.ctrl) {
-        return;
-      }
-      writeDragPayload(dragEvent.dataTransfer, this.ctrl.dragPayloadForComponent(componentId));
-      dragEvent.dataTransfer.effectAllowed = "move";
-      // Drag the whole field, not the grip that started it.
-      if (node && typeof dragEvent.dataTransfer.setDragImage === "function") {
-        dragEvent.dataTransfer.setDragImage(node, 12, 12);
-      }
-      /*
-       * Deferred: `.db-dragging` hides the grip (the drag *source*), and Chromium aborts a
-       * drag whose source leaves the render tree while `dragstart` is still dispatching —
-       * the class must land only after the browser has actually begun the drag.
-       */
-      this.dragSourceNode = node;
-      setTimeout(() => this.dragSourceNode?.classList.add("db-dragging"), 0);
-    });
-
-    this.root.addEventListener("dragover", (event) => {
-      const dragEvent = event as DragEvent;
-      const transfer = dragEvent.dataTransfer;
-      const path = dragEvent.composedPath() as HTMLElement[];
-      if (!this.isBuilderDrag(transfer)) {
-        return;
-      }
-
-      /*
-       * Accept the drag across the whole canvas, not only over a drop zone.
-       *
-       * A `dragover` that does not `preventDefault()` means "cannot drop here", and the
-       * browser answers by swapping the copy badge for the no-entry cursor. The gaps between
-       * fields, the form's own padding and the panel's margin are all outside any zone, so a
-       * palette drag would lose its "+" the instant it entered the canvas. Falling back to
-       * the form's own drop zone keeps the badge for the whole drag and makes a drop onto the
-       * canvas background append to the form, which is what the gesture looks like it does.
-       *
-       * Where it lands is `dropZoneOnPath`'s answer — the nearest zone on the path, else the
-       * one zone a container's own chrome wraps (a PDF band's label, a tab panel's padding, a
-       * group's legend) — and, over the canvas background, the root's primary slot.
-       */
-      const overSurface = path.some(
-        (el) =>
-          el?.classList?.contains?.("canvas-surface") === true ||
-          // The page around the sheet counts too: a drop aimed just below the last field
-          // lands on the page, and it plainly means "put it at the end of the form".
-          el?.classList?.contains?.("canvas-page") === true
-      );
-      const zone = dropZoneOnPath(path) ?? (overSurface ? this.rootDropZone() : undefined);
-      if (!zone) {
-        // Over the panel's own chrome. The wrapper keeps the drag alive (and the badge with
-        // it); there is just nowhere here to show an insertion point.
-        this.clearDropIndicator();
-        return;
-      }
-      dragEvent.preventDefault();
-      if (transfer) {
-        // Echo back what the source declared: "copy" for a palette template (so the green "+"
-        // shows), "move" for a component already on the canvas.
-        transfer.dropEffect = transfer.effectAllowed === "copy" ? "copy" : "move";
-      }
-
-      // The components drawn in the zone, wherever the binding put them (a list item, a table
-      // cell): the pointer's place among them, counted in the slot as the tree has it.
-      // Read off the tree once per zone the drag is over, not on every dragover.
-      const view = this.dragPlaces === undefined ? this.ctrl?.canvasTreeView() : undefined;
-      const places = (this.dragPlaces ??= view ? slotPlaces(view) : new Map<string, number>());
-      const { index, before, after, axis } = zoneInsertion(zone, { x: dragEvent.clientX, y: dragEvent.clientY }, (id) => places.get(id));
-
-      if (this.activeZone && this.activeZone !== zone) {
-        this.activeZone.removeAttribute("data-db-drag-over");
-      }
-      this.activeZone = zone;
-      zone.setAttribute("data-db-drag-over", "");
-
-      placeMarker(this.ensureMarker(), zone, before, after, axis);
-
-      this.dropTarget = {
-        parentId: zone.dataset.parentId || "root",
-        slotId: zone.dataset.slotId || "content",
-        index
-      };
-    });
-
-    this.root.addEventListener("dragleave", (event) => {
-      // Only clear when the pointer actually left the panel, not on inner boundaries.
-      const related = (event as DragEvent).relatedTarget as Node | null;
-      if (!related || !this.root.contains(related)) {
-        this.clearDropIndicator();
-      }
-    });
-
-    this.root.addEventListener("dragend", () => {
-      this.clearDragging();
-      this.clearDropIndicator();
-    });
-
-    this.root.addEventListener("drop", (event) => {
-      const dragEvent = event as DragEvent;
-      dragEvent.preventDefault();
-      const target = this.dropTarget;
-      this.clearDragging();
-      this.clearDropIndicator();
-      if (!dragEvent.dataTransfer || !this.ctrl || !target) {
-        return;
-      }
-      this.ctrl.applyDrop(dragEvent.dataTransfer, target.parentId, target.slotId, target.index);
-    });
+    this.drop.bindDragDrop();
 
     this.root.addEventListener("keydown", (event) => {
       const keyEvent = event as KeyboardEvent;
@@ -3076,12 +2881,5 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
     }, true);
     // The Move to... dialog's selects: another place lists its positions; a position turns Move on or off.
     this.root.addEventListener("change", (event) => this.mover?.changed(event.target as HTMLElement | null));
-  }
-
-  private clearDragging(): void {
-    this.dragSourceNode = undefined;
-    this.rendererEl?.shadowRoot
-      ?.querySelector(".db-node.db-dragging")
-      ?.classList.remove("db-dragging");
   }
 }
