@@ -364,6 +364,8 @@ release across npm, Maven Central and PyPI. 0.1.0 is published to npm only. What
 - PDF builder: a Preview PDF whose render finishes after its dialog left the page (the author switched workspace, or the
   host removed the PDF mode) is dropped, instead of failing to open the dialog with an unhandled error, or, for an
   assistant's preview, being reported as shown and popping up when the PDF workspace is entered again.
+- PDF builder: a Preview PDF of one layout that finishes after the author opened another is titled by the layout it
+  rendered, with its paper, instead of the one now open.
 
 ## [0.1.0] - 2026-11-26
 

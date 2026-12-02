@@ -1420,3 +1420,22 @@ describe("a preview whose render finishes after the dialog left the page", () =>
     expect(dialog.hasAttribute("open")).toBe(false);
   });
 });
+
+describe("a preview whose render finishes after another layout was opened", () => {
+  afterEach(() => {
+    document.body.innerHTML = "";
+  });
+
+  it("is titled by the layout it rendered", async () => {
+    const slow = slowProvider();
+    const { mode, dialog } = await modeOnPage({ pdf: { layouts: [modeLayout("a", "Summary"), modeLayout("b", "Full")], defaultLayoutId: "a" }, provider: slow.provider });
+    await untilTrue(() => mode.ready);
+    const preview = mode.previewPdf();
+    await untilTrue(() => slow.rendering());
+    await mode.selectLayout("b");
+    slow.release();
+    await preview;
+    expect(dialog.hasAttribute("open")).toBe(true);
+    expect(dialog.querySelector("h2")?.textContent).toContain("Summary");
+  });
+});

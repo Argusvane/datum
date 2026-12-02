@@ -1780,7 +1780,9 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
       if (!shown()) {
         return { error: "The preview dialog is not on the page." };
       }
-      const layout = byAnswers || layoutId !== undefined ? this.model.layouts.find((candidate) => candidate.id === result.layoutId) : this.currentLayout();
+      // Named by the layout rendered: the page may have opened another while it rendered.
+      const current = byAnswers || layoutId !== undefined ? undefined : this.currentLayout();
+      const layout = current?.id === result.layoutId ? current : this.model.layouts.find((candidate) => candidate.id === result.layoutId);
       const show = (): void =>
         this.previewDialog?.show(result, {
           layoutName: layout ? this.layoutName(layout) : undefined,
@@ -1788,7 +1790,7 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
           // Typed answers only: the host's sample values and calculated ones are not the author's.
           answers: typed ?? (runtime ? typedAnswers(runtime) : 0),
           // A layout named that is not the open one is said by its name, as one the answers chose.
-          byAnswers: byAnswers || (layoutId !== undefined && layoutId !== this.model.selected()?.id)
+          byAnswers: byAnswers || result.layoutId !== this.model.selected()?.id
         });
       if (this.opensQuietly(request.quietFocus)) {
         this.showWithoutFocus(show);
