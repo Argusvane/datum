@@ -10,31 +10,26 @@
  * one history entry together with the removal itself (`BuilderController.remove`), so the
  * component and its references come back with one Undo.
  *
- * What counts as a reference is what a rename already follows (`renameIdInRuleSource`,
- * `renameRowKeysInRuleSource` and `renamePluckKeysInRuleSource`, the journeys' `journey-config-rename.ts`, the PDF `renamePdfLayoutConditions`), so the three
- * agree on what "names a component" means. The constants of the PDF node types are spelt out
- * rather than imported: the PDF schema's resolvers stay out of the controller, and
- * a test pins the spelling to the schema's.
+ * Both read the reference index (`../references/`): the references the tree, the journeys and the
+ * layouts hold, and which of them read what the removal takes (`referenceReadsRemoval`). The kinds
+ * looked at here are those a delete lists; the index knows more (a text block's expression tree,
+ * a Check answers row's wording, the print header and footer), which a delete does not list.
  *
  * Pure, static and free of work at import.
  */
 import type { ComponentNode, ComponentRules } from "../../core/schema/types.js";
 import type { JourneyConfiguration } from "../../core/schema/journey.js";
 import type { PdfConfiguration } from "../../core/schema/pdf-layout.js";
-import { rewritePlaceholders, scanPlaceholders } from "../../core/text/placeholders.js";
-import { buildDataPaths, buildRowCollections, buildRowKeys, collectionPathOf } from "../../core/tree/data-scope.js";
-import {
-  formulaMentionsField,
-  pathNamesField,
-  pluckKeyEdits,
-  renameFormulaPath,
-  renameIdInRuleSource,
-  renameRowKeysInRuleSource,
-  unparsedFormulaNaming,
-  type PluckKeyMove
-} from "../formula/rename.js";
 import { builderPlural, builderText, type BuilderTextOptions } from "../logic/builder-texts.js";
 import { isRecord } from "../../core/util/values.js";
+import { collectFormReferences, formNodeAt } from "../references/collect-form.js";
+import { collectJourneyReferences } from "../references/collect-journeys.js";
+import { collectPdfReferences } from "../references/collect-pdf.js";
+import { applyDocumentEdits, type DocumentEdit } from "../references/document-edits.js";
+import { referenceReadsRemoval, removalOf, textWithout, textsOf, type Removal } from "../references/removal.js";
+import type { Reference, ReferenceKindId } from "../references/reference-types.js";
+
+export { removalOf, rowKeysOf, rulesWithout, type Removal } from "../references/removal.js";
 
 /** What the dependents are read from: the form's tree, and the blocks the modes hold. */
 export interface DependentsSource {
@@ -94,182 +89,28 @@ export interface WithoutDependents {
   pdf?: PdfConfiguration;
 }
 
-/** A hand-built stand-in for an id no one can have: renaming to it shows whether a source reads the id. */
-const PROBE = "\u0001gone";
-
-const PRESENTATION_REFERENCE = "journey-field";
-const PRESENTATION_VALUE = "journey-value";
-/** The rules of a node a journey page owns that read form paths (see `OWN_RULE_KEYS` in the journeys' rename). */
-const OWN_RULE_KEYS: readonly string[] = ["visibleWhen", "enabledWhen", "readonlyWhen", "requiredWhen"];
-/** The configuration key a generated layout's node binds to the form by, per node type. */
-const PDF_BINDING_KEYS: Readonly<Record<string, string>> = {
-  "pdf-field": "componentId",
-  "pdf-repeat": "collectionPath",
-  "pdf-table": "collectionPath"
+/** How a delete lists each kind of reference on a journey page. */
+const JOURNEY_WHERE: Partial<Record<ReferenceKindId, JourneyDependent["where"]>> = {
+  "journey-question": "question",
+  "journey-fills": "fills",
+  "journey-value-to": "value",
+  "journey-value-formula": "value",
+  "journey-own-rule": "rule",
+  "journey-route-when": "route"
 };
 
-/**
- * The data paths of a subtree's ids, by the id set {@link subtreeIds} returned. A PDF repeat or
- * table binds by data path (`collectionPath`), and a component in a scoping container, with a
- * data key, or with its own collection path sits at a path other than its id (`grp.items` for
- * the id `items`), so the path readers match these as well as the ids.
- */
-const DATA_PATHS = new WeakMap<ReadonlySet<string>, ReadonlySet<string>>();
+/** How a delete lists each kind of reference in a PDF layout; a template's sources by the list they are in. */
+const PDF_WHERE: Partial<Record<ReferenceKindId, PdfDependent["where"]>> = {
+  "pdf-when": "when",
+  "pdf-binding": "node",
+  "pdf-text": "text"
+};
 
-/**
- * The row keys of a subtree's fields, by the id set {@link subtreeIds} returned, each with the
- * sections whose entries hold it: a rule anywhere reads a column of a section by key
- * (`pluck(items, "<key>")`), never by id. Read as moves to a key no one has, as the probe reads.
- */
-const PLUCK_KEYS = new WeakMap<ReadonlySet<string>, readonly PluckKeyMove[]>();
+/** The kinds of a template layout's sources: listed by the list they are in, for a layout whose kind is `template`. */
+const PDF_SOURCE_KINDS: ReadonlySet<ReferenceKindId> = new Set(["pdf-source-component", "pdf-source-path", "pdf-source-template", "pdf-source-expression"]);
 
-/** `id` and every id inside it. */
-function subtreeIds(root: ComponentNode, id: string): Set<string> {
-  const result = subtreeIdsOnly(root, id);
-  const paths = buildDataPaths(root);
-  const pathSet = new Set<string>();
-  for (const member of result) {
-    const path = paths.get(member);
-    if (path !== undefined && path !== member) {
-      pathSet.add(path.replace(/\[\]/g, ""));
-    }
-  }
-  DATA_PATHS.set(result, pathSet);
-  const keyOf = buildRowKeys(root);
-  const rows = buildRowCollections(root);
-  const sections = new Map<string, string[]>();
-  const visit = (node: ComponentNode): void => {
-    for (const group of Object.values(node.children ?? {})) {
-      for (const child of group) {
-        const collection = collectionPathOf(child);
-        if (collection !== undefined) {
-          sections.set(collection, [...(sections.get(collection) ?? []), child.id]);
-        }
-        visit(child);
-      }
-    }
-  };
-  visit(root);
-  const plucked: PluckKeyMove[] = [];
-  for (const member of result) {
-    const key = keyOf.get(member);
-    const row = rows.get(member);
-    const holders = row === undefined ? undefined : sections.get(row);
-    if (key !== undefined && holders !== undefined) {
-      plucked.push({ sections: holders, from: key, to: key + PROBE });
-    }
-  }
-  PLUCK_KEYS.set(result, plucked);
-  return result;
-}
-
-function subtreeIdsOnly(root: ComponentNode, id: string): Set<string> {
-  const found = new Set<string>([id]);
-  const visit = (node: ComponentNode, inside: boolean): void => {
-    const within = inside || node.id === id;
-    if (within) {
-      found.add(node.id);
-    }
-    for (const group of Object.values(node.children ?? {})) {
-      for (const child of group) {
-        visit(child, within);
-      }
-    }
-  };
-  visit(root, false);
-  return found;
-}
-
-/** The formula texts a stored rule holds: the string itself, or the object form's `formula`. */
-function formulaTexts(rule: unknown): string[] {
-  if (typeof rule === "string") {
-    return [rule];
-  }
-  return isRecord(rule) && typeof rule.formula === "string" ? [rule.formula] : [];
-}
-
-/**
- * Whether a stored rule (formula or object form) reads any of `ids`, or spells one in a
- * formula that does not parse. `rowKeys` are the keys, in the row the rule sits in, of the
- * fields among `ids`: a rule reads a field of its row as `row.<key>`, never as `row.<id>`. A
- * rule anywhere reads one as a column of its section, `pluck(items, "<key>")`. A
- * formula is looked at lexically first, once per id and without parsing, and only the ids it
- * spells are probed with a rename (a parse each), so a rule is not parsed once per id of a
- * large subtree.
- */
-function ruleReads(rule: unknown, ids: ReadonlySet<string>, rowKeys: readonly string[] = []): boolean {
-  if (rule === undefined || rule === null) {
-    return false;
-  }
-  const plucked = PLUCK_KEYS.get(ids) ?? [];
-  for (const text of formulaTexts(rule)) {
-    const spelt = plucked.filter((key) => text.includes(key.from) && key.sections.some((section) => formulaMentionsField(text, section)));
-    if (spelt.length > 0 && text.includes("pluck") && pluckKeyEdits(text, spelt).length > 0) {
-      return true;
-    }
-    for (const id of ids) {
-      if (formulaMentionsField(text, id) && (renameIdInRuleSource(text, id, id + PROBE) !== text || unparsedFormulaNaming(text, id) !== undefined)) {
-        return true;
-      }
-    }
-    for (const key of rowKeys) {
-      if (formulaMentionsField(text, key) && renameRowKeysInRuleSource(text, [{ from: key, to: key + PROBE }]) !== text) {
-        return true;
-      }
-    }
-  }
-  return false;
-}
-
-/**
- * What a removal takes with the component: the ids of the subtree, the row each component sits
- * in, and the keys the subtree's fields have in each row. A rule inside a grid row reads the
- * fields of its row by key (`row.sku`), which is not their id when the field has a data key.
- */
-export interface Removal {
-  readonly ids: ReadonlySet<string>;
-  readonly rows: ReadonlyMap<string, string>;
-  readonly rowKeys: ReadonlyMap<string, readonly string[]>;
-}
-
-export function removalOf(root: ComponentNode, componentId: string): Removal {
-  const ids = subtreeIds(root, componentId);
-  const rows = buildRowCollections(root);
-  const keyOf = buildRowKeys(root);
-  const rowKeys = new Map<string, string[]>();
-  for (const id of ids) {
-    const row = rows.get(id);
-    const key = keyOf.get(id);
-    if (row !== undefined && key !== undefined) {
-      rowKeys.set(row, [...(rowKeys.get(row) ?? []), key]);
-    }
-  }
-  return { ids, rows, rowKeys };
-}
-
-/** The keys, in the row the component `nodeId` sits in, of the fields a removal takes. */
-export function rowKeysOf(removal: Removal, nodeId: string): readonly string[] {
-  const row = removal.rows.get(nodeId);
-  return row === undefined ? [] : (removal.rowKeys.get(row) ?? []);
-}
-
-/**
- * Whether a form path (`address.city`, `row.amount`, `items[0].sku`) leads with one of `ids` or
- * their data paths. The data paths are held without entry marks, so an entry index in the path
- * (`[0]`, `[]`) is read past.
- */
-function pathReads(path: unknown, ids: ReadonlySet<string>): boolean {
-  if (typeof path !== "string") {
-    return false;
-  }
-  const bare = path.replace(/\[\d*\]/g, "");
-  for (const id of [...ids, ...(DATA_PATHS.get(ids) ?? [])]) {
-    if (renameFormulaPath(path, id, id + PROBE) !== path || renameFormulaPath(bare, id, id + PROBE) !== bare) {
-      return true;
-    }
-  }
-  return false;
-}
+/** The order a layout's dependents are listed in: its condition, its tree's bound nodes, their texts, a template's fields, its areas. */
+const PDF_ORDER: readonly PdfDependent["where"][] = ["when", "node", "text", "field", "area"];
 
 /** What the author reads a node as: its plain-text label, else its id. */
 function nameOfNode(node: ComponentNode): string {
@@ -282,14 +123,26 @@ function nameOfText(value: unknown): string | undefined {
   return typeof value === "string" && value.trim() !== "" ? value : undefined;
 }
 
-function declaredJourneys(configuration: JourneyConfiguration | undefined): Array<Record<string, unknown>> {
-  const declared = (configuration as { journeys?: unknown } | undefined)?.journeys;
-  return Array.isArray(declared) ? declared.filter((entry): entry is Record<string, unknown> => isRecord(entry) && Array.isArray(entry.pages)) : [];
-}
-
-function declaredLayouts(configuration: PdfConfiguration | undefined): Array<Record<string, unknown>> {
-  const declared = (configuration as { layouts?: unknown } | undefined)?.layouts;
-  return Array.isArray(declared) ? declared.filter(isRecord) : [];
+/**
+ * The references of `source` a delete of `removal` looks at, with whether each reads what it
+ * takes: the rules of components outside the removal, the journeys' and the layouts'. A template
+ * layout's sources are looked at for a layout whose kind is `template`.
+ */
+function readersOf(source: DependentsSource, removal: Removal): Reference[] {
+  const references = collectPdfReferences(source.pdf, collectJourneyReferences(source.journey, collectFormReferences(source.root)));
+  return references.filter((reference) => {
+    if (reference.kind === "rule") {
+      return !removal.ids.has(reference.site.nodeId!) && referenceReadsRemoval(reference, removal);
+    }
+    if (reference.site.document === "journeys") {
+      return JOURNEY_WHERE[reference.kind] !== undefined && referenceReadsRemoval(reference, removal);
+    }
+    if (reference.site.document === "pdf") {
+      const listed = PDF_WHERE[reference.kind] !== undefined || (PDF_SOURCE_KINDS.has(reference.kind) && reference.site.layout?.kind === "template");
+      return listed && referenceReadsRemoval(reference, removal);
+    }
+    return false;
+  });
 }
 
 // --- reading --------------------------------------------------------------------------
@@ -302,211 +155,46 @@ function declaredLayouts(configuration: PdfConfiguration | undefined): Array<Rec
  */
 export function dependentsOf(source: DependentsSource, componentId: string): Dependent[] {
   const removal = removalOf(source.root, componentId);
-  const { ids } = removal;
-  return [...ruleDependents(source.root, removal), ...journeyDependents(source.journey, ids), ...pdfDependents(source.pdf, ids)];
-}
-
-function ruleDependents(root: ComponentNode, removal: Removal): RuleDependent[] {
-  const out: RuleDependent[] = [];
-  const visit = (node: ComponentNode): void => {
-    if (!removal.ids.has(node.id) && isRecord(node.rules)) {
-      const rowKeys = rowKeysOf(removal, node.id);
-      for (const [rule, value] of Object.entries(node.rules)) {
-        if (ruleReads(value, removal.ids, rowKeys)) {
-          out.push({ kind: "rule", componentId: node.id, name: nameOfNode(node), rule });
-        }
+  const out: Dependent[] = [];
+  // A page lists each kind of reference once; a layout lists its condition, then its tree, then its mappings.
+  const pages = new Map<string, { base: Omit<JourneyDependent, "where">; wheres: Set<JourneyDependent["where"]> }>();
+  const layouts = new Map<number, { layoutId: string; layoutName: string; found: Array<{ where: PdfDependent["where"]; detail: string | undefined }> }>();
+  for (const reference of readersOf(source, removal)) {
+    const { site } = reference;
+    if (reference.kind === "rule") {
+      out.push({ kind: "rule", componentId: site.nodeId!, name: nameOfNode(formNodeAt(source.root, site.path)), rule: site.property! });
+    } else if (site.document === "journeys") {
+      const key = JSON.stringify([site.journey!.index, site.page!.index]);
+      let page = pages.get(key);
+      if (!page) {
+        const journeyId = site.journey!.id;
+        const pageId = site.page!.id;
+        page = { base: { kind: "journey", journeyId, journeyName: nameOfText(site.journey!.name) ?? journeyId, pageId, pageName: nameOfText(site.page!.title) ?? pageId }, wheres: new Set() };
+        pages.set(key, page);
       }
-    }
-    for (const group of Object.values(node.children ?? {})) {
-      group.forEach(visit);
-    }
-  };
-  visit(root);
-  return out;
-}
-
-/** Whether a node a journey page owns names the component, and how: the first reading, per node. */
-function ownedNodeReads(node: Record<string, unknown>, ids: ReadonlySet<string>): JourneyDependent["where"][] {
-  const found: JourneyDependent["where"][] = [];
-  const configuration = isRecord(node.configuration) ? node.configuration : undefined;
-  if (node.type === PRESENTATION_REFERENCE) {
-    if (typeof configuration?.componentId === "string" && ids.has(configuration.componentId)) {
-      found.push("question");
-    }
-    return found;
-  }
-  if (typeof configuration?.fills === "string" && ids.has(configuration.fills)) {
-    found.push("fills");
-  }
-  if (node.type === PRESENTATION_VALUE && ((typeof configuration?.to === "string" && ids.has(configuration.to)) || ruleReads(configuration?.value, ids))) {
-    found.push("value");
-  }
-  if (isRecord(node.rules) && OWN_RULE_KEYS.some((key) => ruleReads((node.rules as Record<string, unknown>)[key], ids))) {
-    found.push("rule");
-  }
-  for (const held of Object.values(isRecord(node.children) ? node.children : {})) {
-    for (const child of Array.isArray(held) ? held : []) {
-      if (isRecord(child)) {
-        found.push(...ownedNodeReads(child, ids));
+      page.wheres.add(JOURNEY_WHERE[reference.kind]!);
+    } else {
+      const layoutSite = site.layout!;
+      let layout = layouts.get(layoutSite.index);
+      if (!layout) {
+        const declared = (source.pdf as { layouts: unknown[] }).layouts[layoutSite.index] as Record<string, unknown>;
+        layout = { layoutId: layoutSite.id, layoutName: nameOfText(declared.name) ?? layoutSite.id, found: [] };
+        layouts.set(layoutSite.index, layout);
       }
+      const where = PDF_WHERE[reference.kind] ?? (site.binding!.list === "fields" ? "field" : "area");
+      layout.found.push({ where, detail: where === "when" ? undefined : where === "node" || where === "text" ? site.nodeId : site.binding!.name });
     }
   }
-  return found;
-}
-
-function journeyDependents(configuration: JourneyConfiguration | undefined, ids: ReadonlySet<string>): JourneyDependent[] {
-  const out: JourneyDependent[] = [];
-  for (const journey of declaredJourneys(configuration)) {
-    const journeyId = typeof journey.id === "string" ? journey.id : "";
-    const journeyName = nameOfText(journey.name) ?? journeyId;
-    for (const page of journey.pages as unknown[]) {
-      if (!isRecord(page)) {
-        continue;
-      }
-      const pageId = typeof page.id === "string" ? page.id : "";
-      const pageName = nameOfText(page.title) ?? pageId;
-      const wheres = new Set<JourneyDependent["where"]>();
-      for (const entry of Array.isArray(page.components) ? page.components : []) {
-        if (typeof entry === "string") {
-          if (ids.has(entry)) {
-            wheres.add("question");
-          }
-        } else if (isRecord(entry)) {
-          ownedNodeReads(entry, ids).forEach((where) => wheres.add(where));
-        }
-      }
-      if (Array.isArray(page.routes) && page.routes.some((route) => isRecord(route) && ruleReads(route.when, ids))) {
-        wheres.add("route");
-      }
-      for (const where of wheres) {
-        out.push({ kind: "journey", journeyId, journeyName, pageId, pageName, where });
-      }
+  // The journeys' pages, in the order the journeys have them: each kind once per page, as first found.
+  for (const { base, wheres } of pages.values()) {
+    for (const where of wheres) {
+      out.push({ ...base, where });
     }
   }
-  return out;
-}
-
-/** Whether a generated layout's node (a field, repeat or table) binds to the subtree. */
-function bindsTo(node: ComponentNode, ids: ReadonlySet<string>): boolean {
-  const key = PDF_BINDING_KEYS[node.type];
-  return key !== undefined && isRecord(node.configuration) && pathReads(node.configuration[key], ids);
-}
-
-/** The configuration key whose text takes `{{path}}` templates, per generated-layout node type. */
-const PDF_TEMPLATE_TEXT_KEYS: Readonly<Record<string, string>> = { "pdf-text": "text", "pdf-signature": "label" };
-
-/** Every text of a plain or localized value (the default and each translation). */
-function textsOf(value: unknown): string[] {
-  if (typeof value === "string") {
-    return [value];
-  }
-  return isRecord(value) ? Object.values(value).filter((entry): entry is string => typeof entry === "string") : [];
-}
-
-/** Whether a placeholder's path (`id`, `id.sub`, a data path, an entry's `items[0].sku`) reads the subtree. */
-function placeholderReads(path: string, ids: ReadonlySet<string>): boolean {
-  // `{{row.key}}` names a field of the repeat's entry, not of the form.
-  if (path.startsWith("row.")) {
-    return false;
-  }
-  const bare = path.replace(/\[\d*\]/g, "");
-  for (const id of [...ids, ...(DATA_PATHS.get(ids) ?? [])]) {
-    if (pathNamesField(path, id) || pathNamesField(bare, id)) {
-      return true;
-    }
-  }
-  return false;
-}
-
-/** Whether a template text (plain or localized) has a placeholder that reads the subtree. */
-function textReads(value: unknown, ids: ReadonlySet<string>): boolean {
-  return textsOf(value).some((text) => scanPlaceholders(text).some((piece) => "path" in piece && placeholderReads(piece.path, ids)));
-}
-
-/** A template text (plain or localized) with the placeholders that read the subtree taken out; the value itself when none does. */
-function textWithout(value: unknown, ids: ReadonlySet<string>): unknown {
-  const strip = (text: string): string => rewritePlaceholders(text, (path) => (placeholderReads(path, ids) ? null : path));
-  if (typeof value === "string") {
-    return strip(value);
-  }
-  if (!isRecord(value)) {
-    return value;
-  }
-  let changed = false;
-  const next = Object.fromEntries(
-    Object.entries(value).map(([locale, text]) => {
-      const kept = typeof text === "string" ? strip(text) : text;
-      changed ||= kept !== text;
-      return [locale, kept];
-    })
-  );
-  return changed ? next : value;
-}
-
-/** Whether a text block or signature caption writes `{{id}}` (or `{{id.sub}}`) for the subtree: it would print blank once the field is gone. */
-function writesPlaceholder(node: ComponentNode, ids: ReadonlySet<string>): boolean {
-  const key = PDF_TEMPLATE_TEXT_KEYS[node.type];
-  return key !== undefined && isRecord(node.configuration) && textReads(node.configuration[key], ids);
-}
-
-/** The nodes of a generated layout's tree that bind to the subtree. */
-function boundNodes(node: ComponentNode, ids: ReadonlySet<string>): ComponentNode[] {
-  return [...(bindsTo(node, ids) ? [node] : []), ...Object.values(node.children ?? {}).flatMap((group) => group.flatMap((child) => boundNodes(child, ids)))];
-}
-
-/** The nodes of a generated layout's tree whose text writes a placeholder for the subtree. */
-function placeholderNodes(node: ComponentNode, ids: ReadonlySet<string>): ComponentNode[] {
-  return [...(writesPlaceholder(node, ids) ? [node] : []), ...Object.values(node.children ?? {}).flatMap((group) => group.flatMap((child) => placeholderNodes(child, ids)))];
-}
-
-/** Whether a template mapping's source (field or area) draws on the subtree. */
-function sourceReads(source: unknown, ids: ReadonlySet<string>): boolean {
-  if (!isRecord(source)) {
-    return false;
-  }
-  switch (source.kind) {
-    case "component":
-      return typeof source.componentId === "string" && ids.has(source.componentId);
-    case "path":
-      return pathReads(source.path, ids);
-    case "expression":
-      return ruleReads(source.expression, ids);
-    case "template":
-      return textReads(source.text, ids);
-    default:
-      return false;
-  }
-}
-
-function pdfDependents(configuration: PdfConfiguration | undefined, ids: ReadonlySet<string>): PdfDependent[] {
-  const out: PdfDependent[] = [];
-  for (const layout of declaredLayouts(configuration)) {
-    const layoutId = typeof layout.id === "string" ? layout.id : "";
-    const layoutName = nameOfText(layout.name) ?? layoutId;
-    const push = (where: PdfDependent["where"], detail?: string): void => {
-      out.push({ kind: "pdf", layoutId, layoutName, where, ...(detail !== undefined ? { detail } : {}) });
-    };
-    if (ruleReads(layout.when, ids)) {
-      push("when");
-    }
-    if (layout.kind === "generated" && isRecord(layout.root)) {
-      for (const node of boundNodes(layout.root as unknown as ComponentNode, ids)) {
-        push("node", node.id);
-      }
-      for (const node of placeholderNodes(layout.root as unknown as ComponentNode, ids)) {
-        push("text", node.id);
-      }
-    }
-    if (layout.kind === "template") {
-      for (const field of Array.isArray(layout.fields) ? layout.fields : []) {
-        if (isRecord(field) && sourceReads(field.source, ids)) {
-          push("field", typeof field.pdfField === "string" ? field.pdfField : undefined);
-        }
-      }
-      for (const area of Array.isArray(layout.areas) ? layout.areas : []) {
-        if (isRecord(area) && sourceReads(area.source, ids)) {
-          push("area", typeof area.label === "string" ? area.label : typeof area.id === "string" ? area.id : undefined);
-        }
+  for (const layout of [...layouts.entries()].sort(([a], [b]) => a - b).map(([, entry]) => entry)) {
+    for (const where of PDF_ORDER) {
+      for (const found of layout.found.filter((entry) => entry.where === where)) {
+        out.push({ kind: "pdf", layoutId: layout.layoutId, layoutName: layout.layoutName, where, ...(found.detail !== undefined ? { detail: found.detail } : {}) });
       }
     }
   }
@@ -514,20 +202,6 @@ function pdfDependents(configuration: PdfConfiguration | undefined, ids: Readonl
 }
 
 // --- clearing -------------------------------------------------------------------------
-
-/**
- * `rules` without the ones that read any of `ids`: the same object when none does, `undefined`
- * when none is left. The controller applies it to the open drafts too, so a Save cannot write
- * a removed component's reference back.
- */
-export function rulesWithout(rules: ComponentRules, ids: ReadonlySet<string>, rowKeys: readonly string[] = []): ComponentRules | undefined {
-  const entries = Object.entries(rules);
-  const kept = entries.filter(([, value]) => !ruleReads(value, ids, rowKeys));
-  if (kept.length === entries.length) {
-    return rules;
-  }
-  return kept.length === 0 ? undefined : (Object.fromEntries(kept) as ComponentRules);
-}
 
 /**
  * What the owners of the references hold once those are cleared (the "Also remove references"
@@ -543,197 +217,77 @@ export function rulesWithout(rules: ComponentRules, ids: ReadonlySet<string>, ro
  */
 export function withoutDependents(source: DependentsSource, componentId: string): WithoutDependents {
   const removal = removalOf(source.root, componentId);
-  const { ids } = removal;
+  const readers = readersOf(source, removal);
+  // The tree's rules: each component's that read it, gone, as one change per component in tree order.
   const rules: WithoutDependents["rules"] = [];
-  const visit = (node: ComponentNode): void => {
-    if (!ids.has(node.id) && isRecord(node.rules)) {
-      const kept = rulesWithout(node.rules as ComponentRules, ids, rowKeysOf(removal, node.id));
-      if (kept !== node.rules) {
-        rules.push({ componentId: node.id, rules: kept });
+  const dropped = new Map<string, { node: ComponentNode; keys: Set<string> }>();
+  for (const reference of readers) {
+    if (reference.kind === "rule") {
+      const at = JSON.stringify(reference.site.path.slice(0, -2));
+      if (!dropped.has(at)) {
+        dropped.set(at, { node: formNodeAt(source.root, reference.site.path), keys: new Set() });
       }
+      dropped.get(at)!.keys.add(reference.site.property!);
     }
-    for (const group of Object.values(node.children ?? {})) {
-      group.forEach(visit);
-    }
-  };
-  visit(source.root);
-  const journey = clearJourneys(source.journey, ids);
-  const pdf = clearLayouts(source.pdf, ids);
+  }
+  for (const { node, keys } of dropped.values()) {
+    const kept = Object.entries(node.rules as ComponentRules).filter(([key]) => !keys.has(key));
+    rules.push({ componentId: node.id, rules: kept.length === 0 ? undefined : (Object.fromEntries(kept) as ComponentRules) });
+  }
+  const journey = applyDocumentEdits(source.journey, readers.filter((reference) => reference.site.document === "journeys").map(journeyClearing));
+  const pdf = applyDocumentEdits(source.pdf, readers.filter((reference) => reference.site.document === "pdf").flatMap((reference) => pdfClearing(reference, removal)));
   return { rules, ...(journey !== source.journey && journey !== undefined ? { journey } : {}), ...(pdf !== source.pdf && pdf !== undefined ? { pdf } : {}) };
 }
 
-/** An owned node (or reference) of a page with what reads the subtree taken out; `undefined`: the node itself goes. */
-function clearOwnedNode(node: unknown, ids: ReadonlySet<string>): unknown {
-  if (!isRecord(node)) {
-    return node;
+/**
+ * How a page drops a reference that reads the removal: a question (an id, or a question node), a
+ * field filled from it and a worked-out value that writes to it or reads it go whole; a condition of
+ * a node the journey owns goes from its rules (the rules themselves when none is left); a route
+ * whose condition reads it goes.
+ */
+function journeyClearing(reference: Reference): DocumentEdit {
+  const path = reference.site.path;
+  switch (reference.kind) {
+    case "journey-question":
+      // An id in the page's list is the entry; a question node's `componentId` is the node's.
+      return { path: typeof path[path.length - 1] === "number" ? path : path.slice(0, -2), op: "drop" };
+    case "journey-fills":
+    case "journey-value-to":
+    case "journey-value-formula":
+      return { path: path.slice(0, -2), op: "drop" };
+    case "journey-own-rule":
+      return { path: path.slice(0, -2), op: "drop-rule", key: reference.site.property! };
+    default:
+      // A route's condition: the route goes.
+      return { path: path.slice(0, -1), op: "drop" };
   }
-  const configuration = isRecord(node.configuration) ? node.configuration : undefined;
-  if (node.type === PRESENTATION_REFERENCE) {
-    return typeof configuration?.componentId === "string" && ids.has(configuration.componentId) ? undefined : node;
-  }
-  if (typeof configuration?.fills === "string" && ids.has(configuration.fills)) {
-    return undefined;
-  }
-  if (node.type === PRESENTATION_VALUE && ((typeof configuration?.to === "string" && ids.has(configuration.to)) || ruleReads(configuration?.value, ids))) {
-    return undefined;
-  }
-  let next: Record<string, unknown> = node;
-  if (isRecord(node.rules)) {
-    const rules = node.rules;
-    const dropped = OWN_RULE_KEYS.filter((key) => ruleReads(rules[key], ids));
-    if (dropped.length > 0) {
-      const kept = Object.fromEntries(Object.entries(rules).filter(([key]) => !dropped.includes(key)));
-      const { rules: _old, ...rest } = node;
-      next = Object.keys(kept).length === 0 ? rest : { ...rest, rules: kept };
-    }
-  }
-  if (isRecord(next.children)) {
-    const children = next.children;
-    let changed = false;
-    const rewritten = Object.fromEntries(
-      Object.entries(children).map(([slot, held]) => {
-        if (!Array.isArray(held)) {
-          return [slot, held];
-        }
-        const cleared = held.map((child) => clearOwnedNode(child, ids)).filter((child) => child !== undefined);
-        changed ||= cleared.length !== held.length || cleared.some((child, at) => child !== held[at]);
-        return [slot, cleared];
-      })
-    );
-    if (changed) {
-      next = { ...next, children: rewritten };
-    }
-  }
-  return next;
-}
-
-function clearPage(page: Record<string, unknown>, ids: ReadonlySet<string>): Record<string, unknown> {
-  let next: Record<string, unknown> = page;
-  if (Array.isArray(page.components)) {
-    const kept = page.components
-      .map((entry) => (typeof entry === "string" ? (ids.has(entry) ? undefined : entry) : clearOwnedNode(entry, ids)))
-      .filter((entry) => entry !== undefined);
-    if (kept.length !== page.components.length || kept.some((entry, at) => entry !== (page.components as unknown[])[at])) {
-      next = { ...next, components: kept };
-    }
-  }
-  if (Array.isArray(page.routes) && page.routes.some((route) => isRecord(route) && ruleReads(route.when, ids))) {
-    next = { ...next, routes: page.routes.filter((route) => !(isRecord(route) && ruleReads(route.when, ids))) };
-  }
-  return next;
-}
-
-function clearJourneys(configuration: JourneyConfiguration | undefined, ids: ReadonlySet<string>): JourneyConfiguration | undefined {
-  const declared = (configuration as { journeys?: unknown } | undefined)?.journeys;
-  if (!Array.isArray(declared)) {
-    return configuration;
-  }
-  let changed = false;
-  const journeys = declared.map((journey: unknown) => {
-    if (!isRecord(journey) || !Array.isArray(journey.pages)) {
-      return journey;
-    }
-    const pages = journey.pages.map((page: unknown) => (isRecord(page) ? clearPage(page, ids) : page));
-    if (pages.every((page, at) => page === (journey.pages as unknown[])[at])) {
-      return journey;
-    }
-    changed = true;
-    return { ...journey, pages };
-  });
-  return changed ? ({ ...configuration, journeys } as JourneyConfiguration) : configuration;
 }
 
 /**
- * `node` with the subtree-bound nodes below it removed, and the placeholders that read the
- * subtree taken out of its text and theirs; the node itself when nothing is.
+ * How a layout drops a reference that reads the removal: its condition goes; a bound node of a
+ * generated tree goes (the tree's root stays); a text loses the placeholders that read it; a
+ * template mapping or area is unmapped, unless it is filled from a text that keeps words of its
+ * own once those placeholders are out.
  */
-function clearGeneratedTree(node: ComponentNode, ids: ReadonlySet<string>): ComponentNode {
-  let next = node;
-  const key = PDF_TEMPLATE_TEXT_KEYS[node.type];
-  if (key !== undefined && isRecord(node.configuration)) {
-    const text = textWithout(node.configuration[key], ids);
-    if (text !== node.configuration[key]) {
-      next = { ...next, configuration: { ...node.configuration, [key]: text } as ComponentNode["configuration"] };
+function pdfClearing(reference: Reference, removal: Removal): DocumentEdit[] {
+  const path = reference.site.path;
+  switch (reference.kind) {
+    case "pdf-when":
+      return [{ path, op: "delete" }];
+    case "pdf-binding":
+      // A node inside a slot goes; the root of the tree is not in one.
+      return typeof path[path.length - 3] === "number" ? [{ path: path.slice(0, -2), op: "drop" }] : [];
+    case "pdf-text":
+      return [{ path, op: "set", value: textWithout(reference.target.type === "template" ? reference.target.text : undefined, removal.ids) }];
+    case "pdf-source-template": {
+      const text = textWithout(reference.target.type === "template" ? reference.target.text : undefined, removal.ids);
+      // A fill left with no words fills nothing (the designer reads blank text as no source): unmapped too.
+      return textsOf(text).some((entry) => entry.trim() !== "") ? [{ path, op: "set", value: text }] : [{ path: path.slice(0, -2), op: "drop" }];
     }
+    default:
+      // A component, path or formula source: the mapping or area goes.
+      return [{ path: path.slice(0, -2), op: "drop" }];
   }
-  if (!node.children) {
-    return next;
-  }
-  let changed = false;
-  const children = Object.fromEntries(
-    Object.entries(node.children).map(([slot, group]) => {
-      const kept = group.filter((child) => !bindsTo(child, ids)).map((child) => clearGeneratedTree(child, ids));
-      changed ||= kept.length !== group.length || kept.some((child, at) => child !== group[at]);
-      return [slot, kept];
-    })
-  );
-  return changed ? { ...next, children } : next;
-}
-
-/**
- * A template layout's field mappings or areas with what reads the subtree cleared: a `template`
- * fill loses the placeholders that read it and keeps its other text (unless none is left), any
- * other source that reads it is unmapped (the entry goes). The array itself when nothing changes.
- */
-function clearBindings(bindings: unknown[], ids: ReadonlySet<string>): unknown[] {
-  let changed = false;
-  const kept = bindings.flatMap((binding) => {
-    if (!isRecord(binding) || !sourceReads(binding.source, ids)) {
-      return [binding];
-    }
-    changed = true;
-    const source = binding.source as Record<string, unknown>;
-    if (source.kind !== "template") {
-      return [];
-    }
-    const text = textWithout(source.text, ids);
-    // A fill left with no words fills nothing (the designer reads blank text as no source): unmapped too.
-    return textsOf(text).some((entry) => entry.trim() !== "") ? [{ ...binding, source: { ...source, text } }] : [];
-  });
-  return changed ? kept : bindings;
-}
-
-function clearLayouts(configuration: PdfConfiguration | undefined, ids: ReadonlySet<string>): PdfConfiguration | undefined {
-  const declared = (configuration as { layouts?: unknown } | undefined)?.layouts;
-  if (!Array.isArray(declared)) {
-    return configuration;
-  }
-  let changed = false;
-  const layouts = declared.map((layout: unknown) => {
-    if (!isRecord(layout)) {
-      return layout;
-    }
-    let next: Record<string, unknown> = layout;
-    if (layout.when !== undefined && ruleReads(layout.when, ids)) {
-      const { when: _when, ...rest } = next;
-      next = rest;
-    }
-    if (layout.kind === "generated" && isRecord(layout.root)) {
-      const root = clearGeneratedTree(layout.root as unknown as ComponentNode, ids);
-      if (root !== (layout.root as unknown)) {
-        next = { ...next, root };
-      }
-    }
-    if (layout.kind === "template") {
-      if (Array.isArray(layout.fields)) {
-        const fields = clearBindings(layout.fields, ids);
-        if (fields !== layout.fields) {
-          next = { ...next, fields };
-        }
-      }
-      if (Array.isArray(layout.areas)) {
-        const areas = clearBindings(layout.areas, ids);
-        if (areas !== layout.areas) {
-          next = { ...next, areas };
-        }
-      }
-    }
-    if (next !== layout) {
-      changed = true;
-    }
-    return next;
-  });
-  return changed ? ({ ...configuration, layouts } as PdfConfiguration) : configuration;
 }
 
 // --- words ----------------------------------------------------------------------------

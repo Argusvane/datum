@@ -6,54 +6,32 @@
  * language. Kept apart from the controller, which holds the steps these make.
  */
 import type { ComponentRules } from "../../core/schema/types.js";
-import { renameIdInRuleSource, repointLeadingIds, unparsedFormulaNaming, moveValuePath, pluckKeyMovesOf, renamePluckKeysInRuleSource, renameRowKeysInRuleSource, rowKeyMoveOf, type ValuePathMove } from "../formula/rename.js";
+import { repointLeadingIds, pluckKeyMovesOf, rowKeyMoveOf, type ValuePathMove } from "../formula/rename.js";
+import { movePrintSlotReferences } from "../references/rewrite-print.js";
+import { moveComponentTranslations } from "../references/rewrite-translations.js";
+import { moveRowKeysInRules, renameRules, ruleHolders } from "../references/rewrite-rules.js";
 import { assertValidComponentId } from "../../core/tree/component-id.js";
 import { ComponentTree } from "../../core/tree/component-tree.js";
 import { buildDataPaths, buildRowCollections, holdsData } from "../../core/tree/data-scope.js";
-import { isSafeSegment, isStale, moveTranslations, readTranslation, writeTranslationEntry, sourceHash, type TextAddress } from "../../core/localization/translations.js";
+import { isSafeSegment } from "../../core/localization/translations.js";
 import { CompositeCommand, SetPropertyCommand, SetRulesCommand } from "../tree-editor/tree-editor.js";
 import type { BuilderCommand } from "../history/command-history.js";
 import { RenameStep } from "../history/rename-step.js";
-import { rewritePlaceholders } from "../../core/text/placeholders.js";
-import { printSlotReadsAnswer } from "../../render/print/slot-text.js";
 import { DraftRenameCommand, renameNodeCommand } from "./controller-commands.js";
 import { scratchTreeOf, dataPlacesOf, renameDataProblem } from "./controller-data-paths.js";
 import { draftRulesCommand } from "./controller-drafts.js";
 import type { ControllerInternals } from "./controller-internals.js";
 import { translationsCommand } from "./controller-languages.js";
 import { isPlainObject } from "./controller-property-paths.js";
-import { collectNodes } from "./controller-tree-shape.js";
 import type { BuilderRenameNote } from "./controller-types.js";
-import { moveReviewLabelTexts, type RenamedTextId } from "./translation-rules.js";
+import type { RenamedTextId } from "./translation-rules.js";
 
 /** `rules` with each rule's reads of a renamed node led by its new id ({@link repointLeadingIds}). */
 export function repointRulePaths(rules: ComponentRules, renames: ReadonlyMap<string, string>): ComponentRules {
   return Object.fromEntries(Object.entries(rules).map(([key, rule]) => [key, repointLeadingIds(rule, renames)])) as ComponentRules;
 }
 
-/**
- * `rules` with every rule that reads `from` rewritten to read `to` (`renameIdInRuleSource`: a
- * formula string over the parser's spans, the object form through its formula), the same object
- * when none does; and, per rule, a formula that spells `from` but does
- * not parse, left as written. Every key of the object is a rule, so every key is read. A read of
- * a row's key (`row.sku`) is not the id's: it follows the keys the rename moved instead.
- */
-export function renameRules(rules: ComponentRules, from: string, to: string): { rules: ComponentRules; unparsed: Array<{ rule: string; formula: string }> } {
-  const unparsed: Array<{ rule: string; formula: string }> = [];
-  let next: Record<string, unknown> | undefined;
-  for (const [key, rule] of Object.entries(rules)) {
-    const formula = unparsedFormulaNaming(rule, from);
-    if (formula !== undefined) {
-      unparsed.push({ rule: key, formula });
-    }
-    const renamed = renameIdInRuleSource(rule, from, to);
-    if (renamed !== rule) {
-      next ??= { ...rules };
-      next[key] = renamed;
-    }
-  }
-  return { rules: next === undefined ? rules : (next as ComponentRules), unparsed };
-}
+export { renameRules } from "../references/rewrite-rules.js";
 
 /**
  * The PDF layouts' block with every layout's own document language (`accessibility.lang`) that was
@@ -167,15 +145,7 @@ export function renameWith(controller: ControllerInternals, currentId: string, n
       // A Check answers step's row wording is keyed by the component's id too, and moves with it.
       const renamedIds: RenamedTextId[] = [{ kind: "components", from: currentId, to: nextId }];
       if (controller.translationsValue && isSafeSegment(nextId)) {
-        const moved = translationsCommand(controller,
-          controller.translationsValue,
-          moveReviewLabelTexts(
-            moveTranslations(controller.translationsValue, { kind: "components", owner: currentId }, { kind: "components", owner: nextId }),
-            currentId,
-            nextId,
-            renamedIds
-          )
-        );
+        const moved = translationsCommand(controller, controller.translationsValue, moveComponentTranslations(controller.translationsValue, currentId, nextId, renamedIds));
         if (moved) {
           controller.editor.execute(moved);
         }
@@ -291,41 +261,11 @@ export function executeMovingData(controller: ControllerInternals, command: Buil
  * inside the step that moved them, so its Undo takes them back.
  */
 export function followPrintSlots(controller: ControllerInternals, tree: ComponentTree, moves: readonly ValuePathMove[]): void {
-  const rootId = tree.rootId();
-  const configuration = tree.find(rootId)?.configuration;
-  const print = isPlainObject(configuration) && isPlainObject(configuration.print) ? configuration.print : undefined;
-  if (moves.length === 0 || !print) {
-    return;
+  const followed = movePrintSlotReferences(tree.getRoot(), controller.translationsValue, moves);
+  if (followed.print) {
+    controller.editor.execute(new SetPropertyCommand(tree, tree.rootId(), "print", followed.print));
   }
-  const follow = (text: string): string => rewritePlaceholders(text, (path) => (printSlotReadsAnswer(path) ? moveValuePath(path, moves) : path));
-  let nextPrint: Record<string, unknown> | undefined;
-  let translations = controller.translationsValue;
-  for (const band of ["header", "footer"] as const) {
-    const region = print[band];
-    for (const slot of ["start", "end"] as const) {
-      const text = isPlainObject(region) ? region[slot] : undefined;
-      if (typeof text !== "string") {
-        continue;
-      }
-      const followed = follow(text);
-      if (followed !== text) {
-        nextPrint ??= structuredClone(print);
-        (nextPrint[band] as Record<string, unknown>)[slot] = followed;
-      }
-      const address: TextAddress = { kind: "form", path: ["print", band, slot] };
-      for (const locale of Object.keys(translations ?? {})) {
-        const entry = readTranslation(translations, locale, address);
-        const worded = entry ? follow(entry.text) : undefined;
-        if (entry && worded !== undefined && (worded !== entry.text || followed !== text)) {
-          translations = writeTranslationEntry(translations, locale, address, { text: worded, source: isStale(entry, text) ? entry.source : sourceHash(followed) });
-        }
-      }
-    }
-  }
-  if (nextPrint) {
-    controller.editor.execute(new SetPropertyCommand(tree, rootId, "print", nextPrint));
-  }
-  const translated = translationsCommand(controller, controller.translationsValue, translations);
+  const translated = translationsCommand(controller, controller.translationsValue, followed.translations);
   if (translated) {
     controller.editor.execute(translated);
   }
@@ -355,21 +295,13 @@ export function followRowKeys(controller: ControllerInternals, tree: ComponentTr
     const follow = (id: string, current: ComponentRules): ComponentRules => {
       const collection = rows.get(id);
       const keys = collection === undefined ? undefined : keysByCollection.get(collection);
-      if (!keys && plucked.length === 0) {
-        return current;
-      }
-      return Object.fromEntries(
-        Object.entries(current).map(([key, rule]) => [key, renamePluckKeysInRuleSource(keys ? renameRowKeysInRuleSource(rule, keys) : rule, plucked)])
-      ) as ComponentRules;
+      return !keys && plucked.length === 0 ? current : moveRowKeysInRules(current, keys, plucked);
     };
-    for (const node of collectNodes(tree.getRoot())) {
-      if (isPlainObject(node.rules)) {
-        const current = node.rules as ComponentRules;
-        const next = follow(node.id, current);
-        if (Object.entries(next).some(([key, rule]) => rule !== (current as Record<string, unknown>)[key])) {
-          commands.push(new SetRulesCommand(tree, node.id, next));
-          rewritten.push(node.id);
-        }
+    for (const { node, rules: current } of ruleHolders(tree.getRoot())) {
+      const next = follow(node.id, current);
+      if (Object.entries(next).some(([key, rule]) => rule !== (current as Record<string, unknown>)[key])) {
+        commands.push(new SetRulesCommand(tree, node.id, next));
+        rewritten.push(node.id);
       }
     }
     // The drafts' rules follow as a part of the step too, so its Undo takes them back.
@@ -496,13 +428,10 @@ export function followRenameInRules(controller: ControllerInternals, tree: Compo
     }
   };
   const commands: BuilderCommand[] = [];
-  for (const node of collectNodes(tree.getRoot())) {
-    if (!isPlainObject(node.rules)) {
-      continue;
-    }
-    const followed = renameRules(node.rules as ComponentRules, from, to);
+  for (const { node, rules: current } of ruleHolders(tree.getRoot())) {
+    const followed = renameRules(current, from, to);
     report(node.id, followed.unparsed);
-    if (followed.rules !== node.rules) {
+    if (followed.rules !== current) {
       commands.push(new SetRulesCommand(tree, node.id, followed.rules));
       rules.push(node.id);
     }

@@ -40,6 +40,9 @@
  *   them when it stops being one of those words).
  * Edits are applied back to front per source, so one rewrite never moves the next one's span.
  *
+ * The names a source holds, with their spans, are the reference index's (`collectTestReferences`):
+ * this module says how each kind of name follows a rename or a move of the data.
+ *
  * Pages and journeys: the journeys mode announces a page node's rename (a page id is
  * the journey's own node id) and the shell calls {@link renameInTests} with
  * `kind: "page"`; `kind: "journey"` follows a journey id the same way. These ids are whole
@@ -52,15 +55,13 @@
  * (the designer renames the label), so there is no `"layout"` kind.
  */
 import type { FormulaFunctionSignature } from "../../core/expressions/formula-types.js";
-import { kernelFormTestIsId, kernelParseFormTests } from "../../core/form-tests/form-test-parse.js";
+import { kernelFormTestIsId } from "../../core/form-tests/form-test-parse.js";
 import { readFormTests } from "../../core/form-tests/form-test-read.js";
-import type { FormTestConfiguration, FormTestRef, FormTestScenario } from "../../core/form-tests/form-test-types.js";
-import { formulaFunctionSignatures } from "../../core/expressions/function-table.js";
-import { moveValuePath, pluckKeyEdits, rowKeyMoveOf, type PluckKeyMove, type ValuePathMove } from "../formula/rename.js";
+import type { FormTestConfiguration } from "../../core/form-tests/form-test-types.js";
+import { moveValuePath, pluckCallEdit, rowKeyMoveOf, type PluckCall, type PluckKeyMove, type ValuePathMove } from "../formula/rename.js";
+import { collectTestReferences } from "../references/collect-tests.js";
+import type { Reference } from "../references/reference-types.js";
 import { testsFormulaName, testsValuePathIsWord } from "./tests-names.js";
-
-/** The ref kinds that name a component's value path (or a key inside one). */
-const PATH_KINDS: ReadonlySet<FormTestRef["kind"]> = new Set(["path", "collection", "rowKey"]);
 
 /** Characters of one path segment, as the language reads them. */
 function isSegmentChar(ch: string): boolean {
@@ -108,75 +109,6 @@ function renameSegments(text: string, from: string, to: string): string | undefi
 
 /** What a rename follows: a component's value path, a journey page's id, or a journey's id. */
 export type TestsRenameKind = "path" | "page" | "journey";
-
-/** The lines of the scenario's `expect path ends at <exit>` steps: their page ref is an exit, not a page. */
-function pathEndLines(scenario: FormTestScenario): ReadonlySet<number> {
-  const lines = new Set<number>();
-  for (const step of scenario.steps) {
-    if (step.kind === "expectPathEnd" && step.exit !== undefined) {
-      lines.add(step.line);
-    }
-  }
-  return lines;
-}
-
-/**
- * The edits that make each `pluck(<section>, "<key>")` in the scenario's `expect <formula>` steps
- * read the key it moved to (`pluckKeyEdits`), as spans of `source`. The formula is found on its
- * own line, where the parser read it.
- */
-function pluckEditsIn(
-  source: string,
-  scenario: FormTestScenario,
-  moves: readonly PluckKeyMove[],
-  signatures: readonly FormulaFunctionSignature[]
-): Array<{ start: number; end: number; text: string }> {
-  const edits: Array<{ start: number; end: number; text: string }> = [];
-  if (moves.length === 0) {
-    return edits;
-  }
-  for (const step of scenario.steps) {
-    if (step.kind !== "expectFormula") {
-      continue;
-    }
-    let lineStart = 0;
-    for (let line = 1; line < step.line && lineStart >= 0; line += 1) {
-      lineStart = source.indexOf("\n", lineStart);
-      lineStart = lineStart < 0 ? -1 : lineStart + 1;
-    }
-    const lineEnd = lineStart < 0 ? -1 : source.indexOf("\n", lineStart);
-    const at = lineStart < 0 ? -1 : source.indexOf(step.formula, lineStart);
-    if (at < 0 || (lineEnd >= 0 && at + step.formula.length > lineEnd)) {
-      continue;
-    }
-    for (const edit of pluckKeyEdits(step.formula, moves, signatures)) {
-      edits.push({ start: at + edit.start, end: at + edit.end, text: edit.text });
-    }
-  }
-  return edits;
-}
-
-/** The lines of the scenario's `expect <formula>` steps: the paths read there are component ids, not value paths. */
-function formulaLines(scenario: FormTestScenario): ReadonlySet<number> {
-  const lines = new Set<number>();
-  for (const step of scenario.steps) {
-    if (step.kind === "expectFormula") {
-      lines.add(step.line);
-    }
-  }
-  return lines;
-}
-
-/** The lines of the scenario's `expect <path> = <literal>` and `!= <literal>` steps, where the path opens the line. */
-function valueCheckLines(scenario: FormTestScenario): ReadonlySet<number> {
-  const lines = new Set<number>();
-  for (const step of scenario.steps) {
-    if (step.kind === "expectValue") {
-      lines.add(step.line);
-    }
-  }
-  return lines;
-}
 
 /**
  * The edit writing `next` as the path of a value check at `start..end` of `source`: in backticks
@@ -230,77 +162,26 @@ export interface TestsRenameOptions {
   defaultJourneyId?: string;
 }
 
-/** Whether a `page` rename in `journeyId` reaches the scenario: it runs that journey, as coverage reads it (`coversRule`). */
-function runsJourney(scenario: FormTestScenario, options: TestsRenameOptions): boolean {
+/** Whether a `page` rename in `journeyId` reaches the scenario a reference is in: it runs that journey, as coverage reads it (`coversRule`). */
+function runsJourney(reference: Reference, options: TestsRenameOptions): boolean {
   if (options.journeyId === undefined) {
     return true;
   }
-  const given = scenario.givens.find((entry) => entry.kind === "given" && entry.key === "journey");
-  const used = given !== undefined && given.kind === "given" && given.key === "journey" ? given.value : options.defaultJourneyId;
+  const used = reference.site.scenario?.journey ?? options.defaultJourneyId;
   return used === undefined || used === options.journeyId;
 }
 
-/** One source with the old id renamed, or `undefined` when it does not parse or names nothing to change. */
-function renameInSource(
-  source: string,
-  from: string,
-  to: string,
-  signatures: readonly FormulaFunctionSignature[],
-  kind: TestsRenameKind,
-  options: TestsRenameOptions
-): string | undefined {
-  const parsed = kernelParseFormTests(source, signatures);
-  if (parsed.problems.length > 0) {
-    return undefined;
-  }
-  const edits = new Map<number, { start: number; end: number; text: string }>();
-  for (const scenario of parsed.scenarios) {
-    if (kind === "page" && !runsJourney(scenario, options)) {
-      continue;
-    }
-    const exits = kind === "page" ? pathEndLines(scenario) : new Set<number>();
-    const formulas = kind === "path" ? formulaLines(scenario) : new Set<number>();
-    const valueChecks = kind === "path" ? valueCheckLines(scenario) : new Set<number>();
-    for (const ref of scenario.refs) {
-      // The source's own slice, not the ref's text: it is what the span covers, whatever the
-      // parser normalised on the way.
-      const current = source.slice(ref.span.start, ref.span.end);
-      let next: string | undefined;
-      let start = ref.span.start;
-      let end = ref.span.end;
-      if (kind === "path") {
-        if (!PATH_KINDS.has(ref.kind)) {
-          continue;
-        }
-        if (ref.kind === "path" && formulas.has(ref.span.line)) {
-          // A formula reads the component by its whole id, whatever value path it stores at.
-          next = current === from ? formulaReadText(source, ref.span.start, ref.span.end, to) : undefined;
-        } else if (options.formulaReadsOnly === true) {
-          continue;
-        } else {
-          next = renameSegments(current, from, to);
-          if (next !== undefined && ref.kind === "path" && valueChecks.has(ref.span.line)) {
-            ({ start, end, text: next } = valueCheckPathEdit(source, start, end, next));
-          }
-        }
-      } else {
-        // Whole-token match: these ids carry no segments. A new id the language could not read
-        // back as one token would break the source, so such a rename leaves the tests alone.
-        if (ref.kind !== kind || current !== from || !kernelFormTestIsId(to) || exits.has(ref.span.line)) {
-          continue;
-        }
-        next = to;
-      }
-      if (next !== undefined && next !== source.slice(start, end)) {
-        edits.set(start, { start, end, text: next });
-      }
-    }
-    if (kind === "path" && options.pluckKeys !== undefined) {
-      for (const edit of pluckEditsIn(source, scenario, options.pluckKeys, signatures)) {
-        edits.set(edit.start, edit);
-      }
-    }
-  }
+/** The `pluck` call a `test-pluck` reference is, in its source. */
+function pluckCallOf(source: string, reference: Reference): PluckCall {
+  const { start, end } = reference.site.span!;
+  const target = reference.target as { key: string; collection: string };
+  return { section: target.collection, key: target.key, start, end, quote: source.charAt(start) };
+}
+
+type Edit = { start: number; end: number; text: string };
+
+/** `source` with `edits` applied back to front, or `undefined` when there are none. */
+function applied(source: string, edits: ReadonlyMap<number, Edit>): string | undefined {
   if (edits.size === 0) {
     return undefined;
   }
@@ -309,6 +190,59 @@ function renameInSource(
     result = result.slice(0, edit.start) + edit.text + result.slice(edit.end);
   }
   return result;
+}
+
+/** The references of `tests` by the scenario entry they are in. */
+function referencesByEntry(tests: FormTestConfiguration, signatures: readonly FormulaFunctionSignature[]): Map<number, Reference[]> {
+  const out = new Map<number, Reference[]>();
+  for (const reference of collectTestReferences(tests, signatures)) {
+    const index = reference.site.scenario!.index;
+    out.set(index, [...(out.get(index) ?? []), reference]);
+  }
+  return out;
+}
+
+/** One source with the old id renamed, or `undefined` when it does not parse or names nothing to change. */
+function renameInSource(source: string, references: readonly Reference[], from: string, to: string, kind: TestsRenameKind, options: TestsRenameOptions): string | undefined {
+  const edits = new Map<number, Edit>();
+  for (const reference of references) {
+    // The source's own slice, not the parser's text: it is what the span covers.
+    let { start, end } = reference.site.span!;
+    const current = source.slice(start, end);
+    let next: string | undefined;
+    if (kind === "path") {
+      if (reference.kind === "test-formula-read") {
+        // A formula reads the component by its whole id, whatever value path it stores at.
+        next = current === from ? formulaReadText(source, start, end, to) : undefined;
+      } else if (reference.kind === "test-pluck") {
+        const edit = options.pluckKeys === undefined ? undefined : pluckCallEdit(pluckCallOf(source, reference), options.pluckKeys);
+        if (edit !== undefined) {
+          edits.set(edit.start, edit);
+        }
+        continue;
+      } else if (reference.kind !== "test-path" && reference.kind !== "test-collection" && reference.kind !== "test-row-key") {
+        continue;
+      } else if (options.formulaReadsOnly === true) {
+        continue;
+      } else {
+        next = renameSegments(current, from, to);
+        if (next !== undefined && reference.kind === "test-path" && reference.site.statement === "expectValue") {
+          ({ start, end, text: next } = valueCheckPathEdit(source, start, end, next));
+        }
+      }
+    } else {
+      // Whole-token match: these ids carry no segments. A new id the language could not read
+      // back as one token would break the source, so such a rename leaves the tests alone.
+      if (reference.kind !== `test-${kind}` || (kind === "page" && !runsJourney(reference, options)) || current !== from || !kernelFormTestIsId(to)) {
+        continue;
+      }
+      next = to;
+    }
+    if (next !== undefined && next !== source.slice(start, end)) {
+      edits.set(start, { start, end, text: next });
+    }
+  }
+  return applied(source, edits);
 }
 
 /**
@@ -328,13 +262,12 @@ export function renameInTests(
   if (tests === undefined || from === "" || to === "" || from === to) {
     return undefined;
   }
-  const known = [...formulaFunctionSignatures(), ...signatures];
+  const byEntry = referencesByEntry(tests, signatures);
   // The entries as the definition's reader keeps them: a stored entry the reader would drop
   // (no id, a repeated id) is not the panel's, so it is not carried into the rewritten block.
-  const entries = readFormTests({ tests });
   let changed = false;
-  const scenarios = entries.map((entry) => {
-    const source = renameInSource(entry.source, from, to, known, kind, options);
+  const scenarios = readFormTests({ tests }).map((entry, index) => {
+    const source = renameInSource(entry.source, byEntry.get(index) ?? [], from, to, kind, options);
     if (source === undefined) {
       return entry;
     }
@@ -367,10 +300,10 @@ export function moveValuePathsInTests(
   if (tests === undefined || real.length === 0) {
     return undefined;
   }
-  const known = [...formulaFunctionSignatures(), ...signatures];
+  const byEntry = referencesByEntry(tests, signatures);
   let changed = false;
-  const scenarios = readFormTests({ tests }).map((entry) => {
-    const source = moveInSource(entry.source, real, known, pluckKeys);
+  const scenarios = readFormTests({ tests }).map((entry, index) => {
+    const source = moveInSource(entry.source, byEntry.get(index) ?? [], real, pluckKeys);
     if (source === undefined) {
       return entry;
     }
@@ -381,95 +314,55 @@ export function moveValuePathsInTests(
 }
 
 /** One source with `moves` followed, or `undefined` when it does not parse or reads none of them. */
-function moveInSource(
-  source: string,
-  moves: readonly ValuePathMove[],
-  signatures: readonly FormulaFunctionSignature[],
-  pluckKeys: readonly PluckKeyMove[]
-): string | undefined {
-  const parsed = kernelParseFormTests(source, signatures);
-  if (parsed.problems.length > 0) {
-    return undefined;
-  }
+function moveInSource(source: string, references: readonly Reference[], moves: readonly ValuePathMove[], pluckKeys: readonly PluckKeyMove[]): string | undefined {
   const keyMoves = moves.map(rowKeyMoveOf).filter((move): move is NonNullable<typeof move> => move !== undefined);
-  const edits = new Map<number, { start: number; end: number; text: string }>();
-  for (const scenario of parsed.scenarios) {
-    // The collection each line's row keys belong to (`add row to items with …`).
-    const collectionOfLine = new Map<number, string>();
-    for (const ref of scenario.refs) {
-      if (ref.kind === "collection") {
-        collectionOfLine.set(ref.span.line, source.slice(ref.span.start, ref.span.end));
-      }
-    }
-    const formulas = formulaLines(scenario);
-    const valueChecks = valueCheckLines(scenario);
-    for (const ref of scenario.refs) {
-      const current = source.slice(ref.span.start, ref.span.end);
-      let next = current;
-      if (ref.kind === "path" && formulas.has(ref.span.line)) {
-        // A formula's read is a component id: the data moved, the id did not.
-        continue;
-      }
-      if (ref.kind === "path" || ref.kind === "collection") {
+  const edits = new Map<number, Edit>();
+  for (const reference of references) {
+    const { start, end } = reference.site.span!;
+    const current = source.slice(start, end);
+    let next = current;
+    switch (reference.kind) {
+      case "test-path":
+      case "test-collection":
         // All of one edit's moves as one map: a path moves once, so two keys swapped stay swapped.
         next = moveValuePath(current, moves);
-      } else if (ref.kind === "rowKey") {
-        const collection = collectionOfLine.get(ref.span.line);
+        break;
+      case "test-row-key": {
         // The line names the collection as it was written, before the move.
+        const collection = reference.target.type === "row-key" ? reference.target.collection : undefined;
         const move = keyMoves.find((entry) => entry.collectionBefore === collection && entry.from === current);
         next = move?.to ?? current;
+        break;
       }
-      if (next !== current) {
-        const edit = ref.kind === "path" && valueChecks.has(ref.span.line) ? valueCheckPathEdit(source, ref.span.start, ref.span.end, next) : { start: ref.span.start, end: ref.span.end, text: next };
-        edits.set(edit.start, edit);
+      case "test-pluck": {
+        const edit = pluckCallEdit(pluckCallOf(source, reference), pluckKeys);
+        if (edit !== undefined) {
+          edits.set(edit.start, edit);
+        }
+        continue;
       }
+      default:
+        // A formula's read is a component id: the data moved, the id did not.
+        continue;
     }
-    for (const edit of pluckEditsIn(source, scenario, pluckKeys, signatures)) {
+    if (next !== current) {
+      const edit = reference.kind === "test-path" && reference.site.statement === "expectValue" ? valueCheckPathEdit(source, start, end, next) : { start, end, text: next };
       edits.set(edit.start, edit);
     }
   }
-  if (edits.size === 0) {
-    return undefined;
-  }
-  let result = source;
-  for (const edit of [...edits.values()].sort((a, b) => b.start - a.start)) {
-    result = result.slice(0, edit.start) + edit.text + result.slice(edit.end);
-  }
-  return result;
+  return applied(source, edits);
 }
 
-/** A `given locale = "<value>"` statement: the value is a quoted string, in either kind of quote. */
-const GIVEN_LOCALE = /^(\s*given\s+locale\s*=\s*)(?:"([^"\n]*)"|'([^'\n]*)')/i;
-
-/** Where, in `source`, the quoted value of each `given locale` statement that names `code` starts and ends; `undefined` when the source does not parse. */
-function localeGivens(source: string, code: string, signatures: readonly FormulaFunctionSignature[]): Array<{ start: number; end: number }> | undefined {
-  const parsed = kernelParseFormTests(source, signatures);
-  if (parsed.problems.length > 0) {
-    return undefined;
-  }
-  const lines = source.split("\n");
-  const offsets: number[] = [];
-  let at = 0;
-  for (const line of lines) {
-    offsets.push(at);
-    at += line.length + 1;
-  }
-  const found: Array<{ start: number; end: number }> = [];
-  for (const scenario of parsed.scenarios) {
-    for (const given of scenario.givens) {
-      if (given.kind !== "given" || given.key !== "locale" || given.value !== code) {
-        continue;
-      }
-      const text = lines[given.line - 1] ?? "";
-      const match = GIVEN_LOCALE.exec(text);
-      if (!match || (match[2] ?? match[3]) !== code) {
-        continue;
-      }
-      const start = (offsets[given.line - 1] ?? 0) + match[1]!.length + 1;
-      found.push({ start, end: start + code.length });
+/** The `given locale` statements of `tests` that name `code`, by the scenario entry they are in. */
+function localeGivens(tests: FormTestConfiguration, code: string, signatures: readonly FormulaFunctionSignature[]): Map<number, Array<{ start: number; end: number }>> {
+  const out = new Map<number, Array<{ start: number; end: number }>>();
+  for (const reference of collectTestReferences(tests, signatures)) {
+    if (reference.kind === "test-locale" && reference.target.type === "locale" && reference.target.code === code) {
+      const index = reference.site.scenario!.index;
+      out.set(index, [...(out.get(index) ?? []), { start: reference.site.span!.start, end: reference.site.span!.end }]);
     }
   }
-  return found;
+  return out;
 }
 
 /**
@@ -490,10 +383,10 @@ export function renameLocaleInTests(
   if (tests === undefined || from === "" || to.trim() === "" || from === to || /["'\n\\]/.test(to)) {
     return undefined;
   }
-  const known = [...formulaFunctionSignatures(), ...signatures];
+  const givens = localeGivens(tests, from, signatures);
   let changed = false;
-  const scenarios = readFormTests({ tests }).map((entry) => {
-    const spans = localeGivens(entry.source, from, known);
+  const scenarios = readFormTests({ tests }).map((entry, index) => {
+    const spans = givens.get(index);
     if (spans === undefined || spans.length === 0) {
       return entry;
     }
@@ -515,6 +408,5 @@ export function testsNamingLocale(tests: FormTestConfiguration | undefined, code
   if (tests === undefined || code === "") {
     return 0;
   }
-  const known = [...formulaFunctionSignatures(), ...signatures];
-  return readFormTests({ tests }).filter((entry) => (localeGivens(entry.source, code, known)?.length ?? 0) > 0).length;
+  return localeGivens(tests, code, signatures).size;
 }

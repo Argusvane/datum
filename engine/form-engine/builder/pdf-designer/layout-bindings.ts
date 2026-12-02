@@ -11,7 +11,8 @@
  * is looked at the way the designer reads it (`missingFromSource` in the template designer): a
  * `component` by its id, a `path` or a formula by the leading name of each path it reads. A
  * placeholder is looked at as a path; a scoped one (`row.`, `host.`) and the PDF's own names
- * (`{{page}}`, `{{rowNumber}}`) read nothing of the form.
+ * (`{{page}}`, `{{rowNumber}}`) read nothing of the form. The bindings are the reference index's
+ * (`collectPdfReferences`), in the order the layouts and their bindings come.
  */
 import { isScopedExpressionPath } from "../../core/expressions/condition-shape.js";
 import { kernelRuleExpression } from "../../core/expressions/compile.js";
@@ -24,32 +25,14 @@ import { scanPlaceholders } from "../../core/text/placeholders.js";
 import { collectionPathOf, dataKeyOf } from "../../core/tree/data-scope.js";
 import { isPdfTemplateKeyword } from "../../render/pdf/template-text.js";
 import { extractDependencies } from "../../rules/dependencies/dependency-extractor.js";
-import { pdfLayoutsOf } from "./layout-catalog.js";
-import { isRecord } from "../../core/util/values.js";
+import { collectPdfReferences } from "../references/collect-pdf.js";
+import { textsOf } from "../references/removal.js";
 
 /** One binding of a layout whose field the form does not have. */
 export interface MissingBinding {
   layoutId: string;
   /** The name the layout reads that the form lacks: a component id, or the leading name of a path. */
   name: string;
-}
-
-/** The node types of a generated layout that bind to the form, and the configuration key each binds by. */
-const GENERATED_BINDINGS: Readonly<Record<string, { key: string; by: "id" | "path" }>> = {
-  "pdf-field": { key: "componentId", by: "id" },
-  "pdf-repeat": { key: "collectionPath", by: "path" },
-  "pdf-table": { key: "collectionPath", by: "path" }
-};
-
-/** The configuration key whose text takes `{{path}}` placeholders, per generated-layout node type. */
-const GENERATED_PLACEHOLDER_KEYS: Readonly<Record<string, string>> = { "pdf-text": "text", "pdf-signature": "label" };
-
-/** Every text of a plain or localized value (the default and each translation). */
-function textsOf(value: unknown): string[] {
-  if (typeof value === "string") {
-    return [value];
-  }
-  return isRecord(value) ? Object.values(value).filter((entry): entry is string => typeof entry === "string") : [];
 }
 
 const SIGNATURES = /* @__PURE__ */ formulaFunctionSignatures();
@@ -83,82 +66,70 @@ export function missingLayoutBindings(formRoot: ComponentNode, configuration: Pd
   visit(formRoot);
 
   const out: MissingBinding[] = [];
-  for (const layout of pdfLayoutsOf(configuration)) {
-    const seen = new Set<string>();
-    const lack = (name: string): void => {
-      if (name !== "" && !seen.has(name)) {
-        seen.add(name);
-        out.push({ layoutId: layout.id, name });
-      }
-    };
-    const checkPath = (path: unknown): void => {
-      if (typeof path !== "string") {
-        return;
-      }
-      const leading = journeyLeadingSegment(path);
-      // `row.` and the host and ancestor scopes name no field of this form.
-      if (leading !== "" && !isScopedExpressionPath(path) && !names.has(leading)) {
-        lack(leading);
-      }
-    };
-    // A placeholder reads the form by value path, as a path source does; the page tokens and
-    // the row aliases are the PDF's own.
-    const checkPlaceholders = (text: unknown): void => {
-      for (const value of textsOf(text)) {
-        for (const piece of scanPlaceholders(value)) {
-          if ("path" in piece && !isPdfTemplateKeyword(piece.path)) {
-            checkPath(piece.path);
-          }
+  const seen = new Set<string>();
+  // Once per layout and name: a layout is told apart by its place, as two may share an id.
+  const lack = (layout: { id: string; index: number }, name: string): void => {
+    const key = JSON.stringify([layout.index, name]);
+    if (name !== "" && !seen.has(key)) {
+      seen.add(key);
+      out.push({ layoutId: layout.id, name });
+    }
+  };
+  // `row.` and the host and ancestor scopes name no field of this form.
+  const checkPath = (layout: { id: string; index: number }, path: unknown): void => {
+    if (typeof path !== "string") {
+      return;
+    }
+    const leading = journeyLeadingSegment(path);
+    if (leading !== "" && !isScopedExpressionPath(path) && !names.has(leading)) {
+      lack(layout, leading);
+    }
+  };
+  // A placeholder reads the form by value path, as a path source does; the page tokens and the
+  // row aliases are the PDF's own.
+  const checkPlaceholders = (layout: { id: string; index: number }, text: unknown): void => {
+    for (const value of textsOf(text)) {
+      for (const piece of scanPlaceholders(value)) {
+        if ("path" in piece && !isPdfTemplateKeyword(piece.path)) {
+          checkPath(layout, piece.path);
         }
       }
-    };
-    const checkSource = (source: unknown): void => {
-      if (!isRecord(source)) {
-        return;
-      }
-      if (source.kind === "component" && typeof source.componentId === "string" && !ids.has(source.componentId)) {
-        lack(source.componentId);
-      } else if (source.kind === "path") {
-        checkPath(source.path);
-      } else if (source.kind === "expression") {
-        formulaPaths(source.expression).forEach(checkPath);
-      } else if (source.kind === "template") {
-        checkPlaceholders(source.text);
-      }
-    };
-    if (layout.kind === "generated") {
-      const walk = (node: ComponentNode): void => {
-        const binding = GENERATED_BINDINGS[node.type];
-        const bound = binding && isRecord(node.configuration) ? node.configuration[binding.key] : undefined;
-        if (binding && typeof bound === "string" && bound !== "") {
-          if (binding.by === "id") {
-            if (!ids.has(bound)) {
-              lack(bound);
-            }
-          } else {
-            checkPath(bound);
-          }
+    }
+  };
+  for (const reference of collectPdfReferences(configuration)) {
+    const layout = reference.site.layout!;
+    const { target } = reference;
+    switch (reference.kind) {
+      case "pdf-binding":
+        // A field binds by id, a repeat or a table by path; an empty binding is no binding yet.
+        if (target.type === "component" && target.id !== "" && !ids.has(target.id)) {
+          lack(layout, target.id);
+        } else if (target.type === "value-path" && target.path !== "") {
+          checkPath(layout, target.path);
         }
-        const textKey = GENERATED_PLACEHOLDER_KEYS[node.type];
-        if (textKey !== undefined && isRecord(node.configuration)) {
-          checkPlaceholders(node.configuration[textKey]);
+        break;
+      case "pdf-source-component":
+        if (target.type === "component" && !ids.has(target.id)) {
+          lack(layout, target.id);
         }
+        break;
+      case "pdf-source-path":
+        checkPath(layout, target.type === "value-path" ? target.path : undefined);
+        break;
+      case "pdf-text":
+      case "pdf-source-template":
+        checkPlaceholders(layout, target.type === "template" ? target.text : undefined);
+        break;
+      case "pdf-expression":
         // A text block's expression reads the form as a formula source does.
-        if (node.type === "pdf-text" && isRecord(node.configuration) && node.configuration.expression !== undefined) {
-          formulaPaths(node.configuration.expression).forEach(checkPath);
-        }
-        for (const group of Object.values(node.children ?? {})) {
-          group.forEach(walk);
-        }
-      };
-      walk(layout.root);
-    } else {
-      for (const mapping of layout.fields) {
-        checkSource(mapping.source);
-      }
-      for (const area of layout.areas ?? []) {
-        checkSource(area.source);
-      }
+        formulaPaths(target.type === "expression" ? target.tree : undefined).forEach((path) => checkPath(layout, path));
+        break;
+      case "pdf-source-expression":
+        formulaPaths(target.type === "formula" ? target.source : undefined).forEach((path) => checkPath(layout, path));
+        break;
+      default:
+        // A layout's condition is the conditions' findings' to judge; its language is no binding.
+        break;
     }
   }
   return out;

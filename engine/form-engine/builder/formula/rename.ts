@@ -358,21 +358,30 @@ function isNameChar(ch: string): boolean {
 }
 
 /**
- * The edits that make each `pluck(<section>, "<key>")` of `text` read the key it moved to: the
- * call's first argument a read of one of a move's sections by id, its second a quoted text that
- * is the key, or a key under it (`address.city` after the container's key `address` moved). Of
- * several moves that reach a key, the most specific (the longest `from`) wins, and none is handed
- * on to the next, so two keys swapped stay swapped. The reads are the parser's, so a `pluck` in a
- * quoted text is never touched; a formula that does not parse gives none. Each edit is the quoted
- * text's span and its new spelling, in the quote it had.
+ * A `pluck(<section>, "<key>")` call of a formula: the section the call names by id, the key as
+ * the quoted text says it, and where that quoted text sits (its quotes included) and which quote
+ * it has.
  */
-export function pluckKeyEdits(
+export interface PluckCall {
+  section: string;
+  key: string;
+  start: number;
+  end: number;
+  quote: string;
+}
+
+/**
+ * Every `pluck(<section>, "<key>")` of `text` whose first argument is a read of one of
+ * `sections` (any section when absent): the call's first argument a read by id, its second a
+ * quoted text alone. The reads are the parser's, so a `pluck` in a quoted text is never found; a
+ * formula that does not parse has none.
+ */
+export function pluckCallsOf(
   text: string,
-  moves: readonly PluckKeyMove[],
-  signatures: readonly FormulaFunctionSignature[] = formulaFunctionSignatures()
-): Array<{ start: number; end: number; text: string }> {
-  const real = moves.filter((move) => move.from !== "" && move.from !== move.to);
-  if (text === "" || real.length === 0) {
+  signatures: readonly FormulaFunctionSignature[] = formulaFunctionSignatures(),
+  sections?: (section: string) => boolean
+): PluckCall[] {
+  if (text === "") {
     return [];
   }
   const parsed = parseForRename(text, signatures);
@@ -380,10 +389,9 @@ export function pluckKeyEdits(
     return [];
   }
   const space = (ch: string): boolean => ch === " " || ch === "\t" || ch === "\n" || ch === "\r";
-  const edits: Array<{ start: number; end: number; text: string }> = [];
+  const calls: PluckCall[] = [];
   for (const ref of parsed.paths) {
-    const reaching = real.filter((move) => move.sections.includes(ref.path));
-    if (reaching.length === 0) {
+    if (sections !== undefined && !sections(ref.path)) {
       continue;
     }
     // `pluck(` before the read: the parser read the name as a call, as it reads one followed by `(`.
@@ -429,19 +437,56 @@ export function pluckKeyEdits(
     if (end > text.length || text.charAt(close) !== ")") {
       continue;
     }
-    const key = kernelFormulaStringValue(text, next, end);
-    let move: PluckKeyMove | undefined;
-    for (const entry of reaching) {
-      if ((key === entry.from || key.startsWith(entry.from + ".")) && (move === undefined || entry.from.length > move.from.length)) {
-        move = entry;
-      }
-    }
-    if (move !== undefined) {
-      const moved = move.to + key.slice(move.from.length);
-      edits.push({ start: next, end, text: quote + moved.replace(/\\/g, "\\\\").split(quote).join("\\" + quote) + quote });
+    calls.push({ section: ref.path, key: kernelFormulaStringValue(text, next, end), start: next, end, quote });
+  }
+  return calls;
+}
+
+/**
+ * The edits that make each `pluck(<section>, "<key>")` of `text` read the key it moved to
+ * ({@link pluckCallsOf}): the call's section one of a move's sections, its key the move's key, or
+ * a key under it (`address.city` after the container's key `address` moved). Of several moves
+ * that reach a key, the most specific (the longest `from`) wins, and none is handed on to the
+ * next, so two keys swapped stay swapped. Each edit is the quoted text's span and its new
+ * spelling, in the quote it had.
+ */
+export function pluckKeyEdits(
+  text: string,
+  moves: readonly PluckKeyMove[],
+  signatures: readonly FormulaFunctionSignature[] = formulaFunctionSignatures()
+): Array<{ start: number; end: number; text: string }> {
+  const real = moves.filter((move) => move.from !== "" && move.from !== move.to);
+  if (text === "" || real.length === 0) {
+    return [];
+  }
+  const edits: Array<{ start: number; end: number; text: string }> = [];
+  for (const call of pluckCallsOf(text, signatures, (section) => real.some((move) => move.sections.includes(section)))) {
+    const edit = pluckCallEdit(call, real);
+    if (edit !== undefined) {
+      edits.push(edit);
     }
   }
   return edits;
+}
+
+/**
+ * The edit that makes one `pluck` call read the key it moved to: the most specific of `moves`
+ * (the longest `from`) whose sections hold the call's section and whose key is the call's key or
+ * leads it, written in the quote the call had; `undefined` when none reaches it.
+ */
+export function pluckCallEdit(call: PluckCall, moves: readonly PluckKeyMove[]): { start: number; end: number; text: string } | undefined {
+  const { key, quote } = call;
+  let move: PluckKeyMove | undefined;
+  for (const entry of moves) {
+    if (entry.from !== "" && entry.from !== entry.to && entry.sections.includes(call.section) && (key === entry.from || key.startsWith(entry.from + ".")) && (move === undefined || entry.from.length > move.from.length)) {
+      move = entry;
+    }
+  }
+  if (move === undefined) {
+    return undefined;
+  }
+  const moved = move.to + key.slice(move.from.length);
+  return { start: call.start, end: call.end, text: quote + moved.replace(/\\/g, "\\\\").split(quote).join("\\" + quote) + quote };
 }
 
 /** `text` with `edits` applied, back to front so no edit moves another's span. */
