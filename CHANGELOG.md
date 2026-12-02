@@ -336,6 +336,9 @@ release across npm, Maven Central and PyPI. 0.1.0 is published to npm only. What
   never changed)". A delete never edits a test: with only tests listed the prompt offers no *Also remove references*
   box, and a note says tests stay as written even when it is ticked. The assistant's `get_component` lists them among
   the dependents, and `remove_components` reports them under `testsAffected` without refusing for them.
+- Builder: the inspector's Delete prompt goes for good when the host loads another form, another mode's controller takes
+  the panel or the inspector moves to another component, so it no longer comes back over the next selection and deletes
+  whatever then has the id.
 
 ## [0.1.0] - 2026-11-26
 

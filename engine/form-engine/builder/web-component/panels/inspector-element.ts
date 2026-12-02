@@ -127,6 +127,7 @@ import {
   riskyPatternOf,
   warningsOf
 } from "./inspector-problems.js";
+import { formLoad, hold, type Ticket } from "../../held.js";
 
 /** The sections the properties panel draws for `model`: without the boxes the canvas's binding does not draw. */
 function drawnModel(model: InspectorModel | undefined): InspectorModel | undefined {
@@ -269,8 +270,13 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
   private subjectKey: string | undefined;
   /** Whose properties, on which tab, the last paint drew: a repaint of the same keeps the body's scroll. */
   private paintedView: string | undefined;
-  /** Component awaiting delete confirmation, from the footer or a Tree-tab row. */
+  /**
+   * Component awaiting delete confirmation, from the footer or a Tree-tab row, and what it was
+   * asked on: the form under the panel and the component it shows. Once either moves the
+   * question is dropped, so its Delete never removes whatever has the id then.
+   */
   private pendingDeleteId: string | undefined;
+  private deleteHeld: Ticket | undefined;
   /** Whether the tabs' ⋯ menu is open. */
   private inspectorMenuOpen = false;
   private promptsElsewhereValue = false;
@@ -1211,7 +1217,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     if (prompt) {
       this.pendingDeleteId = undefined;
     }
-    const pending = this.pendingDeleteId
+    const pending = this.pendingDeleteId && this.deleteHeld?.()
       ? describeDelete(controller, this.pendingDeleteId, this.wordsFor(undefined))
       : undefined;
     if (this.pendingDeleteId && !pending) {
@@ -2060,6 +2066,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
       }
       if (target.closest?.("[data-inspector-delete]")) {
         this.pendingDeleteId = this.subjectId();
+        this.deleteHeld = hold(formLoad(() => this.ctrl), () => this.subjectId());
         this.paint();
         return;
       }
