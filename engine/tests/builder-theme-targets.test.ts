@@ -18,7 +18,10 @@ const SHELL = "web-component/default-builder-element.ts";
 /** Each module that prints the tokens, and the shell fields whose elements it draws (themeTargets() reads them). */
 const MODULE_FIELDS: Record<string, string[]> = {
   [SHELL]: ["this"],
-  "web-component/builder-panels.ts": ["toolbarEl", "canvasEl", "propertiesEl", "formSettingsEl"],
+  "web-component/panels/toolbar-element.ts": ["toolbarEl"],
+  "web-component/panels/canvas-element.ts": ["canvasEl"],
+  // The Form panel extends the inspector and prints the tokens through its render.
+  "web-component/panels/inspector-element.ts": ["propertiesEl", "formSettingsEl"],
   "web-component/builder-outline.ts": ["outlineEl"],
   "web-component/builder-form-fields-panel.ts": ["fieldsEl"],
   "web-component/builder-chrome-panel.ts": ["chromePanelHost"],

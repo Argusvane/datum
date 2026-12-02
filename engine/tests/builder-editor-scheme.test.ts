@@ -8,7 +8,7 @@
  * written there as --db-* reads.
  */
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 
 import { formulaFunctionSignatures } from "../form-engine/core/expressions/function-table.js";
@@ -169,7 +169,7 @@ describe("the chrome drawn on a sheet or a paper page", () => {
   });
 
   it("the canvas panel writes data-sheet-scheme from the scheme the form is drawn in", () => {
-    const source = readFileSync(resolve(process.cwd(), "form-engine/builder/web-component/builder-panels.ts"), "utf8");
+    const source = readFileSync(resolve(process.cwd(), "form-engine/builder/web-component/panels/canvas-element.ts"), "utf8");
     expect(source).toContain('setAttribute("data-sheet-scheme"');
     expect(source).toContain("controller.canvasColorScheme()");
   });
@@ -192,7 +192,9 @@ describe("the chrome drawn on a sheet or a paper page", () => {
       expect(studioLightValue(name)).toContain("rgb(22 23 26");
       expect(STUDIO_DARK_TOKENS[name]).toContain("rgb(0 0 0");
     }
-    for (const file of ["web-component/phone-styles.ts", "web-component/builder-panels.ts", "logic/logic-surface.ts", "data/data-surface.ts"]) {
+    // The docked panels: builder-panels.ts and the modules under panels/ it names.
+    const panels = readdirSync(resolve(process.cwd(), "form-engine/builder/web-component/panels")).map((name) => `web-component/panels/${name}`);
+    for (const file of ["web-component/phone-styles.ts", "web-component/builder-panels.ts", ...panels, "logic/logic-surface.ts", "data/data-surface.ts"]) {
       const source = readFileSync(resolve(process.cwd(), "form-engine/builder", file), "utf8");
       expect(source, file).not.toMatch(/box-shadow:[^;]*rgb\(22 23 26/);
     }
