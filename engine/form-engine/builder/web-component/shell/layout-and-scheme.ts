@@ -3,14 +3,13 @@
  * width handed to its parts, the contained layout, full window and the page's scroll it holds,
  * and the light or dark scheme. Functions over the builder element.
  */
-import type { BuilderWords } from "../../logic/builder-texts.js";
 import { setRootStyles } from "../../../render/web-component/root-styles.js";
-import type { BuilderMode } from "../builder-modes.js";
-import type { DatumBuilderPropertiesElement } from "../builder-panels.js";
 import { writeSchemeMemory, type BuilderScheme } from "../panel-memory.js";
-import type { DatumBuilderLayout, DatumBuilderPanel } from "./element-types.js";
 import { fullWindowGlyph } from "./glyphs-and-keys.js";
-import type { PhoneSheet } from "./phone-tier.js";
+import type { ShellInternals } from "./shell-internals.js";
+import { syncFileActions } from "./file-actions.js";
+import { setPhone, syncPhone } from "./phone-tier.js";
+import { setPanel, foldInspector } from "./strip-panel-state.js";
 
 /**
  * Under this wrap width (px) the side column and the inspector become drawers over the canvas;
@@ -38,55 +37,17 @@ export const PHONE_SMALL_WIDTH = 360;
 
 export const PHONE_SMALL_HEIGHT = 600;
 
-/** What sizing the shell and its scheme read and drive on the builder element. */
-export interface LayoutAndSchemeHost extends HTMLElement {
-  readonly rootNode: ShadowRoot;
-  propertiesEl: DatumBuilderPropertiesElement;
-  wrapEl: HTMLDivElement;
-  activeMode: BuilderMode;
-  activePanel: DatumBuilderPanel | undefined;
-  narrow: boolean;
-  medium: boolean;
-  yieldedProps: boolean;
-  wideState: { panel: DatumBuilderPanel | undefined; propsCollapsed: boolean } | undefined;
-  readonly words: BuilderWords;
-  widthObserver: ResizeObserver | undefined;
-  shellWidth: number;
-  phone: boolean;
-  menuOpen: boolean;
-  sheetKind: PhoneSheet | undefined;
-  smallPhone: boolean;
-  fullWindow: boolean;
-  scheme: BuilderScheme;
-  rememberedScheme: BuilderScheme | undefined;
-  schemeAnnounced: BuilderScheme | undefined;
-  heldDocumentOverflow: string | undefined;
-  fullWindowAnnounced: boolean | undefined;
-  syncDocumentLock(): void;
-  layout: DatumBuilderLayout;
-  syncFileActions(): void;
-  setPanel(requested: DatumBuilderPanel | undefined): void;
-  foldInspector(collapsed: boolean): void;
-  setPhone(on: boolean): void;
-  syncPhone(): void;
-  renderMenu(): void;
-  readonly onWindowResize: () => void;
-  coarsePointer: boolean;
-  applyShellWidth(): void;
-  applyTheme(): void;
-}
-
-export function schemeToggleOffered(shell: LayoutAndSchemeHost): boolean {
+export function schemeToggleOffered(shell: ShellInternals): boolean {
   return !shell.hasAttribute("no-scheme-toggle");
 }
 
 /** The tokens, the menus' switches and the event, after `scheme` or `no-scheme-toggle` changes. */
-export function syncScheme(shell: LayoutAndSchemeHost): void {
+export function syncScheme(shell: ShellInternals): void {
   if (!shell.wrapEl) {
     return;
   }
   shell.applyTheme();
-  shell.syncFileActions();
+  syncFileActions(shell);
   if (shell.menuOpen) {
     shell.renderMenu();
   }
@@ -98,7 +59,7 @@ export function syncScheme(shell: LayoutAndSchemeHost): void {
 }
 
 /** Dark mode from a menu: the other scheme, remembered for this origin. */
-export function toggleScheme(shell: LayoutAndSchemeHost): void {
+export function toggleScheme(shell: ShellInternals): void {
   const next: BuilderScheme = shell.scheme === "dark" ? "light" : "dark";
   writeSchemeMemory(next);
   shell.rememberedScheme = next;
@@ -106,7 +67,7 @@ export function toggleScheme(shell: LayoutAndSchemeHost): void {
 }
 
 /** The bar's button, the window's scroll and the event, after `full-window` changes. */
-export function syncFullWindow(shell: LayoutAndSchemeHost): void {
+export function syncFullWindow(shell: ShellInternals): void {
   const on = shell.fullWindow;
   const button = shell.rootNode?.querySelector<HTMLButtonElement>("[data-full-window]");
   if (button) {
@@ -117,7 +78,7 @@ export function syncFullWindow(shell: LayoutAndSchemeHost): void {
     button.dataset.tip = label;
     button.innerHTML = fullWindowGlyph(on);
   }
-  shell.syncDocumentLock();
+  syncDocumentLock(shell);
   if (on !== (shell.fullWindowAnnounced ?? false)) {
     shell.dispatchEvent(new CustomEvent<{ fullWindow: boolean }>("builder-full-window-change", { detail: { fullWindow: on }, bubbles: true, composed: true }));
   }
@@ -130,7 +91,7 @@ export function syncFullWindow(shell: LayoutAndSchemeHost): void {
  * the sheet), where the page is a host's and scrolls. The page layout is
  * the page, so it never scrolls under its own sheet.
  */
-export function syncDocumentLock(shell: LayoutAndSchemeHost): void {
+export function syncDocumentLock(shell: ShellInternals): void {
   const want = shell.isConnected && (shell.fullWindow || (isContained(shell) && shell.phone && shell.sheetKind !== undefined));
   const held = shell.heldDocumentOverflow !== undefined;
   if (want && !held) {
@@ -143,7 +104,7 @@ export function syncDocumentLock(shell: LayoutAndSchemeHost): void {
 }
 
 /** Follows the wrap's width: a ResizeObserver where there is one, the window's resize otherwise (and in jsdom). */
-export function watchWidth(shell: LayoutAndSchemeHost): void {
+export function watchWidth(shell: ShellInternals): void {
   shell.widthObserver?.disconnect();
   if (typeof ResizeObserver === "function") {
     shell.widthObserver = new ResizeObserver(() => {
@@ -156,7 +117,7 @@ export function watchWidth(shell: LayoutAndSchemeHost): void {
 }
 
 /** Reads the wrap's width and moves between the wide and the narrow layout when it crosses the line. */
-export function syncNarrow(shell: LayoutAndSchemeHost): void {
+export function syncNarrow(shell: ShellInternals): void {
   if (!shell.wrapEl) {
     return;
   }
@@ -177,23 +138,23 @@ export function syncNarrow(shell: LayoutAndSchemeHost): void {
   // A touch screen has no keyboard to hint at: CSS reads data-pointer, and the token carries it into the panels' shadow roots.
   setPointer(shell, typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches);
   // Inside narrow: the drawers are already put away when a phone comes up.
-  shell.setPhone(phone);
+  setPhone(shell, phone);
   if (small !== shell.smallPhone) {
     shell.smallPhone = small;
     // The inspector's sheet is tall by default here: redraw the sheet that is up.
-    shell.syncPhone();
+    syncPhone(shell);
   }
   // The shell's box, not the window, sizes what the popovers may take.
   if (width > 0) {
     shell.shellWidth = width;
-    shell.applyShellWidth();
+    applyShellWidth(shell);
   }
   // A tight bar drops the document face's chips.
   shell.wrapEl.toggleAttribute("data-bar-tight", width > 0 && width < 1100);
 }
 
 /** Sets `data-pointer` on the shell and `--db-hint-display`, which the panels' hint rules read. */
-export function setPointer(shell: LayoutAndSchemeHost, coarse: boolean): void {
+export function setPointer(shell: ShellInternals, coarse: boolean): void {
   if (!shell.wrapEl) {
     return;
   }
@@ -207,21 +168,21 @@ export function setPointer(shell: LayoutAndSchemeHost, coarse: boolean): void {
 }
 
 /** Whether the window is short and touched, the way a phone held sideways is (a desktop window never is). */
-export function shortCoarseViewport(shell: LayoutAndSchemeHost): boolean {
+export function shortCoarseViewport(shell: ShellInternals): boolean {
   if (typeof window.matchMedia !== "function" || !(window.innerHeight > 0) || window.innerHeight >= PHONE_SHORT_MAX) {
     return false;
   }
   return window.matchMedia("(pointer: coarse)").matches;
 }
 
-export function applyNarrow(shell: LayoutAndSchemeHost, narrow: boolean): void {
+export function applyNarrow(shell: ShellInternals, narrow: boolean): void {
   if (narrow) {
     // Going narrow: keep what the author had, then put both drawers away for the canvas.
     shell.wideState = { panel: shell.activePanel, propsCollapsed: shell.propertiesEl.collapsed };
     shell.narrow = true;
     shell.wrapEl.toggleAttribute("data-narrow", true);
-    shell.setPanel(undefined);
-    shell.foldInspector(true);
+    setPanel(shell, undefined);
+    foldInspector(shell, true);
   } else {
     shell.narrow = false;
     shell.wrapEl.toggleAttribute("data-narrow", false);
@@ -229,14 +190,14 @@ export function applyNarrow(shell: LayoutAndSchemeHost, narrow: boolean): void {
     shell.wideState = undefined;
     if (wide) {
       // The fold first: setPanel writes the record, and must see the inspector as it will be.
-      shell.foldInspector(wide.propsCollapsed);
-      shell.setPanel(wide.panel);
+      foldInspector(shell, wide.propsCollapsed);
+      setPanel(shell, wide.panel);
     }
   }
 }
 
 /** The shell's width on every overlay a mode put in the shadow root (they sit outside .wrap). */
-export function applyShellWidth(shell: LayoutAndSchemeHost): void {
+export function applyShellWidth(shell: ShellInternals): void {
   if (shell.shellWidth <= 0) {
     return;
   }
@@ -259,12 +220,12 @@ export function applyShellWidth(shell: LayoutAndSchemeHost): void {
   }
 }
 
-export function isContained(shell: LayoutAndSchemeHost): boolean {
+export function isContained(shell: ShellInternals): boolean {
   return shell.layout === "contained";
 }
 
 /** Mirrors {@link layout} onto the wrap, which the stylesheet keys its contained rules on. */
-export function applyLayout(shell: LayoutAndSchemeHost): void {
+export function applyLayout(shell: ShellInternals): void {
   if (isContained(shell)) {
     shell.wrapEl.dataset.layout = "contained";
   } else {

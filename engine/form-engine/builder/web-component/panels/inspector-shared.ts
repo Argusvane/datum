@@ -1,10 +1,70 @@
 /**
- * What the inspector element and the helpers it delegates to (inspector-*.ts) share: the working
- * copies a tab keeps for the component it edits, and how a number box's text is read. Kept apart
- * so a helper never imports the inspector's own module for a value.
+ * What the inspector element and the modules that hold parts of its work (inspector-*.ts) share:
+ * the inspector as those modules take it, the working copies a tab keeps for the component it
+ * edits, and how a number box's text is read. Kept apart so a module never imports the
+ * inspector's own module for a value.
  */
 import type { RuleEditorMode } from "../../property-editor/rules-model.js";
 import type { RunScope } from "../../../core/expressions/expression.js";
+import type { DatumBuilderPropertiesElement } from "./inspector-element.js";
+
+/**
+ * The inspector as the modules that hold parts of its work (the formulas, the options dialog,
+ * the JSON view, the problems and the footer, a mode's parts, the Field tab's edits) read and
+ * write it: its own state and the methods those modules call, each typed as the class declares
+ * it. The class hands them itself under this type, so a module reads, writes and calls the
+ * inspector's own members just as its methods did. Only those modules take it: it is not part
+ * of the inspector's API.
+ */
+export interface InspectorInternals extends HTMLElement {
+  afterPress: DatumBuilderPropertiesElement["afterPress"];
+  readonly ctrl: DatumBuilderPropertiesElement["ctrl"];
+  readonly embedBudget: DatumBuilderPropertiesElement["embedBudget"];
+  expressions: DatumBuilderPropertiesElement["expressions"];
+  expressionState: DatumBuilderPropertiesElement["expressionState"];
+  fileState: DatumBuilderPropertiesElement["fileState"];
+  findingFixFocus: DatumBuilderPropertiesElement["findingFixFocus"];
+  followController: DatumBuilderPropertiesElement["followController"];
+  footerDirty: DatumBuilderPropertiesElement["footerDirty"];
+  footerRedrawn: DatumBuilderPropertiesElement["footerRedrawn"];
+  formulaContextMemo: DatumBuilderPropertiesElement["formulaContextMemo"];
+  formulaEditorLoad: DatumBuilderPropertiesElement["formulaEditorLoad"];
+  readonly formulaEditors: DatumBuilderPropertiesElement["formulaEditors"];
+  readonly formulaFunctionsValue: DatumBuilderPropertiesElement["formulaFunctionsValue"];
+  formulaModule: DatumBuilderPropertiesElement["formulaModule"];
+  readonly formulaReferenceHref: DatumBuilderPropertiesElement["formulaReferenceHref"];
+  jsonState: DatumBuilderPropertiesElement["jsonState"];
+  jsonViewer: DatumBuilderPropertiesElement["jsonViewer"];
+  liveRulePending: DatumBuilderPropertiesElement["liveRulePending"];
+  liveRuleWrite: DatumBuilderPropertiesElement["liveRuleWrite"];
+  logicModel: DatumBuilderPropertiesElement["logicModel"];
+  logicModelAsked: DatumBuilderPropertiesElement["logicModelAsked"];
+  logicModelFailed: DatumBuilderPropertiesElement["logicModelFailed"];
+  logicModelReported: DatumBuilderPropertiesElement["logicModelReported"];
+  readonly managedSettingsValue: DatumBuilderPropertiesElement["managedSettingsValue"];
+  readonly modeActionsValue: DatumBuilderPropertiesElement["modeActionsValue"];
+  readonly modeChoicesValue: DatumBuilderPropertiesElement["modeChoicesValue"];
+  readonly modeFindingsValue: DatumBuilderPropertiesElement["modeFindingsValue"];
+  optionsDiscard: DatumBuilderPropertiesElement["optionsDiscard"];
+  optionsEditor: DatumBuilderPropertiesElement["optionsEditor"];
+  paint: DatumBuilderPropertiesElement["paint"];
+  readonly primaryValue: DatumBuilderPropertiesElement["primaryValue"];
+  problemListOpen: DatumBuilderPropertiesElement["problemListOpen"];
+  resumePaints: DatumBuilderPropertiesElement["resumePaints"];
+  readonly root: DatumBuilderPropertiesElement["root"];
+  rules: DatumBuilderPropertiesElement["rules"];
+  readonly ruleSourceValue: DatumBuilderPropertiesElement["ruleSourceValue"];
+  rulesState: DatumBuilderPropertiesElement["rulesState"];
+  readonly settingsLabel: DatumBuilderPropertiesElement["settingsLabel"];
+  subjectHasRules: DatumBuilderPropertiesElement["subjectHasRules"];
+  subjectId: DatumBuilderPropertiesElement["subjectId"];
+  readonly subjectValue: DatumBuilderPropertiesElement["subjectValue"];
+  suspendPaints: DatumBuilderPropertiesElement["suspendPaints"];
+  readonly tab: DatumBuilderPropertiesElement["tab"];
+  readonly words: DatumBuilderPropertiesElement["words"];
+  wordsFor: DatumBuilderPropertiesElement["wordsFor"];
+  readonly workingController: DatumBuilderPropertiesElement["workingController"];
+}
 
 /**
  * What a number box drafts: nothing when it is empty or not a finite number. A browser reports ""

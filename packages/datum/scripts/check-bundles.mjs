@@ -207,11 +207,11 @@ for (const [name, budget] of Object.entries(BUDGETS_KB)) {
 // the tab id check and the own-key slot reads), the builder's by 6 KB (datum-builder.js +6,053 B:
 // its panels' constructed stylesheets for a strict style-src, the print slot rename follow, the
 // one-pass move check, the pluck key follow and the translation, schema and Try it fixes).
-// The builder's was raised by 2.5 KB more when its three largest files were split into modules
-// (the shell, its panels and its controller, about 29,000 lines): the moved code reaches the
-// element it came from through helper objects and one-line hand-on methods, whose member names the
-// minifier keeps (datum-builder.js +2,240 B against main on one machine; datum-form.js -75 B).
-const GZIP_BASE = { "datum-form.js": 209_445, "datum-builder.js": 535_871 };
+// Splitting the builder's three largest files into modules costs no budget: each module's
+// functions take the element or controller itself, through an internals type, rather than helper
+// objects or hand-on methods whose member names the minifier keeps (datum-builder.js 2,846 B
+// smaller than before the split, on one machine).
+const GZIP_BASE = { "datum-form.js": 209_445, "datum-builder.js": 533_311 };
 const GZIP_ALLOWANCE = 4 * 1024;
 const pairGzip = (name) => [name, ...coreOf(name.replace(/\.js$/, ""))].reduce((total, part) => total + gzipSync(readFileSync(join(dist, part)), { level: 9 }).length, 0);
 for (const [name, base] of Object.entries(GZIP_BASE)) {

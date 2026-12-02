@@ -6,25 +6,16 @@
  */
 import type { BuilderController, LeaveGuard } from "../../controller/builder-controller.js";
 import { PRIMARY_BUILDER_MODE, type BuilderMode, type BuilderModeInspection } from "../builder-modes.js";
-import type {
-  DatumBuilderCanvasElement,
-  DatumBuilderFormPanelElement,
-  FormPanelModeSettings,
-  DatumBuilderPropertiesElement,
-  DatumBuilderToolbarElement
-} from "../builder-panels.js";
-import type { DatumBuilderOutlineElement } from "../builder-outline.js";
-import type { DatumBuilderFormFieldsElement } from "../builder-form-fields-panel.js";
-import type { DatumBuilderChromePanelElement } from "../builder-chrome-panel.js";
-import type { DatumBuilderVariablesPanelElement } from "../builder-variables-panel.js";
-import type { DatumBuilderTestsPanelElement } from "../builder-tests-panel.js";
-import type { BuilderFeature } from "../builder-features.js";
-import type { DatumBuilderDataElement } from "../../data/data-surface.js";
-import type { DatumBuilderLanguagesElement } from "../../languages/languages-surface.js";
-import type { DatumBuilderPrintElement } from "../../print/print-surface.js";
-import type { DatumBuilderLogicElement } from "../../logic/logic-surface.js";
-import type { DatumBuilderPanel } from "./element-types.js";
-import { type BuilderWorkspace, DESIGNER_WORKSPACES } from "./workspace-ids.js";
+import type { DatumBuilderCanvasElement } from "../builder-panels.js";
+import { DESIGNER_WORKSPACES } from "./workspace-ids.js";
+import type { ShellInternals } from "./shell-internals.js";
+import { listenModeHistory, syncBar, bindBar } from "./bar-controls.js";
+import { syncInspector, setPanel } from "./strip-panel-state.js";
+import { watchFormFields, watchFindings, panelOff } from "./features.js";
+import { modeSettingsGroups, modeLabel } from "./modes-and-documents.js";
+import { workspaceLabel } from "./workspaces.js";
+import { applyPanelIcons } from "./words-and-glyphs.js";
+import { renderAddRail } from "./shell-dom.js";
 
 /**
  * The leave guard's id for a component the inspector edits on another controller than the mode's
@@ -32,52 +23,8 @@ import { type BuilderWorkspace, DESIGNER_WORKSPACES } from "./workspace-ids.js";
  */
 export const INSPECTED_LEAVE_GUARD = "inspected-elsewhere";
 
-/** What pointing the panels at a controller reads and drives on the builder element. */
-export interface InspectionHost {
-  readonly rootNode: ShadowRoot;
-  toolbarEl: DatumBuilderToolbarElement;
-  outlineEl: DatumBuilderOutlineElement;
-  fieldsEl: DatumBuilderFormFieldsElement;
-  canvasEl: DatumBuilderCanvasElement;
-  propertiesEl: DatumBuilderPropertiesElement;
-  formSettingsEl: DatumBuilderFormPanelElement;
-  chromePanelEl: DatumBuilderChromePanelElement | undefined;
-  variablesPanelEl: DatumBuilderVariablesPanelElement | undefined;
-  testsPanelEl: DatumBuilderTestsPanelElement | undefined;
-  readonly modeMap: Map<string, BuilderMode>;
-  activeMode: BuilderMode;
-  pointedController: BuilderController | undefined;
-  activePanel: DatumBuilderPanel | undefined;
-  logicEl: DatumBuilderLogicElement | undefined;
-  dataEl: DatumBuilderDataElement | undefined;
-  languagesEl: DatumBuilderLanguagesElement | undefined;
-  printEl: DatumBuilderPrintElement | undefined;
-  modeSettingsGroups(): FormPanelModeSettings[];
-  workspaceLabel(id: BuilderWorkspace): string;
-  modeLabel(mode: BuilderMode): string;
-  featureEnabled(feature: BuilderFeature): boolean;
-  panelOff(id: string | undefined): boolean;
-  watchFindings(): void;
-  watchFormFields(): void;
-  renderAddRail(): void;
-  applyPanelIcons(): void;
-  bindBar(controller: BuilderController): void;
-  listenModeHistory(): void;
-  syncBar(): void;
-  setPanel(requested: DatumBuilderPanel | undefined): void;
-  syncInspector(): void;
-  inspected: (BuilderModeInspection & { via: string | undefined }) | undefined;
-  inspectHold: { held: BuilderModeInspection; next: () => void; stay: () => void } | undefined;
-  inspectPinned: boolean;
-  inspectSubscription: { mode: BuilderMode; off: () => void } | undefined;
-  inspectListened: { controller: BuilderController; off: () => void } | undefined;
-  inspectGuard: { controller: BuilderController; off: () => void } | undefined;
-  syncInspection(): void;
-  holdInspected(run: () => void, stay?: () => void): boolean;
-}
-
 /** Points the panels and the bar at the mode on the page (its selected document's controller). */
-export function applyPanelControllers(shell: InspectionHost): void {
+export function applyPanelControllers(shell: ShellInternals): void {
   const controller = shell.activeMode.controller;
   /*
    * Each of the assignments below is a paint on its own — a panel repaints for its
@@ -95,21 +42,21 @@ export function applyPanelControllers(shell: InspectionHost): void {
     applyPanelControllersInner(shell, controller);
     // Where the inspector edits, in the same paint: the mode's say, once it is on the page.
     listenModeInspect(shell);
-    shell.syncInspection();
+    syncInspection(shell);
     // What Undo and Redo go through: the bar follows the mode's history too.
-    shell.listenModeHistory();
+    listenModeHistory(shell);
   } finally {
     for (const panel of panels) {
       panel.resumePaints();
     }
   }
-  shell.syncBar();
+  syncBar(shell);
   // A move between documents brings another selection with it.
-  shell.syncInspector();
+  syncInspector(shell);
 }
 
 /** Hears the mode on the page say its inspection moved; the previous mode is no longer heard. */
-export function listenModeInspect(shell: InspectionHost): void {
+export function listenModeInspect(shell: ShellInternals): void {
   const mode = shell.activeMode;
   if (shell.inspectSubscription?.mode === mode) {
     return;
@@ -118,7 +65,7 @@ export function listenModeInspect(shell: InspectionHost): void {
   shell.inspectSubscription = undefined;
   const off = mode.subscribeInspection?.(() => {
     if (shell.activeMode === mode) {
-      shell.syncInspection();
+      syncInspection(shell);
     }
   });
   if (off) {
@@ -135,7 +82,7 @@ export function listenModeInspect(shell: InspectionHost): void {
  * held here: the inspector stays on it with the prompt up. A shell whose modes say nothing of
  * this (the form, the PDF designer) is left exactly as it was.
  */
-export function syncInspection(shell: InspectionHost): void {
+export function syncInspection(shell: ShellInternals): void {
   if (!shell.propertiesEl || !shell.canvasEl) {
     return;
   }
@@ -159,8 +106,8 @@ export function syncInspection(shell: InspectionHost): void {
       return;
     }
     // Moved by a path that did not ask: asked now, the inspector still on the draft.
-    shell.holdInspected(
-      () => shell.syncInspection(),
+    holdInspected(shell, 
+      () => syncInspection(shell),
       () => {
         const back = current.via;
         if (own.selectedComponentId() === back) {
@@ -208,7 +155,7 @@ export function syncInspection(shell: InspectionHost): void {
     const actions = (mode.inspectorActions?.() ?? []).map((action) => ({
       ...action,
       run: () => {
-        shell.holdInspected(() => action.run());
+        holdInspected(shell, () => action.run());
       }
     }));
     props.modeActions = actions;
@@ -218,18 +165,18 @@ export function syncInspection(shell: InspectionHost): void {
   } finally {
     props.resumePaints();
   }
-  canvas.selectionGuard = mode.inspection ? (run) => shell.holdInspected(run) : undefined;
+  canvas.selectionGuard = mode.inspection ? (run) => holdInspected(shell, run) : undefined;
   listenInspected(shell, shell.inspected?.controller);
   syncInspectGuard(shell, shell.inspected ? own : undefined);
 }
 
 /** The mode whose controller `controller` is (the form's for the builder's own), for the inspector's settings. */
-export function modeOwning(shell: InspectionHost, controller: BuilderController): BuilderMode {
+export function modeOwning(shell: ShellInternals, controller: BuilderController): BuilderMode {
   return [...shell.modeMap.values()].find((mode) => mode.controller === controller) ?? shell.modeMap.get(PRIMARY_BUILDER_MODE)!;
 }
 
 /** The inspector's settings for a tree of `mode`'s, as {@link applyPanelControllersInner} sets them for the mode on the page. */
-export function applyInspectorSettings(shell: InspectionHost, mode: BuilderMode): void {
+export function applyInspectorSettings(shell: ShellInternals, mode: BuilderMode): void {
   shell.propertiesEl.primary = mode.id === PRIMARY_BUILDER_MODE;
   const rules = mode.inspector?.rules;
   shell.propertiesEl.showRulesTab = rules !== false && shell.featureEnabled("logic");
@@ -244,7 +191,7 @@ export function applyInspectorSettings(shell: InspectionHost, mode: BuilderMode)
  * `stay`. A newer move replaces one still waiting: the latest is the one that counts. Answers
  * whether `run` ran now.
  */
-export function holdInspected(shell: InspectionHost, run: () => void, stay: () => void = () => undefined): boolean {
+export function holdInspected(shell: ShellInternals, run: () => void, stay: () => void = () => undefined): boolean {
   const held = shell.inspected;
   if (!held || !held.controller.hasPendingChanges(held.componentId)) {
     run();
@@ -260,7 +207,7 @@ export function holdInspected(shell: InspectionHost, run: () => void, stay: () =
 }
 
 /** Hears the controller the inspected component is on: the prompt's answer goes on, or stays. */
-export function listenInspected(shell: InspectionHost, controller: BuilderController | undefined): void {
+export function listenInspected(shell: ShellInternals, controller: BuilderController | undefined): void {
   if (shell.inspectListened?.controller === controller) {
     return;
   }
@@ -275,7 +222,7 @@ export function listenInspected(shell: InspectionHost, controller: BuilderContro
     if (hold && hold.held.controller === controller && controller.selectedComponentId() !== hold.held.componentId) {
       shell.inspectHold = undefined;
       hold.next();
-      shell.syncInspection();
+      syncInspection(shell);
     }
   });
   const offChange = controller.on("change", (event) => {
@@ -290,7 +237,7 @@ export function listenInspected(shell: InspectionHost, controller: BuilderContro
     }
     // A draft kept in view after its selection went (Keep editing) follows the mode once settled.
     if (shell.inspectPinned && !event.live && shell.inspected && !controller.hasPendingChanges(shell.inspected.componentId)) {
-      shell.syncInspection();
+      syncInspection(shell);
     }
   });
   shell.inspectListened = {
@@ -309,7 +256,7 @@ export function listenInspected(shell: InspectionHost, controller: BuilderContro
  * empty canvas — and a mode's own, wait for them. The prompt is the inspector's: the guard's
  * hold is answered through {@link holdInspected}.
  */
-export function syncInspectGuard(shell: InspectionHost, controller: BuilderController | undefined): void {
+export function syncInspectGuard(shell: ShellInternals, controller: BuilderController | undefined): void {
   if (shell.inspectGuard?.controller === controller) {
     return;
   }
@@ -338,7 +285,7 @@ export function syncInspectGuard(shell: InspectionHost, controller: BuilderContr
   const offChange = controller.on("change", () => {
     // The guard's hold, asked as the inspector's own prompt; its answer answers the hold.
     if (controller.unsavedChangesPrompt()?.external?.id === INSPECTED_LEAVE_GUARD && shell.inspectHold === undefined) {
-      shell.holdInspected(
+      holdInspected(shell, 
         () => controller.answerUnsavedChangesPrompt("save"),
         () => controller.answerUnsavedChangesPrompt("stay")
       );
@@ -353,7 +300,7 @@ export function syncInspectGuard(shell: InspectionHost, controller: BuilderContr
   };
 }
 
-export function applyPanelControllersInner(shell: InspectionHost, controller: BuilderController): void {
+export function applyPanelControllersInner(shell: ShellInternals, controller: BuilderController): void {
   // Whether the form-level controls (the Localization section, the locale switcher) apply
   // is settled before the panels paint for the controller.
   const primary = shell.activeMode.id === PRIMARY_BUILDER_MODE;
@@ -364,9 +311,9 @@ export function applyPanelControllersInner(shell: InspectionHost, controller: Bu
     shell.chromePanelEl.primary = primary;
   }
   // The Form fields panel is the mode's (a journey's Step view): pointed at it, or at nothing on a mode with none.
-  shell.watchFormFields();
+  watchFormFields(shell);
   // The Journey panel's findings card is the mode's too.
-  shell.watchFindings();
+  watchFindings(shell);
   // The Variables panel lists the Rules tab's paths on the form, and the placeholders a PDF text reads on any other mode.
   if (shell.variablesPanelEl) {
     shell.variablesPanelEl.primary = primary;
@@ -379,10 +326,10 @@ export function applyPanelControllersInner(shell: InspectionHost, controller: Bu
   const chromeItem = shell.rootNode.querySelector<HTMLElement>("[data-chrome-panel-item]");
   if (chromeItem) {
     // Also away when the `features` list or `hidden-panels` leave the panel off.
-    chromeItem.hidden = !primary || shell.panelOff("chrome");
+    chromeItem.hidden = !primary || panelOff(shell, "chrome");
   }
   if (!primary && shell.activePanel === "chrome") {
-    shell.setPanel("form");
+    setPanel(shell, "form");
   }
   // Whether the Rules tab is offered is the mode's to say: a PDF layout's nodes carry none the
   // PDF reads; a journey's offer their own, stored in their configuration.
@@ -400,14 +347,14 @@ export function applyPanelControllersInner(shell: InspectionHost, controller: Bu
     shell.variablesPanelEl.journeyController = shell.activeMode.id === DESIGNER_WORKSPACES.journeys ? controller : undefined;
   }
   // Other modes' rows on the form's settings, drawn on the form's own tab.
-  shell.formSettingsEl.modeSettings = shell.modeSettingsGroups();
+  shell.formSettingsEl.modeSettings = modeSettingsGroups(shell);
   // What the Form panel calls what it edits: the form, or the mode's own word for a document.
   shell.formSettingsEl.settingsLabel =
-    shell.activeMode.inspector?.settingsLabel ?? (primary ? shell.workspaceLabel("form") : shell.modeLabel(shell.activeMode));
-  shell.applyPanelIcons();
+    shell.activeMode.inspector?.settingsLabel ?? (primary ? workspaceLabel(shell, "form") : modeLabel(shell, shell.activeMode));
+  applyPanelIcons(shell);
   if (shell.pointedController !== controller) {
     shell.pointedController = controller;
-    shell.bindBar(controller);
+    bindBar(shell, controller);
     shell.toolbarEl.controller = controller;
     // The canvas before the outline: the outline reads which components the canvas is
     // hiding, so it must paint after the canvas has.
@@ -419,7 +366,7 @@ export function applyPanelControllersInner(shell: InspectionHost, controller: Bu
     if (shell.chromePanelEl) {
       shell.chromePanelEl.controller = controller;
     }
-    shell.renderAddRail();
+    renderAddRail(shell);
     if (shell.logicEl) {
       shell.logicEl.controller = shell.modeMap.get(PRIMARY_BUILDER_MODE)!.controller;
     }

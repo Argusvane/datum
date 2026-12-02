@@ -4,91 +4,26 @@
  * inspector's drawer and what `persist-panels` remembers. Functions over the builder element,
  * which keeps the open panel and the loads in flight.
  */
-import type { FormDefinition } from "../../../core/schema/types.js";
-import type { BuilderWords, BuilderTextCatalog, BuilderTextKey } from "../../logic/builder-texts.js";
-import type { FormulaFunctionsSource, DatumBuilderFormPanelElement, DatumBuilderPropertiesElement, DatumBuilderToolbarElement } from "../builder-panels.js";
-import type { BuilderController } from "../../controller/builder-controller.js";
 import { escapeHtml } from "../../../render/core/escape-html.js";
-import { PRIMARY_BUILDER_MODE, type BuilderMode } from "../builder-modes.js";
-import type { DatumBuilderOutlineElement } from "../builder-outline.js";
-import type { DatumBuilderFormFieldsElement } from "../builder-form-fields-panel.js";
+import { PRIMARY_BUILDER_MODE } from "../builder-modes.js";
 import type { DatumBuilderChromePanelElement } from "../builder-chrome-panel.js";
 import type { DatumBuilderVariablesPanelElement } from "../builder-variables-panel.js";
 import type { DatumBuilderTestsPanelElement } from "../builder-tests-panel.js";
-import type { CanvasScenarioShowing } from "../../form-tests/tests-model.js";
 import { readPanelMemory, writePanelMemory, type PanelMemory } from "../panel-memory.js";
-import { featureOn, type BuilderFeatureSet } from "../builder-features.js";
-import type { DatumBuilderOptions, DatumBuilderPanel } from "./element-types.js";
-import { type BuilderWorkspace, DESIGNER_WORKSPACES, type FormWorkspace } from "./workspace-ids.js";
+import { featureOn } from "../builder-features.js";
+import type { DatumBuilderPanel } from "./element-types.js";
+import { DESIGNER_WORKSPACES } from "./workspace-ids.js";
 import { type ShellPanel, SHELL_PANELS, REMEMBERED_PANELS, type LazyPanelId, panelLoader, isLazyPanel } from "./strip-panels.js";
-
-/** What opening, loading and remembering the strip's panels reads and drives on the builder element. */
-export interface StripPanelStateHost extends HTMLElement {
-  readonly rootNode: ShadowRoot;
-  readonly ctrl: BuilderController;
-  optionsState: DatumBuilderOptions;
-  toolbarEl: DatumBuilderToolbarElement;
-  outlineEl: DatumBuilderOutlineElement;
-  fieldsEl: DatumBuilderFormFieldsElement;
-  propertiesEl: DatumBuilderPropertiesElement;
-  formSettingsEl: DatumBuilderFormPanelElement;
-  chromePanelEl: DatumBuilderChromePanelElement | undefined;
-  chromePanelHost: HTMLElement | undefined;
-  variablesPanelEl: DatumBuilderVariablesPanelElement | undefined;
-  variablesPanelHost: HTMLElement | undefined;
-  testsPanelEl: DatumBuilderTestsPanelElement | undefined;
-  testsPanelHost: HTMLElement | undefined;
-  testsRestored: boolean;
-  enteringTry: boolean;
-  lazyPanelLoads: Map<LazyPanelId, { host: HTMLElement; promise: Promise<void>; }>;
-  viewPanelEl: HTMLElement;
-  settingsPanelEl: HTMLElement;
-  wrapEl: HTMLDivElement;
-  activeMode: BuilderMode;
-  activePanel: DatumBuilderPanel | undefined;
-  autoPalette: boolean;
-  workspaceValue: BuilderWorkspace;
-  lastFormWorkspace: FormWorkspace;
-  featuresValue: BuilderFeatureSet;
-  workspaceRestored: boolean;
-  persistKey: string | undefined;
-  restoring: boolean;
-  panelsReady: boolean;
-  narrow: boolean;
-  medium: boolean;
-  yieldedProps: boolean;
-  passing: boolean;
-  quietPanel: boolean;
-  wideState: { panel: DatumBuilderPanel | undefined; propsCollapsed: boolean } | undefined;
-  formulaFunctionsValue: FormulaFunctionsSource | undefined;
-  textLocaleValue: string | undefined;
-  textCatalogValue: BuilderTextCatalog | undefined;
-  readonly words: BuilderWords;
-  logicDefinitionSource: (() => FormDefinition | undefined) | undefined;
-  phone: boolean;
-  selectionSeen: string | undefined;
-  reportFailure(message: string, cause: unknown): void;
-  failedCard(key: BuilderTextKey, retryAttribute: string): string;
-  availableWorkspaces(): BuilderWorkspace[];
-  panelOff(id: string | undefined): boolean;
-  usablePanel(panel: DatumBuilderPanel | undefined): DatumBuilderPanel | undefined;
-  feedVariablesFunctions(panel: DatumBuilderVariablesPanelElement): void;
-  hostPanels(): HTMLElement[];
-  hostStripItems(): HTMLElement[];
-  setPanel(requested: DatumBuilderPanel | undefined): void;
-  showScenarioOnCanvas(showing: CanvasScenarioShowing | undefined): void;
-  syncTestsPanelFeatures(panel?: DatumBuilderTestsPanelElement | undefined): void;
-  lazyPanelHost(id: LazyPanelId): HTMLElement | undefined;
-  ensureLazyPanel(id: LazyPanelId): Promise<void>;
-  adoptLazyPanelSafely(id: LazyPanelId, host: HTMLElement, hadFocus: boolean): void;
-  readonly lazyPanelNotes: Map<LazyPanelId, HTMLElement>;
-  foldInspector(collapsed: boolean): void;
-  syncPhone(): void;
-  savePanels(): void;
-}
+import type { ShellInternals } from "./shell-internals.js";
+import { usablePanel, panelOff } from "./features.js";
+import { showScenarioOnCanvas, syncTestsPanelFeatures } from "./tests-wiring.js";
+import { hostPanels, hostStripItems } from "./shell-dom.js";
+import { syncPhone } from "./phone-tier.js";
+import { failedCard, reportFailure } from "./workspace-surfaces.js";
+import { feedVariablesFunctions } from "./words-and-glyphs.js";
 
 /** Each of SHELL_PANELS with the element it shows. */
-export function shellPanelElements(shell: StripPanelStateHost): Array<[ShellPanel["id"], HTMLElement | undefined]> {
+export function shellPanelElements(shell: ShellInternals): Array<[ShellPanel["id"], HTMLElement | undefined]> {
   const elements: Record<ShellPanel["id"], HTMLElement | undefined> = {
     form: shell.formSettingsEl,
     // The lazy panels' elements in the markup, loaded or not: hiding one is an attribute.
@@ -109,29 +44,29 @@ export function shellPanelElements(shell: StripPanelStateHost): Array<[ShellPane
  * that edits the root's draft — Form, Header & footer — asks about its unapplied edits before
  * it goes, as the inspector does when its selection changes.
  */
-export function switchPanel(shell: StripPanelStateHost, panel: DatumBuilderPanel | undefined): void {
+export function switchPanel(shell: ShellInternals, panel: DatumBuilderPanel | undefined): void {
   // The author's own move: the palette's state is theirs from here.
   shell.autoPalette = false;
   const holdsRoot = shell.activePanel === "form" || shell.activePanel === "chrome";
   if (holdsRoot && panel !== shell.activePanel) {
     // The Form panel edits the root of the tree on the page (a PDF layout's too); Header & footer the form's.
     const controller = shell.activePanel === "chrome" ? shell.ctrl : shell.activeMode.controller;
-    controller.requestPanelLeave(() => shell.setPanel(panel));
+    controller.requestPanelLeave(() => setPanel(shell, panel));
     return;
   }
-  shell.setPanel(panel);
+  setPanel(shell, panel);
 }
 
-export function setPanel(shell: StripPanelStateHost, requested: DatumBuilderPanel | undefined): void {
+export function setPanel(shell: ShellInternals, requested: DatumBuilderPanel | undefined): void {
   // A panel the `features` list or `hidden-panels` leaves off is never the open one, nor loaded:
   // the workspace's own opens in its place, a remembered one at connect included.
-  const panel = shell.usablePanel(requested);
+  const panel = usablePanel(shell, requested);
   const leftTests = shell.activePanel === "tests" && panel !== "tests";
   shell.activePanel = panel;
   // The panel that handed the canvas a scenario step closing ends the showing. Try it taking
   // the side column away to make room for its panel is not the author closing it: the showing is why Try it is on.
   if (leftTests && !shell.enteringTry) {
-    shell.showScenarioOnCanvas(undefined);
+    showScenarioOnCanvas(shell, undefined);
   }
   // Another panel open is somebody's choice, not the shell's palette.
   if (panel !== undefined && panel !== "components") {
@@ -154,7 +89,7 @@ export function setPanel(shell: StripPanelStateHost, requested: DatumBuilderPane
     }
   }
   let hostFloating = false;
-  for (const hosted of shell.hostPanels()) {
+  for (const hosted of hostPanels(shell)) {
     hosted.hidden = hosted.dataset.panel !== panel;
     hostFloating ||= !hosted.hidden && hosted.hasAttribute("data-floating");
   }
@@ -162,10 +97,10 @@ export function setPanel(shell: StripPanelStateHost, requested: DatumBuilderPane
   shell.rootNode.querySelector("[data-side]")?.toggleAttribute("data-host-floating", hostFloating);
   // A lazy panel's body is fetched the first time it opens: a remembered one at connect.
   if (isLazyPanel(panel)) {
-    void shell.ensureLazyPanel(panel);
+    void ensureLazyPanel(shell, panel);
   }
   // A host's items are marked as the shell's are, so one item shows selected whichever opened it.
-  for (const button of [...shell.rootNode.querySelectorAll<HTMLElement>("[data-strip] [role=tab]"), ...shell.hostStripItems()]) {
+  for (const button of [...shell.rootNode.querySelectorAll<HTMLElement>("[data-strip] [role=tab]"), ...hostStripItems(shell)]) {
     const selected = button.dataset.panel === panel;
     button.setAttribute("aria-selected", String(selected));
   }
@@ -173,18 +108,18 @@ export function setPanel(shell: StripPanelStateHost, requested: DatumBuilderPane
   shell.rootNode.querySelector("[data-rail-more]")?.setAttribute("aria-pressed", String(panel === "components"));
   // Narrow: a panel opening as a drawer folds the inspector, so one drawer is up at a time.
   if (shell.narrow && panel !== undefined && !shell.propertiesEl.collapsed) {
-    shell.foldInspector(true);
+    foldInspector(shell, true);
   } else if (shell.medium && panel !== undefined && !shell.propertiesEl.collapsed && !shell.wrapEl.hasAttribute("data-no-selection")) {
     // Medium: one drawer beside the canvas. The palette opening puts the inspector away for the session.
     shell.yieldedProps = true;
-    shell.foldInspector(true);
+    foldInspector(shell, true);
   } else if (shell.medium && panel === undefined && shell.yieldedProps) {
     // The drawer that sent the inspector away has gone: the inspector comes back.
     shell.yieldedProps = false;
-    shell.foldInspector(false);
+    foldInspector(shell, false);
   }
-  shell.syncPhone();
-  shell.savePanels();
+  syncPhone(shell);
+  savePanels(shell);
   syncLazyPanelNotes(shell);
   // The shell settling its own palette as it mounts is no move for a host to hear of.
   if (shell.quietPanel) {
@@ -198,7 +133,7 @@ export function setPanel(shell: StripPanelStateHost, requested: DatumBuilderPane
  * button File > New seeds (an untouched one, id and words as seeded). A form with anything
  * else is one the author is working on, and the palette has no business over its canvas.
  */
-export function formHasNoComponents(shell: StripPanelStateHost): boolean {
+export function formHasNoComponents(shell: ShellInternals): boolean {
   const components = Object.values(shell.ctrl.snapshot().children ?? {}).flatMap((group) => group ?? []);
   if (components.length === 0) {
     return true;
@@ -214,7 +149,7 @@ export function formHasNoComponents(shell: StripPanelStateHost): boolean {
  * Run as the shell comes up and whenever a form is put in place (File > Open and New, a host's
  * definition). A phone or narrow shell keeps its drawers put away. Not written to `persist-panels`.
  */
-export function settlePalette(shell: StripPanelStateHost, quiet = false): void {
+export function settlePalette(shell: ShellInternals, quiet = false): void {
   if (!shell.autoPalette || !shell.wrapEl || shell.workspaceValue !== "form" || shell.activeMode.id !== PRIMARY_BUILDER_MODE) {
     return;
   }
@@ -229,7 +164,7 @@ export function settlePalette(shell: StripPanelStateHost, quiet = false): void {
   shell.passing = true;
   shell.quietPanel = quiet;
   try {
-    shell.setPanel(wanted);
+    setPanel(shell, wanted);
   } finally {
     shell.passing = false;
     shell.quietPanel = false;
@@ -237,24 +172,24 @@ export function settlePalette(shell: StripPanelStateHost, quiet = false): void {
 }
 
 /** A click on the canvas puts away a palette the shell opened itself; one the author opened stays. */
-export function dismissAutoPalette(shell: StripPanelStateHost): void {
+export function dismissAutoPalette(shell: ShellInternals): void {
   if (!shell.autoPalette || shell.activePanel !== "components") {
     return;
   }
   shell.passing = true;
   try {
-    shell.setPanel(undefined);
+    setPanel(shell, undefined);
   } finally {
     shell.passing = false;
   }
 }
 
-export function lazyPanelHost(shell: StripPanelStateHost, id: LazyPanelId): HTMLElement | undefined {
+export function lazyPanelHost(shell: ShellInternals, id: LazyPanelId): HTMLElement | undefined {
   return id === "chrome" ? shell.chromePanelHost : id === "variables" ? shell.variablesPanelHost : shell.testsPanelHost;
 }
 
 /** The upgraded element of a lazy panel, once its chunk is wired. */
-export function lazyPanelElement(shell: StripPanelStateHost, id: LazyPanelId): HTMLElement | undefined {
+export function lazyPanelElement(shell: ShellInternals, id: LazyPanelId): HTMLElement | undefined {
   return id === "chrome" ? shell.chromePanelEl : id === "variables" ? shell.variablesPanelEl : shell.testsPanelEl;
 }
 
@@ -265,8 +200,8 @@ export function lazyPanelElement(shell: StripPanelStateHost, id: LazyPanelId): H
  * the markup was redrawn while it was in flight: the new markup asks for itself). One load
  * per panel at a time; the loaders fetch each chunk once per page.
  */
-export function ensureLazyPanel(shell: StripPanelStateHost, id: LazyPanelId): Promise<void> {
-  const host = shell.lazyPanelHost(id);
+export function ensureLazyPanel(shell: ShellInternals, id: LazyPanelId): Promise<void> {
+  const host = lazyPanelHost(shell, id);
   const loader = panelLoader(id);
   if (!host || !loader || lazyPanelElement(shell, id)) {
     return Promise.resolve();
@@ -274,7 +209,7 @@ export function ensureLazyPanel(shell: StripPanelStateHost, id: LazyPanelId): Pr
   // Focus on the failure card's Retry (or the loading card) is destroyed when the card is replaced: remember it, and put it back.
   const hadFocus = focusIsIn(shell, host);
   if (loader.loaded()) {
-    shell.adoptLazyPanelSafely(id, host, hadFocus);
+    adoptLazyPanelSafely(shell, id, host, hadFocus);
     return Promise.resolve();
   }
   const inFlight = shell.lazyPanelLoads.get(id);
@@ -291,8 +226,8 @@ export function ensureLazyPanel(shell: StripPanelStateHost, id: LazyPanelId): Pr
       if (shell.lazyPanelLoads.get(id)?.promise === promise) {
         shell.lazyPanelLoads.delete(id);
       }
-      if (shell.lazyPanelHost(id) === host) {
-        shell.adoptLazyPanelSafely(id, host, hadFocus || focusIsIn(shell, host));
+      if (lazyPanelHost(shell, id) === host) {
+        adoptLazyPanelSafely(shell, id, host, hadFocus || focusIsIn(shell, host));
       }
     },
     (cause: unknown) => {
@@ -306,7 +241,7 @@ export function ensureLazyPanel(shell: StripPanelStateHost, id: LazyPanelId): Pr
   return promise;
 }
 
-export function focusIsIn(shell: StripPanelStateHost, host: HTMLElement): boolean {
+export function focusIsIn(shell: ShellInternals, host: HTMLElement): boolean {
   const active = shell.rootNode.activeElement;
   return active !== null && host.contains(active);
 }
@@ -315,7 +250,7 @@ export function focusIsIn(shell: StripPanelStateHost, host: HTMLElement): boolea
  * Adopts a loaded panel; a throw (a panel setter, its resume paint) is the failure card and a
  * datum-error, never an unhandled rejection. The focus the card held moves into the panel.
  */
-export function adoptLazyPanelSafely(shell: StripPanelStateHost, id: LazyPanelId, host: HTMLElement, hadFocus: boolean): void {
+export function adoptLazyPanelSafely(shell: ShellInternals, id: LazyPanelId, host: HTMLElement, hadFocus: boolean): void {
   try {
     adoptLazyPanel(shell, id);
   } catch (cause) {
@@ -323,7 +258,7 @@ export function adoptLazyPanelSafely(shell: StripPanelStateHost, id: LazyPanelId
     return;
   }
   // The card that held focus is gone: focus the panel's heading, so the keyboard stays in the drawer (Escape still reaches the shell).
-  if (hadFocus && shell.lazyPanelHost(id) === host && shell.rootNode.activeElement === null) {
+  if (hadFocus && lazyPanelHost(shell, id) === host && shell.rootNode.activeElement === null) {
     const heading = host.shadowRoot?.querySelector<HTMLElement>(".chrome-head, .variables-head, .tests-head");
     if (heading) {
       heading.tabIndex = -1;
@@ -332,26 +267,26 @@ export function adoptLazyPanelSafely(shell: StripPanelStateHost, id: LazyPanelId
   }
 }
 
-export function lazyPanelFailed(shell: StripPanelStateHost, id: LazyPanelId, host: HTMLElement, cause: unknown, hadFocus: boolean): void {
+export function lazyPanelFailed(shell: ShellInternals, id: LazyPanelId, host: HTMLElement, cause: unknown, hadFocus: boolean): void {
   const adopted = lazyPanelElement(shell, id);
-  if (shell.lazyPanelHost(id) === host && !adopted) {
+  if (lazyPanelHost(shell, id) === host && !adopted) {
     // Adopting hides the host while it upgrades: put its visibility back for the card.
     host.hidden = shell.activePanel !== id;
-    host.innerHTML = shell.failedCard(`shell.load.failed.${id}`, `data-panel-retry="${id}"`);
+    host.innerHTML = failedCard(shell, `shell.load.failed.${id}`, `data-panel-retry="${id}"`);
     if (hadFocus) {
       host.querySelector<HTMLElement>("[data-panel-retry]")?.focus();
     }
-  } else if (shell.lazyPanelHost(id) === host && adopted) {
+  } else if (lazyPanelHost(shell, id) === host && adopted) {
     // The panel was upgraded and wired before a setter threw: it keeps what it drew, and its
     // shadow root cannot take a light-DOM card, so the failure sits beside it.
     showWiredPanelFailure(shell, id, host, cause);
   }
   // The host hears it too (absent-code resilience); Retry, or opening the panel again, fetches anew.
-  shell.reportFailure(`${shell.words.text(`shell.load.failed.${id}`)} ${shell.words.text("shell.load.check")}`, cause);
+  reportFailure(shell, `${shell.words.text(`shell.load.failed.${id}`)} ${shell.words.text("shell.load.check")}`, cause);
 }
 
 /** The alert beside a panel that wired but threw: shown while that panel is the open one, gone with the markup. */
-export function showWiredPanelFailure(shell: StripPanelStateHost, id: LazyPanelId, host: HTMLElement, cause: unknown): void {
+export function showWiredPanelFailure(shell: ShellInternals, id: LazyPanelId, host: HTMLElement, cause: unknown): void {
   shell.lazyPanelNotes.get(id)?.remove();
   const reason = cause instanceof Error ? cause.message : String(cause);
   host.insertAdjacentHTML(
@@ -362,7 +297,7 @@ export function showWiredPanelFailure(shell: StripPanelStateHost, id: LazyPanelI
 }
 
 /** Keeps a wired panel's failure note in step with which panel is open. */
-export function syncLazyPanelNotes(shell: StripPanelStateHost): void {
+export function syncLazyPanelNotes(shell: ShellInternals): void {
   for (const [id, note] of shell.lazyPanelNotes) {
     note.hidden = shell.activePanel !== id;
   }
@@ -373,8 +308,8 @@ export function syncLazyPanelNotes(shell: StripPanelStateHost): void {
  * have set on it, in one paint: hidden while it upgrades, so its connect paints
  * nothing, then the properties under suspendPaints, its own hidden state put back last.
  */
-export function adoptLazyPanel(shell: StripPanelStateHost, id: LazyPanelId): void {
-  const host = shell.lazyPanelHost(id);
+export function adoptLazyPanel(shell: ShellInternals, id: LazyPanelId): void {
+  const host = lazyPanelHost(shell, id);
   const module = panelLoader(id)?.loaded();
   if (!host || !module || lazyPanelElement(shell, id)) {
     return;
@@ -419,7 +354,7 @@ export function adoptLazyPanel(shell: StripPanelStateHost, id: LazyPanelId): voi
       panel.syntax = shell.workspaceValue === "print" ? "placeholders" : undefined;
       // The references are the form's fields on every tab, so the panel reads the form's controller throughout.
       panel.controller = shell.ctrl;
-      shell.feedVariablesFunctions(panel);
+      feedVariablesFunctions(shell, panel);
       panel.icons = shell.optionsState.icons;
       panel.primary = primary;
       panel.modeSyntax = shell.activeMode.variables;
@@ -446,7 +381,7 @@ export function adoptLazyPanel(shell: StripPanelStateHost, id: LazyPanelId): voi
       // Put back open by persist-panels: its first opening does not run the suite (set before it is shown).
       (panel as unknown as { restored?: boolean }).restored = shell.testsRestored;
       shell.testsRestored = false;
-      shell.syncTestsPanelFeatures(panel);
+      syncTestsPanelFeatures(shell, panel);
     } finally {
       host.hidden = !shown;
       shell.testsPanelEl = panel;
@@ -463,7 +398,7 @@ export function adoptLazyPanel(shell: StripPanelStateHost, id: LazyPanelId): voi
  * The root is not an inspector subject. Selecting it (the outline's first row, the canvas's
  * root) opens the Form panel instead, so form-level settings are edited in one place.
  */
-export function syncInspector(shell: StripPanelStateHost): void {
+export function syncInspector(shell: ShellInternals): void {
   if (!shell.wrapEl) {
     return;
   }
@@ -477,7 +412,7 @@ export function syncInspector(shell: StripPanelStateHost): void {
   }
   // A phone: picking a component in the Components or Outline sheet puts the sheet away.
   if (shell.phone && selected !== shell.selectionSeen && (shell.activePanel === "components" || shell.activePanel === "outline")) {
-    shell.setPanel(undefined);
+    setPanel(shell, undefined);
   }
   // Medium: a selection that brings the inspector up sends the palette drawer away, for the session only.
   if (
@@ -486,38 +421,38 @@ export function syncInspector(shell: StripPanelStateHost): void {
   ) {
     shell.passing = true;
     try {
-      shell.setPanel(undefined);
+      setPanel(shell, undefined);
     } finally {
       shell.passing = false;
     }
   }
   shell.selectionSeen = selected;
-  if (isRoot && shell.activePanel !== "form" && !shell.panelOff("form")) {
-    shell.setPanel("form");
+  if (isRoot && shell.activePanel !== "form" && !panelOff(shell, "form")) {
+    setPanel(shell, "form");
   }
-  shell.syncPhone();
+  syncPhone(shell);
 }
 
 /** Opens the inspector; Narrow shows one drawer at a time, so the side drawer goes. */
-export function openInspector(shell: StripPanelStateHost): void {
+export function openInspector(shell: ShellInternals): void {
   shell.yieldedProps = false;
-  shell.foldInspector(false);
+  foldInspector(shell, false);
   if ((shell.narrow || shell.medium) && shell.activePanel !== undefined) {
-    shell.setPanel(undefined);
+    setPanel(shell, undefined);
   }
 }
 
 /** Folds or opens the inspector from the shell's side (its stub's button goes through panel-toggle). */
-export function foldInspector(shell: StripPanelStateHost, collapsed: boolean): void {
+export function foldInspector(shell: ShellInternals, collapsed: boolean): void {
   if (shell.propertiesEl.collapsed !== collapsed) {
     shell.propertiesEl.collapsed = collapsed;
   }
   shell.wrapEl.toggleAttribute("data-props-collapsed", collapsed);
-  shell.syncPhone();
+  syncPhone(shell);
 }
 
 /** Puts back the layout remembered under the key, if any: widths first, then the panel and the inspector's fold. */
-export function restorePanels(shell: StripPanelStateHost): void {
+export function restorePanels(shell: ShellInternals): void {
   if (!shell.persistKey || !shell.wrapEl) {
     return;
   }
@@ -555,8 +490,8 @@ export function restorePanels(shell: StripPanelStateHost): void {
       // Applied when the shell widens; the drawers stay put away for now.
       shell.wideState = { panel, propsCollapsed: memory.propsCollapsed };
     } else {
-      shell.setPanel(panel);
-      shell.foldInspector(memory.propsCollapsed);
+      setPanel(shell, panel);
+      foldInspector(shell, memory.propsCollapsed);
       if (shell.activePanel !== "tests") {
         shell.testsRestored = false;
       }
@@ -567,7 +502,7 @@ export function restorePanels(shell: StripPanelStateHost): void {
 }
 
 /** Writes the panels as they stand under the key; a narrow shell writes nothing, its drawers being a passing state. */
-export function savePanels(shell: StripPanelStateHost): void {
+export function savePanels(shell: ShellInternals): void {
   if (!shell.persistKey || !shell.wrapEl || !shell.panelsReady || shell.narrow || shell.restoring || shell.passing || (shell.medium && shell.yieldedProps)) {
     return;
   }

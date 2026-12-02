@@ -5,34 +5,18 @@
  */
 import type { FormChromeConfiguration } from "../../../core/schema/form-chrome.js";
 import type { PdfConfiguration } from "../../../core/schema/pdf-layout.js";
-import type { BuilderWords } from "../../logic/builder-texts.js";
 import type { TrySubmissionUpdate } from "../../controller/try-submission.js";
-import type { BuilderController } from "../../controller/builder-controller.js";
 import { escapeHtml } from "../../../render/core/escape-html.js";
-import { PRIMARY_BUILDER_MODE, type BuilderMode, type CanvasSurfaceOptions } from "../builder-modes.js";
+import { PRIMARY_BUILDER_MODE, type BuilderMode } from "../builder-modes.js";
 import type { DatumBuilderCanvasElement } from "../builder-panels.js";
-import { type BuilderWorkspace, isDesignerWorkspace } from "./workspace-ids.js";
-
-/** What Try it's wiring reads and drives on the builder element. */
-export interface TryItWiringHost {
-  readonly rootNode: ShadowRoot;
-  readonly ctrl: BuilderController;
-  canvasEl: DatumBuilderCanvasElement;
-  readonly modeMap: Map<string, BuilderMode>;
-  activeMode: BuilderMode;
-  readonly surfaces: Map<BuilderMode, HTMLElement | undefined>;
-  readonly surfaceOptions: Map<BuilderMode, CanvasSurfaceOptions | undefined>;
-  workspaceValue: BuilderWorkspace;
-  readonly words: BuilderWords;
-  canvasTryable(): boolean;
-  syncTrySubmission(): void;
-}
+import { isDesignerWorkspace } from "./workspace-ids.js";
+import type { ShellInternals } from "./shell-internals.js";
 
 /**
  * Ends Try it at the start of a mode, document or workspace switch, so `data-trying`
  * and the form drawn in a designer's place never carry into what comes next.
  */
-export function endTrying(shell: TryItWiringHost): void {
+export function endTrying(shell: ShellInternals): void {
   if (shell.canvasEl?.previewing) {
     shell.canvasEl.previewing = false;
   }
@@ -43,7 +27,7 @@ export function endTrying(shell: TryItWiringHost): void {
  * open document, unless the surface in the sheet's place has no Try it. Not an overview, Logic,
  * Data or Languages, which show no canvas.
  */
-export function canvasTryable(shell: TryItWiringHost): boolean {
+export function canvasTryable(shell: ShellInternals): boolean {
   const workspace = shell.workspaceValue;
   if (workspace !== "form" && (!isDesignerWorkspace(workspace) || shell.activeMode.id === PRIMARY_BUILDER_MODE)) {
     return false;
@@ -52,7 +36,7 @@ export function canvasTryable(shell: TryItWiringHost): boolean {
 }
 
 /** The mode lending `tryIt.pdf` (the PDF designer), on the page or not: Try it's Preview PDF prints through it. */
-export function pdfTryMode(shell: TryItWiringHost): BuilderMode | undefined {
+export function pdfTryMode(shell: ShellInternals): BuilderMode | undefined {
   for (const mode of shell.modeMap.values()) {
     if (mode.tryIt?.pdf) {
       return mode;
@@ -62,7 +46,7 @@ export function pdfTryMode(shell: TryItWiringHost): BuilderMode | undefined {
 }
 
 /** The definition's `pdf` block as a mode holds it, for the fallback Preview PDF on a page with no PDF mode. */
-export function definitionPdf(shell: TryItWiringHost): PdfConfiguration | undefined {
+export function definitionPdf(shell: ShellInternals): PdfConfiguration | undefined {
   for (const mode of shell.modeMap.values()) {
     const pdf = mode.definitionPdf?.();
     if (pdf) {
@@ -80,7 +64,7 @@ export function definitionPdf(shell: TryItWiringHost): PdfConfiguration | undefi
  * the host's locale), and the show-hidden toggle its state.
  */
 /** The View panel's Form chrome, from the form controller's preview chrome; the frame list from the theme on the canvas. */
-export function syncPreviewChrome(shell: TryItWiringHost): void {
+export function syncPreviewChrome(shell: ShellInternals): void {
   const controller = shell.ctrl;
   const chrome = controller.previewChrome();
   const frame = shell.rootNode.querySelector<HTMLSelectElement>("[data-preview-chrome-frame]");
@@ -112,7 +96,7 @@ export function syncPreviewChrome(shell: TryItWiringHost): void {
 }
 
 /** The View panel's Form chrome, read back into the preview chrome: only what differs from the page's defaults is set. */
-export function readPreviewChrome(shell: TryItWiringHost): void {
+export function readPreviewChrome(shell: ShellInternals): void {
   const frameId = shell.rootNode.querySelector<HTMLSelectElement>("[data-preview-chrome-frame]")?.value ?? "";
   const fixed = shell.rootNode.querySelector<HTMLInputElement>("[data-preview-chrome-fixed]")?.checked === true;
   const parts = shell.rootNode.querySelector<HTMLInputElement>("[data-preview-chrome-parts]")?.checked !== false;
@@ -129,7 +113,7 @@ export function readPreviewChrome(shell: TryItWiringHost): void {
  * The Settings panel's Submitting in Try it, drawn from the form's controller. A box
  * whose text already says the value is left alone, so a focused one keeps its caret.
  */
-export function syncTrySubmission(shell: TryItWiringHost): void {
+export function syncTrySubmission(shell: ShellInternals): void {
   const section = shell.rootNode.querySelector<HTMLElement>("[data-settings-submit]");
   if (!section) {
     return;
@@ -151,7 +135,7 @@ export function syncTrySubmission(shell: TryItWiringHost): void {
 }
 
 /** A Submitting in Try it control changed: its value goes to the form's controller. */
-export function readTrySubmission(shell: TryItWiringHost, target: HTMLElement): void {
+export function readTrySubmission(shell: ShellInternals, target: HTMLElement): void {
   const set = target.closest<HTMLElement>("[data-try-placement]");
   const path = set?.dataset.tryPlacement ?? target.dataset.trySetting;
   if (!path) {
@@ -171,11 +155,11 @@ export function readTrySubmission(shell: TryItWiringHost, target: HTMLElement): 
   const [head, key] = path.split(".");
   const update: TrySubmissionUpdate = key ? { [head!]: { [key]: value } } : { [head!]: value };
   shell.ctrl.setTrySubmission(update);
-  shell.syncTrySubmission();
+  syncTrySubmission(shell);
 }
 
 /** Try it from the bottom bar or the drawer: unapplied edits are asked about first, as the canvas's own Try it does. */
-export function toggleTryIt(shell: TryItWiringHost): void {
+export function toggleTryIt(shell: ShellInternals): void {
   const canvas = shell.canvasEl;
   if (canvas.previewing) {
     canvas.previewing = false;
@@ -186,12 +170,12 @@ export function toggleTryIt(shell: TryItWiringHost): void {
   });
 }
 
-export function setTrying(shell: TryItWiringHost, on: boolean): boolean {
+export function setTrying(shell: ShellInternals, on: boolean): boolean {
   const canvas = shell.canvasEl as DatumBuilderCanvasElement | undefined;
   if (!canvas) {
     return false;
   }
-  if (on && !shell.canvasTryable()) {
+  if (on && !canvasTryable(shell)) {
     return false;
   }
   if (canvas.previewing === on) {

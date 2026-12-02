@@ -3,6 +3,8 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { BuilderController } from "../form-engine/builder/controller/builder-controller.js";
 import { DATUM_BUILDER_PROPERTIES_TAG, defineBuilderPanels, type DatumBuilderPropertiesElement } from "../form-engine/builder/web-component/builder-panels.js";
+import { ruleNotes } from "../form-engine/builder/web-component/panels/inspector-rules.js";
+import type { InspectorInternals } from "../form-engine/builder/web-component/panels/inspector-shared.js";
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
 import { createEmptyPdfTemplateRoot, pdfTemplateComponentDefinitions } from "../form-engine/render/pdf/pdf-template-components.js";
 import { PDF_AREA_COMPONENT_TYPE, PDF_TEMPLATE_AREAS_SLOT } from "../form-engine/render/pdf/pdf-template-constants.js";
@@ -108,8 +110,8 @@ describe("the Rules tab's own notes on a rule calling a plugin function", () => 
     panel.formulaFunctions = { table: () => [], signatures: () => [{ name: "isPrime", min: 1, max: 1 }] } as never;
     panel.controller = controller;
     document.body.append(panel);
-    // The Logic tab's notes are the inspector's rules helper's (inspector-rules.ts).
-    const notes = (panel as unknown as { rulesTab: { ruleNotes(controller: BuilderController, nodeId: string): Map<string, Array<{ message: string }>> } }).rulesTab.ruleNotes(controller, "intro");
+    // The Logic tab's notes are the inspector's rules module's (inspector-rules.ts), handed the inspector itself.
+    const notes = ruleNotes(panel as unknown as InspectorInternals, controller, "intro");
     expect(notes.get("value")?.map((note) => note.message)).toEqual([expect.stringContaining("Never worked out")]);
   });
 });

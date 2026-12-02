@@ -5,42 +5,21 @@
  */
 import type { ComponentNode } from "../../../core/schema/types.js";
 import { parseSimulatedOptions } from "../../controller/simulated-options.js";
-import type { BuilderWords, BuilderTextKey } from "../../logic/builder-texts.js";
+import type { BuilderTextKey } from "../../logic/builder-texts.js";
 import type { BuilderController, BuilderLocaleOption } from "../../controller/builder-controller.js";
 import { escapeHtml } from "../../../render/core/escape-html.js";
 import { plainHostContext } from "../../../core/state/host-context.js";
 import type { DatumLocaleSelectElement } from "../../../render/web-component/locale-select-element.js";
-import { PRIMARY_BUILDER_MODE, type BuilderMode } from "../builder-modes.js";
+import { PRIMARY_BUILDER_MODE } from "../builder-modes.js";
 import { declaredDefaultLocale, localeDisplayName } from "../../../core/localization/supported-locales.js";
-import type { BuilderFeature } from "../builder-features.js";
-import type { DatumBuilderLanguagesElement } from "../../languages/languages-surface.js";
-
-/** What the bar's controls read and drive on the builder element. */
-export interface BarControlsHost extends HTMLElement {
-  readonly rootNode: ShadowRoot;
-  readonly ctrl: BuilderController;
-  editingSource: { id: string; text: string; error?: string | undefined } | undefined;
-  sourcesSignature: string | undefined;
-  hostValuesProblem: string | undefined;
-  hostReadsSignature: string | undefined;
-  wrapEl: HTMLDivElement;
-  activeMode: BuilderMode;
-  barUnsub: Array<() => void>;
-  readonly words: BuilderWords;
-  languagesEl: DatumBuilderLanguagesElement | undefined;
-  featureEnabled(feature: BuilderFeature): boolean;
-  canHistoryStep(direction: "undo" | "redo"): boolean;
-  syncPreviewChrome(): void;
-  syncTrySubmission(): void;
-  historySubscription: { mode: BuilderMode; off: () => void } | undefined;
-  syncBar(): void;
-  syncInspector(): void;
-  renderDocuments(): void;
-  syncInspection(): void;
-}
+import type { ShellInternals } from "./shell-internals.js";
+import { syncInspection } from "./inspection.js";
+import { syncInspector } from "./strip-panel-state.js";
+import { renderDocuments } from "./modes-and-documents.js";
+import { syncPreviewChrome, syncTrySubmission } from "./try-it-wiring.js";
 
 /** Subscribes the bar to the controller on the page, so its controls follow that controller's state. */
-export function bindBar(shell: BarControlsHost, controller: BuilderController): void {
+export function bindBar(shell: ShellInternals, controller: BuilderController): void {
   unbindBar(shell);
   // Both events: `select` reports a selection, while an add (or an undo that takes one
   // away) moves it as part of a change. The inspector's column follows either.
@@ -50,12 +29,12 @@ export function bindBar(shell: BarControlsHost, controller: BuilderController): 
       // the inspector's column: they catch up with the plain change the box sends on blur.
       if (!event.live) {
         // Where the inspector edits first: an edit may have taken its subject away.
-        shell.syncInspection();
-        shell.syncBar();
-        shell.syncInspector();
+        syncInspection(shell);
+        syncBar(shell);
+        syncInspector(shell);
       }
       // The form's tab is its title, which an edit on the Form panel moves.
-      shell.renderDocuments();
+      renderDocuments(shell);
     })
   );
   shell.barUnsub.push(
@@ -63,14 +42,14 @@ export function bindBar(shell: BarControlsHost, controller: BuilderController): 
       // Where the inspector edits first. This listener is the controller's first (the
       // bar is bound before the panels are pointed), so a move of the inspector to another
       // controller takes it off this one before its own listener would paint the wrong subject.
-      shell.syncInspection();
-      shell.syncBar();
-      shell.syncInspector();
+      syncInspection(shell);
+      syncBar(shell);
+      syncInspector(shell);
     })
   );
 }
 
-export function unbindBar(shell: BarControlsHost): void {
+export function unbindBar(shell: ShellInternals): void {
   for (const off of shell.barUnsub) {
     off();
   }
@@ -81,7 +60,7 @@ export function unbindBar(shell: BarControlsHost): void {
  * The Settings panel's data sources: every source the form's choices name, the host's own and
  * the simulated ones, each saying where its list comes from, with a box to simulate one.
  */
-export function syncSettingsSources(shell: BarControlsHost): void {
+export function syncSettingsSources(shell: ShellInternals): void {
   const host = shell.rootNode.querySelector<HTMLElement>("[data-settings-sources]");
   if (!host) {
     return;
@@ -140,7 +119,7 @@ export function syncSettingsSources(shell: BarControlsHost): void {
  * applied), and the problem sits under it. The line saying the form reads host values shows
  * only when a rule or calculation does (a scan of the rules' text, redone when it changes).
  */
-export function syncHostValues(shell: BarControlsHost): void {
+export function syncHostValues(shell: ShellInternals): void {
   const section = shell.rootNode.querySelector<HTMLElement>("[data-settings-host]");
   if (!section) {
     return;
@@ -198,7 +177,7 @@ export function syncHostValues(shell: BarControlsHost): void {
  * the controller; text that is not JSON, or JSON that is not an object, is said under the box
  * and the last good values stay in use. Never an edit of the form.
  */
-export function readHostValues(shell: BarControlsHost, box: HTMLTextAreaElement): void {
+export function readHostValues(shell: ShellInternals, box: HTMLTextAreaElement): void {
   const text = box.value.trim();
   if (text === "") {
     shell.hostValuesProblem = undefined;
@@ -227,7 +206,7 @@ export function readHostValues(shell: BarControlsHost, box: HTMLTextAreaElement)
 }
 
 /** A Settings panel source button: open the box, use its list, cancel, or stop simulating. */
-export function runSourceAction(shell: BarControlsHost, button: HTMLElement): void {
+export function runSourceAction(shell: ShellInternals, button: HTMLElement): void {
   const item = button.closest<HTMLElement>("[data-source-id]");
   const id = item?.dataset.sourceId;
   if (!id) {
@@ -268,7 +247,7 @@ export function runSourceAction(shell: BarControlsHost, button: HTMLElement): vo
 }
 
 /** The bar's Undo and Redo, enabled as {@link canHistoryStep} answers (the mode's history first). */
-export function syncHistoryButtons(shell: BarControlsHost): void {
+export function syncHistoryButtons(shell: ShellInternals): void {
   const root = shell.rootNode;
   const undo = root.querySelector<HTMLButtonElement>("[data-undo]");
   if (undo) {
@@ -285,7 +264,7 @@ export function syncHistoryButtons(shell: BarControlsHost): void {
  * made on a controller the bar is not bound to (a form field edited from a journey's Step
  * view); the previous mode is no longer heard.
  */
-export function listenModeHistory(shell: BarControlsHost): void {
+export function listenModeHistory(shell: ShellInternals): void {
   const mode = shell.activeMode;
   if (shell.historySubscription?.mode === mode) {
     return;
@@ -302,7 +281,7 @@ export function listenModeHistory(shell: BarControlsHost): void {
   }
 }
 
-export function syncBar(shell: BarControlsHost): void {
+export function syncBar(shell: ShellInternals): void {
   const root = shell.rootNode;
   if (!shell.wrapEl) {
     return;
@@ -310,9 +289,9 @@ export function syncBar(shell: BarControlsHost): void {
   const controller = shell.activeMode.controller;
   const primary = shell.activeMode.id === PRIMARY_BUILDER_MODE;
   syncHistoryButtons(shell);
-  shell.syncPreviewChrome();
+  syncPreviewChrome(shell);
   syncSettingsSources(shell);
-  shell.syncTrySubmission();
+  syncTrySubmission(shell);
   syncHostValues(shell);
 
   const fixedWidth = controller.sheetWidth(controller.previewSnapshot());
@@ -391,7 +370,7 @@ export function syncBar(shell: BarControlsHost): void {
  * select the canvas shows English in would otherwise be blank, or have no way back from French.
  * Empty while the form declares no other language (the section says so instead).
  */
-export function settingsLocaleOptions(shell: BarControlsHost, controller: BuilderController): BuilderLocaleOption[] {
+export function settingsLocaleOptions(shell: ShellInternals, controller: BuilderController): BuilderLocaleOption[] {
   const options = controller.localeOptions();
   if (options.length === 0) {
     return options;
@@ -409,7 +388,7 @@ export function settingsLocaleOptions(shell: BarControlsHost, controller: Builde
  * that). Shared with {@link setBindingForAgent}. Nothing is written into the form or its PDF
  * layouts: the choice is how the canvas shows the form.
  */
-export function pickBinding(shell: BarControlsHost, controller: BuilderController, id: string | undefined): void {
+export function pickBinding(shell: ShellInternals, controller: BuilderController, id: string | undefined): void {
   controller.setBindingId(id);
   /*
    * The canvas redraws itself off the controller's change event; this tells the *host* which
