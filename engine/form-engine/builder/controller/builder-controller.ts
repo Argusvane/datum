@@ -167,6 +167,7 @@ import { normalizeTrySubmission, type TrySubmissionSettings, type TrySubmissionU
 import { dependentsOf, removalOf, rowKeysOf, rulesWithout, withoutDependents, type Dependent, type DependentsSource } from "./dependents.js";
 import { slotChildren } from "../../core/tree/slots.js";
 import { normalizeFormIdentity, normalizeTestsConfiguration, normalizeLocalizationConfiguration } from "./controller-form-settings.js";
+import { typesOf, DEFAULT_TYPES } from "./controller-palette.js";
 import { canonicalJson, isPlainObject, writeRule, UNSET_WHEN_EMPTY, UNSET_WHEN_DEFAULT, removeNestedValue, setNestedValue, getNestedValue } from "./controller-property-paths.js";
 import { defaultRoot, FORM_TOO_DEEP, assertOpenable, normalizeRoot, reusedNodes, collectIds, componentDepth, structureProblem, componentDepthProblem, componentLevels, collectNodes, treeShape, isSeededSubmit, ancestorsOf } from "./controller-tree-shape.js";
 import type { TranslatableText, LocalizationActions, DefaultSwapPlan, BuilderComponentType, BuilderTypeInfo, BuilderLocaleOption, BuilderBindingOption, BuilderBindingChoice, FormIdentity, BuilderControllerOptions, BuilderNote, BuilderIdRow, BuilderRootSetting, BuilderChangeReason, AddComponentInit, InsertComponentEntry, InsertComponentsOptions, BuilderProblem, CanvasRegionOwner, CanvasStepper, InsertComponentsResult, BuilderMoveTarget, BuilderMoveToResult, HeldActionKind, HeldRun, UnsavedChangesPrompt, UnsavedChangesDecision, LeaveGuard, BuilderRename, BuilderRenameStepped, BuilderRenameNote, LocaleChanges, BuilderChangeEvent, BuilderControllerEventMap, Listener } from "./controller-types.js";
@@ -211,34 +212,10 @@ export type {
   LocaleChanges,
   BuilderChangeEvent
 } from "./controller-types.js";
+export { paletteEntriesOf } from "./controller-palette.js";
 export { normalizeFormIdentity, normalizeTestsConfiguration, normalizeLocalizationConfiguration } from "./controller-form-settings.js";
 import { bindingClassChoices, bindingClassVocabulary, clearCssClassGroup, toggleCssClass, validateComponentCssClasses, type CssClassChoice } from "../property-editor/css-classes.js";
 import { PANEL_LOOK_CLASSES } from "../../render/live/look-classes.js";
-
-/**
- * The palette entries a list of component definitions declares (`ComponentDefinition.palette`):
- * one {@link BuilderComponentType} per definition that carries one, in the definitions'
- * order. A definition without one is not the palette's to offer — the form root, a type the
- * host lists itself through `componentTypes` — so it is skipped rather than given a made-up
- * label. What a plugin's components (`FormPlugin.components`) contribute to the palette.
- */
-export function paletteEntriesOf(definitions: readonly ComponentDefinition[]): BuilderComponentType[] {
-  const entries: BuilderComponentType[] = [];
-  for (const definition of definitions) {
-    const palette = definition.palette;
-    if (!palette) {
-      continue;
-    }
-    entries.push({
-      type: definition.type,
-      label: palette.label,
-      ...(palette.icon !== undefined ? { icon: palette.icon } : {}),
-      ...(palette.group !== undefined ? { group: palette.group } : {}),
-      ...(palette.binding !== undefined ? { binding: palette.binding } : {})
-    });
-  }
-  return entries;
-}
 
 /**
  * Uncommitted properties-panel edits for one component. The panel writes here on every
@@ -574,11 +551,6 @@ function rowBoundOf(value: unknown): number | undefined {
   return typeof value === "number" && Number.isFinite(value) ? value : undefined;
 }
 
-/** The distinct types of `definitions`, in their order (a type registered at two versions once). */
-function typesOf(definitions: readonly ComponentDefinition[]): string[] {
-  return [...new Set(definitions.map((definition) => definition.type))];
-}
-
 /**
  * Where the text a component's editor declares at `propertyPath` is translated: the module's own
  * addresses first (`print.note` and a tab's caption are among them), else — for any other
@@ -607,12 +579,6 @@ const FIELD_TEXT_FIELDS: PropertyEditorField[] = [
 const ROOT_TEXT_FIELDS: PropertyEditorField[] = [
   { id: "title", type: "localized-text", propertyPath: "title", label: "Form title" },
   { id: "description", type: "localized-text", propertyPath: "description", label: "Description" }
-];
-
-const DEFAULT_TYPES: BuilderComponentType[] = [
-  { type: "text", label: "Text" },
-  { type: "number", label: "Number" },
-  { type: "checkbox", label: "Checkbox" }
 ];
 
 /** Datum's own binding, when the builder holds no object for it: the classes `createDatumBinding()` declares by default. */
