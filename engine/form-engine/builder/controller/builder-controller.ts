@@ -22,20 +22,18 @@ import type { DataSourceResult, DataSourceSet } from "../../core/schema/contract
 import type { FormChromeConfiguration } from "../../core/schema/form-chrome.js";
 import { componentIdProblem, isValidComponentId } from "../../core/tree/component-id.js";
 import { ComponentTree } from "../../core/tree/component-tree.js";
-import { kernelMaxComponentDepth } from "../../core/expressions/compile.js";
-import { NESTING_MAX, nestsPast } from "../../core/tree/nesting.js";
+import { nestsPast } from "../../core/tree/nesting.js";
 import { assertSafePropertyPath, isPrototypeName } from "../../core/tree/prototype-names.js";
 import { DATA_GRID_COMPONENT_TYPE, normalizeDataGrids } from "../../core/schema/data-grid.js";
 import {
   DATA_KEY_PROPERTY,
   buildDataPaths,
-  dataMoveCheck,
   findDataKeyProblems,
   holdsData,
   isDataScopeContainer,
   type DataKeyProblem
 } from "../../core/tree/data-scope.js";
-import { TABS_COMPONENT_TYPE, readTabDescriptors } from "../../render/core/tab-descriptors.js";
+import { TABS_COMPONENT_TYPE } from "../../render/core/tab-descriptors.js";
 import { isInlineOption } from "../../core/schema/inline-options.js";
 import { newRemoteLoadToken } from "../web-component/remote-images.js";
 import { normalizeLocaleTag, resolveLocalizedText } from "../../core/localization/localized-text.js";
@@ -100,7 +98,6 @@ import {
   type BuilderDropIntent,
   type DataTransferLike
 } from "../drag-drop/html5-drag-drop.js";
-import { moveRefusal } from "../drag-drop/move-legality.js";
 import {
   GRID_COMPONENT_TYPE,
   foldGridChildrenIntoColumns,
@@ -124,7 +121,7 @@ import {
   mapRuleSourcePaths,
   type ValuePathMove
 } from "../formula/rename.js";
-import { canAcceptInSlot, canLeaveSlot, type ParentConstraintsResolver } from "../tree-editor/slot-constraints.js";
+import { canAcceptInSlot, type ParentConstraintsResolver } from "../tree-editor/slot-constraints.js";
 import { buildNestedTreeView, type NestedTreeNodeLabeler, type NestedTreeNodeView } from "../tree-editor/nested-tree-view.js";
 import type { JourneyView } from "../../core/journey/journey-types.js";
 import {
@@ -143,15 +140,16 @@ import { composePropertyEditor } from "../property-editor/editor-composer.js";
 import { normalizeTrySubmission, type TrySubmissionSettings, type TrySubmissionUpdate } from "./try-submission.js";
 import { dependentsOf, removalOf, rowKeysOf, rulesWithout, withoutDependents, type Dependent, type DependentsSource } from "./dependents.js";
 import { slotChildren } from "../../core/tree/slots.js";
-import { followCollectionPath, replaceScratchConfiguration, movesData, dataPlaceErrorFor, assertFitsAt, dataPathProblemAfter, scratchAfter } from "./controller-data-paths.js";
+import { followCollectionPath, replaceScratchConfiguration, movesData, dataPlaceErrorFor, assertFitsAt, dataPathProblemAfter } from "./controller-data-paths.js";
 import { type ComponentDraft, ensureDraft, hasPendingChanges, setDraftProperty, commitDraft, keepDraftsInStep, draftRulesCommand, stepThroughHistory } from "./controller-drafts.js";
 import { normalizeFormIdentity, normalizeTestsConfiguration, normalizeLocalizationConfiguration } from "./controller-form-settings.js";
 import type { ControllerInternals } from "./controller-internals.js";
 import { typesOf, DEFAULT_TYPES } from "./controller-palette.js";
-import { identityLimitProblems, newReservedPageId, reservedPageIdMessage, validateId, problemsOf, refuseReservedPageId, refuseRepeatedChromeId, notesOf } from "./controller-problems.js";
+import { addTarget, slotTakes, subtreeSlotProblem, fixedMoveReason, isFixedType, slotMinReason, moveTargetsIn, moveToResult, isOwnPlace, moveIndexAfterRemoval } from "./controller-placement.js";
+import { identityLimitProblems, validateId, problemsOf, refuseReservedPageId, refuseRepeatedChromeId, notesOf } from "./controller-problems.js";
 import { canonicalJson, isPlainObject, writeRule, setNestedValue, getNestedValue } from "./controller-property-paths.js";
 import { repointRulePaths, renameLayoutLanguage, renameWith, executeMovingData, followRename } from "./controller-renames.js";
-import { defaultRoot, FORM_TOO_DEEP, assertOpenable, normalizeRoot, reusedNodes, collectIds, componentDepth, structureProblem, componentDepthProblem, componentLevels, collectNodes, isSeededSubmit } from "./controller-tree-shape.js";
+import { defaultRoot, FORM_TOO_DEEP, assertOpenable, normalizeRoot, reusedNodes, collectIds, componentDepthProblem, collectNodes, isSeededSubmit } from "./controller-tree-shape.js";
 import type { TranslatableText, LocalizationActions, DefaultSwapPlan, BuilderComponentType, BuilderTypeInfo, BuilderLocaleOption, BuilderBindingOption, BuilderBindingChoice, FormIdentity, BuilderControllerOptions, BuilderNote, BuilderIdRow, BuilderRootSetting, BuilderChangeReason, AddComponentInit, InsertComponentEntry, InsertComponentsOptions, BuilderProblem, CanvasRegionOwner, CanvasStepper, InsertComponentsResult, BuilderMoveTarget, BuilderMoveToResult, HeldActionKind, HeldRun, UnsavedChangesPrompt, UnsavedChangesDecision, LeaveGuard, BuilderRename, BuilderRenameStepped, BuilderRenameNote, LocaleChanges, BuilderChangeEvent, BuilderControllerEventMap, Listener } from "./controller-types.js";
 
 // What leans on a component: the delete confirmation lists it, and Remove can clear it in one step.
@@ -464,11 +462,18 @@ export class BuilderController {
   private readonly internals: ControllerInternals = ((controller: BuilderController): ControllerInternals => ({
     announceRenames: (...args) => controller.announceRenames(...args),
     builderWords: (...args) => controller.builderWords(...args),
+    canvasRootId: (...args) => controller.canvasRootId(...args),
+    get canvasViewHook() {
+      return controller.canvasViewHook;
+    },
     capabilitiesFor: (...args) => controller.capabilitiesFor(...args),
     checkCssClassesFor: (...args) => controller.checkCssClassesFor(...args),
     chosenBindingObject: (...args) => controller.chosenBindingObject(...args),
     claimedIdError: (...args) => controller.claimedIdError(...args),
     componentEditorFor: (...args) => controller.componentEditorFor(...args),
+    get componentRegistry() {
+      return controller.componentRegistry;
+    },
     composeInspectorModel: (...args) => controller.composeInspectorModel(...args),
     get cssClassError() {
       return controller.cssClassError;
@@ -537,7 +542,12 @@ export class BuilderController {
     set idError(value: ControllerInternals["idError"]) {
       controller.idError = value;
     },
+    get isFixedComponent() {
+      return controller.isFixedComponent;
+    },
+    isFixedNode: (...args) => controller.isFixedNode(...args),
     kindsOffered: (...args) => controller.kindsOffered(...args),
+    labelSources: (...args) => controller.labelSources(...args),
     get lateJoin() {
       return controller.lateJoin;
     },
@@ -546,6 +556,10 @@ export class BuilderController {
     },
     get locale() {
       return controller.locale;
+    },
+    move: (...args) => controller.move(...args),
+    get nodeLabeler() {
+      return controller.nodeLabeler;
     },
     get normalizeCommitHook() {
       return controller.normalizeCommitHook;
@@ -559,6 +573,7 @@ export class BuilderController {
     set openRename(value: ControllerInternals["openRename"]) {
       controller.openRename = value;
     },
+    parentOf: (...args) => controller.parentOf(...args),
     get problemCache() {
       return controller.problemCache;
     },
@@ -606,6 +621,9 @@ export class BuilderController {
     set renameSteppedToAnnounce(value: ControllerInternals["renameSteppedToAnnounce"]) {
       controller.renameSteppedToAnnounce = value;
     },
+    get resolver() {
+      return controller.resolver;
+    },
     get revision() {
       return controller.revision;
     },
@@ -619,12 +637,14 @@ export class BuilderController {
     set selectedId(value: ControllerInternals["selectedId"]) {
       controller.selectedId = value;
     },
+    slotChildCount: (...args) => controller.slotChildCount(...args),
     get stepping() {
       return controller.stepping;
     },
     set stepping(value: ControllerInternals["stepping"]) {
       controller.stepping = value;
     },
+    translationCatalog: (...args) => controller.translationCatalog(...args),
     translationsCommand: (...args) => controller.translationsCommand(...args),
     get translationsValue() {
       return controller.translationsValue;
@@ -3366,126 +3386,6 @@ export class BuilderController {
   }
 
   /**
-   * Where a component goes when the caller names no parent or slot (the palette's click):
-   * the tree's root, in its `content` slot when it has one, else the first of its slots that
-   * takes the type, else its first slot — so a PDF document (`document`, whose slots are
-   * `body`, `header`, `footer`) takes it in the body, and a PDF template (whose first slot
-   * holds the PDF's own fields and takes nothing else) takes an area in its `areas` slot.
-   */
-  private addTarget(parentId: string | undefined, slotId: string | undefined, type?: string): { parentId: string; slotId: string } {
-    const parent = parentId ?? this.editor.componentTree().rootId();
-    if (slotId !== undefined) {
-      return { parentId: parent, slotId };
-    }
-    const node = this.editor.componentTree().find(parent);
-    const slots = Object.keys(node?.children ?? {});
-    let target: { parentId: string; slotId: string };
-    if (slots.includes("content") || slots.length === 0) {
-      target = { parentId: parent, slotId: "content" };
-    } else {
-      const declared = node ? this.resolver?.(node.type)?.children?.slots ?? [] : [];
-      const accepting =
-        type === undefined
-          ? undefined
-          : slots.find((id) => {
-              const definition = declared.find((slot) => slot.id === id);
-              return !definition?.allowedTypes || definition.allowedTypes.length === 0 || definition.allowedTypes.includes(type);
-            });
-      target = { parentId: parent, slotId: accepting ?? slots[0]! };
-    }
-    if (type === undefined || !node || this.slotTakes(node, target.slotId, type)) {
-      return target;
-    }
-    /*
-     * The slot above would refuse the type, or is one its node never declares and nothing
-     * reads (a journey's root declares `pages` alone, and a page `content` for its
-     * questions and `routes` for its routes). The slots are chosen by what they declare
-     * instead: one of this node's own that takes the type; else, for a palette click (no
-     * parent named), the nearest node around the selection that has one, then the last in
-     * the tree; else the slot above, whose refusal then says why.
-     */
-    const own = this.acceptingSlotOf(node, type);
-    if (own !== undefined) {
-      return { parentId: parent, slotId: own };
-    }
-    if (parentId === undefined) {
-      const around = this.acceptingAncestor(type) ?? this.acceptingCanvasRoot(type) ?? this.lastAccepting(type);
-      if (around) {
-        return around;
-      }
-    }
-    return target;
-  }
-
-  /** Whether `node`'s slot takes `type` by what the node's type declares; an undeclared slot does only when the node restricts none. */
-  private slotTakes(node: ComponentNode, slotId: string, type: string): boolean {
-    const declared = this.resolver?.(node.type)?.children?.slots ?? [];
-    const slot = declared.find((entry) => entry.id === slotId) ?? this.resolver?.(node.type)?.otherSlots;
-    if (slot) {
-      return !slot.allowedTypes || slot.allowedTypes.length === 0 || slot.allowedTypes.includes(type);
-    }
-    return !declared.some((entry) => entry.allowedTypes && entry.allowedTypes.length > 0);
-  }
-
-  /** The first slot `node` declares for `type` by name, else the first it declares open to any type. */
-  private acceptingSlotOf(node: ComponentNode, type: string): string | undefined {
-    const declared = this.resolver?.(node.type)?.children?.slots ?? [];
-    return (
-      declared.find((slot) => slot.allowedTypes?.includes(type))?.id ??
-      declared.find((slot) => !slot.allowedTypes || slot.allowedTypes.length === 0)?.id
-    );
-  }
-
-  /**
-   * The node the canvas draws as its root (a journey's step in the Step view, {@link BuilderControllerOptions.canvasView}),
-   * when it declares a slot taking `type`: what a palette click with nothing selected adds to, rather than the last place in the tree.
-   */
-  private acceptingCanvasRoot(type: string): { parentId: string; slotId: string } | undefined {
-    if (!this.canvasViewHook) {
-      return undefined;
-    }
-    const node = this.editor.componentTree().find(this.canvasRootId());
-    const slotId = node ? this.acceptingSlotOf(node, type) : undefined;
-    return node && slotId !== undefined ? { parentId: node.id, slotId } : undefined;
-  }
-
-  /** The selection, or the nearest node above it, that declares a slot taking `type`. */
-  private acceptingAncestor(type: string): { parentId: string; slotId: string } | undefined {
-    const tree = this.editor.componentTree();
-    let id = this.selectedId;
-    while (id !== undefined) {
-      const node = tree.find(id);
-      if (!node) {
-        return undefined;
-      }
-      const slotId = this.acceptingSlotOf(node, type);
-      if (slotId !== undefined) {
-        return { parentId: node.id, slotId };
-      }
-      id = tree.locate(id)?.parentId;
-    }
-    return undefined;
-  }
-
-  /** The last node in document order that declares a slot taking `type`. */
-  private lastAccepting(type: string): { parentId: string; slotId: string } | undefined {
-    let found: { parentId: string; slotId: string } | undefined;
-    const visit = (node: ComponentNode): void => {
-      const slotId = this.acceptingSlotOf(node, type);
-      if (slotId !== undefined) {
-        found = { parentId: node.id, slotId };
-      }
-      for (const group of Object.values(node.children ?? {})) {
-        for (const child of group) {
-          visit(child);
-        }
-      }
-    };
-    visit(this.editor.componentTree().getRoot());
-    return found;
-  }
-
-  /**
    * The host's path out of the builder — switching to another page, closing a dialog the
    * builder sits in — through the same guard. Leaving the builder is leaving the component
    * being edited, and the draft model must not let it go quietly there either: the author
@@ -3743,7 +3643,7 @@ export class BuilderController {
       node.configuration = { ...(isPlainObject(node.configuration) ? (node.configuration as Record<string, unknown>) : {}), ...structuredClone(init.configuration) };
     }
     const id = node.id;
-    const target = this.addTarget(parentId, slotId, type);
+    const target = addTarget(this.internals, parentId, slotId, type);
     // No position named: the end of the slot, except that a `content` slot closed by the Submit
     // button File > New seeded, untouched (`isSeededSubmit`), takes the newcomer before it, so
     // that Submit stays last as fields are added. A named index, a
@@ -3815,7 +3715,7 @@ export class BuilderController {
       // A grid arriving with no collection binding is bound at its id before its ids and slots
       // are judged, as a load does (`normalizeRoot`).
       const node = structuredClone(normalizeDataGrids(entry.node));
-      return { node, target: this.addTarget(entry.parentId, entry.slotId, node.type), index: entry.index };
+      return { node, target: addTarget(this.internals, entry.parentId, entry.slotId, node.type), index: entry.index };
     });
     const taken = new Set<string>();
     for (const { node } of placed) {
@@ -3831,7 +3731,7 @@ export class BuilderController {
         }
         taken.add(id);
       }
-      const slotProblem = this.subtreeSlotProblem(node);
+      const slotProblem = subtreeSlotProblem(this.internals, node);
       if (slotProblem) {
         return this.refuseInsert(slotProblem);
       }
@@ -3953,7 +3853,7 @@ export class BuilderController {
       }
     }
     for (const node of fresh) {
-      const slotProblem = this.subtreeSlotProblem(node);
+      const slotProblem = subtreeSlotProblem(this.internals, node);
       if (slotProblem) {
         return this.refuseInsert(slotProblem);
       }
@@ -4047,7 +3947,7 @@ export class BuilderController {
       commands.push(prune);
     }
     const problem =
-      this.subtreeSlotProblem(fresh) ??
+      subtreeSlotProblem(this.internals, fresh) ??
       dataPathProblemAfter(this.internals, (scratch) => {
         scratch.remove(componentId);
         scratch.insert(fresh, parentId, slotId, index);
@@ -4139,32 +4039,6 @@ export class BuilderController {
     this.dropError = error;
     this.emitChange("edit");
     return { ok: false, ids: [], error };
-  }
-
-  /**
-   * The first child in `node`'s subtree its parent's slot would refuse, in words; the top node's
-   * place is its caller's to check. A node of the subtree, the top one included, carrying a page
-   * id no translation could be keyed by is refused here too, so every insert says so.
-   */
-  private subtreeSlotProblem(node: ComponentNode): string | undefined {
-    const reserved = newReservedPageId(undefined, node.configuration);
-    if (reserved !== undefined) {
-      return reservedPageIdMessage(reserved);
-    }
-    for (const [slotId, children] of Object.entries(node.children ?? {})) {
-      for (let index = 0; index < children.length; index += 1) {
-        const child = children[index]!;
-        const acceptance = canAcceptInSlot(node, child, slotId, index, this.resolver);
-        if (!acceptance.ok) {
-          return `${child.id} cannot go in ${node.id}: ${acceptance.reason ?? "not allowed there"}.`;
-        }
-        const deeper = this.subtreeSlotProblem(child);
-        if (deeper) {
-          return deeper;
-        }
-      }
-    }
-    return undefined;
   }
 
   /** Whether the builder can draw and edit `type`: the registry has it (always, without a registry). */
@@ -4282,27 +4156,11 @@ export class BuilderController {
   /** Whether the node's type is `fixed` (see `ComponentDefinition.fixed`): edited, never removed. */
   public isFixedNode(componentId: string): boolean {
     const node = this.editor.componentTree().find(componentId);
-    return node !== undefined && this.isFixedType(node.type);
+    return node !== undefined && isFixedType(this.internals, node.type);
   }
 
   /** {@link isFixedType} of a node, as `moveRefusal` asks it. */
-  private readonly isFixedComponent = (node: ComponentNode): boolean => this.isFixedType(node.type);
-
-  /** Why a fixed component may not move to `target`, in the move-legality rules' words. */
-  private fixedMoveReason(componentId: string, target: { parentId: string; slotId: string }): string | undefined {
-    return moveRefusal(this.editor.snapshot(), componentId, target.parentId, target.slotId, this.resolver, this.isFixedComponent)?.reason;
-  }
-
-  private isFixedType(type: string): boolean {
-    if (!this.componentRegistry) {
-      return false;
-    }
-    try {
-      return this.componentRegistry.resolve(type).fixed === true;
-    } catch {
-      return false;
-    }
-  }
+  private readonly isFixedComponent = (node: ComponentNode): boolean => isFixedType(this.internals, node.type);
 
   /**
    * What else in the form names the component or something inside it: other components'
@@ -4354,7 +4212,7 @@ export class BuilderController {
     if (this.isFixedNode(componentId)) {
       throw new Error(`Component "${componentId}" cannot be removed`);
     }
-    const short = this.slotMinReason(componentId);
+    const short = slotMinReason(this.internals, componentId);
     if (short !== undefined) {
       throw new Error(short);
     }
@@ -4429,7 +4287,7 @@ export class BuilderController {
       }
       const place = this.parentOf(id);
       const key = place ? `${place.parentId}\u0000${place.slotId}` : "";
-      const reason = this.slotMinReason(id, leaving.get(key) ?? 0);
+      const reason = slotMinReason(this.internals, id, leaving.get(key) ?? 0);
       if (reason !== undefined) {
         short ??= reason;
         return false;
@@ -4505,20 +4363,6 @@ export class BuilderController {
     );
   }
 
-  /**
-   * Why taking `componentId` out of its slot would leave the slot with fewer children than its
-   * `min` keeps, when `alreadyLeaving` of the slot's others go with it; `undefined` when it may go.
-   */
-  private slotMinReason(componentId: string, alreadyLeaving = 0): string | undefined {
-    const place = this.parentOf(componentId);
-    const parent = place ? this.editor.componentTree().find(place.parentId) : undefined;
-    if (!place || !parent) {
-      return undefined;
-    }
-    const leaving = canLeaveSlot(parent, place.slotId, this.slotChildCount(place.parentId, place.slotId) - alreadyLeaving, this.resolver);
-    return leaving.ok ? undefined : leaving.reason;
-  }
-
   /** {@link remove} with `removeReferences` for each of `componentIds` the tree can give up; the ids removed. */
   private removeEachWithReferences(componentIds: readonly string[]): string[] {
     const removed: string[] = [];
@@ -4526,7 +4370,7 @@ export class BuilderController {
     for (const id of componentIds) {
       if (id !== this.rootId() && !this.isFixedNode(id) && this.editor.componentTree().find(id)) {
         // A slot keeps its `min`: what it cannot spare stays, and the canvas says why.
-        const reason = this.slotMinReason(id);
+        const reason = slotMinReason(this.internals, id);
         if (reason !== undefined) {
           short ??= reason;
           continue;
@@ -4568,20 +4412,20 @@ export class BuilderController {
     const tree = this.editor.componentTree();
     if (this.parentOf(componentId) && this.isFixedNode(componentId)) {
       // Worded as a drop of it is: the caller already learns `false`, so no change is announced.
-      this.dropError = this.fixedMoveReason(componentId, target);
+      this.dropError = fixedMoveReason(this.internals, componentId, target);
       return false;
     }
     if (!this.parentOf(componentId) || !tree.find(target.parentId)) {
       return false;
     }
     const count = this.slotChildCount(target.parentId, target.slotId);
-    if (!Number.isInteger(target.index) || target.index < 0 || target.index > count || this.isOwnPlace(componentId, target)) {
+    if (!Number.isInteger(target.index) || target.index < 0 || target.index > count || isOwnPlace(this.internals, componentId, target)) {
       return false;
     }
     return this.performDrop({
       kind: "move-existing",
       componentId,
-      target: { parentId: target.parentId, slotId: target.slotId, index: this.moveIndexAfterRemoval(componentId, target) }
+      target: { parentId: target.parentId, slotId: target.slotId, index: moveIndexAfterRemoval(this.internals, componentId, target) }
     });
   }
 
@@ -4611,95 +4455,7 @@ export class BuilderController {
    * the data. Empty for the root, a fixed node or an id not in the tree.
    */
   public moveTargets(componentId: string): BuilderMoveTarget[] {
-    return this.moveTargetsIn(componentId);
-  }
-
-  /** {@link moveTargets}, only the slots of `parentId` when it is given: what one move asks about its own target. */
-  private moveTargetsIn(componentId: string, parentId?: string): BuilderMoveTarget[] {
-    const root = this.editor.snapshot();
-    const place = this.parentOf(componentId);
-    if (!place || this.isFixedNode(componentId)) {
-      return [];
-    }
-    const view = buildNestedTreeView(root, this.resolver, this.locale, this.nodeLabeler, this.labelSources());
-    const allowed = this.moveAllowance(root, componentId);
-    const targets: BuilderMoveTarget[] = [];
-    const visit = (container: NestedTreeNodeView): void => {
-      if (container.id === componentId) {
-        // Nothing inside the moving component is a place for it.
-        return;
-      }
-      const open = parentId === undefined || container.id === parentId ? container.slots.filter((slot) => allowed(container.id, slot.slotId)) : [];
-      const tabs = container.type === TABS_COMPONENT_TYPE ? readTabDescriptors(container.node) : [];
-      for (const slot of open) {
-        const own = place.parentId === container.id && place.slotId === slot.slotId;
-        const tab = tabs.find((entry) => entry.id === slot.slotId)?.label;
-        const pageId = isPlainObject(container.node.configuration) ? (container.node.configuration as { pageId?: unknown }).pageId : undefined;
-        targets.push({
-          parentId: container.id,
-          slotId: slot.slotId,
-          ...(typeof pageId === "string" && pageId.trim() !== "" ? { pageId } : {}),
-          label: container.label,
-          ...(open.length > 1 ? { slotLabel: (typeof tab === "string" && tab !== "" ? resolveText(tab, tabLabelAddress(container.id, slot.slotId), this.locale, { translations: this.translationsValue, catalog: this.translationCatalog() }) : "") || slot.slotId } : {}),
-          depth: container.depth,
-          siblings: slot.children.filter((child) => child.id !== componentId).map((child) => ({ id: child.id, label: child.label })),
-          ...(own ? { current: place.index } : {})
-        });
-      }
-      for (const slot of container.slots) {
-        for (const child of slot.children) {
-          visit(child);
-        }
-      }
-    };
-    visit(view);
-    return targets;
-  }
-
-  /**
-   * Whether `componentId` may move into a parent's slot: a drop's rules, then the data places and
-   * the depth, as a drop there is refused for them. Made once for a list of places: the data
-   * places are judged from one reading of the form (`dataMoveCheck`), and the depth, which only
-   * the parent's own depth changes, once per depth: plainly within both limits where the form
-   * and the component fit there, else tried on a copy.
-   */
-  private moveAllowance(root: ComponentNode, componentId: string): (parentId: string, slotId: string) => boolean {
-    const own = this.parentOf(componentId);
-    const data = dataMoveCheck(root, componentId);
-    const levels = componentLevels(root);
-    const moving = this.editor.componentTree().find(componentId);
-    // The form within both limits, the component's own height: what tells a depth that plainly fits.
-    const fits = componentDepth(root).deepest <= kernelMaxComponentDepth() && !nestsPast(root);
-    const height = moving !== undefined ? componentDepth(moving).deepest : Number.POSITIVE_INFINITY;
-    const tooDeep = new Map<number, boolean>();
-    return (parentId, slotId) => {
-      if (moveRefusal(root, componentId, parentId, slotId, this.resolver, this.isFixedComponent)) {
-        return false;
-      }
-      if (own?.parentId === parentId) {
-        // The same parent keeps the same data place.
-        return true;
-      }
-      const move = (tree: ComponentTree): void => tree.move(componentId, parentId, slotId, 0);
-      const prefix = data?.prefixIn(parentId);
-      const level = levels.get(parentId);
-      if (data === undefined || prefix === undefined || level === undefined) {
-        return dataPathProblemAfter(this.internals, move) === undefined;
-      }
-      let deep = tooDeep.get(level);
-      if (deep === undefined) {
-        // Under a parent at `level` the component's records start 3 * level + 1 levels down
-        // (each component's sits under its parent's `children` and the slot's list).
-        if (fits && moving !== undefined && level + height <= kernelMaxComponentDepth() && !nestsPast(moving, NESTING_MAX - 3 * level)) {
-          deep = false;
-        } else {
-          const after = scratchAfter(this.internals, root, move);
-          deep = after !== undefined && structureProblem(root, after) !== undefined;
-        }
-        tooDeep.set(level, deep);
-      }
-      return !deep && !data.addsProblem(prefix);
-    };
+    return moveTargetsIn(this.internals, componentId);
   }
 
   /**
@@ -4724,29 +4480,7 @@ export class BuilderController {
    * moved within. The caller warns; nothing is refused for it.
    */
   public moveToResult(componentId: string, container: string, index: number, slotId?: string): BuilderMoveToResult {
-    const parentId = this.moveContainerId(container);
-    const targets = this.moveTargetsIn(componentId, parentId).filter((target) => target.parentId === parentId && (slotId === undefined || target.slotId === slotId));
-    const target = targets[0];
-    if (!target || !Number.isInteger(index) || index < 0 || index > target.siblings.length || target.current === index) {
-      return { moved: false, leftEmpty: [] };
-    }
-    const from = this.parentOf(componentId);
-    // From a final position to a gap among the slot's children as they stand (see `move`).
-    const gap = target.current !== undefined && index > target.current ? index + 1 : index;
-    if (!this.move(componentId, { parentId: target.parentId, slotId: target.slotId, index: gap })) {
-      return { moved: false, leftEmpty: [] };
-    }
-    const tree = this.editor.componentTree();
-    const source = from && from.parentId !== tree.rootId() && from.parentId !== target.parentId ? tree.find(from.parentId) : undefined;
-    if (!source) {
-      return { moved: true, leftEmpty: [] };
-    }
-    const pageId = isPlainObject(source.configuration) ? (source.configuration as { pageId?: unknown }).pageId : undefined;
-    const isPage = typeof pageId === "string" && pageId.trim() !== "";
-    const emptied = isPage
-      ? (source.children?.[from!.slotId]?.length ?? 0) === 0
-      : Object.values(source.children ?? {}).every((group) => group.length === 0);
-    return { moved: true, leftEmpty: emptied ? [isPage ? (pageId as string) : source.id] : [] };
+    return moveToResult(this.internals, componentId, container, index, slotId);
   }
 
   /**
@@ -4781,18 +4515,6 @@ export class BuilderController {
     return this.holdUnlessClean("drop", run);
   }
 
-  /** A container named by its component id, else by a journey page's `pageId` naming exactly one node. */
-  private moveContainerId(container: string): string {
-    const tree = this.editor.componentTree();
-    if (tree.find(container)) {
-      return container;
-    }
-    const named = collectNodes(tree.getRoot()).filter(
-      (node) => isPlainObject(node.configuration) && (node.configuration as { pageId?: unknown }).pageId === container
-    );
-    return named.length === 1 ? named[0]!.id : container;
-  }
-
   /**
    * Copies a component and everything in it, placing the copy right after it in the same slot
    * as one undo entry, and selects the copy. Returns the copy's id; `undefined` when refused —
@@ -4816,7 +4538,7 @@ export class BuilderController {
   public duplicate(componentId: string): string | undefined {
     const place = this.parentOf(componentId);
     const original = this.editor.componentTree().find(componentId);
-    if (!place || !original || collectNodes(original).some((node) => this.isFixedType(node.type))) {
+    if (!place || !original || collectNodes(original).some((node) => isFixedType(this.internals, node.type))) {
       return undefined;
     }
     const copied = this.copyOf(original);
@@ -4889,7 +4611,7 @@ export class BuilderController {
     const parent = place ? tree.find(place.parentId) : undefined;
     if (place && parent) {
       const fits = canAcceptInSlot(parent, { id: "probe", type, configuration: {} }, place.slotId, this.slotChildCount(place.parentId, place.slotId), this.resolver);
-      if (fits.ok && this.slotTakes(parent, place.slotId, type)) {
+      if (fits.ok && slotTakes(this.internals, parent, place.slotId, type)) {
         return this.addNode(type, place.parentId, place.slotId, place.index + 1, init);
       }
     }
@@ -5323,18 +5045,18 @@ export class BuilderController {
       }
       if (this.isFixedNode(payload.componentId)) {
         // Said on the canvas, in the words move() and the Move to list use.
-        this.dropError = this.fixedMoveReason(payload.componentId, target);
+        this.dropError = fixedMoveReason(this.internals, payload.componentId, target);
         this.emitChange("edit");
         return;
       }
       // No-op when an existing component is dropped onto its own current position.
-      if (this.isOwnPlace(payload.componentId, target)) {
+      if (isOwnPlace(this.internals, payload.componentId, target)) {
         this.dropError = undefined;
         return;
       }
       // The canvas measures the gap among the slot's children as they stand, the dragged one
       // still among them; the tree places it after taking it out (see moveIndexAfterRemoval).
-      target.index = this.moveIndexAfterRemoval(payload.componentId, target);
+      target.index = moveIndexAfterRemoval(this.internals, payload.componentId, target);
     }
     const intent = toDropIntent(payload, target);
 
@@ -5398,31 +5120,6 @@ export class BuilderController {
     } catch {
       return false;
     }
-  }
-
-  /**
-   * Whether `target` — a gap among the slot's children as they stand — is where the component
-   * already is: the gap before it or the one after it.
-   */
-  private isOwnPlace(componentId: string, target: { parentId: string; slotId: string; index: number }): boolean {
-    const location = this.editor.componentTree().locate(componentId);
-    return (
-      location?.parentId === target.parentId &&
-      location.slotId === target.slotId &&
-      location.index !== undefined &&
-      (target.index === location.index || target.index === location.index + 1)
-    );
-  }
-
-  /**
-   * `target.index` is a gap among the slot's children *before* the move; the tree's move takes
-   * the component out first and places it among what is left. Within its own slot, a gap past
-   * it is therefore one less.
-   */
-  private moveIndexAfterRemoval(componentId: string, target: { parentId: string; slotId: string; index: number }): number {
-    const location = this.editor.componentTree().locate(componentId);
-    const sameSlot = location?.parentId === target.parentId && location.slotId === target.slotId;
-    return sameSlot && location?.index !== undefined && target.index > location.index ? target.index - 1 : target.index;
   }
 
   /** Places the drop; whether it landed (a refusal sets {@link dropError}). */

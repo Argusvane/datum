@@ -10,11 +10,14 @@ import type { BuilderController } from "./builder-controller.js";
 export interface ControllerInternals {
   announceRenames: BuilderController["announceRenames"];
   builderWords: BuilderController["builderWords"];
+  canvasRootId: BuilderController["canvasRootId"];
+  readonly canvasViewHook: BuilderController["canvasViewHook"];
   capabilitiesFor: BuilderController["capabilitiesFor"];
   checkCssClassesFor: BuilderController["checkCssClassesFor"];
   chosenBindingObject: BuilderController["chosenBindingObject"];
   claimedIdError: BuilderController["claimedIdError"];
   componentEditorFor: BuilderController["componentEditorFor"];
+  readonly componentRegistry: BuilderController["componentRegistry"];
   composeInspectorModel: BuilderController["composeInspectorModel"];
   cssClassError: BuilderController["cssClassError"];
   cssClassNames: BuilderController["cssClassNames"];
@@ -37,12 +40,18 @@ export interface ControllerInternals {
   identityProblems: BuilderController["identityProblems"];
   identityValue: BuilderController["identityValue"];
   idError: BuilderController["idError"];
+  readonly isFixedComponent: BuilderController["isFixedComponent"];
+  isFixedNode: BuilderController["isFixedNode"];
   kindsOffered: BuilderController["kindsOffered"];
+  labelSources: BuilderController["labelSources"];
   lateJoin: BuilderController["lateJoin"];
   readonly locale: BuilderController["locale"];
+  move: BuilderController["move"];
+  readonly nodeLabeler: BuilderController["nodeLabeler"];
   readonly normalizeCommitHook: BuilderController["normalizeCommitHook"];
   readonly notesHook: BuilderController["notesHook"];
   openRename: BuilderController["openRename"];
+  parentOf: BuilderController["parentOf"];
   problemCache: BuilderController["problemCache"];
   readonly problemsHook: BuilderController["problemsHook"];
   readonly recentSteps: BuilderController["recentSteps"];
@@ -54,11 +63,14 @@ export interface ControllerInternals {
   readonly renameFollowsRulesOption: BuilderController["renameFollowsRulesOption"];
   renameNotesValue: BuilderController["renameNotesValue"];
   renameSteppedToAnnounce: BuilderController["renameSteppedToAnnounce"];
+  readonly resolver: BuilderController["resolver"];
   readonly revision: BuilderController["revision"];
   rootId: BuilderController["rootId"];
   readonly ruleTargetsOption: BuilderController["ruleTargetsOption"];
   selectedId: BuilderController["selectedId"];
+  slotChildCount: BuilderController["slotChildCount"];
   stepping: BuilderController["stepping"];
+  translationCatalog: BuilderController["translationCatalog"];
   translationsCommand: BuilderController["translationsCommand"];
   readonly translationsValue: BuilderController["translationsValue"];
 }
