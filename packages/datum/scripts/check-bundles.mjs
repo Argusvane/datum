@@ -197,7 +197,13 @@ for (const [name, budget] of Object.entries(BUDGETS_KB)) {
 // list path check, the journey page count over unwritten trees, and the registry-content keys
 // (the last fourteen fixes with these, against main on one machine: datum-builder.js +3,306 B,
 // datum-form.js +151 B).
-const GZIP_BASE = { "datum-form.js": 208_677, "datum-builder.js": 527_167 };
+// Both were raised for the third builder audit's fixes, measured against main on one machine with
+// all of them in: the form's by 768 B (datum-form.js +695 B: a section read as the list of its
+// entries, the dependency graph's section reads, the row bounds the browser works out from text,
+// the tab id check and the own-key slot reads), the builder's by 6 KB (datum-builder.js +6,053 B:
+// its panels' constructed stylesheets for a strict style-src, the print slot rename follow, the
+// one-pass move check, the pluck key follow and the translation, schema and Try it fixes).
+const GZIP_BASE = { "datum-form.js": 209_445, "datum-builder.js": 533_311 };
 const GZIP_ALLOWANCE = 4 * 1024;
 const pairGzip = (name) => [name, ...coreOf(name.replace(/\.js$/, ""))].reduce((total, part) => total + gzipSync(readFileSync(join(dist, part)), { level: 9 }).length, 0);
 for (const [name, base] of Object.entries(GZIP_BASE)) {
@@ -228,7 +234,9 @@ const JOURNEY_DESIGNER_CHUNK_BUDGET_KB = 84; // measured 77,047 B (75.2 KB) plus
 // out of datum-builder.js, which keeps the PDF mode as a thin shell: the table of PDF component
 // English, the faces and the property tables sit in the chunk because the shell imports no module
 // that holds them. Measured 115,797 B (113.1 KB), plus 2 KB, rounded up.
-const PDF_DESIGNER_CHUNK_BUDGET_KB = 116;
+// Raised by 1 KB for the template root's own check, its area ids kept apart from the root, and
+// a text block's expression followed on a rename (115.1 KB measured on one machine, 113.6 on main).
+const PDF_DESIGNER_CHUNK_BUDGET_KB = 117;
 // The journey try session's chunk, which the designer's chunk loads ahead of Try it: the session
 // that keeps the runtime current, its Submit and checks, the Journey card's markup; the runtime it
 // builds comes from datum-builder.js, the page names and the tree's placement from the designer's
