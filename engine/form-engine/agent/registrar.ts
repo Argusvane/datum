@@ -1206,7 +1206,7 @@ class Registrar implements AgentRegistrar {
       // like every read they are not judged stale (expectedRevision is a write's guard).
       const changedFrom = target.revision;
       trace.changedFrom = changedFrom;
-      const result = await this.body(spec, target, toolInput, signal, warnings, true);
+      const result = await this.body(spec, target, toolInput, signal, warnings, true, changedFrom);
       return finish(result, changedFrom);
     }
 
@@ -1270,7 +1270,7 @@ class Registrar implements AgentRegistrar {
       const result =
         spec.kind === "session"
           ? await this.sessionTool(spec.name as SessionToolName, target, toolInput, signal, warnings)
-          : await this.body(spec, target, toolInput, signal, warnings, false);
+          : await this.body(spec, target, toolInput, signal, warnings, false, changedFrom);
       return finish(result, changedFrom);
     } finally {
       release();
@@ -1599,7 +1599,8 @@ class Registrar implements AgentRegistrar {
     input: Record<string, unknown>,
     signal: AbortSignal,
     warnings: string[],
-    read: boolean
+    read: boolean,
+    changedFrom: number
   ): Promise<AgentToolResult> {
     const tool = target.catalogue.tools.find((candidate) => candidate.name === spec.name);
     if (tool === undefined) {
@@ -1635,11 +1636,11 @@ class Registrar implements AgentRegistrar {
       }
       return this.okEnvelope(spec, target, fields, warnings, signal.aborted, read);
     } catch (error) {
-      return this.caught(spec, target, error, signal, warnings);
+      return this.caught(spec, target, error, signal, warnings, changedFrom);
     }
   }
 
-  private caught(spec: ToolSpec, target: Target, error: unknown, signal: AbortSignal, warnings: string[]): AgentToolResult {
+  private caught(spec: ToolSpec, target: Target, error: unknown, signal: AbortSignal, warnings: string[], changedFrom?: number): AgentToolResult {
     if (error instanceof ToolRefusal) {
       if (error.code === "cancelled") {
         this.endSessionBy(target, "cancelled", 0);
@@ -1653,6 +1654,22 @@ class Registrar implements AgentRegistrar {
     }
     console.error(`[datum-agent] ${spec.name}`, error);
     const message = error instanceof Error ? error.message : String(error);
+    // An error after the call's own change landed: the change stays, so the refusal says what it
+    // touched and that a retry would make it twice, rather than a bare error that invites one.
+    const changed = changedFrom === undefined ? undefined : this.changedByAgent(target, changedFrom);
+    if (changed !== undefined) {
+      return this.refusalEnvelope(
+        spec.name,
+        refusalOf(
+          "internal",
+          `The change was made, but the ${target.kind} failed while reporting it: ${message}`,
+          `Do not retry: the change is in the ${target.kind} and Undo takes it back. Call ${describeToolOf(target.kind)} to see where things stand.`,
+          { message, changed: true, ...(target.kind === "form" ? { paths: changed } : { componentIds: changed }) }
+        ),
+        target,
+        warnings
+      );
+    }
     return this.refusalEnvelope(
       spec.name,
       refusalOf(
@@ -1664,6 +1681,25 @@ class Registrar implements AgentRegistrar {
       target,
       warnings
     );
+  }
+
+  /**
+   * What the agent changed on `target` since revision `changedFrom`, from the ring the
+   * `report` reads: the paths (component ids on a builder) it named, `[]` for a change that
+   * named none; `undefined` when the agent changed nothing.
+   */
+  private changedByAgent(target: Target, changedFrom: number): string[] | undefined {
+    let changed = false;
+    const paths: string[] = [];
+    for (const entry of target.ring) {
+      if (entry.revision > changedFrom && entry.by === "agent") {
+        changed = true;
+        if (entry.path !== "" && !paths.includes(entry.path)) {
+          paths.push(entry.path);
+        }
+      }
+    }
+    return changed ? paths.slice(0, 20) : undefined;
   }
 
   // ---- envelopes --------------------------------------------------------------------------------

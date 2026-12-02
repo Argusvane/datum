@@ -209,7 +209,7 @@ Agents must tolerate result fields and codes they do not know (see "Stability").
 | `timeout` | The call's own time budget ran out (`check` and `navigate` 20 s, `submit` 30 s, `drafts` 15 s, `download_pdf` 60 s, `save` 30 s, and on a builder `try_it { submit }` 20 s, `try_it { check }` and starting Try it 10 s, `documents { open }` 10 s, `documents { new }` 20 s, `documents { preview_pdf }` 30 s); the form may still be working. | `{ afterMs, stillRunning }` | "The form is still working. Call describe_form to see where things stand." | yes |
 | `feature-off` | The page's `features` leave out what the call needs (`translations`, `journeys`, `data-sources`, `drafts`, `pdf`, and on a builder `try-it`, `languages`, `journeys`, `pdf`, `data-model`, `tests`). | `{ feature }` | "This page does not allow that; tell the person instead of retrying." | no |
 | `chunk-unavailable` | A lazy part of the page did not load or is still loading: the PDF support files, the builder's tests runner, data-model planner, Try it, journey preview or designers, or the body of a tool (ADR 0143). | `{ what, state?: "loading" \| "failed" }`; `what` is one of `pdf` (renderer) or `tests`, `try-it`, `journey-preview`, `journeys`, `journey-designer`, `pdf`, `pdf-designer`, `pdf-executor`, `pdf-template`, `data-model`, `agent-try`, `agent-languages`, `agent-documents` (builder) | loading: "That part of the builder is still loading; call again in a moment." / failed: "Try once more; if it fails again the host removed that file: tell the person." | yes |
-| `internal` | Unexpected error. `message` is the error's message, never a stack. | `{ message }` | "Try once more; if it repeats, tell the person the form reported an error." | no |
+| `internal` | Unexpected error. `message` is the error's message, never a stack. An error after the call's own change had landed says so: the message starts "The change was made, but ...", `details.changed` is `true` with the value paths (form) or component ids (builder) the call changed, at most 20, and the hint says not to retry, as a retry would make the change twice. | `{ message, changed?: true, paths?, componentIds? }` | "Try once more; if it repeats, tell the person the form reported an error." / changed: "Do not retry: the change is in the form and Undo takes it back. Call describe_form to see where things stand." | no |
 
 `FormSummary` is `{ form, formId?, title, fields, pages, locale, session, state?, by? }`; a form still
 building is listed as `{ form, title: "", fields: 0, pages: 0, locale: "", session: false,
@@ -572,7 +572,7 @@ On a builder:
 Never in a builder result: the person's unsaved edit itself (only `hasUnsavedDraft`,
 `draftComponentId` and `committedValue` say one exists), a host listener's error text,
 `pdfSigner`, `signingProvider`, WASM options, server secrets, the DOM, a stack trace or a file
-path (`internal.message` is the error's message only), kernel or template text
+path (`internal`'s `details.message` is the error's message only), kernel or template text
 (a PDF warning is its code and component id), a PDF's bytes, and the body of a site's reply to a
 save (a refusal quotes the site's own words, cut to 300 characters).
 
