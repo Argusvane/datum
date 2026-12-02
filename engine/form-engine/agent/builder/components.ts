@@ -31,6 +31,7 @@ import { structureProblemOf } from "./structure.js";
 import { badInput, derivedWarning, isPrototypeName, isRecord, isRuleKey, kindValue, normaliseOptions, prototypeKeyIn, prototypeRefusal, tooLarge, type InputProblem } from "./properties.js";
 import { isSeededSubmit } from "./reads.js";
 import type { FormulaProblem, MoveTargetRef } from "./types.js";
+import { ensureSlot, slotChildren } from "../../core/tree/slots.js";
 
 /** Input caps. */
 export const MAX_TOP_LEVEL = 500;
@@ -666,11 +667,10 @@ export function planComponents(shared: BuilderToolsShared, scope: BuilderCallSco
     // own empty groups for slots the configuration no longer declares are dropped.
     const configured = configuredSlotIds(node);
     if (configured !== undefined && configured.length > 0) {
-      const children: Record<string, ComponentNode[]> = {};
+      node.children = {};
       for (const slotId of configured) {
-        children[slotId] = [...(template.children?.[slotId] ?? [])];
+        ensureSlot(node, slotId).push(...(slotChildren(template, slotId) ?? []));
       }
-      node.children = children;
     }
     item.node = node;
     const parent = item.parent?.node;
@@ -686,9 +686,7 @@ export function planComponents(shared: BuilderToolsShared, scope: BuilderCallSco
       delete item.node;
       continue;
     }
-    parent.children ??= {};
-    parent.children[slotId] ??= [];
-    const group = parent.children[slotId] as ComponentNode[];
+    const group = ensureSlot(parent, slotId);
     const acceptance = canAcceptInSlot(parent, node, slotId, group.length, resolver);
     if (!acceptance.ok) {
       record(failures, slotRefusal(scope, parent.id, slotId, node, acceptance.reason ?? "Not allowed there"));
@@ -724,7 +722,7 @@ export function planComponents(shared: BuilderToolsShared, scope: BuilderCallSco
       const key = `${parentId}/${slotId}`;
       let state = slotCounts.get(key);
       if (state === undefined) {
-        const group = parent.children?.[slotId] ?? [];
+        const group = slotChildren(parent, slotId) ?? [];
         const last = group[group.length - 1];
         state = { count: group.length, submitAt: slotId === "content" && isSeededSubmit(last) ? group.length - 1 : undefined };
         slotCounts.set(key, state);
@@ -898,13 +896,14 @@ export function planComponents(shared: BuilderToolsShared, scope: BuilderCallSco
 /** The committed root with the replaced slot holding only what is kept: what a replace's data paths are judged against. */
 function emptied(root: ComponentNode, slotId: string, keep: ReadonlySet<string>): ComponentNode {
   const copy = structuredClone(root);
-  if (copy.children?.[slotId] !== undefined) {
-    copy.children[slotId] = copy.children[slotId].filter((child) => keep.has(child.id));
+  const held = slotChildren(copy, slotId);
+  if (held !== undefined) {
+    held.splice(0, held.length, ...held.filter((child) => keep.has(child.id)));
   }
   return copy;
 }
 
 /** Whether `id` sits in the root's `slotId` (at any depth). */
 function isUnderSlot(root: ComponentNode, id: string, slotId: string): boolean {
-  return (root.children?.[slotId] ?? []).some((child) => subtreeIds(child).includes(id));
+  return (slotChildren(root, slotId) ?? []).some((child) => subtreeIds(child).includes(id));
 }

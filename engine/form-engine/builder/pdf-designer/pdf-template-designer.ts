@@ -48,6 +48,7 @@ import { extractDependencies } from "../../rules/dependencies/dependency-extract
 import { followBindingProperty, followStringProperty, writeTreeRename, type TreeRenameOptions, type TreeRenameWrites } from "./layout-conditions.js";
 import { bindableComponents } from "./pdf-designer.js";
 import { clampAreaRect } from "./template-mode.js";
+import { slotChildren } from "../../core/tree/slots.js";
 
 export interface PdfTemplateDesignerOptions {
   layout: PdfTemplateLayout;
@@ -475,7 +476,7 @@ function widgetToNode(field: PdfTemplateFieldInfo, id: string, mapping: PdfField
 const TEMPLATE_LAYOUT_OWN_KEYS: ReadonlySet<string> = new Set(["id", "kind", "fields", "areas"]);
 
 function childrenOf(root: ComponentNode, slot: string): ComponentNode[] {
-  return root.children?.[slot] ?? [];
+  return slotChildren(root, slot) ?? [];
 }
 
 function findIn(root: ComponentNode, id: string): ComponentNode | undefined {

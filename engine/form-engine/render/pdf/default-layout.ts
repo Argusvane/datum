@@ -36,6 +36,7 @@ import { TABS_COMPONENT_TYPE, configuredSlotIds, readTabDescriptors } from "../c
 import { createFormTextResolver } from "../../core/localization/form-texts.js";
 import { hasPlaceholders } from "../../core/text/placeholders.js";
 import { DEFAULT_PDF_TEXTS } from "./pdf-theme.js";
+import { slotChildren } from "../../core/tree/slots.js";
 
 export const DEFAULT_PDF_LAYOUT_ID = "default";
 
@@ -104,7 +105,7 @@ function slotsOf(node: ComponentNode): Array<[string, ComponentNode[]]> {
   const children = node.children ?? {};
   const declared = configuredSlotIds(node);
   const order = declared ? [...declared, ...Object.keys(children).filter((id) => !declared.includes(id))] : Object.keys(children);
-  return order.map((slotId) => [slotId, children[slotId] ?? []]);
+  return order.map((slotId) => [slotId, slotChildren(node, slotId) ?? []]);
 }
 
 function isContainer(node: ComponentNode): boolean {

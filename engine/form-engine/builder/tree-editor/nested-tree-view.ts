@@ -2,6 +2,7 @@ import type { ComponentNode, SlotDefinition } from "../../core/schema/types.js";
 import type { ParentConstraintsResolver } from "./slot-constraints.js";
 import { addressOf, resolveText, type TextSources } from "../../core/localization/translations.js";
 import { configuredSlotIds } from "../../render/core/tab-slots.js";
+import { slotChildren } from "../../core/tree/slots.js";
 
 export interface NestedTreeSlotView {
   slotId: string;
@@ -77,7 +78,7 @@ export function buildNestedTreeView(
 
     const slots: NestedTreeSlotView[] = slotIds.map((slotId) => {
       const definition = declaredSlots.find((slot) => slot.id === slotId);
-      const children = (node.children?.[slotId] ?? []).map((child) => build(child, depth + 1));
+      const children = (slotChildren(node, slotId) ?? []).map((child) => build(child, depth + 1));
       return {
         slotId,
         definition,

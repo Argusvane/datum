@@ -132,6 +132,7 @@ import {
   PDF_ANSWER_MASK
 } from "./standard-renditions.js";
 import { evaluateTemplateExpression, pdfRegexCache, renderTemplateText, templateSegmentsToRuns } from "./template-text.js";
+import { slotChildren } from "../../core/tree/slots.js";
 
 export interface PdfRenderModelOptions {
   /** The layout to render, as authored. Wins over `pdf` + `layoutId`, and no condition is tried. */
@@ -882,7 +883,7 @@ class LayoutRenderer {
     const slots = slotId !== undefined ? [slotId] : this.slotIdsOf(node);
     const out: PdfBlock[] = [];
     for (const slot of slots) {
-      const children = node.children?.[slot] ?? [];
+      const children = slotChildren(node, slot) ?? [];
       // A wizard's steps carry the theme's step line above their headings ("Step 2 of 3").
       const steps = node.type === STEPS_COMPONENT_TYPE && this.texts.stepOf !== "" ? children.filter((child) => child.type === STEP_COMPONENT_TYPE) : [];
       for (const child of children) {
@@ -925,7 +926,7 @@ class LayoutRenderer {
   // --- The layout tree --------------------------------------------------------------------
 
   public renderSlot(node: ComponentNode, slotId: string, scope: RowScope | undefined, headingLevel: number): PdfBlock[] {
-    return (node.children?.[slotId] ?? []).flatMap((child) => this.renderLayoutNode(child, scope, headingLevel));
+    return (slotChildren(node, slotId) ?? []).flatMap((child) => this.renderLayoutNode(child, scope, headingLevel));
   }
 
   private bindingOptions(node: ComponentNode): PdfBindingOptions {

@@ -26,6 +26,7 @@ import type { BuilderCallScope, BuilderToolsShared } from "./context.js";
 import type { DataModelKit } from "./host.js";
 import { badInput, isRecord, tooLarge } from "./properties.js";
 import type { DataModelReport } from "./types.js";
+import { slotChildren } from "../../core/tree/slots.js";
 
 /** The caps of the report's lists. */
 const ADDED_CAP = 200;
@@ -129,7 +130,7 @@ function plannedRows(scope: BuilderCallScope, entries: readonly InsertComponentE
     const parent = subtreeNodes(committed).find((node) => node.id === parentId);
     const key = `${parentId}/${slotId}`;
     // A replace puts its nodes first in the slot; an add lands after what the slot holds.
-    const at = entry.index ?? counts.get(key) ?? (fresh ? 0 : (parent?.children?.[slotId]?.length ?? 0));
+    const at = entry.index ?? counts.get(key) ?? (fresh ? 0 : (slotChildren(parent, slotId)?.length ?? 0));
     counts.set(key, at + 1);
     const stack: Array<{ node: ComponentNode; parentId: string; slotId: string; index: number }> = [{ node: entry.node, parentId, slotId, index: at }];
     while (stack.length > 0) {

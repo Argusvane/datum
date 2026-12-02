@@ -22,6 +22,7 @@ import { ruleText } from "../../builder/property-editor/rule-source.js";
 import { cutString } from "../result-caps.js";
 import type { BuilderCallScope } from "./context.js";
 import type { FullNode, OutlineNode } from "./types.js";
+import { slotChildren } from "../../core/tree/slots.js";
 
 /** Labels in a row are cut here. */
 export const LABEL_CAP = 200;
@@ -82,7 +83,7 @@ export function committedView(scope: BuilderCallScope): NestedTreeNodeView {
         definition,
         allowedTypes: definition?.allowedTypes,
         multiple: definition?.multiple ?? true,
-        children: (node.children?.[slotId] ?? []).map((child) => build(child, depth + 1))
+        children: (slotChildren(node, slotId) ?? []).map((child) => build(child, depth + 1))
       };
     });
     return { node, id: node.id, type: node.type, label: labelOfNode(node, locale, sources), depth, slots } as NestedTreeNodeView;

@@ -72,6 +72,7 @@ import type {
   TestAffected,
   ToolFields
 } from "./types.js";
+import { ensureSlot, slotChildren } from "../../core/tree/slots.js";
 
 type Input = Record<string, unknown>;
 type Tool = AgentTool<Input, BuilderToolHost>;
@@ -657,7 +658,7 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
         throw badInput([{ key: "slotId", expected: "content, or left out: fromData rebuilds the form's content" }]);
       }
       const keepRaw = Array.isArray(input.keep) ? (input.keep as string[]) : [];
-      const current = committed.children?.[slotId] ?? [];
+      const current = slotChildren(committed, slotId) ?? [];
       const keep = new Set<string>();
       // With fromData the list is not read (the ignored-keep warning below), so it is not checked either.
       if (data === undefined) {
@@ -1386,7 +1387,7 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
     const leaves = structuredClone(committed);
     const leavesFrom = findNode(leaves, from.parentId);
     const leavesTo = findNode(leaves, parentId);
-    const list = leavesFrom?.children?.[from.slotId];
+    const list = slotChildren(leavesFrom, from.slotId);
     if (list === undefined || leavesTo === undefined) {
       return undefined;
     }
@@ -1394,8 +1395,7 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
     if (carried === undefined || carried.id !== componentId) {
       return undefined;
     }
-    const children = (leavesTo.children ??= {});
-    (children[slotId] ??= []).splice(index, 0, carried);
+    ensureSlot(leavesTo, slotId).splice(index, 0, carried);
     const after = structureProblem(shared, leaves);
     return after !== undefined && after !== structureProblem(shared, committed) ? after : undefined;
   };
@@ -1462,7 +1462,7 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
           throw moveRefusal(componentId, container, "missing", `A ${containerNode.type} component has no slot ${slotId}`, targets);
         }
         const slot = slotId ?? defaultSlotOf(scope, containerNode, moving.type);
-        const acceptance = canAcceptInSlot(containerNode, moving, slot, containerNode.children?.[slot]?.length ?? 0, slotResolver(scope));
+        const acceptance = canAcceptInSlot(containerNode, moving, slot, slotChildren(containerNode, slot)?.length ?? 0, slotResolver(scope));
         if (!acceptance.ok) {
           throw moveRefusal(componentId, container, "slot", acceptance.reason ?? "Not allowed there", targets);
         }
@@ -1473,7 +1473,7 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
           throw moveRefusal(componentId, container, "slot", leaving.reason ?? "Not allowed to leave its slot", targets);
         }
         // A destination too deep for the subtree is not offered either, and is named as such.
-        const nestedThere = moveProblem(scope, componentId, from, containerNode.id, slot, containerNode.children?.[slot]?.length ?? 0);
+        const nestedThere = moveProblem(scope, componentId, from, containerNode.id, slot, slotChildren(containerNode, slot)?.length ?? 0);
         if (nestedThere !== undefined) {
           throw structureRefusal(nestedThere);
         }
@@ -1616,7 +1616,7 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
       const firstPlace = controller.parentOf(tops[0] as string);
       let select: string | undefined;
       if (firstPlace !== undefined) {
-        const group = findNode(committed, firstPlace.parentId)?.children?.[firstPlace.slotId] ?? [];
+        const group = slotChildren(findNode(committed, firstPlace.parentId), firstPlace.slotId) ?? [];
         for (let at = firstPlace.index - 1; at >= 0; at -= 1) {
           const sibling = group[at];
           if (sibling !== undefined && !removedSet.has(sibling.id)) {

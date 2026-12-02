@@ -1,6 +1,7 @@
 import type { ComponentNode, ComponentRules } from "../schema/types.js";
 import { assertValidComponentId } from "./component-id.js";
 import { assertSafePropertyPath } from "./prototype-names.js";
+import { ensureSlot, slotChildren } from "./slots.js";
 
 function cloneChildren(
   children: Record<string, ComponentNode[]>
@@ -309,7 +310,7 @@ export class ComponentTree {
     }
 
     if (slotId) {
-      return [...(node.children[slotId] ?? [])];
+      return [...(slotChildren(node, slotId) ?? [])];
     }
 
     return Object.values(node.children).flat();
@@ -376,16 +377,14 @@ export class ComponentTree {
     const parent = this.findMutable(parentId);
     // The index is judged against the slot as it stands, before an empty one is made for it: a
     // refused insert leaves no slot behind.
-    const held = parent.children?.[slotId]?.length ?? 0;
+    const held = slotChildren(parent, slotId)?.length ?? 0;
     const targetIndex = index === undefined ? held : index;
 
     if (targetIndex < 0 || targetIndex > held) {
       throw new Error(`Invalid insert index ${targetIndex} for slot ${slotId}`);
     }
 
-    parent.children ??= {};
-    parent.children[slotId] ??= [];
-    parent.children[slotId].splice(targetIndex, 0, copy);
+    ensureSlot(parent, slotId).splice(targetIndex, 0, copy);
   }
 
   public remove(id: string): void {
@@ -398,7 +397,7 @@ export class ComponentTree {
       throw new Error(`Component not found: ${id}`);
     }
 
-    const siblings = location.parent.children?.[location.slotId];
+    const siblings = slotChildren(location.parent, location.slotId);
     if (!siblings) {
       throw new Error(`Component not found: ${id}`);
     }
@@ -420,7 +419,7 @@ export class ComponentTree {
     // Prevent graph corruption by prohibiting self/descendant moves.
     this.assertNoCycle(componentId, newParentId);
 
-    const sourceGroup = movingLocation.parent.children?.[movingLocation.slotId];
+    const sourceGroup = slotChildren(movingLocation.parent, movingLocation.slotId);
     if (!sourceGroup) {
       throw new Error(`Source slot not found for component ${componentId}`);
     }
@@ -430,9 +429,7 @@ export class ComponentTree {
       throw new Error(`Component not found: ${componentId}`);
     }
 
-    targetParent.children ??= {};
-    targetParent.children[slotId] ??= [];
-    const targetGroup = targetParent.children[slotId];
+    const targetGroup = ensureSlot(targetParent, slotId);
 
     // Bound indexes so callers can compute approximate drop positions safely.
     const boundedIndex = Math.max(0, Math.min(index, targetGroup.length));

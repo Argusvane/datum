@@ -170,6 +170,7 @@ import { BuilderWords, formulaErrorText, type BuilderTextCatalog } from "../logi
 import { composePropertyEditor } from "../property-editor/editor-composer.js";
 import { normalizeTrySubmission, type TrySubmissionSettings, type TrySubmissionUpdate } from "./try-submission.js";
 import { dependentsOf, removalOf, rowKeysOf, rulesWithout, withoutDependents, type Dependent, type DependentsSource } from "./dependents.js";
+import { slotChildren } from "../../core/tree/slots.js";
 
 // What leans on a component: the delete confirmation lists it, and Remove can clear it in one step.
 export { dependentLines, dependentsHeading, dependentsOf, withoutDependents } from "./dependents.js";
@@ -5920,7 +5921,7 @@ export class BuilderController {
     if (target.slotId !== "content") {
       return undefined;
     }
-    const group = this.editor.componentTree().find(target.parentId)?.children?.[target.slotId] ?? [];
+    const group = slotChildren(this.editor.componentTree().find(target.parentId), target.slotId) ?? [];
     const last = group[group.length - 1];
     return last && isSeededSubmit(last) ? group.length - 1 : undefined;
   }

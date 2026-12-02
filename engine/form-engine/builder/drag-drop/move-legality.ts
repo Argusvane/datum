@@ -1,5 +1,6 @@
 import type { ComponentNode } from "../../core/schema/types.js";
 import { canAcceptInSlot, canLeaveSlot, type ParentConstraintsResolver } from "../tree-editor/slot-constraints.js";
+import { slotChildren } from "../../core/tree/slots.js";
 
 /**
  * Where a component may move: the rules a drop of it meets, asked without trying the
@@ -50,12 +51,12 @@ export function moveRefusal(
     return { code: "missing", reason: `Component not found: ${parentId}` };
   }
   const sameSlot = found.parentId === parentId && found.slotId === slotId;
-  const existing = (parent.children?.[slotId]?.length ?? 0) - (sameSlot ? 1 : 0);
+  const existing = (slotChildren(parent, slotId)?.length ?? 0) - (sameSlot ? 1 : 0);
   const acceptance = canAcceptInSlot(parent, found.node, slotId, existing, resolveParentConstraints);
   if (!acceptance.ok) {
     return { code: "slot", reason: acceptance.reason ?? `Slot ${slotId} does not take it` };
   }
-  const leaving = sameSlot ? { ok: true } : canLeaveSlot(found.parent, found.slotId, found.parent.children?.[found.slotId]?.length ?? 0, resolveParentConstraints);
+  const leaving = sameSlot ? { ok: true } : canLeaveSlot(found.parent, found.slotId, slotChildren(found.parent, found.slotId)?.length ?? 0, resolveParentConstraints);
   return leaving.ok ? undefined : { code: "slot", reason: leaving.reason ?? `Slot ${found.slotId} keeps it` };
 }
 
