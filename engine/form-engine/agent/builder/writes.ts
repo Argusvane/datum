@@ -1507,7 +1507,7 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
         }
         // The slot it would leave keeps its `min`.
         const fromNode = findNode(committed, from.parentId);
-        const leaving = fromNode !== undefined && (containerNode.id !== from.parentId || slot !== from.slotId) ? canLeaveSlot(fromNode, from.slotId, fromNode.children?.[from.slotId]?.length ?? 0, slotResolver(scope)) : { ok: true };
+        const leaving = fromNode !== undefined && (containerNode.id !== from.parentId || slot !== from.slotId) ? canLeaveSlot(fromNode, from.slotId, slotChildren(fromNode, from.slotId)?.length ?? 0, slotResolver(scope)) : { ok: true };
         if (!leaving.ok) {
           throw moveRefusal(componentId, container, "slot", leaving.reason ?? "Not allowed to leave its slot", targets);
         }
