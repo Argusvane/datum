@@ -6672,9 +6672,11 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
   /**
    * What a formula on `nodeId` may read and call: the fields the mode names
    * (`BuilderModeRules.formulaFields`, else its `fieldOptions` as fields of no particular
-   * kind), or every data-holding leaf of the form but the node itself, labelled as the outline
-   * labels them; the built-ins and the plugin functions the host wired; the parser's
-   * signatures for them. Computed once per paint.
+   * kind), or every data-holding leaf of the form, labelled as the outline labels them; the
+   * built-ins and the plugin functions the host wired; the parser's signatures for them.
+   * Computed once per paint. The node itself is one of the fields: a rule may read its own
+   * field (`end_date >= start_date` on the end date, `email2 = email` on a confirmation), and
+   * left out, the field was flagged as unknown and its quick fix renamed it to a neighbour.
    */
   private formulaContext(nodeId: string | undefined): FormulaContext {
     const memo = this.formulaContextMemo;
@@ -6704,7 +6706,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
           }
         };
         walk(controller.treeView());
-        fields = formulaFieldsOf(controller.snapshot(), { exclude: [nodeId], labelOf: (componentId) => labels.get(componentId), locale });
+        fields = formulaFieldsOf(controller.snapshot(), { labelOf: (componentId) => labels.get(componentId), locale });
       }
     }
     const context: FormulaContext = { fields, functions, signatures, locale, ...(source ? { scopes: [] } : {}) };
@@ -8733,7 +8735,8 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
       runControl: ruleRunControl(descriptor),
       warnings: analysis.problems.filter((problem) => problem.kind !== "parse").map((problem) => problem.message),
       ...(expression ? { reads: this.ruleReads(controller, nodeId, descriptor, expression, context) } : {}),
-      examples: this.ruleExamples(descriptor, context.fields)
+      // An example reads some other field: one that reads the rule's own is no place to start.
+      examples: this.ruleExamples(descriptor, context.fields.filter((field) => field.componentId !== nodeId))
     };
   }
 

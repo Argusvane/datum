@@ -112,3 +112,44 @@ describe("the Rules tab's own notes on a rule calling a plugin function", () => 
     expect(notes.get("value")?.map((note) => note.message)).toEqual([expect.stringContaining("Never worked out")]);
   });
 });
+
+describe("a rule that reads its own field", () => {
+  function mountOn(rules: Record<string, string>): { root: ShadowRoot } {
+    const controller = new BuilderController({
+      initialRoot: {
+        id: "root",
+        type: "form",
+        configuration: {},
+        children: {
+          content: [
+            { id: "email", type: "text", configuration: { label: "Email" } },
+            { id: "email2", type: "text", configuration: { label: "Confirm email" }, rules }
+          ]
+        }
+      } as ComponentNode
+    });
+    const panel = document.createElement(DATUM_BUILDER_PROPERTIES_TAG) as DatumBuilderPropertiesElement;
+    panel.controller = controller;
+    document.body.append(panel);
+    controller.select("email2");
+    const root = panel.shadowRoot!;
+    root.querySelector<HTMLElement>('[data-inspector-tab="rules"]')!.click();
+    return { root };
+  }
+
+  it("knows the field: no unknown-field warning, and no fix that renames it to its neighbour", () => {
+    // A rule on a field may read that field: `email2 = email` on the confirmation is how a
+    // confirmation is checked, and reading it is not a field that does not exist.
+    const { root } = mountOn({ validWhen: "email2 = email" });
+    const feedback = root.querySelector<HTMLElement>('[data-rule-feedback="validWhen"]')!;
+    expect(feedback.textContent).not.toContain("No field is called");
+  });
+
+  it("still offers no Try one example that reads the field itself", () => {
+    const { root } = mountOn({});
+    root.querySelector<HTMLElement>('[data-rule="visibleWhen"][data-rule-mode="formula"]')!.click();
+    const examples = [...root.querySelectorAll<HTMLElement>('[data-rule="visibleWhen"][data-rule-try]')].map((chip) => chip.dataset.ruleTry!);
+    expect(examples.length).toBeGreaterThan(0);
+    expect(examples.some((example) => example.includes("email2"))).toBe(false);
+  });
+});
