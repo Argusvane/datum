@@ -582,10 +582,21 @@ export class BuilderPreviewRuntime implements RenderHostRuntime {
    * server's checks never carry an answer the form's Submit leaves out. Not named
    * `printableValues`: the canvas's read-only view and the PDF designer's previews draw every
    * answer, a hidden one's included.
+   *
+   * An answer under a key the form does not define is left out too: one typed under a component
+   * since renamed, or that an Undo took away. The store keeps it, since the setFormRoot that took
+   * the id away keeps the values, so taking the edit back brings the answer back; but the form
+   * as it stands has no field for it and would never send it.
    */
   public submissionValues(): Record<string, unknown> {
+    const values = this.orchestrator.formValues(this.store.readView().values);
+    for (const key of Object.keys(values)) {
+      if (!this.orchestrator.definesKey(key)) {
+        delete values[key];
+      }
+    }
     return applyHiddenValuePolicy(
-      this.orchestrator.formValues(this.store.readView().values),
+      values,
       this.orchestrator.effectiveStates(),
       (path) => this.orchestrator.componentIdForPath(path),
       (key) => this.orchestrator.collectionOwnerOf(key)
