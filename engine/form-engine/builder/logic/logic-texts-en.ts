@@ -36,6 +36,8 @@ export const LOGIC_EN = {
   "cond.noneOf": "{field} is not {values}",
   "cond.custom": "a custom condition",
   "cond.value.empty": "empty",
+  // A blank text (`""`), which is a value of its own and not the empty answer above.
+  "cond.value.blank": "blank",
   // A number compared with a choice field, which stores its options as text: not the option.
   "cond.value.number": "the number {value}",
   // The Logic workspace's rule list.
