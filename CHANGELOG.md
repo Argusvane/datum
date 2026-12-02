@@ -375,6 +375,9 @@ release across npm, Maven Central and PyPI. 0.1.0 is published to npm only. What
 - Builder: a journey finding's "Ask it here" that waits for the page-only fields to load again places nothing once
   another journey is opened or the host loads other journeys meanwhile, instead of putting the question in the journey
   on the page by then.
+- Builder: a rule open in the Logic workspace, and the question its unapplied edit holds, go when the host loads another
+  form, as an inspector draft does, so its Apply no longer writes the last form's rule into the new one and the new
+  form's actions no longer ask about it.
 
 ## [0.1.0] - 2026-11-26
 

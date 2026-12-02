@@ -1244,3 +1244,16 @@ describe("Go to rules in the Logic workspace", () => {
     expect(element.isConnected).toBe(true);
   });
 });
+
+describe("an open rule when the host loads another form", () => {
+  it("goes with the form it was opened on: nothing to apply, no leave question, nothing written", async () => {
+    const element = await mountInLogic();
+    await startNew(element, "show", "country");
+    type(element, "not(empty(fullName))");
+    expect(element.builder!.controller.hasPendingLeaveGuard()).toBe(true);
+    element.definition = sampleDefinition();
+    await until(() => logic(element).querySelector("[data-logic-editor]") === null);
+    expect(element.builder!.controller.hasPendingLeaveGuard()).toBe(false);
+    expect((nodeOf(element, "country").rules as Record<string, unknown> | undefined)?.visibleWhen).toBeUndefined();
+  });
+});

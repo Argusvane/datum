@@ -566,6 +566,12 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
     if (reason === "init") {
       // A different form was opened or created: the kinds noted for the last one are not its.
       this.forgetAuthoredKinds();
+      // Nor is the rule open on it, nor the switch its question holds: they go with the form, as
+      // its drafts do, so an Apply never writes them into the form loaded since.
+      this.heldSwitch = undefined;
+      this.working = undefined;
+      this.dropEditor();
+      this.tryValues.clear();
     }
     this.changeStamp += 1;
     this.paint();
