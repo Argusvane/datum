@@ -23,7 +23,9 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  * journey, a layout) has neither `owner` nor `within`; a key that lives inside an owner (an
  * option's value, a journey page's id, a layout node's id) names it: `owner` is the owner's id
  * and `within` the level below it (`options`, `pages`, `nodes`), so `from` and `to` are told
- * apart from the owners' ids.
+ * apart from the owners' ids. A key held deeper than one level below its owner (a Check answers
+ * step's row wording, keyed by component id under `pages › <page id> › review › labels`) has
+ * `path` too, the keys from the owner down to the level that holds it, of which `within` is the last.
  */
 export interface RenamedTextId {
   kind: TranslationKind;
@@ -31,6 +33,7 @@ export interface RenamedTextId {
   to: string;
   owner?: string;
   within?: string;
+  path?: string[];
 }
 
 /** A stable key for an address, to find a text by where it lives. */
@@ -234,6 +237,35 @@ export function tabIds(configuration: unknown): string[] {
 /** Where a tab's caption is translated: the tab's own id, never its position. */
 export function tabLabelAddress(ownerId: string, tabId: string): TextAddress {
   return { kind: "components", owner: ownerId, path: ["tabs", tabId, "label"] };
+}
+
+/**
+ * `map` with every Check answers step's row wording for the component `from` moved to `to`, in
+ * every language: a step words its rows by component id (`journeys › <journey id> › pages ›
+ * <page id> › review › labels › <component id>`), so a renamed component's row keeps its
+ * translations as the step's configuration keeps its wording. Read from the map, not from the
+ * journeys, so the move is the same whether or not the Journeys mode is loaded. Each row moved is
+ * pushed on `renamed` when the caller passes a list, for the change event.
+ */
+export function moveReviewLabelTexts(map: FormTranslations, from: string, to: string, renamed?: RenamedTextId[]): FormTranslations {
+  const rows = new Map<string, { journeyId: string; pageId: string }>();
+  for (const locale of Object.values(map)) {
+    for (const [journeyId, journey] of Object.entries(isRecord(locale) && isRecord(locale.journeys) ? locale.journeys : {})) {
+      for (const [pageId, page] of Object.entries(isRecord(journey) && isRecord(journey.pages) ? journey.pages : {})) {
+        const labels = isRecord(page) && isRecord(page.review) ? page.review.labels : undefined;
+        if (isRecord(labels) && Object.prototype.hasOwnProperty.call(labels, from)) {
+          rows.set(JSON.stringify([journeyId, pageId]), { journeyId, pageId });
+        }
+      }
+    }
+  }
+  let next = map;
+  for (const { journeyId, pageId } of rows.values()) {
+    const path = ["pages", pageId, "review", "labels"];
+    next = moveTranslations(next, { kind: "journeys", owner: journeyId, path: [...path, from] }, { kind: "journeys", owner: journeyId, path: [...path, to] });
+    renamed?.push({ kind: "journeys", owner: journeyId, within: "labels", path, from, to });
+  }
+  return next;
 }
 
 /**

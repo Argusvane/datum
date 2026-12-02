@@ -356,7 +356,12 @@ The builder keeps the map in step with the form, one undo step each time:
 
 When a component's id is renamed, the builder's change event reports `renamedIds`
 (`[{ kind: "components", from, to }]`), so a host that keeps a catalog under the same
-addresses can rename its entries too.
+addresses can rename its entries too. A Check answers step's row wording is keyed by the
+component's id as well (`journeys › <journey id> › pages › <page id> › review › labels › <component id>`):
+its translations move with the rename, whether or not the Journeys mode is loaded, and each row
+moved is reported as `{ kind: "journeys", owner: <journey id>, within: "labels", path: ["pages", <page id>, "review", "labels"], from, to }`.
+A key held deeper than one level below its owner carries `path`, the keys from the owner down
+to the level that holds it.
 
 ### Where to translate
 

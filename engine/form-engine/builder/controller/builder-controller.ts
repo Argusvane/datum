@@ -96,6 +96,7 @@ import {
 import {
   addressKey,
   chromeTextRows,
+  moveReviewLabelTexts,
   newlyRepeatedChromeId,
   sweepConfigurationTexts,
   tabLabelAddress,
@@ -7258,16 +7259,23 @@ export class BuilderController {
       step.join(() => {
         // Its translations move to the new id (renames move); the change reports the
         // move for a host keeping entries under the same address.
+        // A Check answers step's row wording is keyed by the component's id too, and moves with it.
+        const renamedIds: RenamedTextId[] = [{ kind: "components", from: currentId, to: nextId }];
         if (this.translationsValue && isSafeSegment(nextId)) {
           const moved = this.translationsCommand(
             this.translationsValue,
-            moveTranslations(this.translationsValue, { kind: "components", owner: currentId }, { kind: "components", owner: nextId })
+            moveReviewLabelTexts(
+              moveTranslations(this.translationsValue, { kind: "components", owner: currentId }, { kind: "components", owner: nextId }),
+              currentId,
+              nextId,
+              renamedIds
+            )
           );
           if (moved) {
             this.editor.execute(moved);
           }
         }
-        this.renamedIdsToAnnounce = [{ kind: "components", from: currentId, to: nextId }];
+        this.renamedIdsToAnnounce = renamedIds;
         // The tree's own rules follow, unless the tree's owner does that itself. Then announced
         // like removed locales, for whoever keeps references of its own (journeys, PDF layouts).
         // What the Save's other edits moved past what the new id alone moves: each such answer's
