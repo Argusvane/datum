@@ -26,6 +26,7 @@ import type { ComponentNode, FormDefinition } from "../../core/schema/types.js";
 import { buildRowKeys, buildValuePaths, collectionPathOf, holdsData } from "../../core/tree/data-scope.js";
 import { formulaFieldKind, type FormulaFieldKind } from "../formula/formula-fields.js";
 import type { TestsCompletions } from "./tests-model.js";
+import { isRecord } from "../../core/util/values.js";
 
 // --- the lists -------------------------------------------------------------------------------
 
@@ -45,10 +46,6 @@ interface FieldEntry {
   type: string;
   collection?: string;
   node: ComponentNode;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 /** A node's own name: its label, else its title, else its id; localized text read in `locale`. */

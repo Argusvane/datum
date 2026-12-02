@@ -23,6 +23,7 @@ import { cutString } from "../result-caps.js";
 import type { BuilderCallScope } from "./context.js";
 import type { FullNode, OutlineNode } from "./types.js";
 import { slotChildren } from "../../core/tree/slots.js";
+import { isRecord } from "../../core/util/values.js";
 
 /** Labels in a row are cut here. */
 export const LABEL_CAP = 200;
@@ -108,10 +109,6 @@ export interface Outline {
   rootId: string;
   nodes: Array<OutlineNode | FullNode>;
   total: number;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 /** A label-like value as text: the string, in the form's default language. */

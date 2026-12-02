@@ -30,6 +30,7 @@ import { builderText, type BuilderTextKey, type BuilderTextOptions } from "../lo
 import type { TranslatableText } from "../controller/builder-controller.js";
 import type { RenamedTextId } from "../controller/translation-rules.js";
 import type { BuilderCommand } from "../history/command-history.js";
+import { isRecord } from "../../core/util/values.js";
 
 /** The localized-text property each PDF component type declares in its inspector (render/pdf/pdf-components.ts). */
 const NODE_TEXTS: Readonly<Record<string, ReadonlyArray<{ propertyPath: string; label: BuilderTextKey }>>> = {
@@ -51,10 +52,6 @@ const LAYOUT_TEXTS: ReadonlyArray<{ propertyPath: string; label: BuilderTextKey 
 
 /** The suffix a template mapping's text sits under in the mapping itself. */
 const FILL_SUFFIX = ".source.text";
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === "object" && !Array.isArray(value);
-}
 
 function readPath(owner: unknown, path: string): unknown {
   let cursor: unknown = owner;

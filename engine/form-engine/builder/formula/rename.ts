@@ -22,6 +22,7 @@ import type { FormulaFunctionSignature, FormulaParseResult } from "../../core/ex
 import { formulaFunctionSignatures } from "../../core/expressions/function-table.js";
 import { rewritePlaceholders } from "../../core/text/placeholders.js";
 import { feelName } from "./feel-functions.js";
+import { isRecord } from "../../core/util/values.js";
 
 /** Whether `path` names the field `from`: the path a rename from `from` would rewrite. */
 export function pathNamesField(path: string, from: string): boolean {
@@ -238,10 +239,6 @@ function mapPathsInFormula(text: string, map: (path: string) => string, signatur
     result = result.slice(0, edit.ref.start) + feelName(edit.path) + result.slice(edit.ref.end);
   }
   return result;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 /**

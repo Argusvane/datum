@@ -1,5 +1,6 @@
 import type { RuleSource } from "../expressions/expression.js";
 import type { HiddenValueBehavior } from "../state/effective-state.js";
+import { isRecord } from "../util/values.js";
 
 /**
  * Journeys: multi-page flows over one form. The form's tree is the data model and
@@ -237,10 +238,6 @@ export interface JourneyConfiguration {
    * host does not say. Absent: `"journey"` whenever the form has a journey.
    */
   opensAs?: "journey" | "form";
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 /**

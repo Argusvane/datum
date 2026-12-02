@@ -15,6 +15,7 @@ import type { TranslationCatalog } from "../../core/schema/contracts.js";
 import type { ComponentNode } from "../../core/schema/types.js";
 import { addressOf, resolveText, type FormTranslations, type TextSources } from "../../core/localization/translations.js";
 import { holdsData } from "../../core/tree/data-scope.js";
+import { isRecord } from "../../core/util/values.js";
 
 export type FormulaFieldKind = "boolean" | "choice" | "flags" | "list" | "number" | "date" | "text" | "other";
 
@@ -66,10 +67,6 @@ const KIND_BY_TYPE: Readonly<Record<string, FormulaFieldKind>> = {
 /** The kind a component type stores, for the editor's typed help; `other` for a type the table lacks. */
 export function formulaFieldKind(type: string): FormulaFieldKind {
   return KIND_BY_TYPE[type] ?? "other";
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function configurationLabel(node: ComponentNode, locale: string, sources: TextSources): string | undefined {

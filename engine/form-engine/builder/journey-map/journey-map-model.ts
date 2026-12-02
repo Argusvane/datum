@@ -71,6 +71,7 @@ import { estimateTextWidth, wrapText, type FlowLayoutInput } from "./journey-map
 import type { JourneyMapLayout } from "./journey-map-preferences.js";
 import type { BuilderPluralKey, BuilderTextKey, BuilderTextOptions } from "../logic/builder-texts.js";
 import { builderPlural, builderText } from "./journey-map-texts-en.js";
+import { isRecord } from "../../core/util/values.js";
 
 // The layout is the viewer's preference, read by the mode before this chunk loads: its type and
 // its reading live in the static preferences module, and are shared from there.
@@ -322,10 +323,6 @@ export const JOURNEY_MAP_METRICS = {
 
 const START = "$start";
 const END = "$end";
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 function configurationOf(node: ComponentNode): Record<string, unknown> {
   return isRecord(node.configuration) ? node.configuration : {};

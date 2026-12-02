@@ -11,10 +11,7 @@ import { isInlineOption } from "../../core/schema/inline-options.js";
 import { moveTranslations, pruneTranslations, type FormTranslations, type TextAddress, type TranslationKind } from "../../core/localization/translations.js";
 import type { ChromeTextProperty } from "../../core/schema/form-chrome.js";
 import { kernelMaxComponentDepth } from "../../core/expressions/compile.js";
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
+import { isRecord } from "../../core/util/values.js";
 
 /**
  * An id the form re-keyed, as the change event announces it (translations are addressed by id): a

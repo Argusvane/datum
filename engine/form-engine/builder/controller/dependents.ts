@@ -34,6 +34,7 @@ import {
   type PluckKeyMove
 } from "../formula/rename.js";
 import { builderPlural, builderText, type BuilderTextOptions } from "../logic/builder-texts.js";
+import { isRecord } from "../../core/util/values.js";
 
 /** What the dependents are read from: the form's tree, and the blocks the modes hold. */
 export interface DependentsSource {
@@ -106,10 +107,6 @@ const PDF_BINDING_KEYS: Readonly<Record<string, string>> = {
   "pdf-repeat": "collectionPath",
   "pdf-table": "collectionPath"
 };
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 /**
  * The data paths of a subtree's ids, by the id set {@link subtreeIds} returned. A PDF repeat or

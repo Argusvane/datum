@@ -14,6 +14,7 @@ import type { FormulaFunctionSignature } from "../expressions/formula-types.js";
 import { formulaFunctionSignatures } from "../expressions/function-table.js";
 import { base64ToBytes } from "./file-upload.js";
 import type { ComponentNode } from "./types.js";
+import { isRecord } from "../util/values.js";
 
 
 /** The root type of a generated layout's tree. */
@@ -49,10 +50,6 @@ export interface PdfPageSetup {
   header?: { height: number };
   /** Height of the running footer region, inside the bottom margin. Absent: no footer band. */
   footer?: { height: number };
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === "object" && !Array.isArray(value);
 }
 
 // --- Accessibility ------------------------------------------------------------------------

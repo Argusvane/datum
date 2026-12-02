@@ -201,6 +201,7 @@ import { journeyOwnNodeIds, journeyPageIds, journeyRenameEdits, journeyTreeOwnId
 import { slotChildren } from "../../core/tree/slots.js";
 // The id lives with the mode's loader, so naming the mode never carries the mode.
 import { JOURNEY_BUILDER_MODE } from "./journey-mode-loader.js";
+import { isRecord } from "../../core/util/values.js";
 
 export { JOURNEY_BUILDER_MODE };
 
@@ -535,10 +536,6 @@ function isOwnType(type: string): boolean {
 /** The tree the controllers hold before a journey is built on them: a journey with no pages, and no palette. */
 function idleRoot(): ComponentNode {
   return { id: JOURNEY_ROOT_ID, type: JOURNEY_ROOT_TYPE, configuration: {}, children: { [JOURNEY_PAGES_SLOT]: [] } };
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 /** Whether focus is on `element` or inside it, as its own document or shadow root sees it. */

@@ -4,6 +4,7 @@ import { guardSpreadsheetCell, unguardSpreadsheetCell } from "../../core/text/sp
 import { isSafeSegment, isSourceHash, sourceHash, STALE_SOURCE, TRANSLATION_KINDS } from "../../core/localization/translations.js";
 import type { TextAddress, TranslationKind } from "../../core/localization/translations.js";
 import { enginePluralAddresses, engineTexts, usesPluralCategory } from "./engine-texts.js";
+import { isRecord } from "../../core/util/values.js";
 
 /**
  * The Languages workspace's exchange: texts out as JSON, CSV or XLIFF 2.0 (or as a prompt for an
@@ -559,10 +560,6 @@ function utf8Length(text: string): number {
     }
   }
   return bytes;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 const OWN = Object.prototype.hasOwnProperty;

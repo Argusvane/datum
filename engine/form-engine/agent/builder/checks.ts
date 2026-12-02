@@ -33,6 +33,7 @@ import { dataPathsOf, labelsOf } from "./outline.js";
 import { builderHandleProperty } from "./reads.js";
 import { structureProblemOf } from "./structure.js";
 import type { Area, CheckFormResult, Finding, ToolFields } from "./types.js";
+import { isRecord } from "../../core/util/values.js";
 
 type Input = Record<string, unknown>;
 type Tool = AgentTool<Input, BuilderToolHost>;
@@ -67,10 +68,6 @@ const AREA_ORDER: readonly Area[] = ["id", "dataKey", "formula", "lint", "struct
 const MESSAGE_CAP = 500;
 
 const DEFAULT_LIMIT = 200;
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 function intOf(value: unknown, fallback: number): number {
   return typeof value === "number" && Number.isFinite(value) ? Math.floor(value) : fallback;

@@ -8,10 +8,7 @@
  */
 import { PDF_SIGNATURE_PLACEHOLDER_MAX_BYTES, isRect, signatureCertifyOf, signatureCommitmentOf, signatureSubFilterOf } from "./pdf-layout-read.js";
 import type { PdfSignatureAppearanceConfiguration, PdfSignatureConfiguration } from "./pdf-layout-read.js";
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
+import { isRecord } from "../util/values.js";
 
 /**
  * The `signature` block read tolerantly, like `resolvePdfConformance` in pdf-layout.ts: keys that are

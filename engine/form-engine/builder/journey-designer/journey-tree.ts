@@ -89,6 +89,7 @@ import {
   JOURNEY_ROUTE_TYPE,
   JOURNEY_ROUTES_SLOT
 } from "./journey-mode-model.js";
+import { isRecord } from "../../core/util/values.js";
 
 export interface JourneyTreeOptions {
   /**
@@ -126,10 +127,6 @@ export interface JourneyTreeOptions {
 export interface JourneyFromTreeOptions extends JourneyTreeOptions {
   /** Hears why the tree could not be written as a usable journey (`validateJourneyShape`'s problems). */
   onError?: (problems: string[]) => void;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function configurationOf(node: ComponentNode): Record<string, unknown> {

@@ -3,6 +3,7 @@ import { dataModelFromJsonSchema } from "./from-json-schema.js";
 import { dataModelFromSample } from "./from-sample.js";
 import type { BuilderWords } from "../logic/builder-texts.js";
 import { areaWords } from "../data/data-texts-en.js";
+import { isRecord } from "../../core/util/values.js";
 
 /** What pasted or opened text is taken to be. */
 export type DataModelSourceKind = "sample" | "schema";
@@ -19,10 +20,6 @@ export type ReadDataModelResult =
 
 const JSON_TYPES: ReadonlySet<string> = new Set(["object", "array", "string", "number", "integer", "boolean", "null"]);
 const SCHEMA_KEYWORDS = ["type", "$ref", "enum", "const", "properties", "items", "format", "oneOf", "anyOf", "allOf", "title", "description"];
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === "object" && !Array.isArray(value);
-}
 
 function isTypeName(value: unknown): boolean {
   return typeof value === "string" ? JSON_TYPES.has(value) : Array.isArray(value) && value.length > 0 && value.every((entry) => typeof entry === "string" && JSON_TYPES.has(entry));

@@ -5,10 +5,7 @@
  * schema every bundle carries, beside the layout reader in pdf-layout-read.ts.
  */
 import type { ComponentNode } from "./types.js";
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === "object" && !Array.isArray(value);
-}
+import { isRecord } from "../util/values.js";
 
 /** A visual table whose cells are slots. */
 export const PDF_TABLE_COMPONENT_TYPE = "pdf-table";

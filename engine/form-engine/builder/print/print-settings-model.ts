@@ -19,6 +19,7 @@ import { addressOf, resolveText, type FormTranslations, type TextSources, type T
 import { buildValuePaths } from "../../core/tree/data-scope.js";
 import { drawnBaseOf, kindOf } from "../../registry/kinds.js";
 import type { ComponentNode } from "../../core/schema/types.js";
+import { isRecord } from "../../core/util/values.js";
 
 export type PrintRegion = "header" | "footer";
 export type PrintSlotName = "start" | "end";
@@ -66,8 +67,6 @@ export interface PrintDefaultWords {
   /** "Page {{page}} of {{pages}}": the footer's end while the form says nothing. */
   pageNumber: string;
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
 
 /** The form root's `print` block as stored, `{}` when it is not a record. */
 function storedPrint(configuration: unknown): Record<string, unknown> {

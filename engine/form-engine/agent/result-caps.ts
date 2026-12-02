@@ -1,3 +1,5 @@
+import { isRecord } from "../core/util/values.js";
+
 /**
  * Caps and paging for agent-tool results. Chrome caps nothing (a 1 MiB
  * string passed intact), so the registrar measures every envelope after the tool
@@ -74,10 +76,6 @@ export function cleanText(text: unknown, max: number): string {
   return cutString(cleaned, max);
 }
 
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 /** Step (a): a copy of the value with every string over the cap cut; reports whether anything changed. */
 function cutStrings(value: unknown, changed: { count: number }): unknown {
   if (typeof value === "string") {
@@ -90,7 +88,7 @@ function cutStrings(value: unknown, changed: { count: number }): unknown {
   if (Array.isArray(value)) {
     return value.map((item) => cutStrings(item, changed));
   }
-  if (isPlainObject(value)) {
+  if (isRecord(value)) {
     const out: Record<string, unknown> = {};
     for (const [key, item] of Object.entries(value)) {
       out[key] = cutStrings(item, changed);
@@ -115,7 +113,7 @@ function dropBulk(value: unknown, changed: { count: number }): unknown {
   if (Array.isArray(value)) {
     return value.map((item) => dropBulk(item, changed));
   }
-  if (!isPlainObject(value)) {
+  if (!isRecord(value)) {
     return value;
   }
   const out: Record<string, unknown> = {};
@@ -225,9 +223,9 @@ export function capWarnings(warnings: readonly string[]): string[] {
 export function capRefusal(envelope: Record<string, unknown>, limit: number = RESULT_BYTE_LIMIT): Record<string, unknown> {
   let result = envelope;
   const details = envelope.details;
-  if (isPlainObject(details) && Array.isArray(details.problems) && details.problems.length > PROBLEM_CAP) {
+  if (isRecord(details) && Array.isArray(details.problems) && details.problems.length > PROBLEM_CAP) {
     const problems = details.problems.slice(0, PROBLEM_CAP).map((problem) => {
-      if (!isPlainObject(problem)) {
+      if (!isRecord(problem)) {
         return problem;
       }
       return {

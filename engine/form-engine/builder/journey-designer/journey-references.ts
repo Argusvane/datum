@@ -32,14 +32,11 @@ import { PRESENTATION_REFERENCE_TYPE, PRESENTATION_VALUE_TYPE, type Journey, typ
 import { journeyLeadingSegment } from "../../core/journey/journey-shared.js";
 import { formulaReadsField } from "../formula/rename.js";
 import { OWN_RULE_KEYS, isScopedPath, renameConditionPaths, renameEntry, renameReviewLabels } from "./journey-config-rename.js";
+import { isRecord } from "../../core/util/values.js";
 
 // The configuration-level rename lives in an eager module of its own, so the builder
 // follows a rename into the definition's journeys without the Journeys mode's chunk.
 export { renameConditionPaths, renameJourneyReferences, renamePathSegment, renameReferencesInConfiguration } from "./journey-config-rename.js";
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 /**
  * Every id a node of a presentation's own carries, in every journey the

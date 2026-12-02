@@ -21,6 +21,7 @@ import { buildRuntimeRenderOutput, type RenderableRuntime, type RuntimeRenderOpt
 import { trustedPrintHtml, type SafeHtml } from "./safe-html.js";
 import { fieldOf, formatPrintDate, signGapOf, type FieldContext } from "./field-answer.js";
 import { localPrintDay, resolvePrintSlot, type PrintSlotPiece, type PrintSlotScope } from "./slot-text.js";
+import { isRecord } from "../../core/util/values.js";
 
 // A field's answer is worded in its own module, which a journey's Check answers page shares (field-answer.ts).
 export { answerTextOf, fieldOf, formatPrintDate, formatPrintNumber, type AnswerText } from "./field-answer.js";
@@ -335,10 +336,6 @@ function marginOf(value: string | undefined): string {
 function configurationOf(node: ComponentNode | undefined): Record<string, unknown> {
   const configuration = node?.configuration;
   return configuration && typeof configuration === "object" && !Array.isArray(configuration) ? (configuration as Record<string, unknown>) : {};
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
 function hasConfiguredLabel(node: ComponentNode): boolean {

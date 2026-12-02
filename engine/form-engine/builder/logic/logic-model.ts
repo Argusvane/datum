@@ -54,6 +54,7 @@ import {
 } from "./builder-texts.js";
 import { builderTemplateParts, builderText, formatListText } from "./logic-texts-en.js";
 import type { LogicDiagnostic, LogicFilterId, LogicGroup, LogicJourneySummary, LogicModel, LogicRule, LogicRuleKind, LogicToken } from "./logic-types.js";
+import { isRecord } from "../../core/util/values.js";
 
 export interface LogicModelOptions {
   /** Supplies the journeys and PDF layouts, listed read-only. Absent: the form's rules alone. */
@@ -117,10 +118,6 @@ interface TreeIndex {
   stepOf: Map<string, string>;
   /** Step id -> its `steps` container and position there. */
   stepPosition: Map<string, { containerId: string; index: number }>;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function isStepOfSteps(node: ComponentNode, parent: ComponentNode | undefined): boolean {

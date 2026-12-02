@@ -12,13 +12,10 @@
 import { kernelStructureCheck, kernelStructureLimits, kernelStructureMessage } from "../../core/expressions/definition-structure.js";
 import type { FormDefinition } from "../../core/schema/types.js";
 import { NESTING_MAX, nestsPast } from "../../core/tree/nesting.js";
+import { isRecord } from "../../core/util/values.js";
 
 /** The same refusals `support.ts` keeps from the kernel pass. */
 const STRUCTURE_REFUSALS = /\.tooMany$|^definition\.tooManyComponents$|^component\.id\.invalid$|\.prototype$|\.tooLong$/;
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 /** The first level past the server's depth, as `definitionDepthProblem` words it; a journey page's own nodes measured from level 1. */
 function depthProblem(root: unknown, journey: unknown): string | undefined {

@@ -15,6 +15,7 @@ import type { Journey, JourneyConfiguration } from "../../core/schema/journey.js
 import type { ComponentNode } from "../../core/schema/types.js";
 import { effectiveDefaultJourneyId, journeysOf, replaceJourney, unlistedJourneysOf, type UnlistedJourney } from "./journey-catalog.js";
 import { renameReferencesInConfiguration } from "./journey-references.js";
+import { isRecord } from "../../core/util/values.js";
 
 /** The designer's tree root: the journey's own settings. Its node id is always {@link JOURNEY_ROOT_ID}. */
 export const JOURNEY_ROOT_TYPE = "journey";
@@ -34,10 +35,6 @@ export const JOURNEY_CONTENT_SLOT = "content";
 export const JOURNEY_ROUTES_SLOT = "routes";
 /** The palette group the designer's types are listed under. */
 export const JOURNEY_PALETTE_GROUP = "Journey";
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 /**
  * The id a page node is written under: its `pageId`, else its node id. Here rather than in the

@@ -1,3 +1,5 @@
+import { isRecord } from "../util/values.js";
+
 /**
  * Print presentation, authored on the form root as `configuration.print`.
  *
@@ -89,10 +91,6 @@ function defaults(): ResolvedPrintConfiguration {
     header: { ...DEFAULT_PRINT_CONFIGURATION.header },
     footer: { ...DEFAULT_PRINT_CONFIGURATION.footer }
   };
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
 /** Whether `value` names a rendition. */

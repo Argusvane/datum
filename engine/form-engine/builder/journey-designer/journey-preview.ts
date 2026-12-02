@@ -75,6 +75,7 @@ import { formTranslationsOf } from "./journey-texts.js";
 import { tryMapState, type TryMapState } from "./journey-try-map.js";
 import type { BuilderTextKey, BuilderTextOptions } from "../logic/builder-texts.js";
 import { JOURNEY_PREVIEW_EN, builderPlural, builderText } from "./journey-preview-texts-en.js";
+import { isRecord } from "../../core/util/values.js";
 
 /** What the Journey card always says: the journey's pages ask no server here. */
 export const JOURNEY_PREVIEW_SERVER_NOTE = JOURNEY_PREVIEW_EN["journey.preview.note.server"];
@@ -93,10 +94,6 @@ export const JOURNEY_PREVIEW_LINK_TEXT = JOURNEY_PREVIEW_EN["journey.preview.lin
  * so it is spelled here alone, never in the builder's module or the designer's chunk.
  */
 const TRY_SESSION_MARK = "data-journey-try-session";
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 /**
  * What the preview reads of the designer's own modules, lent by the designer that loads this

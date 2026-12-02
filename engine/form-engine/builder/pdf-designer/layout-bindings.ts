@@ -25,16 +25,13 @@ import { collectionPathOf, dataKeyOf } from "../../core/tree/data-scope.js";
 import { isPdfTemplateKeyword } from "../../render/pdf/template-text.js";
 import { extractDependencies } from "../../rules/dependencies/dependency-extractor.js";
 import { pdfLayoutsOf } from "./layout-catalog.js";
+import { isRecord } from "../../core/util/values.js";
 
 /** One binding of a layout whose field the form does not have. */
 export interface MissingBinding {
   layoutId: string;
   /** The name the layout reads that the form lacks: a component id, or the leading name of a path. */
   name: string;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 /** The node types of a generated layout that bind to the form, and the configuration key each binds by. */

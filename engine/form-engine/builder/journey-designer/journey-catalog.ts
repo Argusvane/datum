@@ -31,6 +31,7 @@ import { kernelStructureLimits, kernelStructureMessage } from "../../core/expres
 import { fitsComponentIdGrammar } from "../../core/tree/component-id.js";
 import { isPrototypeName } from "../../core/tree/prototype-names.js";
 import { builderText, type BuilderTextKey, type BuilderTextOptions } from "../logic/builder-texts.js";
+import { isRecord } from "../../core/util/values.js";
 
 /** What the form opens as when the host does not say: its default journey, or the whole form. */
 export type JourneyOpensAs = NonNullable<JourneyConfiguration["opensAs"]>;
@@ -51,10 +52,6 @@ export interface UnlistedJourney {
   id?: string;
   /** Why it is unreadable, from `validateJourneyShape`; empty for a duplicate. */
   problems: string[];
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 /** The `journeys` list as declared, usable or not. */

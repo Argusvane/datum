@@ -79,13 +79,10 @@ import {
   type ResolvedPdfTheme,
   type ResolvedPdfThemeColors
 } from "./pdf-theme-defaults.js";
+import { isRecord } from "../../core/util/values.js";
 
 export * from "./pdf-theme-defaults.js";
 export * from "./pdf-theme-registry.js";
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === "object" && !Array.isArray(value);
-}
 
 function positive(value: unknown): number | undefined {
   return typeof value === "number" && Number.isFinite(value) && value > 0 ? value : undefined;

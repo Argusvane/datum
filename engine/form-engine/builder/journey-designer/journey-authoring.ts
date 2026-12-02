@@ -51,6 +51,7 @@ import {
 import type { BuilderTextOptions } from "../logic/builder-texts.js";
 import { JOURNEY_AUTHORING_EN, builderText } from "./journey-authoring-texts-en.js";
 import type { StepTagWords } from "./step-canvas-adapter.js";
+import { isRecord } from "../../core/util/values.js";
 
 /** What this chunk reads of the designer's definitions, lent by the designer (`JOURNEY_AUTHORING_LENT`); see the module comment. */
 export interface JourneyAuthoringLent {
@@ -96,10 +97,6 @@ function fillsField(text?: BuilderTextOptions): PropertyEditorField {
     label: builderText("journey.designer.own.fillsField", undefined, text),
     description: builderText("journey.designer.own.fillsField.description", undefined, text)
   };
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function configurationOf(node: ComponentNode): Record<string, unknown> {

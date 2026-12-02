@@ -73,6 +73,7 @@ import {
   type LanguagesTexts
 } from "./languages-model.js";
 import { showBuilderModal } from "../web-component/modal-place.js";
+import { isRecord } from "../../core/util/values.js";
 
 export const DATUM_BUILDER_LANGUAGES_TAG = "datum-builder-languages";
 
@@ -99,14 +100,12 @@ export type SwitcherPlace = "header" | "footer" | "both" | "none";
 
 type RawPart = Record<string, unknown>;
 
-const isRaw = (value: unknown): value is RawPart => typeof value === "object" && value !== null && !Array.isArray(value);
-
 /** Every language-switcher part of a region, groups walked. */
 function switchersIn(parts: unknown): RawPart[] {
   if (!Array.isArray(parts)) {
     return [];
   }
-  return parts.flatMap((part) => (!isRaw(part) ? [] : part.type === LANGUAGE_SWITCHER_PART_TYPE ? [part] : part.type === "group" ? switchersIn(part.parts) : []));
+  return parts.flatMap((part) => (!isRecord(part) ? [] : part.type === LANGUAGE_SWITCHER_PART_TYPE ? [part] : part.type === "group" ? switchersIn(part.parts) : []));
 }
 
 /** The region's parts without any switcher; a group that held nothing else goes with it. */
@@ -116,10 +115,10 @@ function withoutSwitchers(parts: unknown): unknown[] {
   }
   const out: unknown[] = [];
   for (const part of parts) {
-    if (isRaw(part) && part.type === LANGUAGE_SWITCHER_PART_TYPE) {
+    if (isRecord(part) && part.type === LANGUAGE_SWITCHER_PART_TYPE) {
       continue;
     }
-    if (isRaw(part) && part.type === "group" && Array.isArray(part.parts)) {
+    if (isRecord(part) && part.type === "group" && Array.isArray(part.parts)) {
       const rest = withoutSwitchers(part.parts);
       if (rest.length > 0 || part.parts.length === 0) {
         out.push({ ...part, parts: rest });
@@ -137,7 +136,7 @@ function labelledSwitchers(parts: unknown, label: string): unknown[] {
     return [];
   }
   return parts.map((part) => {
-    if (!isRaw(part)) {
+    if (!isRecord(part)) {
       return part;
     }
     if (part.type === LANGUAGE_SWITCHER_PART_TYPE) {
@@ -151,8 +150,8 @@ function labelledSwitchers(parts: unknown, label: string): unknown[] {
 
 /** Where the authored chrome shows a language switcher, and what it is labelled (the first one's label). */
 export function switcherState(chrome: unknown): { place: SwitcherPlace; label: string } {
-  const header = isRaw(chrome) ? switchersIn(chrome.header) : [];
-  const footer = isRaw(chrome) ? switchersIn(chrome.footer) : [];
+  const header = isRecord(chrome) ? switchersIn(chrome.header) : [];
+  const footer = isRecord(chrome) ? switchersIn(chrome.footer) : [];
   const label = [...header, ...footer].map((part) => part.label).find((value): value is string => typeof value === "string") ?? "";
   const place: SwitcherPlace = header.length > 0 && footer.length > 0 ? "both" : header.length > 0 ? "header" : footer.length > 0 ? "footer" : "none";
   return { place, label };
@@ -165,7 +164,7 @@ export function switcherState(chrome: unknown): { place: SwitcherPlace; label: s
  * when nothing is left of the chrome.
  */
 export function chromeWithSwitcher(chrome: unknown, place: "header" | "footer" | "none", label: string): Record<string, unknown> | undefined {
-  const current: RawPart = isRaw(chrome) ? structuredClone(chrome) : {};
+  const current: RawPart = isRecord(chrome) ? structuredClone(chrome) : {};
   const existing = [...switchersIn(current.header), ...switchersIn(current.footer)][0];
   const part: RawPart = existing ? { ...existing } : { id: nextChromePartId(chromePartIds({ chrome: current })), type: LANGUAGE_SWITCHER_PART_TYPE };
   const { label: _old, ...bare } = part;
@@ -187,7 +186,7 @@ export function chromeWithSwitcher(chrome: unknown, place: "header" | "footer" |
 
 /** The authored chrome with the label of every language switcher set; the same object when it has none. */
 export function chromeWithSwitcherLabel(chrome: unknown, label: string): unknown {
-  if (!isRaw(chrome)) {
+  if (!isRecord(chrome)) {
     return chrome;
   }
   const next: RawPart = { ...chrome };
