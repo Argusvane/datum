@@ -12,8 +12,10 @@ import type { ComponentNode, ComponentRules } from "../../core/schema/types.js";
 import { rewritePlaceholders, scanPlaceholders } from "../../core/text/placeholders.js";
 import { buildDataPaths, buildRowCollections, buildRowKeys, collectionPathOf } from "../../core/tree/data-scope.js";
 import { isRecord } from "../../core/util/values.js";
-import { formulaMentionsField, pathNamesField, pluckKeyEdits, renameFormulaPath, renameIdInRuleSource, renameRowKeysInRuleSource, unparsedFormulaNaming, type PluckKeyMove } from "../formula/rename.js";
+import { printSlotReadsAnswer } from "../../render/print/slot-text.js";
+import { formulaMentionsField, pathNamesField, pluckKeyEdits, renameFormulaPath, renameIdInRuleSource, renameRowKeysInRuleSource, renameValuePathByMove, unparsedFormulaNaming, type PluckKeyMove } from "../formula/rename.js";
 import { referenceKind } from "./registry.js";
+import { renameConditionPaths } from "./rewrite-journeys.js";
 import type { Reference } from "./reference-types.js";
 
 /** A hand-built stand-in for an id no one can have: renaming to it shows whether a source reads the id. */
@@ -43,6 +45,8 @@ export interface Removal {
   readonly ids: ReadonlySet<string>;
   readonly rows: ReadonlyMap<string, string>;
   readonly rowKeys: ReadonlyMap<string, readonly string[]>;
+  /** Where the subtree's data sits, as `buildDataPaths` has it (`items[].sku`): what reads an answer by value path alone reads. */
+  readonly paths: readonly string[];
 }
 
 /** `id` and every id inside it, with their data paths and pluck keys remembered for the readers. */
@@ -108,14 +112,44 @@ export function removalOf(root: ComponentNode, componentId: string): Removal {
   const rows = buildRowCollections(root);
   const keyOf = buildRowKeys(root);
   const rowKeys = new Map<string, string[]>();
+  const dataPaths = buildDataPaths(root);
+  const paths: string[] = [];
   for (const id of ids) {
     const row = rows.get(id);
     const key = keyOf.get(id);
     if (row !== undefined && key !== undefined) {
       rowKeys.set(row, [...(rowKeys.get(row) ?? []), key]);
     }
+    const path = id === root.id ? undefined : dataPaths.get(id);
+    if (path !== undefined && path !== "") {
+      paths.push(path);
+    }
   }
-  return { ids, rows, rowKeys };
+  return { ids, rows, rowKeys, paths };
+}
+
+/**
+ * Whether a generated layout's field binding (`componentId`) names a component the removal takes,
+ * as the renderer resolves it (`PdfModelIndex.named`): its id exactly, or its value path outside
+ * any collection, exactly.
+ */
+export function componentIdReads(value: string, removal: Removal): boolean {
+  return removal.ids.has(value) || removal.paths.some((path) => path === value && !path.includes("[]"));
+}
+
+/**
+ * Whether a placeholder of the printed form's header or footer reads an answer the removal takes:
+ * one that reads an answer at all (`printSlotReadsAnswer`), at a value path that is, or lies
+ * under, one of the subtree's (an entry's index read as `[]`), as its follow-up moves it
+ * (`moveValuePath`).
+ */
+export function answerPathReads(path: string, removal: Removal): boolean {
+  return printSlotReadsAnswer(path) && removal.paths.some((at) => renameValuePathByMove(path, { from: at, to: at + PROBE }) !== path);
+}
+
+/** Whether a header or footer text has a placeholder that reads an answer the removal takes ({@link answerPathReads}). */
+export function answerTextReads(value: unknown, removal: Removal): boolean {
+  return typeof value === "string" && scanPlaceholders(value).some((piece) => "path" in piece && answerPathReads(piece.path, removal));
 }
 
 /** The keys, in the row the component `nodeId` sits in, of the fields a removal takes. */
@@ -145,10 +179,8 @@ export function ruleReads(rule: unknown, ids: ReadonlySet<string>, rowKeys: read
   if (rule === undefined || rule === null) {
     return false;
   }
-  const plucked = PLUCK_KEYS.get(ids) ?? [];
   for (const text of formulaTexts(rule)) {
-    const spelt = plucked.filter((key) => text.includes(key.from) && key.sections.some((section) => formulaMentionsField(text, section)));
-    if (spelt.length > 0 && text.includes("pluck") && pluckKeyEdits(text, spelt).length > 0) {
+    if (plucksRemoval(text, ids)) {
       return true;
     }
     for (const id of ids) {
@@ -160,6 +192,37 @@ export function ruleReads(rule: unknown, ids: ReadonlySet<string>, rowKeys: read
       if (formulaMentionsField(text, key) && renameRowKeysInRuleSource(text, [{ from: key, to: key + PROBE }]) !== text) {
         return true;
       }
+    }
+  }
+  return false;
+}
+
+/** Whether the formula `text` reads a column of a section the removal takes a field of (`pluck(items, "<key>")`). */
+function plucksRemoval(text: string, ids: ReadonlySet<string>): boolean {
+  const plucked = PLUCK_KEYS.get(ids) ?? [];
+  const spelt = plucked.filter((key) => text.includes(key.from) && key.sections.some((section) => formulaMentionsField(text, section)));
+  return spelt.length > 0 && text.includes("pluck") && pluckKeyEdits(text, spelt).length > 0;
+}
+
+/**
+ * Whether a journey condition (a formula, its object form, or an expression tree) reads any of
+ * `ids`, or spells one in a formula that does not parse: by its form-scoped paths, as its rename
+ * follows them ({@link renameConditionPaths}, probed), and by a formula's `pluck` of a column the
+ * removal takes. A condition's text is looked at lexically
+ * first, once per id, so only the ids it spells are probed.
+ */
+export function conditionReads(condition: unknown, ids: ReadonlySet<string>): boolean {
+  if (condition === undefined || condition === null) {
+    return false;
+  }
+  const text = typeof condition === "string" ? condition : JSON.stringify(condition);
+  const formula = typeof condition === "string" ? condition : isRecord(condition) && condition.kind === undefined && typeof condition.formula === "string" ? condition.formula : undefined;
+  if (formula !== undefined && plucksRemoval(formula, ids)) {
+    return true;
+  }
+  for (const id of ids) {
+    if (formulaMentionsField(text, id) && (renameConditionPaths(condition, id, id + PROBE) !== condition || (formula !== undefined && unparsedFormulaNaming(formula, id) !== undefined))) {
+      return true;
     }
   }
   return false;
@@ -181,6 +244,25 @@ export function pathReads(path: unknown, ids: ReadonlySet<string>): boolean {
     }
   }
   return false;
+}
+
+/**
+ * Whether an expression tree (a text block's computed words) reads the subtree: a `path` node
+ * anywhere in it whose path names one of `ids` or their data paths ({@link pathReads}), as its
+ * rename follows the paths (`renameInExpressionTree`). Strings inside a tree are literals,
+ * operators and function names, never paths.
+ */
+export function expressionReads(tree: unknown, ids: ReadonlySet<string>): boolean {
+  if (Array.isArray(tree)) {
+    return tree.some((item) => expressionReads(item, ids));
+  }
+  if (!isRecord(tree)) {
+    return false;
+  }
+  if (tree.kind === "path" && typeof tree.path === "string") {
+    return pathReads(tree.path, ids);
+  }
+  return Object.values(tree).some((item) => expressionReads(item, ids));
 }
 
 /** Every text of a plain or localized value (the default and each translation). */
@@ -233,10 +315,11 @@ export function textWithout(value: unknown, ids: ReadonlySet<string>): unknown {
 
 /**
  * Whether `reference` reads what `removal` takes, as its kind reads ({@link referenceKind}): an
- * id by the subtree's ids, a binding or a path by their ids and data paths, a formula or a
- * condition by its paths (a rule of the form also by the keys of its row), a template text by
- * its placeholders. A kind read in none of these ways (an expression tree, a key of a map, a page,
- * a language) reads nothing a removal takes.
+ * id by the subtree's ids, a binding or a path by their ids and data paths, a formula by its
+ * paths (a rule of the form also by the keys of its row), a journey condition by its form-scoped
+ * paths, a template text by its placeholders, an expression tree by its `path` nodes, a key of a
+ * map by the subtree's ids, a row key by the keys the removed fields have in the row it names. A kind read in none of these ways (a worked-out value's formula over
+ * the page's own fields, a page, a language) reads nothing a removal takes.
  */
 export function referenceReadsRemoval(reference: Reference, removal: Removal): boolean {
   const { target } = reference;
@@ -244,17 +327,30 @@ export function referenceReadsRemoval(reference: Reference, removal: Removal): b
     case "id":
       return target.type === "component" && removal.ids.has(target.id);
     case "bound-id":
+      // A field's component id names a component by its id or its value path outside any
+      // collection, exactly, as the renderer resolves it; a repeat's collection path is a path.
+      return target.type === "component" ? componentIdReads(target.id, removal) : pathReads(target.type === "value-path" ? target.path : undefined, removal.ids);
     case "path":
-      // A binding is read as a path whichever it holds: a component id, or a collection path.
-      return pathReads(target.type === "component" ? target.id : target.type === "value-path" ? target.path : undefined, removal.ids);
-    case "formula":
-    case "condition": {
-      const source = target.type === "formula" || target.type === "condition" ? target.source : undefined;
+      return pathReads(target.type === "value-path" ? target.path : undefined, removal.ids);
+    case "formula": {
+      const source = target.type === "formula" ? target.source : undefined;
       const rowKeys = reference.site.document === "form" && reference.site.nodeId !== undefined ? rowKeysOf(removal, reference.site.nodeId) : [];
       return ruleReads(source, removal.ids, rowKeys);
     }
+    case "condition":
+      return target.type === "condition" && conditionReads(target.source, removal.ids);
     case "template":
       return target.type === "template" && textReads(target.text, removal.ids);
+    case "answer-template":
+      return target.type === "template" && answerTextReads(target.text, removal);
+    case "expression":
+      return target.type === "expression" && expressionReads(target.tree, removal.ids);
+    case "row-key":
+      // A key in the row of a collection, as written (`add row to items with sku = 1`): one of the removed fields' keys in that row.
+      return target.type === "row-key" && target.collection !== undefined && (removal.rowKeys.get(target.collection) ?? []).includes(target.key);
+    case "key":
+      // A map keyed by a component's id (a Check answers row's wording): the id itself.
+      return target.type === "component" && removal.ids.has(target.id);
     default:
       return false;
   }

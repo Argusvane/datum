@@ -2924,7 +2924,8 @@ export class BuilderController {
     return {
       root: this.editor.snapshot(),
       journey: documents.find((document) => document.id === "journeys")?.read() as DependentsSource["journey"],
-      pdf: documents.find((document) => document.id === "pdf")?.read() as DependentsSource["pdf"]
+      pdf: documents.find((document) => document.id === "pdf")?.read() as DependentsSource["pdf"],
+      tests: this.testsValue
     };
   }
 

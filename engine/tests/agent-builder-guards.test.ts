@@ -263,6 +263,18 @@ describe("remove_components and dependents", () => {
     expect(items.map((item) => item.kind)).toEqual(["journey"]);
   });
 
+  it("lists a test that reads a component among its dependents, never refuses or edits for it, and reports it under testsAffected", async () => {
+    const tests = { scenarios: [{ id: "test-8", source: 'test "Subscribes"\n  set subscribe = true\n' }] };
+    const builder = agentBuilder({ tests });
+    const read = okOf(await builder.execute("get_component", { componentId: "subscribe" })) as { dependents: { items: unknown[]; lines: string[] } };
+    expect(read.dependents.items).toEqual([{ kind: "test", testId: "test-8", testName: "Subscribes" }]);
+    expect(read.dependents.lines).toEqual(["Test “Subscribes” reads it and will fail (tests are never changed)"]);
+    const removed = okOf(await builder.execute("remove_components", { componentIds: ["subscribe"], removeReferences: true }));
+    expect(removed.referencesCleared).toEqual([]);
+    expect(removed.testsAffected).toEqual([{ id: "test-8", name: "Subscribes", refs: ["subscribe"] }]);
+    expect(builder.controller.tests()).toEqual(tests);
+  });
+
   it("reports tests by their component refs, never by a page ref", async () => {
     const builder = agentBuilder({ tests: { scenarios: [{ id: "test-9", source: 'test "Jumps"\n  go to subscribe\n  expect page = subscribe\n' }] } });
     const removed = okOf(await builder.execute("remove_components", { componentIds: ["subscribe"] }));

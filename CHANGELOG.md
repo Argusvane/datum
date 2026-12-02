@@ -299,6 +299,43 @@ release across npm, Maven Central and PyPI. 0.1.0 is published to npm only. What
   `structure-limit` instead of writing it or answering `internal`; a tool that fails after its change landed says so
   (`details.changed`, the components or paths it touched) and that it must not be retried.
 - Builder: the agent reads no longer return the site's translation catalog wording in component labels.
+- Builder: deleting a field lists a journey page's condition or route that reads it as an expression tree, and *Also
+  remove references* clears it, as it already did for one written as a formula.
+- Builder: deleting a field no longer lists or drops a journey's worked-out value whose formula spells the field: that
+  formula reads only the journey's own fields on its page. The delete prompt words the value that writes into the field
+  as "works out a value into it".
+- Builder: renaming a field no longer rewrites a `row.` or `ancestor.` read in a journey condition written as a formula
+  (a journey condition has no row or ancestor in scope, and a tree's was never rewritten), and deleting the field no
+  longer counts such a read as using it.
+- PDF builder: deleting a field lists a text block whose computed words (its expression) read the field, and *Also
+  remove references* takes the expression out, so the block prints its own text instead of a blank.
+- Builder: deleting a field lists a journey's Check answers step that words the field's row, and *Also remove
+  references* takes that wording out with its translations, instead of leaving it to word a later field that takes
+  the id.
+- Builder: deleting a field lists the printed form's header or footer when a slot writes the field's answer, and *Also
+  remove references* takes the placeholder out of the slot and its translations (a slot left with no placeholder goes,
+  as it would otherwise print its words where it printed nothing). The Header & footer card names a placeholder that
+  reads an answer no field holds.
+- PDF builder: renaming a field, or moving its data, rewrites its `{{id}}` placeholders in the translations of a text
+  block, a signature caption and a template fill too, so a translated PDF no longer prints them blank; a translation as
+  fresh as its text stays fresh. *Also remove references* takes the placeholder out of those translations as well.
+- Builder: renaming a field follows it into a journey the journeys' reader refuses (two pages sharing an id, a node of
+  the wrong shape), as deleting the field already listed and cleared it there, so fixing the journey later finds no
+  stale id. Only the field's references change; the rest of the journey is left as written.
+- PDF builder: renaming a repeating section, or moving its data, rewrites `{{ancestor.<section>.<key>}}` in a text
+  inside a nested repeat, as the outer repeat's binding is rewritten, instead of leaving it to print blank; deleting
+  the section already listed it.
+- PDF builder: a generated layout's field bound by a value path (`group.field`) follows a rename or a move of the field's
+  data, is listed when the field is deleted, and is no longer listed among the layout's problems, as the PDF prints it;
+  one that names no component or value path (`field.part`) is no longer listed when that field is deleted.
+- PDF builder: an open template layout's field mapped from a component follows a rename only when it names the
+  component's whole id, as the saved layout always did and as the PDF fills it.
+- Builder: deleting a field of a repeating section or data grid takes it out of the section's row fields
+  (`collection.itemFields`), so new rows no longer carry a key for a field the form no longer has; Undo puts it back.
+- Builder: deleting a field lists each test scenario that reads it, as "Test “…” reads it and will fail (tests are
+  never changed)". A delete never edits a test: with only tests listed the prompt offers no *Also remove references*
+  box, and a note says tests stay as written even when it is ticked. The assistant's `get_component` lists them among
+  the dependents, and `remove_components` reports them under `testsAffected` without refusing for them.
 
 ## [0.1.0] - 2026-11-26
 

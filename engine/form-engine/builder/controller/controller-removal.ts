@@ -3,8 +3,10 @@
  * references to it cleared in the same step. Kept apart from the controller, which holds the tree
  * and the selection a removal puts down.
  */
-import { CompositeCommand, RemoveComponentCommand, SetRulesCommand } from "../tree-editor/tree-editor.js";
+import type { FormTranslations } from "../../core/localization/translations.js";
+import { CompositeCommand, RemoveComponentCommand, SetPropertyCommand, SetRulesCommand } from "../tree-editor/tree-editor.js";
 import type { BuilderCommand } from "../history/command-history.js";
+import { rowFieldsCommand } from "./controller-commands.js";
 import { draftRulesCommand } from "./controller-drafts.js";
 import { pruneOwnersCommand } from "./controller-inserts.js";
 import type { ControllerInternals } from "./controller-internals.js";
@@ -12,6 +14,11 @@ import { outsideCommand } from "./controller-languages.js";
 import { slotMinReason } from "./controller-placement.js";
 import { collectIds } from "./controller-tree-shape.js";
 import { removalOf, rowKeysOf, rulesWithout, withoutDependents } from "./dependents.js";
+import type { PdfConfiguration } from "../../core/schema/pdf-layout.js";
+import { answerPathReads, textWithout } from "../references/removal.js";
+import { rewritePdfTextTranslations } from "../references/rewrite-translation-texts.js";
+import { clearPrintSlotReferences } from "../references/rewrite-print.js";
+import { withoutReviewLabelTranslations } from "../references/rewrite-translations.js";
 
 /**
  * The commands that clear what names `componentId`: the rules of other components, and the
@@ -22,6 +29,9 @@ export function referenceClearing(controller: ControllerInternals, componentId: 
   const cleared = withoutDependents(controller.dependentsSource(), componentId);
   const tree = controller.editor.componentTree();
   const commands: BuilderCommand[] = cleared.rules.map((entry) => new SetRulesCommand(tree, entry.componentId, entry.rules));
+  if (cleared.print) {
+    commands.push(new SetPropertyCommand(tree, tree.rootId(), "print", cleared.print));
+  }
   const outside = outsideCommand(controller, (document, value) =>
     document.id === "journeys" && cleared.journey !== undefined ? cleared.journey : document.id === "pdf" && cleared.pdf !== undefined ? cleared.pdf : value
   );
@@ -56,12 +66,25 @@ export function remove(controller: ControllerInternals, componentId: string, opt
   const references = options.removeReferences && removed ? referenceClearing(controller, componentId) : [];
   // The references first and the removal last: an Undo puts the component back before it
   // puts the rules and blocks that name it back. Its translations go in the same entry, from
-  // every language (delete prunes), and come back with it.
-  const prune = removed ? pruneOwnersCommand(controller, collectIds(removed)) : undefined;
+  // every language (delete prunes), and come back with it; with its references, so do the
+  // translations of the Check answers wording of its row the journeys' block loses, and the
+  // placeholders that read it in the header's and footer's and the PDF texts' translations.
+  const root = controller.editor.componentTree().getRoot();
+  const pdf = controller.outsideDocuments?.().find((document) => document.id === "pdf")?.read() as PdfConfiguration | undefined;
+  const cleared =
+    options.removeReferences && taken
+      ? (map: FormTranslations): FormTranslations => {
+          const printed = clearPrintSlotReferences(root, withoutReviewLabelTranslations(map, taken.ids), (path) => answerPathReads(path, taken)).translations;
+          return rewritePdfTextTranslations(printed, pdf, (text) => textWithout(text, taken.ids) as string) ?? {};
+        }
+      : undefined;
+  const prune = removed ? pruneOwnersCommand(controller, collectIds(removed), [], undefined, cleared) : undefined;
   // A rule an open draft holds would write the reference back at its Save, whether or not
   // the committed tree had one to clear. Cleared in the same entry, an Undo gives it back.
   const drafted = options.removeReferences && removed && taken ? draftRulesCommand(controller, (id, rules) => rulesWithout(rules, taken.ids, rowKeysOf(taken, id))) : undefined;
-  const steps = [...(drafted ? [drafted] : []), ...references, ...(prune ? [prune] : []), removal];
+  // A section outside the subtree that lists one of its fields among its row fields lists it no more, references or not.
+  const rowFields = removed ? rowFieldsCommand(controller.editor.componentTree(), new Set(collectIds(removed))) : undefined;
+  const steps = [...(drafted ? [drafted] : []), ...references, ...(prune ? [prune] : []), ...(rowFields ? [rowFields] : []), removal];
   controller.editor.execute(steps.length > 1 ? new CompositeCommand("REMOVE_COMPONENT", steps) : removal);
   // A draft for a component that no longer exists would be committed onto nothing, so it
   // goes with the subtree it belonged to.
@@ -136,7 +159,8 @@ export function removeComponents(controller: ControllerInternals, componentIds: 
   }
   controller.heldAction = undefined;
   const gone = new Set(ids.flatMap((id) => collectIds(tree.find(id)!)));
-  const commands: BuilderCommand[] = ids.map((id) => new RemoveComponentCommand(tree, id));
+  const rowFields = rowFieldsCommand(tree, gone);
+  const commands: BuilderCommand[] = [...(rowFields ? [rowFields] : []), ...ids.map((id) => new RemoveComponentCommand(tree, id))];
   const prune = pruneOwnersCommand(controller, gone);
   if (prune) {
     commands.push(prune);

@@ -93,13 +93,26 @@ export function renameAnswerPath(path: string, from: string, to: string, dataPat
 /**
  * Template text (`"Dear {{firstName}},"`: a PDF text block, a signature caption, a template
  * fill) after a rename: each placeholder reads the form by value path, so it follows as
- * {@link renameAnswerPath} has a path source follow, inside its own braces and spacing. A
- * scoped placeholder (`row.`, `ancestor.`, `host.`) reads an entry or the host by a key of its
- * own and is left as written. `text` itself when no placeholder changes.
+ * {@link renameAnswerPath} has a path source follow, inside its own braces and spacing. An
+ * enclosing repeat's entry (`{{ancestor.orders.ref}}`) is filed under the collection path the
+ * repeat binds, which follows as a path does, so the placeholder's collection path follows by the
+ * same rule (its key within the entry is the entry's own). Any other scoped placeholder (`row.`,
+ * `host.`) reads an entry or the host by a key of its own and is left as written. `text` itself
+ * when no placeholder changes.
  */
 export function renamePlaceholderPaths(text: string, from: string, to: string, dataPath?: ValuePathMoves): string {
-  return rewritePlaceholders(text, (path) => (isScopedExpressionPath(path) ? path : renameAnswerPath(path, from, to, dataPath)));
+  return rewritePlaceholders(text, (path) => {
+    if (path.startsWith(ANCESTOR)) {
+      const rest = path.slice(ANCESTOR.length);
+      const moved = renameAnswerPath(rest, from, to, dataPath);
+      return moved === rest ? path : ANCESTOR + moved;
+    }
+    return isScopedExpressionPath(path) ? path : renameAnswerPath(path, from, to, dataPath);
+  });
 }
+
+/** The scope of an enclosing entry, as a placeholder or a formula spells it. */
+const ANCESTOR = "ancestor.";
 
 /**
  * A value path after the moves of one edit, applied as one map: the path follows the most

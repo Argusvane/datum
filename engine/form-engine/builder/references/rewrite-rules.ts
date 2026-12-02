@@ -97,3 +97,22 @@ export function repointCopiedReferences(root: ComponentNode, renames: ReadonlyMa
     }
   }
 }
+
+/**
+ * The repeating sections under `root` outside `ids` that list one of `ids` among their row fields,
+ * each once, in tree order, with the list they keep once those are taken out: what a removal of
+ * `ids` leaves them. A section inside the removal goes with it.
+ */
+export function rowFieldsWithout(root: ComponentNode, ids: ReadonlySet<string>): Array<{ holder: ComponentNode; kept: string[] }> {
+  const out: Array<{ holder: ComponentNode; kept: string[] }> = [];
+  for (const reference of collectFormReferences(root)) {
+    if (reference.kind !== "row-field" || reference.target.type !== "component" || !ids.has(reference.target.id)) {
+      continue;
+    }
+    const holder = formNodeAt(root, reference.site.path);
+    if (!ids.has(holder.id) && out[out.length - 1]?.holder !== holder) {
+      out.push({ holder, kept: holder.collection!.itemFields!.filter((id) => !ids.has(id)) });
+    }
+  }
+  return out;
+}

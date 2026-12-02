@@ -703,7 +703,8 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
       const outsideReferences: Dependent[] = [];
       for (const child of removedTop) {
         for (const dependent of controller.dependentsOf(child.id)) {
-          if ((dependent.kind !== "rule" || !removedSet.has(dependent.componentId)) && !outsideReferences.some((known) => sameValue(known, dependent))) {
+          // A test is reported under testsAffected, never edited.
+          if (dependent.kind !== "test" && (dependent.kind !== "rule" || !removedSet.has(dependent.componentId)) && !outsideReferences.some((known) => sameValue(known, dependent))) {
             outsideReferences.push(structuredClone(dependent));
           }
         }
@@ -1573,7 +1574,7 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
     name: "remove_components",
     title: "Remove components",
     description:
-      "Removes components and everything inside them in one undo step. Refused with a list when other components' rules, journey pages or PDF layouts still read them, unless removeReferences is true (then those references are cleared too, one undo step per component). Tests that mention removed ids are reported, never edited. Confirm with the person before removing more than one component or anything with dependents; a single leaf is recoverable with undo. Languages, journeys and PDF layouts are removed with remove_part.",
+      "Removes components and everything inside them in one undo step. Refused with a list when other components' rules, the print header or footer, journey pages or PDF layouts still read them, unless removeReferences is true (then those references are cleared too, one undo step per component). Tests that mention removed ids are reported, never edited. Confirm with the person before removing more than one component or anything with dependents; a single leaf is recoverable with undo. Languages, journeys and PDF layouts are removed with remove_part.",
     inputSchema: {
       type: "object",
       required: ["componentIds"],
@@ -1628,9 +1629,10 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
       const removedAll = tops.flatMap((id) => subtreeIds(findNode(committed, id) as ComponentNode));
       const removedSet = new Set(removedAll);
       // A plain filter over dependentsOf: a rule owned by a component going too is no dependent; journeys and layouts stay.
+      // A test is no reason to refuse: it is reported under testsAffected and never edited.
       const dependents: Array<{ componentId: string; items: Dependent[]; lines: string[] }> = [];
       for (const id of tops) {
-        const items = controller.dependentsOf(id).filter((dependent) => dependent.kind !== "rule" || !removedSet.has(dependent.componentId));
+        const items = controller.dependentsOf(id).filter((dependent) => dependent.kind !== "test" && (dependent.kind !== "rule" || !removedSet.has(dependent.componentId)));
         if (items.length > 0) {
           dependents.push({ componentId: id, items: items.map((item) => structuredClone(item)), lines: dependentLines(items, scope.words.options()) });
         }

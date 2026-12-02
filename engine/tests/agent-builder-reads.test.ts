@@ -168,7 +168,14 @@ describe("get_component", () => {
     expect(options).toMatchObject({ kind: "options", shape: "[{ value, label }], or set configuration.data.sourceId for a data source" });
     expect((options?.options as unknown[]).length).toBe(3);
     expect(result.location).toEqual({ parentId: "root", slotId: "content", index: 2 });
-    expect(result.dependents).toEqual({ items: [{ kind: "rule", componentId: "message", name: "Message", rule: "requiredWhen" }], lines: [expect.any(String)] });
+    // The test that reads it is listed too, worded as never changed.
+    expect(result.dependents).toEqual({
+      items: [
+        { kind: "rule", componentId: "message", name: "Message", rule: "requiredWhen" },
+        { kind: "test", testId: "test-1", testName: "Other topic needs a message" }
+      ],
+      lines: [expect.any(String), "Test “Other topic needs a message” reads it and will fail (tests are never changed)"]
+    });
     expect(result.ruleKeys).toEqual(["visibleWhen", "requiredWhen", "enabledWhen", "readonlyWhen", "validWhen", "value", "defaultValue"]);
     expect((result.moveTargets as Array<Record<string, unknown>>)[0]).toMatchObject({ parentId: "root", slotId: "content", siblings: 4, current: 2 });
   });

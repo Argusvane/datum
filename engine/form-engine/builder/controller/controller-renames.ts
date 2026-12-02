@@ -1,12 +1,14 @@
 /**
  * Following a rename into what reads the old name. A component's rename is one step of the history
  * with all it rewrites: its row fields and collection path, the rules that read it, the rules in a
- * row that read a key it moved, the print header and footer, and its translations; an edit that
- * moves answers takes the same follow-ups. A language's rename reaches the PDF layouts' document
+ * row that read a key it moved, the print header and footer, its translations and the PDF texts'
+ * translations; an edit that moves answers takes the same follow-ups. A language's rename reaches the PDF layouts' document
  * language. Kept apart from the controller, which holds the steps these make.
  */
 import type { ComponentRules } from "../../core/schema/types.js";
-import { pluckKeyMovesOf, rowKeyMoveOf, type ValuePathMove } from "../formula/rename.js";
+import { pluckKeyMovesOf, renamePlaceholderPaths, rowKeyMoveOf, type ValuePathMove, type ValuePathMoves } from "../formula/rename.js";
+import type { PdfConfiguration } from "../../core/schema/pdf-layout.js";
+import { rewritePdfTextTranslations } from "../references/rewrite-translation-texts.js";
 import { movePrintSlotReferences } from "../references/rewrite-print.js";
 import { moveComponentTranslations } from "../references/rewrite-translations.js";
 import { renamePdfLayoutLanguage } from "../references/rewrite-pdf.js";
@@ -193,6 +195,12 @@ export function renameWith(controller: ControllerInternals, currentId: string, n
         ...(followed.rules.length > 0 ? { rules: followed.rules } : {}),
         ...(followed.unparsed.length > 0 ? { unparsed: followed.unparsed } : {})
       };
+      // The PDF texts' translations follow as their defaults do: the rename, then what the Save moved past it.
+      const announced = controller.renamedToAnnounce.dataPath;
+      followPdfTextTranslations(controller, currentId, nextId, announced ? [announced] : undefined);
+      if (moves.length > 0) {
+        followPdfTextTranslations(controller, "", "", moves);
+      }
       // Heard inside the step: a mode that rewrites a document of the form's own (a PDF
       // layout's condition, the scenarios) as it hears of the rename writes into this entry.
       controller.emitChange("edit");
@@ -236,6 +244,7 @@ export function executeMovingData(controller: ControllerInternals, command: Buil
   step.join(() => {
     followRowKeys(controller, tree, moves);
     followPrintSlots(controller, tree, moves);
+    followPdfTextTranslations(controller, "", "", moves);
     controller.dataMovedToAnnounce = moves;
   });
   return step;
@@ -255,6 +264,22 @@ export function followPrintSlots(controller: ControllerInternals, tree: Componen
   const translated = translationsCommand(controller, controller.translationsValue, followed.translations);
   if (translated) {
     controller.editor.execute(translated);
+  }
+}
+
+/**
+ * The translations of the PDF layouts' texts that take placeholders follow `from` → `to` (no id
+ * when `from` is empty) and the moves of data (`dataPath`) as the layouts' own texts do
+ * (`renamePlaceholderPaths`), the mode rewriting those as it hears the change: the index's
+ * `translation-pdf-text`, read against the layouts the PDF mode lends. Run inside the step, so
+ * its Undo takes them back.
+ */
+export function followPdfTextTranslations(controller: ControllerInternals, from: string, to: string, dataPath: ValuePathMoves | undefined): void {
+  const pdf = controller.outsideDocuments?.().find((document) => document.id === "pdf")?.read() as PdfConfiguration | undefined;
+  const next = rewritePdfTextTranslations(controller.translationsValue, pdf, (text) => renamePlaceholderPaths(text, from, to, dataPath));
+  const command = translationsCommand(controller, controller.translationsValue, next);
+  if (command) {
+    controller.editor.execute(command);
   }
 }
 

@@ -10,7 +10,7 @@ import { followCollectionPath } from "./controller-data-paths.js";
 import type { ComponentDraft } from "./controller-drafts.js";
 import { canonicalJson, isPlainObject } from "./controller-property-paths.js";
 import { renameRules } from "./controller-renames.js";
-import { rowFieldHolders } from "../references/rewrite-rules.js";
+import { rowFieldHolders, rowFieldsWithout } from "../references/rewrite-rules.js";
 
 /**
  * Open drafts' rules as a step rewrote them (a removal's references cleared from them, a moved
@@ -125,4 +125,27 @@ export function renameNodeCommand(tree: ComponentTree, from: string, to: string)
       }
     }
   };
+}
+
+/**
+ * The row fields of the repeating sections that list a component a removal takes (`ids`, the
+ * subtree), taken out of their lists as a part of the removal's step: the runtime keys every entry
+ * by the list, so a field the form no longer has would stay a key of each row. Read from the tree
+ * as the command is made (the reference index's row fields, {@link rowFieldsWithout}); Undo puts
+ * each list back as it was. `undefined` when no section lists one.
+ */
+export function rowFieldsCommand(tree: ComponentTree, ids: ReadonlySet<string>): BuilderCommand | undefined {
+  const changes = rowFieldsWithout(tree.getRoot(), ids).map(({ holder, kept }) => ({ id: holder.id, before: [...holder.collection!.itemFields!], after: kept }));
+  if (changes.length === 0) {
+    return undefined;
+  }
+  const set = (which: "before" | "after"): void => {
+    for (const change of changes) {
+      const holder = tree.find(change.id);
+      if (holder?.collection) {
+        holder.collection.itemFields = [...change[which]];
+      }
+    }
+  };
+  return { id: "ROW_FIELDS", execute: () => set("after"), undo: () => set("before") };
 }

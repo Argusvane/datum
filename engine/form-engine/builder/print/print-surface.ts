@@ -62,6 +62,7 @@ import { PRINT_RENDITIONS, type PrintRendition } from "../../core/schema/print.j
 import { declaredDefaultLocale, localeDisplayName, supportedLocaleCodes } from "../../core/localization/supported-locales.js";
 import { defaultFormText } from "../../core/localization/form-texts.js";
 import { loadTestsPanel } from "../web-component/tests-panel-loader.js";
+import { missingSlotPaths, printValuePaths } from "./print-slot-bindings.js";
 import { confirmRemoteContent, holdRemoteImages, isRemoteContentConfirmed, onRemoteContentConfirmed, pageOf } from "../web-component/remote-images.js";
 import {
   PRINT_SLOTS,
@@ -800,8 +801,15 @@ export class DatumBuilderPrintElement extends HTMLElementBase {
     if (scale) {
       this.paintScaleProblem(scale);
     }
+    const paths = this.ctrl ? printValuePaths(this.ctrl.snapshot()) : undefined;
     for (const slot of view.slots) {
       const id = `${slot.region}.${slot.slot}`;
+      // What the slot reads that no field holds, from what the box holds now (typed, or the form's value).
+      const missing = card.querySelector<HTMLElement>(`[data-print-slot-missing="${id}"]`);
+      const box = card.querySelector<HTMLInputElement>(`[data-print-slot="${id}"]`);
+      if (missing && box && paths) {
+        this.paintSlotMissing(missing, missingSlotPaths(box.value, paths));
+      }
       // Anything typed is the author's own text, the default's words too: the badge goes at once, before the write lands.
       const authored = slot.authored || this.writeTimers.has(`slot:${id}`);
       const reset = card.querySelector<HTMLElement>(`[data-print-slot-reset="${id}"]`);
@@ -813,6 +821,12 @@ export class DatumBuilderPrintElement extends HTMLElementBase {
         badge.hidden = authored;
       }
     }
+  }
+
+  /** A slot's note naming the answers it reads that no field holds (`missingSlotPaths`), hidden when there are none. */
+  private paintSlotMissing(note: HTMLElement, names: readonly string[]): void {
+    note.hidden = names.length === 0;
+    note.textContent = names.length === 0 ? "" : this.t("printing.slot.missing", { names: names.map((name) => `{{${name}}}`).join(", ") });
   }
 
   /** The scale box's problem and its `aria-invalid`, read from what the box holds now (typed, or the form's value taken in place). */
@@ -843,9 +857,11 @@ export class DatumBuilderPrintElement extends HTMLElementBase {
       .map((rendition) => `<option value="${rendition}"${rendition === view.defaultRendition ? " selected" : ""}>${esc(this.t(`printing.version.${rendition}`))}</option>`)
       .join("");
     const fields = this.ctrl ? printFieldOptions(this.ctrl.snapshot(), this.ctrl.currentLocale(), this.ctrl.definitionKinds(), labelSourcesOf(this.ctrl)) : [];
+    const valuePaths = this.ctrl ? printValuePaths(this.ctrl.snapshot()) : [];
     const slotRows = view.slots
       .map((slot) => {
         const id = `${slot.region}.${slot.slot}`;
+        const missing = missingSlotPaths(slot.value, valuePaths);
         const label = this.t(`printing.slot.${slot.region}.${slot.slot}`);
         const domId = `print-slot-${slot.region}-${slot.slot}`;
         const insertLabel = this.t("printing.insert.label", { slot: label });
@@ -866,7 +882,8 @@ export class DatumBuilderPrintElement extends HTMLElementBase {
         return `<div class="slot">
           <div class="slot-head"><label for="${domId}">${esc(label)}</label>
             <span class="badge" data-print-slot-default="${id}">${esc(this.t("printing.slot.default"))}</span></div>
-          <input type="text" id="${domId}" data-print-slot="${id}" value="${esc(slot.value)}" spellcheck="false" autocomplete="off" />
+          <input type="text" id="${domId}" data-print-slot="${id}" value="${esc(slot.value)}" spellcheck="false" autocomplete="off" aria-describedby="${domId}-missing" />
+          <p class="note" data-tone="warning" id="${domId}-missing" data-print-slot-missing="${id}" role="status"${missing.length === 0 ? " hidden" : ""}>${missing.length === 0 ? "" : esc(this.t("printing.slot.missing", { names: missing.map((name) => `{{${name}}}`).join(", ") }))}</p>
           <div class="slot-tools">
             <span class="insert" data-print-insert-wrap="${id}">
               <button type="button" class="btn small" data-print-insert="${id}" aria-haspopup="menu" aria-expanded="false" aria-controls="${domId}-insert" aria-label="${esc(insertLabel)}">${esc(this.t("printing.insert.button"))} <span aria-hidden="true">▾</span></button>

@@ -406,9 +406,11 @@ export interface DeleteConfirmation {
   /**
    * What else in the form names it (`BuilderController.dependentsOf`), worded by
    * `dependentsHeading` and `dependentLines`. Absent or empty: the dialog is the plain one.
-   * Present: the list, and an "Also remove references" box (`data-confirm-also-remove`), unticked.
+   * Present: the list, and an "Also remove references" box (`data-confirm-also-remove`), unticked,
+   * when something listed can be cleared (`clears`, true when absent). `tests`: test scenarios are
+   * among them, which a delete never changes, box or not, and a note says so.
    */
-  dependents?: { heading: string; lines: readonly string[] } | undefined;
+  dependents?: { heading: string; lines: readonly string[]; clears?: boolean; tests?: boolean } | undefined;
 }
 
 /**
@@ -429,17 +431,26 @@ export function deleteConfirmHtml(pending: DeleteConfirmation | undefined, words
     { what }
   );
   // The places that name it, and the box that takes them along in the same undo step; the
-  // note under the box says what happens to them without it.
+  // note under the box says what happens to them without it. Tests are never taken along: with
+  // only tests listed there is no box, and a note says a delete leaves them as written.
   const dependents = pending.dependents && pending.dependents.lines.length > 0 ? pending.dependents : undefined;
   const dependentsBlock = dependents
     ? `<p class="db-confirm-dependents-head" id="db-confirm-dependents-head">${esc(dependents.heading)}</p>
       <ul class="db-confirm-dependents" data-confirm-dependents aria-labelledby="db-confirm-dependents-head">${dependents.lines
         .map((line) => `<li>${esc(line)}</li>`)
         .join("")}</ul>
-      <label class="db-confirm-also"><input type="checkbox" data-confirm-also-remove aria-describedby="db-confirm-keep" />${esc(
-        builderText("confirm.delete.alsoRemove", undefined, words)
-      )}</label>
+${
+        dependents.clears === false
+          ? ""
+          : `<label class="db-confirm-also"><input type="checkbox" data-confirm-also-remove aria-describedby="db-confirm-keep" />${esc(
+              builderText("confirm.delete.alsoRemove", undefined, words)
+            )}</label>
       <p class="db-confirm-keep" id="db-confirm-keep">${esc(builderText("confirm.delete.dependents.keep", undefined, words))}</p>`
+      }${
+        dependents.tests
+          ? `<p class="db-confirm-keep" data-confirm-tests>${esc(builderText(dependents.clears === false ? "confirm.delete.dependents.testsOnly" : "confirm.delete.dependents.testsKept", undefined, words))}</p>`
+          : ""
+      }`
     : "";
   // Focus lands on Cancel: the destructive answer to a question a stray click raised should
   // take a deliberate move, not the Enter the author was already pressing.

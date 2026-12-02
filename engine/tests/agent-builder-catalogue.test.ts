@@ -75,7 +75,7 @@ describe("the write tools", () => {
       "Moves a component into another container, or to another position among its siblings. index is the final 0-based position among the other children; after names a sibling to land right after; leave both out to append. If the move is not allowed, the result lists where the component may go. One undo step."
     );
     expect(description("remove_components")).toBe(
-      "Removes components and everything inside them in one undo step. Refused with a list when other components' rules, journey pages or PDF layouts still read them, unless removeReferences is true (then those references are cleared too, one undo step per component). Tests that mention removed ids are reported, never edited. Confirm with the person before removing more than one component or anything with dependents; a single leaf is recoverable with undo. Languages, journeys and PDF layouts are removed with remove_part."
+      "Removes components and everything inside them in one undo step. Refused with a list when other components' rules, the print header or footer, journey pages or PDF layouts still read them, unless removeReferences is true (then those references are cleared too, one undo step per component). Tests that mention removed ids are reported, never edited. Confirm with the person before removing more than one component or anything with dependents; a single leaf is recoverable with undo. Languages, journeys and PDF layouts are removed with remove_part."
     );
     expect(description("duplicate_component")).toBe(
       "Copies a component, with everything inside it, right after the original; the copy gets fresh ids, no data keys, and its rules are re-pointed to the copies. Returns the new id and the id map. One undo step."

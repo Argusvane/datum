@@ -101,11 +101,11 @@ export interface ReferenceSite {
   /** The language of a translation. */
   locale?: string;
   /**
-   * A test scenario entry (its position and id, and the journey its scenario runs when it says
-   * so with `given journey`), the span of the reference in the entry's source, and the kind of
+   * A test scenario entry (its position and id, its scenario's name, and the journey it runs
+   * when it says so with `given journey`), the span of the reference in the entry's source, and the kind of
    * step on the reference's line (`expectValue`, `expectFormula`, …) when it is a step's.
    */
-  scenario?: { index: number; id: string; journey?: string };
+  scenario?: { index: number; id: string; journey?: string; name?: string };
   span?: { line: number; start: number; end: number };
   statement?: string;
 }
@@ -137,17 +137,24 @@ export interface Reference {
 /**
  * How a reader of the form reads a kind of reference:
  * - `id`: the component whose id it is, exactly;
- * - `bound-id`: a generated layout's binding, a component id (a PDF field's `componentId`) or a
- *   collection path (a repeat's), which the dependents read as a path either way;
+ * - `bound-id`: a generated layout's binding: a component id (a PDF field's `componentId`), which
+ *   names a component by its id or its value path outside any collection, exactly, as the
+ *   renderer resolves it; or a collection path (a repeat's), read as a path;
  * - `path`: a value path, by its leading name or the data path it reaches;
  * - `formula`: a stored rule, a formula or its object form, by the paths the parser reads;
- * - `condition`: a journey condition, a formula or an expression tree, by its paths;
+ * - `condition`: a journey condition, a formula or an expression tree, by its form-scoped paths
+ *   (a journey condition has no entry, ancestor or host in scope);
+ * - `own-formula`: a worked-out value's formula, which reads the journey's own fields on its page
+ *   and nothing of the form;
  * - `expression`: an expression tree, by its `path` nodes;
  * - `template`: a text (or a localized text) by its `{{path}}` placeholders;
+ * - `answer-template`: a text by the `{{path}}` placeholders that read an answer, each by its value
+ *   path alone (the printed form's header and footer, whose title, date, page counters, receipt
+ *   and host are the slot's own words);
  * - `key`: a key of a map that is a component id (a Check answers row, a translation's owner);
  * - `row-key`, `page`, `journey`, `locale`: those names, in their own namespaces.
  */
-export type ReferenceReads = "id" | "bound-id" | "path" | "formula" | "condition" | "expression" | "template" | "key" | "row-key" | "page" | "journey" | "locale";
+export type ReferenceReads = "id" | "bound-id" | "path" | "formula" | "condition" | "own-formula" | "expression" | "template" | "answer-template" | "key" | "row-key" | "page" | "journey" | "locale";
 
 /** One kind of reference in the registry: the document it lives in, and how a reader reads it. */
 export interface ReferenceKind {

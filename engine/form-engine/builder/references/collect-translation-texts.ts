@@ -3,8 +3,8 @@
  * text block's text, a signature's caption and a template mapping's fill are translated with the
  * `{{path}}` placeholders their default has, so a translation names the paths its default names.
  * Which texts take them is the layout's to say, so the layouts' block is read beside the map.
- * Locale by locale, in the map's order. Kept apart from the map's other references, which the
- * builder reads on every rename; nothing follows these yet.
+ * Locale by locale, in the map's order. Kept apart from the map's other references, as it reads
+ * the layouts too; `rewrite-translation-texts.ts` follows them.
  */
 import type { PdfConfiguration } from "../../core/schema/pdf-layout.js";
 import type { FormTranslations } from "../../core/localization/translations.js";
