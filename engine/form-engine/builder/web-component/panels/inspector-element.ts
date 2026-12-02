@@ -82,86 +82,11 @@ import { BuilderPanelElement, PANEL_TITLE_STYLES } from "./panel-element.js";
 import { InspectorOptionsDialog, type InspectorOptionsDialogHost } from "./inspector-options-dialog.js";
 import { InspectorRules, FIELD_FORMULA_PREFIX, type InspectorRulesHost } from "./inspector-rules.js";
 import { numberBoxValue, type ExpressionWorkingState, emptyExpressionState, type RulesWorkingState, emptyRulesState } from "./inspector-shared.js";
+import { captureFocus, focusOf, restoreFocus, syncBoxesToPainted, type FocusedControl } from "./inspector-focus.js";
 
 /** The sections the properties panel draws for `model`: without the boxes the canvas's binding does not draw. */
 function drawnModel(model: InspectorModel | undefined): InspectorModel | undefined {
   return model === undefined ? undefined : drawnInspectorModel(model);
-}
-
-/**
- * Addresses the focused control across a panel repaint (see `captureFocus`). Every property
- * and rule edit repaints the whole panel, which would otherwise drop focus after a single
- * character and make a text box impossible to type into.
- */
-export interface FocusedControl {
-  key: string;
-  start: number | null;
-  end: number | null;
-  /**
-   * The live control itself, kept when it cannot report its caret — a `type="number"` box has
-   * no selection API — so the repaint can put it back in place of its fresh copy instead of
-   * focusing that copy with the caret at the start. Its `value` is also the text as typed:
-   * a `1.` or a cleared box, which the number in the draft would have redrawn as `1` or `0`.
-   */
-  live?: HTMLInputElement;
-}
-
-/**
- * The dataset attributes that together address one control. Matching walks the rendered
- * elements and compares these rather than building an attribute selector: property paths and
- * locale codes would need escaping, and `CSS.escape` is not available in every DOM
- * implementation the panels run under (jsdom, notably).
- */
-const FOCUS_KEY_ATTRIBUTES = [
-  "prop",
-  "rule",
-  // A mode's root choice: it commits and the panel repaints under it.
-  "modeChoice",
-  // The Logic tab's controls: the formula box (while it is the plain textarea), the Off /
-  // Formula pills, the Runs options, the "Try one" chips and the editor's Retry.
-  "ruleFormula",
-  "ruleMode",
-  "ruleRun",
-  "ruleTry",
-  "ruleEditorRetry",
-  "propertyFilter",
-  // The Values section's row selects and its Match by order button.
-  "valueMapRow",
-  "valueMapOrder",
-  "valueMapStale",
-  // The options editor's cells and add-row inputs.
-  "optionRow",
-  "optionPart",
-  "optionsNew",
-  "optionsMove",
-  "optionsRemove",
-  // The form-level Identity section's boxes (form id, version, schema version).
-  "identityField",
-  // The Formulas section's policy select.
-  "formulaErrors",
-  // The Browser assistants section's select.
-  "agentTools",
-  // Another mode's row on the Form panel ("Opens as"), whose choice can repaint the panel at once.
-  "rootSetting",
-  // The Style tab's choices: a look's radio keeps focus when a change repaints the tab, so the arrow keys carry on.
-  "styleOption",
-  "styleGroupClear",
-  // The footer's problem count and the list it opens, so a repaint keeps focus on them.
-  "inspectorProblems",
-  "problemGo",
-  "inspectorSave",
-  // The JSON view's box while it is the plain textarea (before the editor loads, or if it never does).
-  "jsonEdit"
-] as const;
-
-function focusKeyFor(element: HTMLElement): string | undefined {
-  // `name=value` pairs for the attributes that are present, rather than a fixed-width row with
-  // a filler for the absent ones: an absent attribute and an empty one then stay distinct
-  // without needing a sentinel value no attribute may hold.
-  const parts = FOCUS_KEY_ATTRIBUTES.filter((name) => element.dataset[name] !== undefined).map(
-    (name) => `${name}=${element.dataset[name]}`
-  );
-  return parts.length > 0 ? parts.join("|") : undefined;
 }
 
 /**
@@ -1038,129 +963,6 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     return rules ? Object.values(rules).filter((value) => value !== undefined && value !== null).length : 0;
   }
 
-  private captureFocus(): FocusedControl | undefined {
-    const active = this.root.activeElement as
-      | HTMLInputElement
-      | HTMLSelectElement
-      | HTMLTextAreaElement
-      | null;
-    if (!active) {
-      return undefined;
-    }
-    const key = focusKeyFor(active);
-    if (key === undefined) {
-      return undefined;
-    }
-    const hasSelection =
-      active instanceof HTMLTextAreaElement ||
-      (active instanceof HTMLInputElement && (active.type === "text" || active.type === ""));
-    return {
-      key,
-      start: hasSelection ? active.selectionStart : null,
-      end: hasSelection ? active.selectionEnd : null,
-      ...(active instanceof HTMLInputElement && active.type === "number" ? { live: active } : {})
-    };
-  }
-
-  /** Where `element` is, to be found again after a repaint: its key and caret, never the element itself. */
-  private focusOf(element: HTMLElement): FocusedControl | undefined {
-    const key = focusKeyFor(element);
-    if (key === undefined) {
-      return undefined;
-    }
-    const hasSelection =
-      element instanceof HTMLTextAreaElement || (element instanceof HTMLInputElement && (element.type === "text" || element.type === ""));
-    return {
-      key,
-      start: hasSelection ? (element as HTMLInputElement | HTMLTextAreaElement).selectionStart : null,
-      end: hasSelection ? (element as HTMLInputElement | HTMLTextAreaElement).selectionEnd : null
-    };
-  }
-
-  /**
-   * Puts the live number box back where the repaint drew its copy, so the caret stays where
-   * the author left it (see {@link FocusedControl.live}). Only while the draft still says what
-   * the box says: after Escape reverts the draft, the fresh copy's value is the one to show.
-   * The copy's attributes come across — bounds, help ids, anything the repaint recomputed.
-   */
-  private keepLiveControl(live: HTMLInputElement, fresh: HTMLElement): HTMLElement {
-    if (!(fresh instanceof HTMLInputElement) || fresh.type !== live.type) {
-      return fresh;
-    }
-    // Text the draft cannot hold (a cleared box, "0.", "1e": numberBoxValue drafts nothing) is the
-    // author mid-typing, so the live box stays; otherwise it stays only while the draft agrees.
-    if (numberBoxValue(live.value) !== undefined && Number(fresh.value) !== Number(live.value)) {
-      return fresh;
-    }
-    for (const { name } of [...live.attributes]) {
-      if (!fresh.hasAttribute(name)) {
-        live.removeAttribute(name);
-      }
-    }
-    for (const { name, value } of [...fresh.attributes]) {
-      live.setAttribute(name, value);
-    }
-    fresh.replaceWith(live);
-    return live;
-  }
-
-  /**
-   * After a discard, writes the painted value into any kept live text or number box that still
-   * shows typed text. A keystroke paints nothing (liveBoxWrite), so the revert repaints markup
-   * equal to the current markup, writeMarkup skips the DOM, and the box would keep lying. The
-   * node is never replaced; the markup's value attribute is the painted value.
-   */
-  private syncBoxesToPainted(): void {
-    for (const box of this.root.querySelectorAll<HTMLInputElement>("input[data-prop]")) {
-      if (box.type !== "number" && box.type !== "text" && box.type !== "") {
-        continue;
-      }
-      const painted = box.getAttribute("value") ?? "";
-      if (box.value !== painted) {
-        box.value = painted;
-      }
-    }
-  }
-
-  private restoreFocus(snapshot: FocusedControl | undefined): void {
-    if (!snapshot) {
-      return;
-    }
-    let next: HTMLElement | undefined;
-    for (const candidate of this.root.querySelectorAll<HTMLElement>(
-      "input, select, textarea, button"
-    )) {
-      if (focusKeyFor(candidate) === snapshot.key) {
-        next = candidate;
-        break;
-      }
-    }
-    // "Remove stale entries" is drawn only while there are stale entries: pressed, it is gone, and
-    // focus goes to the Values section's next control rather than to nothing.
-    if (!next && snapshot.key.startsWith("valueMapStale=")) {
-      const path = snapshot.key.slice("valueMapStale=".length);
-      const section = [...this.root.querySelectorAll<HTMLElement>("[data-value-map]")].find((element) => element.dataset.valueMap === path);
-      next = section?.querySelector<HTMLElement>("[data-value-map-order], [data-value-map-row]") ?? undefined;
-    }
-    if (!next) {
-      return;
-    }
-    if (snapshot.live) {
-      next = this.keepLiveControl(snapshot.live, next);
-    }
-    next.focus();
-    if (
-      snapshot.start !== null &&
-      (next instanceof HTMLInputElement || next instanceof HTMLTextAreaElement)
-    ) {
-      try {
-        next.setSelectionRange(snapshot.start, snapshot.end ?? snapshot.start);
-      } catch {
-        // Not every input type supports a selection range.
-      }
-    }
-  }
-
   /** What {@link rulesTab} reads and writes of this inspector, read when it is needed. */
   private rulesTabHost(): InspectorRulesHost {
     const inspector = this;
@@ -1215,8 +1017,8 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
       wordsFor: (fallbackLocale) => inspector.wordsFor(fallbackLocale),
       subjectId: () => inspector.subjectId(),
       paint: () => inspector.paint(),
-      captureFocus: () => inspector.captureFocus(),
-      restoreFocus: (snapshot) => inspector.restoreFocus(snapshot)
+      captureFocus: () => captureFocus(inspector.root),
+      restoreFocus: (snapshot) => restoreFocus(inspector.root, snapshot)
     };
   }
 
@@ -1317,7 +1119,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     }
     const left = this.leftBox;
     if (left && left.nodeId === nodeId) {
-      this.restoreFocus(left.focus);
+      restoreFocus(this.root, left.focus);
     }
   }
 
@@ -1864,7 +1666,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     // committed selection.
     const node = controller?.editedNode(committedId);
     const isRoot = !!controller && committedId === controller.rootId();
-    const focusSnapshot = this.captureFocus();
+    const focusSnapshot = captureFocus(this.root);
     // A subject offered no rules (a mode's rules are per node type) has no Rules
     // tab; a panel left on it moves to Properties, as it does for a mode that keeps none.
     const hasRules = this.subjectHasRules();
@@ -2096,7 +1898,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
       }
     }
     this.bind();
-    this.restoreFocus(focusSnapshot);
+    restoreFocus(this.root, focusSnapshot);
     this.placeFindingFocus();
     this.applyPropertyFilter();
     this.mountJsonViewer(node?.id, jsonLifted);
@@ -2926,7 +2728,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
         this.expressionState = emptyExpressionState("");
         this.ctrl?.discardDraft(this.subjectId());
         this.paint();
-        this.syncBoxesToPainted();
+        syncBoxesToPainted(this.root);
         return;
       }
       if (target.closest?.("[data-inspector-delete]")) {
@@ -3188,7 +2990,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
       const nodeId = this.subjectId();
       // Where Keep editing goes back to: a box of the body, not a dialog's.
       const left = target && nodeId !== undefined && target.matches?.("input, select, textarea") && target.closest(".inspector-body") && !target.closest("dialog")
-        ? this.focusOf(target)
+        ? focusOf(target)
         : undefined;
       if (left && nodeId !== undefined) {
         this.leftBox = { nodeId, focus: left };
@@ -3277,7 +3079,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
         this.jsonState = undefined;
         this.expressionState = emptyExpressionState("");
         this.ctrl.discardDraft(subject);
-        this.syncBoxesToPainted();
+        syncBoxesToPainted(this.root);
       }
     });
   }
