@@ -1649,7 +1649,10 @@ choices. `layoutFrom(root)` folds the tree back and drops unmapped widgets, a ma
 names a field the PDF does not list (once the PDF's fields are read: the tree has a widget for each
 listed field only, so a mapping kept from another PDF is left behind at the first fold), a value map the
 Values section cannot show, drawing choices back at their defaults and settings back at theirs, so the persisted
-shape stays minimal; a literal source keeps its type (boolean, number) through the designer. With
+shape stays minimal; a literal source keeps its type (boolean, number) through the designer. A
+signature field or an attachment name of spaces is left unset, and a root setting the layout's
+reader refuses (an attachment name with a `/` or `\` in it) holds the root's Apply back under its
+box, so the designer never saves a layout the next Open or a render would drop as unusable. With
 no PDF executor the tree holds the root and the areas, and the mappings ride along untouched.
 The designer's status line counts any field that still has no page (`pdf.summary.unplaced`):
 the field boxes need the kernel to place each widget, and a field without a page has no box to

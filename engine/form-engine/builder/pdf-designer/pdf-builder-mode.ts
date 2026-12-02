@@ -2728,7 +2728,7 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
       // The root's notes are the mode's (its condition); a widget's or an area's are
       // the designer's — whichever is current, since a form change swaps it (refreshTemplateComponents).
       notes: (edited, tree, componentId) => (componentId === tree.id ? entry.notes(edited, tree, componentId) : (entry.template?.notesFor(edited, tree, componentId) ?? [])),
-      problems: (edited, tree, componentId) => (componentId === tree.id ? [] : (entry.template?.problemsFor(edited, tree, componentId) ?? []))
+      problems: (edited, tree, componentId) => entry.template?.problemsFor(edited, tree, componentId) ?? []
     });
     this.refreshReported(entry);
     entry.viewer?.setDocument(inspected?.info, inspected?.bytes);

@@ -15,7 +15,7 @@ import { addressOf, readTranslation, resolveText, type FormTranslations, type Te
 import { readSourceId } from "../../core/schema/data-source-capability.js";
 import { parseInlineOptions } from "../../core/schema/inline-options.js";
 import type { RuleSource } from "../../core/expressions/expression.js";
-import { DEFAULT_PDF_AREA_DRAW, pdfFieldNameProblem, readPdfValueMap, resolvePdfAreaFields, type PdfFieldMapping, type PdfFieldMappingSource, type PdfMappingBinding, type PdfTemplateArea, type PdfTemplateAreaDraw, type PdfTemplateAreaField, type PdfTemplateLayout, type PdfTemplateSource, type PdfValueFormat } from "../../core/schema/pdf-layout.js";
+import { DEFAULT_PDF_AREA_DRAW, pdfFieldNameProblem, readPdfValueMap, resolvePdfAreaFields, validatePdfLayout, type PdfFieldMapping, type PdfFieldMappingSource, type PdfMappingBinding, type PdfTemplateArea, type PdfTemplateAreaDraw, type PdfTemplateAreaField, type PdfTemplateLayout, type PdfTemplateSource, type PdfValueFormat } from "../../core/schema/pdf-layout.js";
 import type { ComponentNode } from "../../core/schema/types.js";
 import type { PdfTemplateFieldInfo, PdfTemplateInfo } from "../../render/pdf/pdf-abi.js";
 import type { PdfBindableComponent } from "../../render/pdf/pdf-components.js";
@@ -108,7 +108,7 @@ export interface PdfTemplateDesigner {
   coverageOf(root: ComponentNode, formRoot?: ComponentNode): TemplateCoverage;
   /** What the inspector says about a widget or an area as it stands (see `BuilderControllerOptions.notes`). */
   notesFor(edited: ComponentNode, tree: ComponentNode, componentId: string): BuilderNote[];
-  /** What holds an area's Save back (see `BuilderControllerOptions.problems`): a page the PDF lacks, a field name a PDF cannot hold. */
+  /** What holds a node's Save back (see `BuilderControllerOptions.problems`): a page the PDF lacks, a field name a PDF cannot hold, a root setting the layout's reader refuses. */
   problemsFor(edited: ComponentNode, tree: ComponentNode, componentId: string): BuilderProblem[];
   /** The form's components a widget or an area may be filled from. */
   components: PdfBindableComponent[];
@@ -366,6 +366,25 @@ function pruneSignature(value: unknown): Record_ | undefined {
   const out = pruneDefaults(value);
   if (out && isRecord(value) && value.appearance === false) {
     out.appearance = false;
+  }
+  // A field name of spaces names no field: left in, the layout would read as unusable and be dropped.
+  if (out && typeof out.field === "string" && out.field.trim() === "") {
+    delete out.field;
+  }
+  return out;
+}
+
+/** The archival block with its defaults left out, and an attachment name of spaces with them: it is no name, and the default is used. */
+function pruneConformance(value: unknown): Record_ | undefined {
+  const out = pruneDefaults(value);
+  const attachment = out?.attachment;
+  if (out && isRecord(attachment) && typeof attachment.name === "string" && attachment.name.trim() === "") {
+    const { name: _blank, ...rest } = attachment;
+    if (Object.keys(rest).length > 0) {
+      out.attachment = rest;
+    } else {
+      delete out.attachment;
+    }
   }
   return out;
 }
@@ -732,7 +751,7 @@ export function createPdfTemplateDesigner(options: PdfTemplateDesignerOptions): 
     for (const [key, value] of [
       ["options", pruneDefaults(fill)],
       ["accessibility", isRecord(accessibility) ? accessibility : undefined],
-      ["conformance", pruneDefaults(conformance)],
+      ["conformance", pruneConformance(conformance)],
       ["signature", pruneSignature(signature)],
       ["attachments", pruneDefaults(attachments)]
     ] as const) {
@@ -839,6 +858,23 @@ export function createPdfTemplateDesigner(options: PdfTemplateDesignerOptions): 
       }
     }
     return issues;
+  };
+
+  /**
+   * What holds the root's Save back: a setting the layout's reader refuses, which would leave
+   * a layout the next Open and every render drop as unusable. Each is said under the setting it
+   * names; an attachment name in the designer's words, the rest in the reader's.
+   */
+  const rootProblems = (edited: ComponentNode): BuilderProblem[] => {
+    const problems: BuilderProblem[] = [];
+    for (const problem of validatePdfLayout(layoutFrom(edited))) {
+      const target = /^([A-Za-z][\w.]*) /.exec(problem)?.[1];
+      if (target === undefined || problems.some((entry) => entry.target === target)) {
+        continue;
+      }
+      problems.push({ target, message: target === "conformance.attachment.name" ? builderText("pdf.attachment.name.path", undefined, text) : problem });
+    }
+    return problems;
   };
 
   /** The widgets of `tree` whose Values section warns now: answers no option takes, or entries that match nothing. */
@@ -981,7 +1017,7 @@ export function createPdfTemplateDesigner(options: PdfTemplateDesignerOptions): 
       // The Values notice follows the draft as the map is edited, so it is not held to the committed node.
       return [...issues, ...valueMapNotes(edited)];
     },
-    problemsFor: (edited, tree) => issuesOf(edited, tree, true),
+    problemsFor: (edited, tree) => (edited.type === PDF_TEMPLATE_COMPONENT_TYPE ? rootProblems(edited) : issuesOf(edited, tree, true)),
     components
   };
 }
