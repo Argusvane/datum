@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { BuilderController, dependentLines } from "../form-engine/builder/controller/builder-controller.js";
 import { renameReferencesInConfiguration } from "../form-engine/builder/journey-designer/journey-config-rename.js";
+import { renamePlaceholderPaths } from "../form-engine/builder/formula/rename.js";
+import { renamePdfLayoutConditions } from "../form-engine/builder/pdf-designer/layout-conditions.js";
 import { missingPrintSlotBindings } from "../form-engine/builder/print/print-slot-bindings.js";
 import { sourceHash } from "../form-engine/core/localization/translations.js";
 import type { OutsideDocument } from "../form-engine/core/localization/locale-documents.js";
@@ -50,6 +52,13 @@ export function harness(root: ComponentNode, blocks: { journeys?: unknown; pdf?:
     const rename = event.renamed ?? event.renameStepped;
     if (rename && rename.from !== rename.to && held.journeys!.value !== undefined) {
       held.journeys!.value = renameReferencesInConfiguration(held.journeys!.value as never, rename.from, rename.to);
+    }
+    if (rename && rename.from !== rename.to && held.pdf!.value !== undefined) {
+      const dataPath = event.renamed?.dataPath;
+      held.pdf!.value = renamePdfLayoutConditions(held.pdf!.value as never, rename.from, rename.to, dataPath ? [dataPath] : undefined).configuration;
+    }
+    if (event.dataMoved && event.dataMoved.length > 0 && held.pdf!.value !== undefined) {
+      held.pdf!.value = renamePdfLayoutConditions(held.pdf!.value as never, "", "", [...event.dataMoved]).configuration;
     }
   });
   return { ctrl, held };
@@ -341,5 +350,62 @@ describe("a journey the journeys' reader refuses", () => {
     expect(ctrl.dependentsOf("total").map((entry) => entry.kind === "journey" && entry.where)).toEqual(["question", "route"]);
     ctrl.undo();
     expect(held.journeys!.value).toEqual(journeys());
+  });
+});
+
+describe("a PDF text's `{{ancestor.…}}` placeholder", () => {
+  // A repeat inside a repeat: the inner text reads the outer entry, filed under the outer repeat's collection path.
+  const sections = (): ComponentNode => ({
+    id: "root",
+    type: "form",
+    configuration: {},
+    children: {
+      content: [
+        {
+          id: "orders",
+          type: "repeatingSection",
+          configuration: { label: "Orders" },
+          collection: { itemFields: ["ref", "lines"] },
+          children: {
+            content: [
+              { id: "ref", type: "text", configuration: {} },
+              { id: "lines", type: "repeatingSection", configuration: {}, collection: { collectionPath: "lines" }, children: { content: [{ id: "sku", type: "text", configuration: {} }] } }
+            ]
+          }
+        }
+      ]
+    }
+  });
+  const pdf = (): unknown =>
+    generated([
+      {
+        id: "outer",
+        type: "pdf-repeat",
+        configuration: { collectionPath: "orders" },
+        children: { body: [{ id: "inner", type: "pdf-repeat", configuration: { collectionPath: "lines" }, children: { body: [{ id: "t", type: "pdf-text", configuration: { text: "{{ancestor.orders.ref}}: {{row.sku}}" } }] } }] }
+      }
+    ]);
+  const textOf = (held: { value: unknown }): unknown => {
+    const outer = bodyOf(held.value)[0] as unknown as { configuration: unknown; children: { body: Array<{ children: { body: Array<{ configuration: { text: unknown } }> } }> } };
+    return [outer.configuration, outer.children.body[0]!.children.body[0]!.configuration.text];
+  };
+
+  it("follows the outer repeat's collection through a rename, as the repeat's binding does, and back with Undo", () => {
+    const { ctrl, held } = harness(sections(), { pdf: pdf() });
+    ctrl.renameId("orders", "purchases");
+    expect(textOf(held.pdf!)).toEqual([{ collectionPath: "purchases" }, "{{ancestor.purchases.ref}}: {{row.sku}}"]);
+    ctrl.undo();
+    expect(textOf(held.pdf!)).toEqual([{ collectionPath: "orders" }, "{{ancestor.orders.ref}}: {{row.sku}}"]);
+    ctrl.redo();
+    expect(textOf(held.pdf!)).toEqual([{ collectionPath: "purchases" }, "{{ancestor.purchases.ref}}: {{row.sku}}"]);
+  });
+
+  it("follows a move of the collection's data by the move, as the repeat's binding does", () => {
+    expect(renamePlaceholderPaths("{{ancestor.orders.ref}} {{ancestor.ordersx.ref}}", "", "", [{ from: "orders", to: "bought" }])).toBe("{{ancestor.bought.ref}} {{ancestor.ordersx.ref}}");
+  });
+
+  it("is listed by a delete of the outer collection, as it is followed by its rename", () => {
+    const { ctrl } = harness(sections(), { pdf: pdf() });
+    expect(ctrl.dependentsOf("orders").map((entry) => entry.kind === "pdf" && `${entry.where}:${entry.detail}`)).toEqual(["node:outer", "node:inner", "text:t"]);
   });
 });

@@ -322,6 +322,9 @@ release across npm, Maven Central and PyPI. 0.1.0 is published to npm only. What
 - Builder: renaming a field follows it into a journey the journeys' reader refuses (two pages sharing an id, a node of
   the wrong shape), as deleting the field already listed and cleared it there, so fixing the journey later finds no
   stale id. Only the field's references change; the rest of the journey is left as written.
+- PDF builder: renaming a repeating section, or moving its data, rewrites `{{ancestor.<section>.<key>}}` in a text
+  inside a nested repeat, as the outer repeat's binding is rewritten, instead of leaving it to print blank; deleting
+  the section already listed it.
 
 ## [0.1.0] - 2026-11-26
 
