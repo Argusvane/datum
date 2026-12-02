@@ -72,6 +72,7 @@ import type {
   TestAffected,
   ToolFields
 } from "./types.js";
+import { NESTING_MAX, nestsPast } from "../../core/tree/nesting.js";
 import { ensureSlot, slotChildren } from "../../core/tree/slots.js";
 import { TABS_COMPONENT_TYPE } from "../../render/core/tab-slots.js";
 
@@ -851,6 +852,11 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
             key: `edits[${index}].value`
           });
         }
+        // Past the levels the builder opens the value cannot even be copied (the copy recurses):
+        // refused here, as the form it would make is.
+        if (nestsPast((edit as Record<string, unknown>).value)) {
+          throw structureRefusal(`The form nests more than ${NESTING_MAX} levels deep (rules, settings and components together; here in edits[${index}].value), so it cannot be opened.`);
+        }
       });
       const committed = controller.snapshot();
       const rootId = committed.id;
@@ -1093,7 +1099,7 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
         const node = nodeOf(candidate.componentId);
         const configuration = isRecord(node.configuration) ? (node.configuration as Record<string, unknown>) : {};
         node.configuration = configuration;
-        writePath(configuration, candidate.path, value === undefined ? undefined : structuredClone(value));
+        writePath(configuration, candidate.path, value === undefined ? undefined : structuredClone(value), `${candidate.key}.propertyPath`);
         if (candidate.path === "dataKey") {
           keyEdits.push({ componentId: candidate.componentId, value });
         }

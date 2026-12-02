@@ -31,6 +31,7 @@ import { structureProblemOf } from "./structure.js";
 import { TAB_LIST_EXPECTED, badInput, derivedWarning, isPrototypeName, isRecord, isRuleKey, isUsableTabList, kindValue, normaliseOptions, prototypeKeyIn, prototypeRefusal, tooLarge, type InputProblem } from "./properties.js";
 import { isSeededSubmit } from "./reads.js";
 import type { FormulaProblem, MoveTargetRef } from "./types.js";
+import { NESTING_MAX, nestsPast } from "../../core/tree/nesting.js";
 import { ensureSlot, slotChildren } from "../../core/tree/slots.js";
 
 /** Input caps. */
@@ -296,7 +297,7 @@ export function dataPathRefusal(problems: readonly DataKeyProblem[]): ToolRefusa
  * no number the tool can read, so the hint then says only that a server limit would be passed.
  */
 export function structureRefusal(problem: string, known?: { name: string; max: number }): ToolRefusal {
-  const depth = /^Components nest more than (\d+) levels deep/.exec(problem);
+  const depth = /^Components nest more than (\d+) levels deep/.exec(problem) ?? /^The form nests more than (\d+) levels deep/.exec(problem);
   const limit = known ?? (depth !== null ? { name: "levels", max: Number(depth[1]) } : undefined);
   if (limit !== undefined) {
     return new ToolRefusal("structure-limit", problem, `Send fewer or shallower components; the limit is ${limit.max} ${limit.name}.`, { problem, limit: { ...limit } });
@@ -411,6 +412,12 @@ function flatten(raw: readonly unknown[], mode: PlanMode, warnings: string[]): S
         problems.push({ key: `${next.key}.${name}`, expected: "nothing: only top-level entries take parentId, slotId and index" });
       } else if (mode.kind === "replace") {
         warnings.push(`ignored unknown argument: ${next.key}.${name}`);
+      }
+    }
+    // Past the levels the builder opens a setting cannot even be copied (the copy recurses).
+    for (const name of ["configuration", "rules", "collection", "options"]) {
+      if (nestsPast(value[name])) {
+        throw structureRefusal(`The form nests more than ${NESTING_MAX} levels deep (rules, settings and components together; here in ${next.key}.${name}), so it cannot be opened.`);
       }
     }
     // Hygiene: no prototype name anywhere a key is read.

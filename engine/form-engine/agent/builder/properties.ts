@@ -14,6 +14,7 @@
  */
 import { kernelStructureIsTabId } from "../../core/expressions/definition-structure.js";
 import { isInlineOption } from "../../core/schema/inline-options.js";
+import { assertListSegment } from "../../core/tree/component-tree.js";
 import { isPrototypeName } from "../../core/tree/prototype-names.js";
 import type { ComponentNode } from "../../core/schema/types.js";
 import type { BuilderController } from "../../builder/controller/builder-controller.js";
@@ -411,15 +412,27 @@ export function readPath(target: unknown, path: string): unknown {
 /**
  * Writes `value` at `path` the way the controller's `setProperties` does (BC `setNestedValue`):
  * objects are created on the way, a numeric segment steps into an existing list, and a list is
- * never created from a path.
+ * never created from a path. A segment that steps into a list must be an index the controller
+ * takes (`assertListSegment`: not `length`, `01` or one far past the end); any other is
+ * `bad-input` at `key`, the edit's `propertyPath`, rather than the controller's throw at the write.
  */
-export function writePath(target: Record<string, unknown>, path: string, value: unknown): void {
+export function writePath(target: Record<string, unknown>, path: string, value: unknown, key = "propertyPath"): void {
   const parts = path.split(".").filter(Boolean);
   const last = parts.pop();
   if (last === undefined) {
     return;
   }
-  const indexOf = (container: unknown, segment: string): number | undefined => (Array.isArray(container) && /^\d+$/.test(segment) ? Number(segment) : undefined);
+  const indexOf = (container: unknown, segment: string): number | undefined => {
+    if (!Array.isArray(container)) {
+      return undefined;
+    }
+    try {
+      assertListSegment(container, segment, path);
+    } catch (error) {
+      throw badInput([{ key, expected: error instanceof Error ? error.message : "an index of the list the path steps into" }]);
+    }
+    return Number(segment);
+  };
   let cursor: Record<string, unknown> | unknown[] = target;
   for (const part of parts) {
     const index = indexOf(cursor, part);
