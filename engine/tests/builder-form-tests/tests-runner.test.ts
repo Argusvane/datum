@@ -264,6 +264,41 @@ describe("run", () => {
     expect(outcome.results.get("a")?.status).toBe("passed");
   });
 
+  it("lets the sandbox call a plugin function a rule reads, so check, submit and Continue are not refused", async () => {
+    // The runtime checks against the in-process sandbox at check, submit and Continue; a sandbox
+    // without the plugin's functions refuses the rule as an unknown function.
+    const definition: FormDefinition = {
+      id: "plugin-rule",
+      version: "1.0.0",
+      schemaVersion: "1.0.0",
+      root: {
+        id: "form",
+        type: "form",
+        configuration: { label: "Plugin rule" },
+        children: {
+          content: [
+            { id: "name", type: "text", configuration: { label: "Name" } },
+            { id: "shouted", type: "text", configuration: { label: "Shouted" }, rules: { value: "shout(name)" } }
+          ]
+        }
+      },
+      journey: { journeys: [{ id: "main", validation: { continue: "page" }, pages: [{ id: "one", components: ["name", "shouted"] }, { id: "two", components: [] }] }] }
+    };
+    const runner = runnerOver(definition, {
+      functions: () => ({ shout: (args: unknown[]) => String(args[0]).toUpperCase() }),
+      signatures: () => [{ name: "shout", min: 1, max: 1 }]
+    });
+    const entries = runner.parse(
+      blockOf([
+        ["continue", block('test "continue"', '  set name = "ada"', "  continue", "  expect page = two")],
+        ["submit", block('test "submit"', "  given journey = none", '  set name = "ada"', "  submit", "  expect accepted", '  expect shouted = "ADA"')]
+      ])
+    );
+    const outcome = await runner.run(entries);
+    expect(outcome.results.get("continue")?.status).toBe("passed");
+    expect(outcome.results.get("submit")?.status).toBe("passed");
+  });
+
   it("a scenario's `given options for` gives a data-source-backed select its options", async () => {
     const runner = runnerOver(FORM_TESTS_FIXTURE);
     const entries = runner.parse(
