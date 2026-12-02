@@ -57,7 +57,7 @@ describe("deriveDefaultPdfLayout", () => {
     expect(validatePdfLayout(layout)).toEqual([]);
     expect(layout.id).toBe("default");
     expect(layout.name).toBe("Intake");
-    expect(layout.page).toEqual({ footer: { height: 24 } });
+    expect(layout.root.configuration).toEqual({ page: { footer: { height: 24 } } });
 
     const body = layout.root.children!.body!;
     expect(body.map((node) => [node.type, node.id])).toEqual([
@@ -146,7 +146,7 @@ describe("deriveDefaultPdfLayout", () => {
     expect(layout.id).toBe("mine");
     expect(layout.root.children!.body!.map((node) => node.id)).toEqual(["title", "pdf-title"]);
     expect(layout.root.children!.footer).toEqual([]);
-    expect(layout.page).toEqual({});
+    expect(layout.root.configuration).toEqual({});
   });
 });
 

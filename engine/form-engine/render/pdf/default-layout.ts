@@ -279,11 +279,12 @@ export function deriveDefaultPdfLayout(authored: ComponentNode, options: Default
     id: options.id ?? DEFAULT_PDF_LAYOUT_ID,
     kind: "generated",
     ...(title !== undefined ? { name: title } : {}),
-    page: footer.length > 0 ? { footer: { height: options.footerHeight ?? 24 } } : {},
     root: {
       id: "document",
       type: PDF_DOCUMENT_COMPONENT_TYPE,
-      configuration: {},
+      // The footer's band is set on the root, where the designer's inspector edits the page: a
+      // layout's own `page` would win over whatever the author then sets there.
+      configuration: footer.length > 0 ? { page: { footer: { height: options.footerHeight ?? 24 } } } : {},
       children: {
         [PDF_DOCUMENT_BODY_SLOT]: body,
         [PDF_DOCUMENT_HEADER_SLOT]: [],

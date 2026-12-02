@@ -36,7 +36,7 @@ A generated layout also has `root`, a `pdf-document` node whose slots `body`, `h
 
 ## Document settings
 
-These apply to the whole generated document. Write them on the layout, or on the `configuration` of its `pdf-document` root; the builder writes them on the root. A template layout takes `accessibility`, `conformance`, `attachments` and `signature` from the same keys.
+These apply to the whole generated document. Write them on the layout, or on the `configuration` of its `pdf-document` root; one on the layout wins over the root's. The builder writes them on the root, and moves any the layout carries onto the root when it opens the layout, so what the inspector shows is what prints. A template layout takes `accessibility`, `conformance`, `attachments` and `signature` from the same keys.
 
 | Setting | Values | Default |
 |---|---|---|

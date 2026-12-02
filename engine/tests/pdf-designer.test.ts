@@ -361,7 +361,7 @@ describe("createPdfDesigner", () => {
     // The derived layout's title is its name; a layout with no name leaves its root as it was.
     const derived = await createPdfDesigner({ formRoot: form() });
     expect(derived.layout.name).toBe("Customer Intake");
-    expect(derived.builderOptions.initialRoot!.configuration).toEqual({ name: "Customer Intake" });
+    expect(derived.builderOptions.initialRoot!.configuration).toEqual({ name: "Customer Intake", page: { footer: { height: 24 } } });
     const { name: _unnamed, ...nameless } = named;
     const plain = await createPdfDesigner({ formRoot: form(), layout: nameless });
     expect(plain.layout.root).toBe(nameless.root);
