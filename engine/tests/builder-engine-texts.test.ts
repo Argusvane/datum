@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { BuilderController } from "../form-engine/builder/controller/builder-controller.js";
 import { enginePluralTexts, engineTexts } from "../form-engine/builder/languages/engine-texts.js";
@@ -112,6 +112,26 @@ describe("the engine's counted texts in a language with more plural forms", () =
     expect(written).toBe(1);
     const words = { translations: ctrl.translations() };
     expect(createFormTextResolver("pl", undefined, undefined, words).plural("countLeft", 3, { n: 3 })).toBe("Zostały 3 znaki");
+  });
+});
+
+describe("the counted texts' rows across many languages", () => {
+  it("finds the row a language's plural form joins by its key, not by searching the rows", () => {
+    // Every language with a `few`: each joins the row the first one made for each counted text.
+    const codes = ["pl", "uk", "cs", "ru", "sl", "hr", "sr", "lt", "ga", "ar"];
+    const localization: LocalizationConfiguration = { defaultLocale: "en", supportedLocales: [{ code: "en" }, ...codes.map((code) => ({ code }))] };
+    const input = { texts: [], translations: undefined, localization, engineTexts: engineTexts(), enginePluralTexts };
+    const searched = vi.spyOn(Array.prototype, "find");
+    let rows: ReturnType<typeof languagesTexts>["rows"];
+    try {
+      rows = languagesTexts(input).rows;
+      // Each search walks the rows: one per language per counted text grows with the square of the grid.
+      expect(searched.mock.calls.length).toBeLessThan(codes.length);
+    } finally {
+      searched.mockRestore();
+    }
+    const few = rows.find((row) => rowKey(row.address) === "texts/form/countLeft.few")!;
+    expect(Object.keys(few.cells).sort()).toEqual([...codes].sort());
   });
 });
 

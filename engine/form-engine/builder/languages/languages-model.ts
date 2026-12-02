@@ -342,17 +342,24 @@ export function languagesTexts(input: LanguagesRowsInput): LanguagesTexts {
       });
     }
     // A language with more plural forms than English words the extra ones of each counted text.
+    // The rows they join are found by key: every such language joins every counted text's row.
     const plural = input.enginePluralTexts;
+    const byKey = new Map<string, LanguagesRow>();
+    if (plural !== undefined && engineLocales.length > 0) {
+      for (const row of rows) {
+        byKey.set(rowKey(row.address), row);
+      }
+    }
     for (const locale of plural !== undefined && input.engineTexts.length > 0 ? engineLocales : []) {
       for (const text of plural?.(locale) ?? []) {
         const key = rowKey(text.address);
-        const row = seen.has(key) ? rows.find((candidate) => rowKey(candidate.address) === key) : undefined;
+        const row = seen.has(key) ? byKey.get(key) : undefined;
         if (row !== undefined) {
           row.cells[locale] = cellFromSources(input, locale, text.address, text.default);
           continue;
         }
         seen.add(key);
-        rows.push({
+        const added: LanguagesRow = {
           address: text.address,
           groupId: "texts",
           componentId: "",
@@ -361,7 +368,9 @@ export function languagesTexts(input: LanguagesRowsInput): LanguagesTexts {
           default: text.default,
           cells: { [locale]: cellFromSources(input, locale, text.address, text.default) },
           inForm: false
-        });
+        };
+        rows.push(added);
+        byKey.set(key, added);
       }
     }
   }
