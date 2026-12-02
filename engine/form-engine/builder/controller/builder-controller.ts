@@ -47,8 +47,6 @@ import { newRemoteLoadToken } from "../web-component/remote-images.js";
 import { normalizeLocaleTag, resolveLocalizedText } from "../../core/localization/localized-text.js";
 import type { TranslationCatalog } from "../../core/schema/contracts.js";
 import {
-  declaredDefaultLocale,
-  normalizeSupportedLocale,
   supportedLocaleCodes,
   supportedLocaleEntries,
   supportedLocaleOptions
@@ -168,6 +166,7 @@ import { composePropertyEditor } from "../property-editor/editor-composer.js";
 import { normalizeTrySubmission, type TrySubmissionSettings, type TrySubmissionUpdate } from "./try-submission.js";
 import { dependentsOf, removalOf, rowKeysOf, rulesWithout, withoutDependents, type Dependent, type DependentsSource } from "./dependents.js";
 import { slotChildren } from "../../core/tree/slots.js";
+import { normalizeFormIdentity, normalizeTestsConfiguration, normalizeLocalizationConfiguration } from "./controller-form-settings.js";
 import { canonicalJson, isPlainObject, writeRule, UNSET_WHEN_EMPTY, UNSET_WHEN_DEFAULT, removeNestedValue, setNestedValue, getNestedValue } from "./controller-property-paths.js";
 import { defaultRoot, FORM_TOO_DEEP, assertOpenable, normalizeRoot, reusedNodes, collectIds, componentDepth, structureProblem, componentDepthProblem, componentLevels, collectNodes, treeShape, isSeededSubmit, ancestorsOf } from "./controller-tree-shape.js";
 import type { TranslatableText, LocalizationActions, DefaultSwapPlan, BuilderComponentType, BuilderTypeInfo, BuilderLocaleOption, BuilderBindingOption, BuilderBindingChoice, FormIdentity, BuilderControllerOptions, BuilderNote, BuilderIdRow, BuilderRootSetting, BuilderChangeReason, AddComponentInit, InsertComponentEntry, InsertComponentsOptions, BuilderProblem, CanvasRegionOwner, CanvasStepper, InsertComponentsResult, BuilderMoveTarget, BuilderMoveToResult, HeldActionKind, HeldRun, UnsavedChangesPrompt, UnsavedChangesDecision, LeaveGuard, BuilderRename, BuilderRenameStepped, BuilderRenameNote, LocaleChanges, BuilderChangeEvent, BuilderControllerEventMap, Listener } from "./controller-types.js";
@@ -212,6 +211,7 @@ export type {
   LocaleChanges,
   BuilderChangeEvent
 } from "./controller-types.js";
+export { normalizeFormIdentity, normalizeTestsConfiguration, normalizeLocalizationConfiguration } from "./controller-form-settings.js";
 import { bindingClassChoices, bindingClassVocabulary, clearCssClassGroup, toggleCssClass, validateComponentCssClasses, type CssClassChoice } from "../property-editor/css-classes.js";
 import { PANEL_LOOK_CLASSES } from "../../render/live/look-classes.js";
 
@@ -324,100 +324,6 @@ class DraftRenameCommand implements BuilderCommand {
       }
     }
   }
-}
-
-/**
- * Trims a {@link FormIdentity}'s fields. A field left blank is not a new value: it takes the
- * `fallback`'s (the committed identity, on Save), because a form with no id or version is
- * not something a host can store or submit against. `keepWhitespace` is the draft path's —
- * the panel repaints its boxes from the draft per keystroke, and trimming there would erase
- * the space just typed; Save trims. `undefined` in means `undefined` out: no identity at all.
- */
-export function normalizeFormIdentity(
-  value: FormIdentity | undefined,
-  options: { fallback?: FormIdentity | undefined; keepWhitespace?: boolean } = {}
-): FormIdentity | undefined {
-  if (!value) {
-    return undefined;
-  }
-  const field = (key: keyof FormIdentity): string => {
-    const raw = typeof value[key] === "string" ? value[key] : "";
-    const clean = options.keepWhitespace ? raw : raw.trim();
-    return clean.trim().length > 0 ? clean : (options.fallback?.[key] ?? "");
-  };
-  return { id: field("id"), version: field("version"), schemaVersion: field("schemaVersion") };
-}
-
-/**
- * Collapses a `tests` block to its meaningful content: entries that are not an object
- * with a non-empty string `id` and a string `source` are dropped, a repeated id keeps its first
- * entry, and a block with nothing left is `undefined`, so a form with no scenarios carries no
- * `tests` key at all. The source text is kept exactly: it is what the author typed.
- */
-export function normalizeTestsConfiguration(value: FormTestConfiguration | undefined): FormTestConfiguration | undefined {
-  const entries = (value as { scenarios?: unknown } | undefined)?.scenarios;
-  if (!Array.isArray(entries)) {
-    return undefined;
-  }
-  const seen = new Set<string>();
-  const scenarios: FormTestConfiguration["scenarios"] = [];
-  for (const entry of entries as unknown[]) {
-    const candidate = entry as { id?: unknown; source?: unknown } | null;
-    if (!candidate || typeof candidate !== "object" || typeof candidate.id !== "string" || candidate.id.length === 0 || typeof candidate.source !== "string" || seen.has(candidate.id)) {
-      continue;
-    }
-    seen.add(candidate.id);
-    scenarios.push({ id: candidate.id, source: candidate.source });
-  }
-  return scenarios.length > 0 ? { scenarios } : undefined;
-}
-
-/**
- * Collapses a {@link LocalizationConfiguration} to its meaningful content: blank codes and
- * strings are dropped, and a configuration with nothing left collapses to `undefined` — the
- * same philosophy as `fromLocalizedTextParts`, so a single-language form carries no
- * localization block at all.
- *
- * Labels are trimmed.
- */
-export function normalizeLocalizationConfiguration(
-  value: LocalizationConfiguration | undefined
-): LocalizationConfiguration | undefined {
-  if (!value) {
-    return undefined;
-  }
-  const out: LocalizationConfiguration = {};
-  // An entry that names no language is dropped, and a repeated code keeps its first entry.
-  const seen = new Set<string>();
-  const supported = (value.supportedLocales ?? [])
-    .map(normalizeSupportedLocale)
-    .map((entry) =>
-      entry.label !== undefined ? { code: entry.code, label: entry.label.trim() } : entry
-    )
-    .filter((entry) => {
-      if (entry.code.length === 0 || seen.has(entry.code)) {
-        return false;
-      }
-      seen.add(entry.code);
-      return true;
-    });
-  if (supported.length > 0) {
-    out.supportedLocales = supported;
-  }
-  // A block from outside can hold anything: a default that is not text is absent.
-  const defaultLocale = declaredDefaultLocale(value);
-  if (defaultLocale) {
-    // Tags compare case-insensitively, so a default that names a listed language in
-    // another spelling takes the list's: every reader then finds one spelling for one language.
-    // An entry spelled exactly as the default wins, so a list that holds two spellings keeps the
-    // language the definition named as the default.
-    const key = normalizeLocaleTag(defaultLocale);
-    out.defaultLocale =
-      supported.find((entry) => entry.code === defaultLocale)?.code ??
-      supported.find((entry) => normalizeLocaleTag(entry.code) === key)?.code ??
-      defaultLocale;
-  }
-  return Object.keys(out).length > 0 ? out : undefined;
 }
 
 /**
