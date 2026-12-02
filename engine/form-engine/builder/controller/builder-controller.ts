@@ -86,6 +86,7 @@ import { dataPlaceErrorFor, assertFitsAt } from "./controller-data-paths.js";
 import { type ComponentDraft, ensureDraft, hasPendingChanges, setDraftProperty, commitDraft, stepThroughHistory } from "./controller-drafts.js";
 import { applyDrop, performDrop } from "./controller-drop.js";
 import { normalizeFormIdentity, normalizeTestsConfiguration, normalizeLocalizationConfiguration } from "./controller-form-settings.js";
+import { guardInForce, answerUnsavedChangesPrompt, holdUnlessClean, releaseHeldAction, holdMoveUnlessClean } from "./controller-held-actions.js";
 import { addNode, insertComponents, replaceContent, replaceComponent, copyOf } from "./controller-inserts.js";
 import type { ControllerInternals } from "./controller-internals.js";
 import { followLocales, translationsCommand, rewriteTranslations, setTranslations, reconcileTranslations, addLocale, relabelLocale, removeLocale, makeDefaultLocale, renameLocale, leaveLocaleIfGone, setLocalization } from "./controller-languages.js";
@@ -97,7 +98,7 @@ import { remove, removeComponents, removeEachWithReferences } from "./controller
 import { renameWith, followRename } from "./controller-renames.js";
 import { textsOf } from "./controller-texts.js";
 import { defaultRoot, assertOpenable, normalizeRoot, collectIds, collectNodes } from "./controller-tree-shape.js";
-import type { TranslatableText, LocalizationActions, BuilderComponentType, BuilderTypeInfo, BuilderLocaleOption, BuilderBindingOption, BuilderBindingChoice, FormIdentity, BuilderControllerOptions, BuilderNote, BuilderIdRow, BuilderRootSetting, BuilderChangeReason, AddComponentInit, InsertComponentEntry, InsertComponentsOptions, BuilderProblem, CanvasRegionOwner, CanvasStepper, InsertComponentsResult, BuilderMoveTarget, BuilderMoveToResult, HeldActionKind, HeldRun, UnsavedChangesPrompt, UnsavedChangesDecision, LeaveGuard, BuilderRename, BuilderRenameStepped, BuilderRenameNote, LocaleChanges, BuilderChangeEvent, BuilderControllerEventMap, Listener } from "./controller-types.js";
+import type { TranslatableText, LocalizationActions, BuilderComponentType, BuilderTypeInfo, BuilderLocaleOption, BuilderBindingOption, BuilderBindingChoice, FormIdentity, BuilderControllerOptions, BuilderNote, BuilderIdRow, BuilderRootSetting, BuilderChangeReason, AddComponentInit, InsertComponentEntry, InsertComponentsOptions, BuilderProblem, CanvasRegionOwner, CanvasStepper, InsertComponentsResult, BuilderMoveTarget, BuilderMoveToResult, HeldRun, UnsavedChangesPrompt, UnsavedChangesDecision, LeaveGuard, BuilderRename, BuilderRenameStepped, BuilderRenameNote, LocaleChanges, BuilderChangeEvent, BuilderControllerEventMap, Listener } from "./controller-types.js";
 import { setRules, setProperty, setPropertyUnrecorded, setProperties } from "./controller-writes.js";
 
 // What leans on a component: the delete confirmation lists it, and Remove can clear it in one step.
@@ -393,6 +394,7 @@ export class BuilderController {
     get claimedIdsHook() {
       return controller.claimedIdsHook;
     },
+    commitDraft: (...args) => controller.commitDraft(...args),
     componentEditorFor: (...args) => controller.componentEditorFor(...args),
     get componentRegistry() {
       return controller.componentRegistry;
@@ -427,6 +429,7 @@ export class BuilderController {
       controller.dataMovedToAnnounce = value;
     },
     dependentsSource: (...args) => controller.dependentsSource(...args),
+    discardDraft: (...args) => controller.discardDraft(...args),
     draftProperty: (...args) => controller.draftProperty(...args),
     get drafts() {
       return controller.drafts;
@@ -465,8 +468,6 @@ export class BuilderController {
     set historyStepToAnnounce(value: ControllerInternals["historyStepToAnnounce"]) {
       controller.historyStepToAnnounce = value;
     },
-    holdMoveUnlessClean: (...args) => controller.holdMoveUnlessClean(...args),
-    holdUnlessClean: (...args) => controller.holdUnlessClean(...args),
     identityProblems: (...args) => controller.identityProblems(...args),
     get identityValue() {
       return controller.identityValue;
@@ -491,6 +492,9 @@ export class BuilderController {
     },
     set lateJoin(value: ControllerInternals["lateJoin"]) {
       controller.lateJoin = value;
+    },
+    get leaveGuard() {
+      return controller.leaveGuard;
     },
     get locale() {
       return controller.locale;
@@ -552,7 +556,6 @@ export class BuilderController {
       controller.redoneStep = value;
     },
     refreshCssClassChecks: (...args) => controller.refreshCssClassChecks(...args),
-    releaseHeldAction: (...args) => controller.releaseHeldAction(...args),
     remove: (...args) => controller.remove(...args),
     get renamedIdsToAnnounce() {
       return controller.renamedIdsToAnnounce;
@@ -603,6 +606,9 @@ export class BuilderController {
     },
     setLocalization: (...args) => controller.setLocalization(...args),
     slotChildCount: (...args) => controller.slotChildCount(...args),
+    get stackedLeaveGuards() {
+      return controller.stackedLeaveGuards;
+    },
     get stepping() {
       return controller.stepping;
     },
@@ -2620,7 +2626,7 @@ export class BuilderController {
       return;
     }
     this.drafts.delete(componentId);
-    this.releaseHeldAction(componentId);
+    releaseHeldAction(this.internals, componentId);
     this.idError = undefined;
     // Re-validate against what the committed tree holds, now that the draft is gone.
     this.refreshCssClassChecks();
@@ -2774,12 +2780,12 @@ export class BuilderController {
       this.select(componentId);
       return true;
     }
-    return this.holdUnlessClean("select", (follow) => this.select(componentId === undefined ? undefined : follow(componentId)));
+    return holdUnlessClean(this.internals, "select", (follow) => this.select(componentId === undefined ? undefined : follow(componentId)));
   }
 
   /** {@link add} through the same guard: a new component takes the selection with it. */
   public requestAdd(type: string, parentId?: string, slotId?: string, init?: AddComponentInit): boolean {
-    return this.holdUnlessClean("add", (follow) => this.add(type, parentId === undefined ? undefined : follow(parentId), slotId, init));
+    return holdUnlessClean(this.internals, "add", (follow) => this.add(type, parentId === undefined ? undefined : follow(parentId), slotId, init));
   }
 
   /**
@@ -2791,7 +2797,7 @@ export class BuilderController {
    * unsaved. Returns whether it ran now.
    */
   public requestLeave(run: () => void): boolean {
-    return this.holdUnlessClean("leave", run);
+    return holdUnlessClean(this.internals, "leave", run);
   }
 
   /**
@@ -2824,7 +2830,7 @@ export class BuilderController {
    * designer's template mapping — that {@link requestLeave} would ask about.
    */
   public hasPendingLeaveGuard(): boolean {
-    return this.guardInForce()?.pending() ?? false;
+    return guardInForce(this.internals)?.pending() ?? false;
   }
 
   /**
@@ -2838,7 +2844,7 @@ export class BuilderController {
    * @internal
    */
   public leaveGuardSubject(): string | undefined {
-    return this.guardInForce()?.subject().id;
+    return guardInForce(this.internals)?.subject().id;
   }
 
   /**
@@ -2853,32 +2859,6 @@ export class BuilderController {
       const at = this.stackedLeaveGuards.indexOf(guard);
       if (at >= 0) {
         this.stackedLeaveGuards.splice(at, 1);
-      }
-    };
-  }
-
-  /** The slot's guard alone, or the stack and the slot asked as one. */
-  private guardInForce(): LeaveGuard | undefined {
-    if (this.stackedLeaveGuards.length === 0) {
-      return this.leaveGuard;
-    }
-    const all = (): LeaveGuard[] => [...this.stackedLeaveGuards].reverse().concat(this.leaveGuard ? [this.leaveGuard] : []);
-    const holding = (): LeaveGuard[] => all().filter((guard) => guard.pending());
-    return {
-      pending: () => holding().length > 0,
-      subject: () => (holding()[0] ?? all()[0]!).subject(),
-      save: () => {
-        for (const guard of holding()) {
-          if (!guard.save()) {
-            return false;
-          }
-        }
-        return true;
-      },
-      discard: () => {
-        for (const guard of holding()) {
-          guard.discard();
-        }
       }
     };
   }
@@ -2907,88 +2887,7 @@ export class BuilderController {
    * through the guard the same way.
    */
   public answerUnsavedChangesPrompt(decision: UnsavedChangesDecision): void {
-    const held = this.heldAction;
-    if (!held) {
-      return;
-    }
-    this.heldAction = undefined;
-    if (decision === "stay") {
-      this.emitChange("select");
-      return;
-    }
-    if (held.prompt.external) {
-      const guard = this.guardInForce();
-      if (decision === "discard") {
-        guard?.discard();
-      } else if (!guard?.save()) {
-        this.emitChange("select");
-        return;
-      }
-      this.emitChange("select");
-      held.run((id) => id);
-      return;
-    }
-    const from = held.prompt.componentId;
-    const to = this.drafts.get(from)?.id.trim();
-    if (decision === "discard") {
-      this.discardDraft(from);
-    } else if (!this.commitDraft(from)) {
-      return;
-    }
-    // A Save that renamed the component: what the action names by its old id it now finds under the new.
-    const tree = this.editor.componentTree();
-    const renamed = decision === "save" && to !== undefined && to !== from && !tree.find(from) && tree.find(to) !== undefined;
-    // Back through the guard: the draft is settled, but a leave may still have a leave
-    // guard's edits to ask about (a second prompt); anything else runs now.
-    this.holdUnlessClean(held.prompt.action, (follow) => held.run((id) => follow(renamed && id === from ? to : id)));
-  }
-
-  /**
-   * Runs `run` now, or holds it behind a prompt while the selection has unsaved edits. A
-   * newer held action replaces an older one: the author's latest click is the one that counts.
-   */
-  private holdUnlessClean(action: HeldActionKind, run: HeldRun, vanishing?: ReadonlySet<string>): boolean {
-    /*
-     * Which drafts count depends on where the author is going.
-     *
-     * Moving around the tree — selecting, adding — only risks the *selection's* draft, since
-     * that is what the inspector is showing and what disappears from view. The root's draft
-     * is the Form panel's, and that panel stays where it is with its own Save and Cancel on
-     * screen; asking about it every time a field is clicked would be a prompt about an edit
-     * the author can still see.
-     *
-     * Leaving the builder takes both away, so it asks about the selection and then the root.
-     *
-     * A draft whose component the action itself takes away (`vanishing`: deleting the selected
-     * component, or a container around it) is not asked about: it goes with the component, as
-     * a draft goes when Undo takes its component away.
-     */
-    const subjects = action === "leave" ? [this.selectedId, this.rootId()] : [this.selectedId];
-    for (const subject of subjects) {
-      if (subject !== undefined && !vanishing?.has(subject) && this.hasPendingChanges(subject)) {
-        this.heldAction = { prompt: { componentId: subject, action }, run };
-        this.emitChange("select");
-        return false;
-      }
-    }
-    // Leaving also asks a mode's own editor (see LeaveGuard); an action on the tree does not.
-    const guard = action === "leave" ? this.guardInForce() : undefined;
-    if (guard?.pending()) {
-      const external = guard.subject();
-      this.heldAction = { prompt: { componentId: external.id, action, external }, run };
-      this.emitChange("select");
-      return false;
-    }
-    this.heldAction = undefined;
-    run((id) => id);
-    return true;
-  }
-
-  /** Forgets a held action once the draft it was waiting on is gone. */
-  private releaseHeldAction(componentId: string): void {
-    if (this.heldAction?.prompt.componentId === componentId) {
-      this.heldAction = undefined;
-    }
+    return answerUnsavedChangesPrompt(this.internals, decision);
   }
 
   public select(componentIdRaw: string | undefined): void {
@@ -3050,7 +2949,7 @@ export class BuilderController {
     entries: readonly InsertComponentEntry[] | (() => readonly InsertComponentEntry[]),
     options: InsertComponentsOptions & { onResult?: (result: InsertComponentsResult) => void } = {}
   ): boolean {
-    return this.holdUnlessClean("add", (follow) => {
+    return holdUnlessClean(this.internals, "add", (follow) => {
       const planned = typeof entries === "function" ? entries() : entries.map((entry) => (entry.parentId === undefined ? entry : { ...entry, parentId: follow(entry.parentId) }));
       const result = this.insertComponents(planned, options);
       options.onResult?.(result);
@@ -3075,7 +2974,7 @@ export class BuilderController {
     nodes: readonly ComponentNode[] | (() => readonly ComponentNode[]),
     options: { slotId?: string; keep?: readonly string[]; onResult?: (result: InsertComponentsResult) => void } = {}
   ): boolean {
-    return this.holdUnlessClean("replace", (follow) => {
+    return holdUnlessClean(this.internals, "replace", (follow) => {
       const result = this.replaceContent(typeof nodes === "function" ? nodes() : nodes, options.keep ? { ...options, keep: options.keep.map((id) => follow(id)) } : options);
       options.onResult?.(result);
     });
@@ -3102,7 +3001,7 @@ export class BuilderController {
     node: ComponentNode | (() => ComponentNode | undefined),
     options: { onResult?: (result: InsertComponentsResult) => void } = {}
   ): boolean {
-    return this.holdUnlessClean("replace", (follow) => {
+    return holdUnlessClean(this.internals, "replace", (follow) => {
       const planned = typeof node === "function" ? node() : node;
       options.onResult?.(planned ? this.replaceComponent(follow(componentId), planned) : { ok: false, ids: [] });
     });
@@ -3297,7 +3196,7 @@ export class BuilderController {
         })
       );
     }
-    return this.holdUnlessClean(
+    return holdUnlessClean(this.internals,
       "remove",
       (follow) => {
         const ids = typeof componentIds === "function" ? componentIds() : componentIds.map((id) => follow(id));
@@ -3417,24 +3316,10 @@ export class BuilderController {
     after?: (moved: boolean, result: BuilderMoveToResult) => void
   ): boolean {
     // `after` runs when the move does, now or once the prompt's Save or Apply lets it through.
-    return this.holdMoveUnlessClean(componentId, (follow) => {
+    return holdMoveUnlessClean(this.internals, componentId, (follow) => {
       const result = this.moveToResult(follow(componentId), follow(container), index, slotId);
       after?.(result.moved, result);
     });
-  }
-
-  /**
-   * A move through the unsaved-edits guard, as a drop goes through it: moving the very component
-   * whose edits are pending leaves nothing behind (it stays selected, its edits in the inspector),
-   * so it runs at once, as a drag of it does; a move that lands another component takes the
-   * selection away from those edits and waits on the prompt.
-   */
-  private holdMoveUnlessClean(componentId: string, run: HeldRun): boolean {
-    if (componentId === this.selectedId) {
-      run((id) => id);
-      return true;
-    }
-    return this.holdUnlessClean("drop", run);
   }
 
   /**
@@ -3494,22 +3379,22 @@ export class BuilderController {
 
   /** {@link move} through the unsaved-edits guard, as a drop goes through it. Whether it ran now. */
   public requestMove(componentId: string, target: { parentId: string; slotId: string; index: number }): boolean {
-    return this.holdMoveUnlessClean(componentId, (follow) => this.move(follow(componentId), { ...target, parentId: follow(target.parentId) }));
+    return holdMoveUnlessClean(this.internals, componentId, (follow) => this.move(follow(componentId), { ...target, parentId: follow(target.parentId) }));
   }
 
   /** {@link moveBy} through the unsaved-edits guard, as a drop goes through it. Whether it ran now. */
   public requestMoveBy(componentId: string, delta: -1 | 1): boolean {
-    return this.holdMoveUnlessClean(componentId, (follow) => this.moveBy(follow(componentId), delta));
+    return holdMoveUnlessClean(this.internals, componentId, (follow) => this.moveBy(follow(componentId), delta));
   }
 
   /** {@link duplicate} through the unsaved-edits guard: the copy takes the selection, as an add does. Whether it ran now. */
   public requestDuplicate(componentId: string): boolean {
-    return this.holdUnlessClean("add", (follow) => this.duplicate(follow(componentId)));
+    return holdUnlessClean(this.internals, "add", (follow) => this.duplicate(follow(componentId)));
   }
 
   /** {@link addAfter} through the unsaved-edits guard, as {@link requestAdd}. Whether it ran now. */
   public requestAddAfter(type: string, afterId?: string, init?: AddComponentInit): boolean {
-    return this.holdUnlessClean("add", (follow) => this.addAfter(type, afterId === undefined ? undefined : follow(afterId), init));
+    return holdUnlessClean(this.internals, "add", (follow) => this.addAfter(type, afterId === undefined ? undefined : follow(afterId), init));
   }
 
   /**

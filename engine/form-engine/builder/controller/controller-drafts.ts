@@ -23,6 +23,7 @@ import { treeShape } from "./controller-tree-shape.js";
 import { validateComponentCssClasses } from "../property-editor/css-classes.js";
 import { translationsCommand } from "./controller-languages.js";
 import { gridColumnFoldFor } from "./controller-writes.js";
+import { releaseHeldAction } from "./controller-held-actions.js";
 
 /**
  * Uncommitted properties-panel edits for one component. The panel writes here on every
@@ -348,7 +349,7 @@ export function commitDraft(controller: ControllerInternals, componentId: string
   for (const { setting, value } of settings) {
     setting.set(value);
   }
-  controller.releaseHeldAction(componentId);
+  releaseHeldAction(controller, componentId);
   if (nextId !== componentId) {
     // `renameId` re-seats the node and moves the selection; it emits its own change.
     if (!renameWith(controller, componentId, nextId, edit, nextConfiguration) && edit) {
@@ -459,7 +460,7 @@ export function stepThroughHistory(controller: ControllerInternals, step: () => 
         controller.drafts.delete(id);
         // A prompt asking about that draft would ask about nothing; it goes with it, and so
         // does the action it held (a forced change never leaves a prompt stranded).
-        controller.releaseHeldAction(id);
+        releaseHeldAction(controller, id);
       }
     }
     controller.reconcileSelection();

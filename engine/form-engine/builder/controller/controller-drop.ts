@@ -11,6 +11,7 @@ import type { ControllerInternals } from "./controller-internals.js";
 import { fixedMoveReason, isOwnPlace, moveIndexAfterRemoval } from "./controller-placement.js";
 import { isPlainObject } from "./controller-property-paths.js";
 import type { HeldRun } from "./controller-types.js";
+import { holdUnlessClean, holdMoveUnlessClean } from "./controller-held-actions.js";
 
 export function applyDrop(
   controller: ControllerInternals,
@@ -80,9 +81,9 @@ export function applyDrop(
     performDrop(controller, intent.kind === "move-existing" ? { ...intent, componentId: follow(intent.componentId), target } : { ...intent, target });
   };
   if (intent.kind === "move-existing") {
-    controller.holdMoveUnlessClean(intent.componentId, run);
+    holdMoveUnlessClean(controller, intent.componentId, run);
   } else {
-    controller.holdUnlessClean("drop", run);
+    holdUnlessClean(controller, "drop", run);
   }
 }
 
