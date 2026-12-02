@@ -1,5 +1,5 @@
 import type { ComponentNode } from "../../core/schema/types.js";
-import { canAcceptInSlot, type ParentConstraintsResolver } from "../tree-editor/slot-constraints.js";
+import { canAcceptInSlot, canLeaveSlot, type ParentConstraintsResolver } from "../tree-editor/slot-constraints.js";
 
 /**
  * Where a component may move: the rules a drop of it meets, asked without trying the
@@ -14,7 +14,9 @@ import { canAcceptInSlot, type ParentConstraintsResolver } from "../tree-editor/
  *   word the same refusal.
  * - `inside-itself`: the parent is the component or something inside it.
  * - `slot`: the parent's slot does not take it (its allowed types, `multiple`, `max`; a leaf
- *   takes nothing). The component counts against the slot only when it arrives from elsewhere.
+ *   takes nothing), or the slot it leaves keeps no fewer than its `min`. The component counts
+ *   against the slot only when it arrives from elsewhere. A slot with `allowReorder: false` is
+ *   still the component's own place: a drop at another position in it is refused as it lands.
  */
 export interface MoveRefusal {
   code: "root" | "missing" | "fixed" | "inside-itself" | "slot";
@@ -50,7 +52,11 @@ export function moveRefusal(
   const sameSlot = found.parentId === parentId && found.slotId === slotId;
   const existing = (parent.children?.[slotId]?.length ?? 0) - (sameSlot ? 1 : 0);
   const acceptance = canAcceptInSlot(parent, found.node, slotId, existing, resolveParentConstraints);
-  return acceptance.ok ? undefined : { code: "slot", reason: acceptance.reason ?? `Slot ${slotId} does not take it` };
+  if (!acceptance.ok) {
+    return { code: "slot", reason: acceptance.reason ?? `Slot ${slotId} does not take it` };
+  }
+  const leaving = sameSlot ? { ok: true } : canLeaveSlot(found.parent, found.slotId, found.parent.children?.[found.slotId]?.length ?? 0, resolveParentConstraints);
+  return leaving.ok ? undefined : { code: "slot", reason: leaving.reason ?? `Slot ${found.slotId} keeps it` };
 }
 
 /** `id` in `node`'s subtree, `node` itself included. */
@@ -70,11 +76,11 @@ function find(node: ComponentNode, id: string): ComponentNode | undefined {
 }
 
 /** The node `id` with the parent and slot it sits in; `undefined` for the root or an id not in the tree. */
-function locate(root: ComponentNode, id: string): { node: ComponentNode; parentId: string; slotId: string } | undefined {
+function locate(root: ComponentNode, id: string): { node: ComponentNode; parent: ComponentNode; parentId: string; slotId: string } | undefined {
   for (const [slotId, children] of Object.entries(root.children ?? {})) {
     for (const child of children ?? []) {
       if (child.id === id) {
-        return { node: child, parentId: root.id, slotId };
+        return { node: child, parent: root, parentId: root.id, slotId };
       }
       const deeper = locate(child, id);
       if (deeper) {

@@ -39,6 +39,12 @@ function resolveSlot(
   return children?.slots.find((slot) => slot.id === slotId);
 }
 
+/** The slot `parent`'s type declares under `slotId`, else what its undeclared slots take; `undefined` when neither says. */
+function slotOf(parent: ComponentNode, slotId: string, resolveParentConstraints?: ParentConstraintsResolver): { constraints: ParentConstraints | undefined; slot: Omit<SlotDefinition, "id"> | undefined } {
+  const constraints = resolveParentConstraints?.(parent.type);
+  return { constraints, slot: resolveSlot(constraints?.children, slotId) ?? constraints?.otherSlots };
+}
+
 export function canAcceptInSlot(
   parent: ComponentNode,
   child: ComponentNode,
@@ -50,8 +56,7 @@ export function canAcceptInSlot(
   if (child.type === ROOT_TYPE) {
     return { ok: false, reason: "A form cannot be placed inside another component" };
   }
-  const constraints = resolveParentConstraints?.(parent.type);
-  const slot = resolveSlot(constraints?.children, slotId) ?? (constraints?.otherSlots && { ...constraints.otherSlots, id: slotId });
+  const { constraints, slot } = slotOf(parent, slotId, resolveParentConstraints);
 
   if (!slot) {
     // A registered type that declares no children (every leaf: a text field, a button) takes none.
@@ -78,5 +83,40 @@ export function canAcceptInSlot(
     };
   }
 
+  return { ok: true };
+}
+
+/**
+ * Whether a child may leave `parent`'s `slotId`, moved to another slot or deleted: the slot's
+ * `min` is the fewest children it keeps, so a child it holds no more than `min` of stays.
+ * `existingCount` is what the slot holds before the child leaves. A slot that keeps no number
+ * lets any child go.
+ */
+export function canLeaveSlot(
+  parent: ComponentNode,
+  slotId: string,
+  existingCount: number,
+  resolveParentConstraints?: ParentConstraintsResolver
+): { ok: boolean; reason?: string } {
+  const { slot } = slotOf(parent, slotId, resolveParentConstraints);
+  if (slot?.min !== undefined && existingCount - 1 < slot.min) {
+    return { ok: false, reason: `Slot ${slotId} needs at least ${slot.min} ${slot.min === 1 ? "child" : "children"}` };
+  }
+  return { ok: true };
+}
+
+/**
+ * Whether a child may move to another position within `parent`'s `slotId`: a slot with
+ * `allowReorder: false` keeps its children in the order they are in.
+ */
+export function canReorderInSlot(
+  parent: ComponentNode,
+  slotId: string,
+  resolveParentConstraints?: ParentConstraintsResolver
+): { ok: boolean; reason?: string } {
+  const { slot } = slotOf(parent, slotId, resolveParentConstraints);
+  if (slot?.allowReorder === false) {
+    return { ok: false, reason: `Slot ${slotId} does not allow reordering its children` };
+  }
   return { ok: true };
 }

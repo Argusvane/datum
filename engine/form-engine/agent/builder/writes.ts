@@ -30,7 +30,7 @@ import type { ComponentNode } from "../../core/schema/types.js";
 import type { BuilderMoveTarget, BuilderMoveToResult, InsertComponentsResult } from "../../builder/controller/builder-controller.js";
 import { dependentLines, type Dependent } from "../../builder/controller/dependents.js";
 import { applyBlockers } from "../../builder/property-editor/inspector-model.js";
-import { canAcceptInSlot } from "../../builder/tree-editor/slot-constraints.js";
+import { canAcceptInSlot, canLeaveSlot } from "../../builder/tree-editor/slot-constraints.js";
 import { ToolRefusal, type AgentTool, type ToolContext } from "../tool-types.js";
 import {
   blockedRefusal,
@@ -1466,6 +1466,12 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
         if (!acceptance.ok) {
           throw moveRefusal(componentId, container, "slot", acceptance.reason ?? "Not allowed there", targets);
         }
+        // The slot it would leave keeps its `min`.
+        const fromNode = findNode(committed, from.parentId);
+        const leaving = fromNode !== undefined && (containerNode.id !== from.parentId || slot !== from.slotId) ? canLeaveSlot(fromNode, from.slotId, fromNode.children?.[from.slotId]?.length ?? 0, slotResolver(scope)) : { ok: true };
+        if (!leaving.ok) {
+          throw moveRefusal(componentId, container, "slot", leaving.reason ?? "Not allowed to leave its slot", targets);
+        }
         // A destination too deep for the subtree is not offered either, and is named as such.
         const nestedThere = moveProblem(scope, componentId, from, containerNode.id, slot, containerNode.children?.[slot]?.length ?? 0);
         if (nestedThere !== undefined) {
@@ -1632,7 +1638,10 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
         })
       );
       if (removed.length === 0) {
-        throw controllerRefusal(scope, "Nothing could be removed.");
+        // A slot that keeps its `min` says why, as the canvas does.
+        const message = controller.dropError ?? "Nothing could be removed.";
+        controller.dropError = undefined;
+        throw controllerRefusal(scope, message);
       }
       scope.cache.clear();
       const removedCount = removed.flatMap((id) => subtreeIds(findNode(committed, id) as ComponentNode)).length;

@@ -4,6 +4,8 @@ import type { ComponentRegistry } from "../../registry/components/component-regi
 import { CommandHistory, type BuilderCommand } from "../history/command-history.js";
 import {
   canAcceptInSlot,
+  canLeaveSlot,
+  canReorderInSlot,
   createParentConstraintsResolverFromRegistry,
   type ParentConstraintsResolver
 } from "./slot-constraints.js";
@@ -207,6 +209,19 @@ export class MoveComponentCommand implements BuilderCommand {
     );
     if (!acceptance.ok) {
       throw new Error(acceptance.reason);
+    }
+    // Within its own slot the node lands at the index given among the others (the tree's own
+    // bound): a slot that keeps its order takes it nowhere else. Out of its slot, the slot it
+    // leaves keeps its `min`.
+    const oldParent = this.tree.find(location.parentId);
+    let kept: { ok: boolean; reason?: string } = { ok: true };
+    if (sameSlot && Math.max(0, Math.min(this.newIndex, existingCount)) !== location.index) {
+      kept = canReorderInSlot(newParent, this.newSlotId, this.resolveParentConstraints);
+    } else if (!sameSlot && oldParent) {
+      kept = canLeaveSlot(oldParent, location.slotId, this.tree.childrenOf(location.parentId, location.slotId).length, this.resolveParentConstraints);
+    }
+    if (!kept.ok) {
+      throw new Error(kept.reason);
     }
 
     this.previous = {

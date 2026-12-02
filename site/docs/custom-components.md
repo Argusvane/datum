@@ -49,7 +49,7 @@ Two lower routes exist for a single element:
 | `createDefault` | A function returning the component the builder adds when the type is picked from the palette. |
 | `capabilities` | The inspector fields the type shares with others. See [Capabilities](#capabilities). |
 | `propertyEditor` | The inspector fields of the type's own. See [The inspector](#the-inspector). |
-| `children` | For a container: `{ slots: [...] }`, the named places children go. A slot has an `id`, `multiple`, and optionally `min`, `max`, `allowedTypes`, `allowReorder`, `allowNested` and `emptyHint` (the words on the canvas while the slot is empty). |
+| `children` | For a container: `{ slots: [...] }`, the named places children go. A slot has an `id`, `multiple`, and optionally `min`, `max`, `allowedTypes`, `allowReorder`, `allowNested` and `emptyHint` (the words on the canvas while the slot is empty). The builder holds a slot to `min` and `max`: a move out of the slot or a delete that would leave fewer than `min` children is refused, as is a drop past `max`. With `allowReorder: false` the slot keeps its children in their order. A refused move or delete says why on the canvas. |
 | `adapter` | How the type draws, on the form and on the builder's canvas. See [The adapter](#the-adapter). |
 | `css` | A list of CSS rules for what the adapter draws, adopted into the form after the design system's, so the type looks the same under every design system. |
 | `palette` | How the builder lists it: `{ label, group?, icon?, binding? }`. `group` defaults from the type's name (Fields, Choices, Layout, Content, Actions, else Other). `icon` is a short text glyph. `binding` offers the type only while that design-system binding draws the canvas. |

@@ -138,7 +138,7 @@ import { RenameStep } from "../history/rename-step.js";
 import { mapRuleSourcePaths, moveValuePath, renameIdInRuleSource, repointLeadingIds, renameRowKeysInRuleSource, rowKeyMoveOf, unparsedFormulaNaming, type ValuePathMove } from "../formula/rename.js";
 import { rewritePlaceholders } from "../../core/text/placeholders.js";
 import { printSlotReadsAnswer } from "../../render/print/slot-text.js";
-import { canAcceptInSlot, type ParentConstraintsResolver } from "../tree-editor/slot-constraints.js";
+import { canAcceptInSlot, canLeaveSlot, type ParentConstraintsResolver } from "../tree-editor/slot-constraints.js";
 import { buildNestedTreeView, type NestedTreeNodeLabeler, type NestedTreeNodeView } from "../tree-editor/nested-tree-view.js";
 import type { JourneyView } from "../../core/journey/journey-types.js";
 import {
@@ -6480,6 +6480,10 @@ export class BuilderController {
     if (this.isFixedNode(componentId)) {
       throw new Error(`Component "${componentId}" cannot be removed`);
     }
+    const short = this.slotMinReason(componentId);
+    if (short !== undefined) {
+      throw new Error(short);
+    }
     // Only a host can remove anything while the prompt is up (the panel is covered), and
     // what the author was about to do may no longer make sense afterwards.
     this.heldAction = undefined;
@@ -6541,7 +6545,30 @@ export class BuilderController {
       }
       return false;
     };
-    const ids = [...listed].filter((id) => !within(id));
+    // A slot keeps its `min`: of the ones listed from one slot, those it cannot spare stay, and
+    // the canvas says why, as it says why a drop was refused.
+    const leaving = new Map<string, number>();
+    let short: string | undefined;
+    const ids = [...listed].filter((id) => {
+      if (within(id)) {
+        return false;
+      }
+      const place = this.parentOf(id);
+      const key = place ? `${place.parentId}\u0000${place.slotId}` : "";
+      const reason = this.slotMinReason(id, leaving.get(key) ?? 0);
+      if (reason !== undefined) {
+        short ??= reason;
+        return false;
+      }
+      leaving.set(key, (leaving.get(key) ?? 0) + 1);
+      return true;
+    });
+    if (short !== undefined) {
+      this.dropError = short;
+      if (ids.length === 0) {
+        this.emitChange("edit");
+      }
+    }
     if (ids.length === 0) {
       return [];
     }
@@ -6604,14 +6631,39 @@ export class BuilderController {
     );
   }
 
+  /**
+   * Why taking `componentId` out of its slot would leave the slot with fewer children than its
+   * `min` keeps, when `alreadyLeaving` of the slot's others go with it; `undefined` when it may go.
+   */
+  private slotMinReason(componentId: string, alreadyLeaving = 0): string | undefined {
+    const place = this.parentOf(componentId);
+    const parent = place ? this.editor.componentTree().find(place.parentId) : undefined;
+    if (!place || !parent) {
+      return undefined;
+    }
+    const leaving = canLeaveSlot(parent, place.slotId, this.slotChildCount(place.parentId, place.slotId) - alreadyLeaving, this.resolver);
+    return leaving.ok ? undefined : leaving.reason;
+  }
+
   /** {@link remove} with `removeReferences` for each of `componentIds` the tree can give up; the ids removed. */
   private removeEachWithReferences(componentIds: readonly string[]): string[] {
     const removed: string[] = [];
+    let short: string | undefined;
     for (const id of componentIds) {
       if (id !== this.rootId() && !this.isFixedNode(id) && this.editor.componentTree().find(id)) {
+        // A slot keeps its `min`: what it cannot spare stays, and the canvas says why.
+        const reason = this.slotMinReason(id);
+        if (reason !== undefined) {
+          short ??= reason;
+          continue;
+        }
         this.remove(id, { removeReferences: true });
         removed.push(id);
       }
+    }
+    if (short !== undefined) {
+      this.dropError = short;
+      this.emitChange("edit");
     }
     return removed;
   }
