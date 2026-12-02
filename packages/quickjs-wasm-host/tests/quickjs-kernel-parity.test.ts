@@ -77,6 +77,72 @@ const constraintRoot: ComponentNode = {
 };
 
 describe("QuickJS vs in-process kernel parity (two genuinely different JS engines)", () => {
+  it("reads a section's entries as a list identically: a total, a count, a condition, a grid, a skipped page", async () => {
+    const abi = new JsonWasmAbi();
+    const inProcess = new InProcessWasmHostAdapter().instantiate([], abi);
+    const quickJs = await new QuickJsWasmHostAdapter().instantiate([], abi);
+    const form: ComponentNode = {
+      id: "form",
+      type: "form",
+      configuration: {},
+      children: {
+        content: [
+          { id: "kind", type: "select", configuration: { options: [{ value: "short", label: "short" }, { value: "full", label: "full" }] } },
+          {
+            id: "items",
+            type: "repeatingSection",
+            configuration: {},
+            collection: { itemFields: ["qty", "line", "share"] },
+            children: {
+              content: [
+                { id: "qty", type: "number", configuration: {} },
+                { id: "line", type: "number", configuration: {}, rules: { value: "row.qty * 2" } },
+                { id: "share", type: "number", configuration: {}, rules: { value: 'row.line / sum(pluck(items, "line"))' } }
+              ]
+            }
+          },
+          { id: "grid", type: "dataGrid", configuration: {}, children: { content: [{ id: "kg", type: "number", configuration: {} }] } },
+          { id: "total", type: "number", configuration: {}, rules: { value: 'sum(pluck(items, "line")) + sum(pluck(grid, "kg"))' } },
+          { id: "lines", type: "number", configuration: {}, rules: { value: "count(items) + len(grid)" } },
+          { id: "reason", type: "text", configuration: { required: true }, rules: { visibleWhen: "count(items) > 1" } }
+        ]
+      }
+    };
+    const journey: Journey = {
+      id: "order",
+      pages: [
+        { id: "start", components: ["kind"], routes: [{ when: 'kind != "full"', to: "last" }] },
+        { id: "full", components: ["items", "grid"] },
+        { id: "last", components: ["total", "lines", "reason"] }
+      ]
+    };
+    const cases: Array<[Record<string, unknown>, Journey | undefined]> = [
+      [{ kind: "full", "items[0].qty": 1, "items[1].qty": 3, "grid[0].kg": 5, total: 1, lines: 1, reason: "bulk" }, undefined],
+      [{ kind: "full", "items[0].qty": 1, "grid[0].kg": 5 }, undefined],
+      [{ kind: "full", "items[0].qty": 1, "items[1].qty": 3 }, undefined],
+      [{ kind: "full", items: [{ qty: 2 }, { qty: 2 }], grid: [], reason: "x" }, journey],
+      [{ kind: "short", "items[0].qty": 1, "items[1].qty": 3, total: 8 }, journey],
+      [{ kind: "full" }, journey]
+    ];
+    for (const [values, candidate] of cases) {
+      const payload = abi.serializeContext(
+        { formId: "f", values, locale: "en", form, logLevel: "debug", ...(candidate !== undefined ? { journey: candidate as never } : {}) },
+        WasmValidationHost.STRICT_POLICY
+      );
+      expect(await quickJs.run(payload), JSON.stringify(values)).toBe(inProcess.run(payload));
+    }
+    const outcomeOf = async (index: number) => {
+      const [values, candidate] = cases[index]!;
+      const payload = abi.serializeContext({ formId: "f", values, locale: "en", form, ...(candidate !== undefined ? { journey: candidate as never } : {}) }, WasmValidationHost.STRICT_POLICY);
+      return abi.deserializeOutcome(await quickJs.run(payload));
+    };
+    expect((await outcomeOf(0)).values).toMatchObject({ "items[0].line": 2, "items[1].line": 6, "items[0].share": 0.25, "items[1].share": 0.75, total: 13, lines: 3 });
+    expect((await outcomeOf(1)).errors).toEqual([]);
+    expect((await outcomeOf(2)).errors.map((error) => `${error.componentId}:${error.code}`)).toEqual(["reason:required"]);
+    expect((await outcomeOf(3)).values).toMatchObject({ total: 8, lines: 2 });
+    quickJs.dispose?.();
+  });
+
   it("produces byte-identical serialized outcomes for every core vector", async () => {
     const abi = new JsonWasmAbi();
     const inProcess = new InProcessWasmHostAdapter().instantiate([corePlugin], abi);

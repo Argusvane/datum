@@ -58,8 +58,11 @@ and marked required is then enforced by no server. So the server can be given th
 5. **A row calculation is recomputed per entry.** `rules.value` on a row field is evaluated for
    each entry with `row.` reading that entry. A forged `items[0].total` is replaced, and the run log
    says so. An entry whose inputs are missing, or that reads `host.` or runs in the browser, is kept
-   as sent and listed in `clientDerived` by its entry key. An aggregate over the whole section names
-   no answer and is kept as sent.
+   as sent and listed in `clientDerived` by its entry key. A calculation that names the section
+   (`sum(pluck(items, "total"))`) reads its entries as one list, as the browser does, and is
+   worked out again after the entries' own calculations; a section with no entry is an unanswered
+   read, kept as sent when its entries might have been withheld. A dotted read into a section
+   (`sum(items.total)`) names no answer and is kept as sent.
 
 6. **A source the snapshot lacks refuses.** A choice bound to `data.sourceId` whose source is not in
    `optionSnapshot` refuses an answer that picks a value, with `option.sourceUnavailable`. An answer

@@ -35,9 +35,10 @@ components store under the same name in two different objects, which ids alone c
 A rule written as a formula (`country = "CA" and age(dateOfBirth) >= 18`, see
 [formulas.md](formulas.md)) names a component by its id, as every other rule does, and never by
 the path its answer is stored under: a formula reads `billing_street` for the answer stored at
-`billing.street`. A repeating section's entries
-are read with the `row.` prefix from inside the entry, and a whole column with
-`pluck(items, "amount")`. The Data workspace and the JSON Schema it exports are unaffected by
+`billing.street`. A repeating section's entries are read with the `row.` prefix from inside the
+entry. Named by its id, the section (or data grid) is the list of its entries, each an object of
+its answers by row key, so `count(items)` counts them and `pluck(items, "amount")` reads a whole
+column, in the browser and on the server alike. The Data workspace and the JSON Schema it exports are unaffected by
 how a rule is stored: a rule is a string, a tree or `{ formula, run }`, and none of them changes
 where an answer lives.
 

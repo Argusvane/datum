@@ -234,7 +234,7 @@ function alwaysHolds(when: unknown): boolean {
  * Everything worth saying about the layouts' conditions over the form under `context.formRoot`,
  * in list order: a condition the engine cannot evaluate (it never holds), one that reads outside
  * the form's answers, names no component of the form, or names a field inside a repeating
- * section or the section itself (each always unanswered; `len()` of a section is 0 here); a
+ * section (always unanswered: the section is read by its id, `pluck(items, "amount")`); a
  * layout an earlier one's condition always pre-empts (after a Duplicate, say); a template
  * whose PDF the definition does not hold, once which layout prints depends on the answers; a
  * default with a condition of its own; and conditions with no declared default. At most one
@@ -282,21 +282,15 @@ export function pdfLayoutConditionFindings(context: PdfLayoutConditionContext, c
           report("pdf-layout.condition.unknown-field", layout, builderText("pdf.finding.unknownField", { name, path }, text));
           continue;
         }
-        // Entries travel as instance keys (applicants[0].name), so neither a field of each entry
-        // nor the section itself has a key of its own: len() of a section is 0 here, as in
-        // every rule and calculation. An instance path does read its one key, so it passes.
+        // Entries travel as instance keys (applicants[0].name), so a field of each entry has no
+        // key of its own; the section, read by its id, is the list of its entries, as in every
+        // rule and calculation. An instance path does read its one key, so it passes.
         const entry = index.nodes.get(componentId);
         if (entry?.section !== undefined) {
           report(
             "pdf-layout.condition.entry-field",
             layout,
             builderText("pdf.finding.entryField", { name, id: componentId, section: entry.section.id }, text)
-          );
-        } else if (entry !== undefined && path === componentId && collectionPathOf(entry.node) !== undefined) {
-          report(
-            "pdf-layout.condition.entry-field",
-            layout,
-            builderText("pdf.finding.section", { name, id: componentId }, text)
           );
         }
       }

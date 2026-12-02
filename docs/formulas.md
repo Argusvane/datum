@@ -138,6 +138,16 @@ Components in a repeating section (a data grid's rows are one, ADR 0153) are rea
 | `host.region` | A value the host page supplies, not an answer (`host.` reads are never replayed on a server that was not given them). |
 | `component` (or `component.x`) | The component being evaluated. |
 
+A **repeating section** or a **data grid** named by its id is the list of its entries, in order:
+each entry an object of its answers keyed as the entry stores them (`amount`, or `address.city`
+under a container inside the entry). So `count(items)` and `len(items)` are how many entries
+there are, `sum(pluck(items, "amount"))` totals a column, and a section with no entry is an empty
+list. An entry holding no answer at all is not in the list, as a submission does not carry it. A
+section nested in another one is a list of its own (its entries live at its own collection
+path), so the outer entries do not hold it. The rules read the answers as they would be
+submitted, so a section hidden with its answers left out reads as an empty list to a condition.
+The browser and the server read the same list.
+
 A component id is letters, digits, `_` and `-`, starting with a letter, so an id never holds a
 backtick or a space. The grammar has no escape inside backticks and trims the name, so a name
 with a backtick or edge spaces cannot be written.
@@ -459,11 +469,18 @@ builder offers (`docs/data-model.md`, "Repeating sections").
 | `rowCount()` | number | How many entries the current repeating section holds. | `rowIndex() = rowCount()` |  |
 
 `not` is the one logical function that is not in the table: it is written `not(x)` or, in front of
-one comparison, `not x`. A repeating section's rows are read with `pluck(items, "amount")`; the
-section itself reads as nothing in a PDF layout condition (see `docs/pdf-rendering.md`).
+one comparison, `not x`. A repeating section's rows are read through the section, the list of its
+entries (see "Fields and paths"): `count(items)`, a column with `pluck(items, "amount")`, in a
+rule, a calculation and a PDF layout's condition alike.
 
-A calculation over a repeating section's rows is never reproduced on the server: it is kept as
-the browser sent it and listed in the outcome's `clientDerived`.
+A calculation over a section's entries (`sum(pluck(items, "amount"))`) is worked out again on the
+server like any other, after the calculations of the entries it reads, so a total over a line
+total is right on both sides. It reads the entries the submission carries. When none came and the
+section can be hidden with its answers left out, or sits on a page a journey may skip, the server
+cannot tell an empty section from one the browser withheld: it keeps the value as sent and lists
+it in `clientDerived`, as it does for a calculation over a field. A calculation inside an entry may
+read its own section (a line's share of the total, `row.amount / sum(pluck(items, "amount"))`);
+one whose result feeds back into what it sums never settles, and is refused naming the cycle.
 
 A calculation on a field inside a repeating section or a data grid is worked out for each entry,
 in the browser as on the server (ADR 0153, ADR 0142): `row.` reads that entry, `rowIndex()` is the

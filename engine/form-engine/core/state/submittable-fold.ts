@@ -132,7 +132,8 @@ export interface KernelFoldInput {
    * `collection.collectionPath` as written, else its id). An entry's keys (`order_lines[0].sku`)
    * belong to no component, and a collection path of its own shares no leading segment with the
    * section, so without this they would pass the hidden-value policy whatever the section's
-   * state. Not for re-keying rule values: `idsByPath` does that.
+   * state. The rules read each section's entries through it too: a rule naming a section reads
+   * the list of its entries ({@link kernelSectionEntries}).
    */
   collectionOwners?: Record<string, string>;
   /**
@@ -207,7 +208,8 @@ export interface KernelFoldResult {
   submittable: Record<string, unknown>;
   /**
    * What rules read, keyed by component id: the submittable answers under the keys the schema
-   * defines, none holding `undefined`.
+   * defines, none holding `undefined`, and with `collectionOwners` each repeating section's
+   * entries as one list under its id ({@link kernelSectionEntries}).
    */
   idValues: Record<string, unknown>;
   /**
@@ -374,13 +376,81 @@ export function kernelFoldCollectionOwner(collectionOwners: Record<string, strin
 }
 
 /**
+ * Each repeating section's entries as one list, for a rule that names the section
+ * (`count(items)`, `sum(pluck(items, "amount"))`): section id -> its entries in index order,
+ * each an object of the entry's answers keyed within the entry (`amount`, `address.city`), the
+ * answers as `values` holds them. `collectionOwners` is collection path -> section id
+ * ({@link KernelFoldInput.collectionOwners}); an entry's answer is a key `collection[n].rest`, `n`
+ * digits with no leading zero as the runtime writes them. A key holding `undefined` is no
+ * answer, and an entry with no answer is no entry, so the list holds the entries a submission
+ * carries: the entries `row.` and `rowCount()` read on the server. Every section is listed, one
+ * with no entry as an empty list. A section nested in another is a list of its own (its entries
+ * live at its own collection path), so an outer entry does not hold it. No prototype at the top;
+ * each entry is an ordinary object, its keys defined so a key `__proto__` stays a key.
+ */
+export function kernelSectionEntries(
+  values: Record<string, unknown>,
+  collectionOwners: Record<string, string>
+): Record<string, Array<Record<string, unknown>>> {
+  const byCollection = kernelRecord() as Record<string, Record<string, Record<string, unknown>>>;
+  const indexes = kernelRecord() as Record<string, number[]>;
+  for (const key of Object.keys(values)) {
+    const value = values[key];
+    const open = key.indexOf("[");
+    if (value === undefined || open < 1) {
+      continue;
+    }
+    const collection = key.slice(0, open);
+    const close = key.indexOf("]", open);
+    if (kernelOwn(collectionOwners, collection) === undefined || close < 0 || key.charAt(close + 1) !== "." || close + 2 >= key.length) {
+      continue;
+    }
+    const digits = key.slice(open + 1, close);
+    if (!/^(?:0|[1-9][0-9]*)$/.test(digits)) {
+      continue;
+    }
+    let entries = byCollection[collection];
+    if (entries === undefined) {
+      entries = kernelRecord() as Record<string, Record<string, unknown>>;
+      byCollection[collection] = entries;
+      indexes[collection] = [];
+    }
+    let entry = entries[digits];
+    if (entry === undefined) {
+      entry = {};
+      entries[digits] = entry;
+      (indexes[collection] as number[]).push(Number(digits));
+    }
+    Object.defineProperty(entry, key.slice(close + 2), { value, enumerable: true, writable: true, configurable: true });
+  }
+  const out = kernelRecord() as Record<string, Array<Record<string, unknown>>>;
+  for (const collection of Object.keys(collectionOwners)) {
+    const list: Array<Record<string, unknown>> = [];
+    const entries = byCollection[collection];
+    if (entries !== undefined) {
+      const order = (indexes[collection] as number[]).sort(function (a: number, b: number): number {
+        return a - b;
+      });
+      for (const at of order) {
+        list.push(entries[String(at)] as Record<string, unknown>);
+      }
+    }
+    out[collectionOwners[collection] as string] = list;
+  }
+  return out;
+}
+
+/**
  * Path-keyed answers re-keyed by component id, for rules: keys no component owns (rows, host
- * extras) pass through first, then each owned value is laid over under every owner's id.
+ * extras) pass through first, then each owned value is laid over under every owner's id, and
+ * last, given `collectionOwners`, each repeating section's entries as one list under the
+ * section's id ({@link kernelSectionEntries}), so a rule that names a section reads its entries.
  * The same reading as `valuesByComponentId` (`core/tree/data-scope.ts`).
  */
 export function kernelRekeyById(
   values: Record<string, unknown>,
-  idsByPath: Record<string, string[]>
+  idsByPath: Record<string, string[]>,
+  collectionOwners?: Record<string, string>
 ): Record<string, unknown> {
   const out = kernelRecord() as Record<string, unknown>;
   const owned: Array<[string[], unknown]> = [];
@@ -395,6 +465,12 @@ export function kernelRekeyById(
   for (const [ids, value] of owned) {
     for (const id of ids) {
       out[id] = value;
+    }
+  }
+  if (collectionOwners !== undefined) {
+    const sections = kernelSectionEntries(values, collectionOwners);
+    for (const id of Object.keys(sections)) {
+      out[id] = sections[id];
     }
   }
   return out;
@@ -953,7 +1029,7 @@ export function kernelFoldSubmittable(input: KernelFoldInput): KernelFoldResult 
   let trace: JourneyTrace | undefined;
   let placements: Record<string, JourneyPlacement> | undefined;
   // Re-keyed once per distinct view: the pass reads it, and so does the requiredness at the end.
-  let idValues = kernelRekeyById(view, input.idsByPath);
+  let idValues = kernelRekeyById(view, input.idsByPath, collectionOwners);
 
   // With a journey, which components no page lists is a static fact, and so is whether such a
   // component's visibility — its own rule's or an ancestor's — reads `host.`, or its own
@@ -1020,7 +1096,8 @@ export function kernelFoldSubmittable(input: KernelFoldInput): KernelFoldResult 
       trace = walk(input.journey.journey, {
         values: kernelRekeyById(
           kernelFoldRuleView(kernelApplyValuePolicy(values, beforePath, input.idsByPath, collectionOwners), input.defines),
-          input.idsByPath
+          input.idsByPath,
+          collectionOwners
         ),
         ownership,
         evaluate: function (expression, conditionValues) {
@@ -1072,7 +1149,7 @@ export function kernelFoldSubmittable(input: KernelFoldInput): KernelFoldResult 
     }
     view = next;
     viewIsRaw = false;
-    idValues = kernelRekeyById(view, input.idsByPath);
+    idValues = kernelRekeyById(view, input.idsByPath, collectionOwners);
   }
 
   const result: KernelFoldResult = {
@@ -1108,6 +1185,7 @@ export const SUBMITTABLE_FOLD_FUNCTIONS: readonly ((...args: never[]) => unknown
   kernelFoldRuleView,
   kernelFoldLeadingSegment,
   kernelFoldCollectionOwner,
+  kernelSectionEntries,
   kernelRekeyById,
   kernelApplyValuePolicy,
   kernelFoldEffective,

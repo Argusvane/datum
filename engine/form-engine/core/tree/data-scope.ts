@@ -4,6 +4,7 @@ import { HTML_COMPONENT_TYPE } from "../schema/static-html.js";
 import { IMAGE_COMPONENT_TYPE } from "../schema/image.js";
 import { SIGNATURE_COMPONENT_TYPE } from "../schema/signature.js";
 import { DATA_GRID_COMPONENT_TYPE } from "../schema/data-grid.js";
+import { kernelSectionEntries } from "../state/submittable-fold.js";
 
 /**
  * Where a component's answer lives in the data: data-scoping containers, data keys and
@@ -339,14 +340,41 @@ export function buildComponentIdsByPath(
 }
 
 /**
+ * Collection path -> the repeating section (a data grid among them) whose entries live there, the
+ * first in document order below the root: what {@link valuesByComponentId} lays each section's
+ * entries under. The kernel's `kernelCollectionOwners`. No prototype, so a path spelled like an
+ * `Object.prototype` member is a path like any other.
+ */
+export function buildCollectionOwners(root: ComponentNode): Record<string, string> {
+  const owners = Object.create(null) as Record<string, string>;
+  const walk = (node: ComponentNode): void => {
+    for (const group of Object.values(node.children ?? {})) {
+      for (const child of group) {
+        const collection = collectionPathOf(child);
+        if (collection !== undefined && owners[collection] === undefined) {
+          owners[collection] = child.id;
+        }
+        walk(child);
+      }
+    }
+  };
+  walk(root);
+  return owners;
+}
+
+/**
  * Re-keys a path-keyed value map by component id, for rule evaluation: a rule says
  * `visibleWhen: billing_street` and reads the answer stored at `billing.street`. Keys no
  * component owns (collection rows, host extras) pass through first; owned values are laid over
- * them, so a component's own answer wins over a stray key that happens to match its id.
+ * them, so a component's own answer wins over a stray key that happens to match its id. Given
+ * `collectionOwners` (collection path -> section id), each repeating section's entries are laid
+ * over last as one list under the section's id, so `count(items)` and
+ * `sum(pluck(items, "amount"))` read them: `kernelSectionEntries`, the kernel's own reading.
  */
 export function valuesByComponentId(
   values: Record<string, unknown>,
-  idsByPath: ReadonlyMap<string, readonly string[]>
+  idsByPath: ReadonlyMap<string, readonly string[]>,
+  collectionOwners?: Readonly<Record<string, string>>
 ): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   const owned: Array<[readonly string[], unknown]> = [];
@@ -361,6 +389,12 @@ export function valuesByComponentId(
   for (const [ids, value] of owned) {
     for (const id of ids) {
       out[id] = value;
+    }
+  }
+  if (collectionOwners !== undefined) {
+    const sections = kernelSectionEntries(values, collectionOwners);
+    for (const id of Object.keys(sections)) {
+      out[id] = sections[id];
     }
   }
   return out;

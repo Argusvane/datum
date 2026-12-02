@@ -40,7 +40,9 @@ mirroring of a row write into its collection.
 3. **The component id keeps everything else.** Rules, errors, selection, the DOM id, focus,
    `ancestor.` and PDF bindings still address the component by id. Only where the answer is
    stored moves. The orchestrator re-keys stored answers by component id for rules
-   (`valuesByComponentId`), as it does for containers.
+   (`valuesByComponentId`), as it does for containers, and lays each repeating section's
+   entries under the section's id as one list, keyed within each entry by row key; the kernel's
+   fold and calculations re-key the same way (`kernelRekeyById`).
 
 4. **Every place is claimed once.** `findDataKeyProblems` lists, for any tree:
    - `invalid-key` (a key set but unusable);

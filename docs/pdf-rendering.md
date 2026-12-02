@@ -394,9 +394,9 @@ server.
 
 Form scope only: `row.`, `ancestor.` and `host.` read nothing, so a condition never depends on
 what one host knows and another does not. A field inside a repeating section or a data grid is not one value,
-and the section itself reads as nothing: its entries travel row by row (`items[0].sku`), so
-`len()` of the section is 0 here as it is in every rule and calculation, and a condition
-cannot count them. Which journey the person took is not an answer and cannot be read; an
+so it reads as nothing; the section, named by its id, is the list of its entries, as in every
+rule and calculation, so `count(items) > 10` or `sum(pluck(items, "amount")) > 1000` can choose a
+layout. Which journey the person took is not an answer and cannot be read; an
 answer or a calculated field the journey sets can. A host's `transformValues` hook runs at
 submit only, so a condition over a field it rewrites can choose differently before and after
 the submit.
@@ -498,7 +498,7 @@ Properties sections; none holds Save back, and the condition's boxes name them i
 | `pdf-layout.condition.invalid` | the condition is not one the evaluator can run |
 | `pdf-layout.condition.scope` | it reads `row.`, `ancestor.` or `host.`, which read nothing here |
 | `pdf-layout.condition.unknown-field` | it reads a path no component owns |
-| `pdf-layout.condition.entry-field` | it reads a field of each entry of a repeating section, or the section itself (`len(applicants)`): entries travel as instance keys, so the section has none and `len()` of it is 0 here |
+| `pdf-layout.condition.entry-field` | it reads a field of each entry of a repeating section: entries travel as instance keys, so the field has none; the section itself (`count(applicants)`, `pluck(applicants, "name")`) is read as the list of its entries |
 | `pdf-layout.condition.shadowed` | an earlier layout's condition is literally true, or the same JSON (after a Duplicate), so this one never prints by its condition |
 | `pdf-layout.condition.template-source` | a conditional or fallback template layout whose storage is not inline |
 | `pdf-layout.default-conditional` | the declared default has a condition |

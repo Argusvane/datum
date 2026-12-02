@@ -85,7 +85,7 @@ Other ways to read a row:
 
 - `component` is the field the rule is on, so `len(component) >= 3` needs no name.
 - `rowIndex()` and `rowCount()` give the row's position and the number of rows.
-- A whole column is read with `pluck(items, "amount")`, so `sum(pluck(items, "amount"))` totals a grid.
+- The grid or section's id is the list of its rows, each row its answers by key: `count(items)` is how many rows there are, and a whole column is read with `pluck(items, "amount")`, so `sum(pluck(items, "amount"))` totals a grid. The browser and the server read the same rows.
 - A calculation inside a row runs for each row, so `row.qty * row.price` gives each line total.
 
 ## Functions
