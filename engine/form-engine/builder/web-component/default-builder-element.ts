@@ -1,8 +1,6 @@
 import type { ComponentNode, FormDefinition, LocalizationConfiguration } from "../../core/schema/types.js";
 import { parseSimulatedOptions } from "../controller/simulated-options.js";
 import { findJourney, readJourneys } from "../../core/schema/journey.js";
-import type { FormChromeConfiguration } from "../../core/schema/form-chrome.js";
-import type { PdfConfiguration } from "../../core/schema/pdf-layout.js";
 import { kernelJsonAnswers } from "../../core/state/submittable-fold.js";
 import type { DefinitionBudget } from "../definition-budget.js";
 import { BuilderWords, type BuilderTextCatalog, type BuilderTextKey, type BuilderTextOptions } from "../logic/builder-texts.js";
@@ -10,7 +8,6 @@ import { pluckKeyMovesOf, type PluckKeyMove, type ValuePathMove } from "../formu
 import { formulaFunctionRows, formulaSignatures, formulaSignaturesKey } from "../formula/feel-functions.js";
 import type { FormulaFunctionsSource } from "./builder-panels.js";
 import type { TryItPdfSource, TryItServerChecksSource } from "./try-it-types.js";
-import type { TrySubmissionUpdate } from "../controller/try-submission.js";
 import { buildThemeStyleVars } from "../../render/core/token-style-vars.js";
 import type { BuilderThemeDefinition } from "./builder-theme-registry.js";
 import { HTMLElementBase, canDefineCustomElements } from "../../render/web-component/custom-element-base.js";
@@ -237,6 +234,19 @@ import {
   type WorkspaceSurfacesHost
 } from "./shell/workspace-surfaces.js";
 import { openPalette, paletteCommands, type PaletteCommandsHost } from "./shell/palette-commands.js";
+import {
+  endTrying,
+  canvasTryable,
+  pdfTryMode,
+  definitionPdf,
+  toggleTryIt,
+  syncPreviewChrome,
+  readPreviewChrome,
+  syncTrySubmission,
+  readTrySubmission,
+  setTrying,
+  type TryItWiringHost
+} from "./shell/try-it-wiring.js";
 
 // The builder's `features` list is a pure model; a bundle's element reads it through
 // these, and a host can parse a list the way the builder will.
@@ -404,7 +414,8 @@ export class DatumBuilderElement
     WorkspacesHost,
     FeaturesHost,
     WorkspaceSurfacesHost,
-    PaletteCommandsHost
+    PaletteCommandsHost,
+    TryItWiringHost
 {
   readonly rootNode: ShadowRoot;
   readonly ctrl = new BuilderController();
@@ -734,7 +745,7 @@ export class DatumBuilderElement
 
   public disconnectedCallback(): void {
     // Try it ends with the builder: a mode's session is disposed, its answers kept.
-    this.endTrying();
+    endTrying(this);
     // An assistant's highlight goes with the page too: its timer and its watch on the preview
     // root must not outlive the builder, nor carry their marks into a reattached lifecycle.
     this.endAgentHighlight();
@@ -1125,50 +1136,6 @@ export class DatumBuilderElement
     return () => {
       this.commandSources.delete(source);
     };
-  }
-
-  /**
-   * Ends Try it at the start of a mode, document or workspace switch, so `data-trying`
-   * and the form drawn in a designer's place never carry into what comes next.
-   */
-  endTrying(): void {
-    if (this.canvasEl?.previewing) {
-      this.canvasEl.previewing = false;
-    }
-  }
-
-  /**
-   * Whether the canvas on the page can be tried: the Form workspace's, or a designer's
-   * open document, unless the surface in the sheet's place has no Try it. Not an overview, Logic,
-   * Data or Languages, which show no canvas.
-   */
-  canvasTryable(): boolean {
-    const workspace = this.workspaceValue;
-    if (workspace !== "form" && (!isDesignerWorkspace(workspace) || this.activeMode.id === PRIMARY_BUILDER_MODE)) {
-      return false;
-    }
-    return this.surfaces.get(this.activeMode) === undefined || this.surfaceOptions.get(this.activeMode)?.tryable === true;
-  }
-
-  /** The mode lending `tryIt.pdf` (the PDF designer), on the page or not: Try it's Preview PDF prints through it. */
-  private pdfTryMode(): BuilderMode | undefined {
-    for (const mode of this.modeMap.values()) {
-      if (mode.tryIt?.pdf) {
-        return mode;
-      }
-    }
-    return undefined;
-  }
-
-  /** The definition's `pdf` block as a mode holds it, for the fallback Preview PDF on a page with no PDF mode. */
-  private definitionPdf(): PdfConfiguration | undefined {
-    for (const mode of this.modeMap.values()) {
-      const pdf = mode.definitionPdf?.();
-      if (pdf) {
-        return pdf;
-      }
-    }
-    return undefined;
   }
 
   /** A phone's sheets go with a workspace switch: the drawer, More, Try it and its results, and the inspector. */
@@ -2491,13 +2458,13 @@ export class DatumBuilderElement
     this.canvasEl.printTheme = this.printThemeValue;
     // Try it's Preview PDF goes through the PDF mode from every workspace; a page with
     // none falls back to the canvas's renderer, which picks by the answers from a host mode's catalog.
-    this.canvasEl.tryPdfMode = () => this.pdfTryMode();
+    this.canvasEl.tryPdfMode = () => pdfTryMode(this);
     // Try it asks, when it would call the form unsubmittable, whether the form opens as a journey: a journey's
     // last page draws its own Submit, so the root tree having no Submit button is no fault then.
     this.canvasEl.addEventListener("builder-query-opens-as-journey", (event) => {
       (event as CustomEvent<{ journey: boolean }>).detail.journey = opensAsJourney(this);
     });
-    this.canvasEl.pdfConfigurationSource = () => (this.pdfTryMode() || this.modeMap.has(DESIGNER_WORKSPACES.pdf) ? undefined : this.definitionPdf());
+    this.canvasEl.pdfConfigurationSource = () => (pdfTryMode(this) || this.modeMap.has(DESIGNER_WORKSPACES.pdf) ? undefined : definitionPdf(this));
     const addRail = this.rootNode.querySelector<HTMLElement>("[data-add-rail]");
     addRail?.addEventListener("click", (event) => this.onRailClick(event));
     addRail?.addEventListener("keydown", (event) => this.onRailKey(event as KeyboardEvent));
@@ -3054,59 +3021,6 @@ export class DatumBuilderElement
   }
 
   /**
-   * Repaints the bar's controls from the active controller: undo/redo enablement follows its
-   * history, the width picker and readout the sheet (put away while the tree fixes the
-   * width), the theme picker the host's themes (put away with none to pick from), the locale
-   * switcher the form's locales (put away on another mode's tree, whose faces are built for
-   * the host's locale), and the show-hidden toggle its state.
-   */
-  /** The View panel's Form chrome, from the form controller's preview chrome; the frame list from the theme on the canvas. */
-  private syncPreviewChrome(): void {
-    const controller = this.ctrl;
-    const chrome = controller.previewChrome();
-    const frame = this.rootNode.querySelector<HTMLSelectElement>("[data-preview-chrome-frame]");
-    if (frame) {
-      const frameId = typeof chrome?.frame === "string" ? chrome.frame : chrome?.frame?.id;
-      const options = `<option value="">${escapeHtml(this.words.text("view.chrome.frameNone"))}</option>${controller
-        .frameChoices()
-        .map((option) => `<option value="${escapeHtml(option.id)}">${escapeHtml(option.label)}</option>`)
-        .join("")}`;
-      if (frame.dataset.options !== options) {
-        frame.innerHTML = options;
-        frame.dataset.options = options;
-      }
-      frame.value = frameId ?? "";
-    }
-    const fixed = this.rootNode.querySelector<HTMLInputElement>("[data-preview-chrome-fixed]");
-    if (fixed) {
-      fixed.checked = typeof chrome?.frame === "object" && chrome.frame.fixed === true;
-      fixed.disabled = !frame?.value;
-    }
-    const parts = this.rootNode.querySelector<HTMLInputElement>("[data-preview-chrome-parts]");
-    if (parts) {
-      parts.checked = chrome?.formChrome !== "exclude";
-    }
-    const switcher = this.rootNode.querySelector<HTMLInputElement>("[data-preview-chrome-switcher]");
-    if (switcher) {
-      switcher.checked = chrome?.formLanguageSwitcher !== false;
-    }
-  }
-
-  /** The View panel's Form chrome, read back into the preview chrome: only what differs from the page's defaults is set. */
-  private readPreviewChrome(): void {
-    const frameId = this.rootNode.querySelector<HTMLSelectElement>("[data-preview-chrome-frame]")?.value ?? "";
-    const fixed = this.rootNode.querySelector<HTMLInputElement>("[data-preview-chrome-fixed]")?.checked === true;
-    const parts = this.rootNode.querySelector<HTMLInputElement>("[data-preview-chrome-parts]")?.checked !== false;
-    const switcher = this.rootNode.querySelector<HTMLInputElement>("[data-preview-chrome-switcher]")?.checked !== false;
-    const chrome: FormChromeConfiguration = {
-      ...(frameId ? { frame: fixed ? { id: frameId, fixed: true } : frameId } : {}),
-      ...(parts ? {} : { formChrome: "exclude" as const }),
-      ...(switcher ? {} : { formLanguageSwitcher: false })
-    };
-    this.ctrl.setPreviewChrome(Object.keys(chrome).length > 0 ? chrome : undefined);
-  }
-
-  /**
    * The Settings panel's data sources: every source the form's choices name, the host's own and
    * the simulated ones, each saying where its list comes from, with a box to simulate one.
    */
@@ -3161,55 +3075,6 @@ export class DatumBuilderElement
     if (editing) {
       host.querySelector<HTMLTextAreaElement>("[data-source-text]")?.focus();
     }
-  }
-
-  /**
-   * The Settings panel's Submitting in Try it, drawn from the form's controller. A box
-   * whose text already says the value is left alone, so a focused one keeps its caret.
-   */
-  private syncTrySubmission(): void {
-    const section = this.rootNode.querySelector<HTMLElement>("[data-settings-submit]");
-    if (!section) {
-      return;
-    }
-    const settings = this.ctrl.trySubmission();
-    const read = (path: string): unknown => path.split(".").reduce<unknown>((value, key) => (value as Record<string, unknown> | undefined)?.[key], settings);
-    for (const control of section.querySelectorAll<HTMLInputElement | HTMLSelectElement>("[data-try-setting]")) {
-      const next = String(read(control.dataset.trySetting!) ?? "");
-      if (control.value !== next) {
-        control.value = next;
-      }
-    }
-    for (const set of section.querySelectorAll<HTMLElement>("[data-try-placement]")) {
-      const placement = read(set.dataset.tryPlacement!) as string[];
-      for (const box of set.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')) {
-        box.checked = placement.includes(box.value);
-      }
-    }
-  }
-
-  /** A Submitting in Try it control changed: its value goes to the form's controller. */
-  private readTrySubmission(target: HTMLElement): void {
-    const set = target.closest<HTMLElement>("[data-try-placement]");
-    const path = set?.dataset.tryPlacement ?? target.dataset.trySetting;
-    if (!path) {
-      return;
-    }
-    let value: unknown;
-    if (set) {
-      value = [...set.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')].filter((box) => box.checked).map((box) => box.value);
-      if ((value as string[]).length === 0) {
-        // One end at least: the box just cleared stays ticked.
-        (target as HTMLInputElement).checked = true;
-        return;
-      }
-    } else {
-      value = (target as HTMLInputElement).value;
-    }
-    const [head, key] = path.split(".");
-    const update: TrySubmissionUpdate = key ? { [head!]: { [key]: value } } : { [head!]: value };
-    this.ctrl.setTrySubmission(update);
-    this.syncTrySubmission();
   }
 
   /**
@@ -3391,9 +3256,9 @@ export class DatumBuilderElement
     const controller = this.activeMode.controller;
     const primary = this.activeMode.id === PRIMARY_BUILDER_MODE;
     this.syncHistoryButtons();
-    this.syncPreviewChrome();
+    syncPreviewChrome(this);
     this.syncSettingsSources();
-    this.syncTrySubmission();
+    syncTrySubmission(this);
     this.syncHostValues();
 
     const fixedWidth = controller.sheetWidth(controller.previewSnapshot());
@@ -3488,7 +3353,7 @@ export class DatumBuilderElement
     const target = event.target as HTMLSelectElement;
     const controller = this.activeMode.controller;
     if (target?.closest?.("[data-preview-chrome]")) {
-      this.readPreviewChrome();
+      readPreviewChrome(this);
       return;
     }
     if (target?.dataset?.showHidden !== undefined) {
@@ -3496,7 +3361,7 @@ export class DatumBuilderElement
       return;
     }
     if (target?.closest?.("[data-settings-submit]")) {
-      this.readTrySubmission(target);
+      readTrySubmission(this, target);
       return;
     }
     if (target?.dataset?.hostValues !== undefined) {
@@ -4935,7 +4800,7 @@ export class DatumBuilderElement
       return;
     }
     // Try it on every canvas that has it: the Form's and a designer's open document.
-    const tryable = this.canvasTryable();
+    const tryable = canvasTryable(this);
     const trying = tryable && this.canvasEl?.previewing === true;
     tryButton.hidden = !tryable;
     tryButton.setAttribute("aria-pressed", String(trying));
@@ -5429,7 +5294,7 @@ export class DatumBuilderElement
       return true;
     }
     if (has("bottomTry")) {
-      this.toggleTryIt();
+      toggleTryIt(this);
       return true;
     }
     if (has("bottomResults")) {
@@ -5445,18 +5310,6 @@ export class DatumBuilderElement
       return true;
     }
     return false;
-  }
-
-  /** Try it from the bottom bar or the drawer: unapplied edits are asked about first, as the canvas's own Try it does. */
-  toggleTryIt(): void {
-    const canvas = this.canvasEl;
-    if (canvas.previewing) {
-      canvas.previewing = false;
-      return;
-    }
-    this.activeMode.controller.requestLeave(() => {
-      canvas.previewing = true;
-    });
   }
 
   // --- The builder agent tools' seams ----------------------------
@@ -5524,7 +5377,7 @@ export class DatumBuilderElement
    * bar's own notion, so a canvas that cannot be tried on this workspace never reads as trying.
    */
   public get trying(): boolean {
-    return this.canvasTryable() && (this.canvasEl?.previewing ?? false);
+    return canvasTryable(this) && (this.canvasEl?.previewing ?? false);
   }
 
   /**
@@ -5533,7 +5386,7 @@ export class DatumBuilderElement
    * answer "not tryable" before it asks. False on Logic, Data, Languages and a designer overview.
    */
   public get tryable(): boolean {
-    return this.canvasTryable();
+    return canvasTryable(this);
   }
 
   /**
@@ -5544,23 +5397,7 @@ export class DatumBuilderElement
    * with no Back to editing, so that answers false and changes nothing.
    */
   public setTrying(on: boolean): boolean {
-    const canvas = this.canvasEl as DatumBuilderCanvasElement | undefined;
-    if (!canvas) {
-      return false;
-    }
-    if (on && !this.canvasTryable()) {
-      return false;
-    }
-    if (canvas.previewing === on) {
-      return true;
-    }
-    if (!on) {
-      canvas.previewing = false;
-      return true;
-    }
-    return this.activeMode.controller.requestLeave(() => {
-      canvas.previewing = true;
-    });
+    return setTrying(this, on);
   }
 
   /** Whether a strip panel is left off: by the `features` list or by `hidden-panels`. A host's own panels never are. */
@@ -5922,7 +5759,7 @@ export class DatumBuilderElement
     const formCanvas = workspace === "form" && this.activeMode.id === PRIMARY_BUILDER_MODE;
     const designer = this.activeMode.id !== PRIMARY_BUILDER_MODE;
     // A designer's document is tried too; its zoom rows follow.
-    if (this.canvasTryable()) {
+    if (canvasTryable(this)) {
       const trying = this.canvasEl.previewing;
       canvasRows.push({ go: "try", label: this.words.text(trying ? "shell.menu.backToEditing" : textKey(this, "shell.menu.tryIt")), icon: PHONE_MENU_ICONS.try });
       if (trying && this.featureEnabled("try-it")) {
@@ -6020,7 +5857,7 @@ export class DatumBuilderElement
         this.runPhoneDocumentAction(argument);
         return;
       case "try":
-        this.toggleTryIt();
+        toggleTryIt(this);
         return;
       case "panel":
         if (STRIP_PANEL_IDS.has(argument)) {
@@ -7008,6 +6845,19 @@ export class DatumBuilderElement
   // shell/palette-commands.ts
   paletteCommands(): BuilderCommand[] {
     return paletteCommands(this);
+  }
+
+  // shell/try-it-wiring.ts
+  endTrying(): void {
+    endTrying(this);
+  }
+
+  canvasTryable(): boolean {
+    return canvasTryable(this);
+  }
+
+  toggleTryIt(): void {
+    toggleTryIt(this);
   }
 }
 
