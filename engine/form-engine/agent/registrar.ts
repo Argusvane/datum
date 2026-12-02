@@ -18,7 +18,7 @@ import type { AgentProvenance } from "../core/events/hooks.js";
 import { bindTools, detectModelContext, type BindingState } from "./model-context-binding.js";
 import { RESULT_BYTE_LIMIT, capRefusal, capResult, capWarnings, cleanText, cutString, jsonByteLength } from "./result-caps.js";
 import { checkInput } from "./schema-check.js";
-import { NESTING_MAX, nestsPast } from "../core/tree/nesting.js";
+import { NESTING_MAX } from "../core/tree/nesting.js";
 import {
   SESSION_IDLE_TIMEOUT_MS,
   SESSION_PURPOSE_MAX,
@@ -370,6 +370,35 @@ function staleHint(kind: TargetKind): string {
   return kind === "form"
     ? `Re-read the changed fields with ${readHandleOf(kind)}, then call again with the new revision.`
     : "Read the outline again and resend.";
+}
+
+/**
+ * Whether an input nests more than `max` levels, walked without recursion. An object reached a
+ * second time is not walked again, so a cycle (which JSON cannot carry, and which the call answers
+ * `internal` for) does not count as depth.
+ */
+function inputNestsPast(value: unknown, max: number): boolean {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+  const seen = new Set<object>();
+  const stack: Array<{ node: object; depth: number }> = [{ node: value, depth: 1 }];
+  while (stack.length > 0) {
+    const { node, depth } = stack.pop() as { node: object; depth: number };
+    if (depth > max) {
+      return true;
+    }
+    if (seen.has(node)) {
+      continue;
+    }
+    seen.add(node);
+    for (const member of Array.isArray(node) ? node : Object.values(node)) {
+      if (typeof member === "object" && member !== null && !seen.has(member)) {
+        stack.push({ node: member, depth: depth + 1 });
+      }
+    }
+  }
+  return false;
 }
 
 /**
@@ -1096,7 +1125,7 @@ class Registrar implements AgentRegistrar {
     // byte count, the echo and the tools' copies recurse, and on a smaller stack (a worker's, a
     // server's) a few thousand levels exhaust it first. The few levels a tool's own arguments add
     // (edits, components, configuration) are allowed for; the tools refuse a value past the cap itself.
-    if (nestsPast(input, NESTING_MAX + 8)) {
+    if (inputNestsPast(input, NESTING_MAX + 8)) {
       return finishWithout(
         refusalOf(
           "structure-limit",
