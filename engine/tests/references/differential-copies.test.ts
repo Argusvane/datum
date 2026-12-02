@@ -141,8 +141,9 @@ describe("the copies and re-seats on the reference index copy as before", () => 
       let current: ComponentTree;
       let legacy: ComponentTree;
       try {
-        current = new ComponentTree(definition.root);
-        legacy = new ComponentTree(definition.root);
+        // Each its own copy: a tree shares its nodes' parts with what it was made from.
+        current = new ComponentTree(structuredClone(definition.root));
+        legacy = new ComponentTree(structuredClone(definition.root));
       } catch {
         return;
       }

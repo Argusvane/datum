@@ -143,8 +143,9 @@ describe("the open designers' followers on the reference index follow as before"
           return;
         }
         const root = structuredClone(definition.root);
-        const current = new BuilderController({ initialRoot: open.tree });
-        const legacy = new BuilderController({ initialRoot: open.tree });
+        // Each its own copy: a tree shares its nodes' parts with what it was made from.
+        const current = new BuilderController({ initialRoot: structuredClone(open.tree) });
+        const legacy = new BuilderController({ initialRoot: structuredClone(open.tree) });
         const seed = r.int(1_000_000);
         draft(current, rng(seed), idsOf(root));
         draft(legacy, rng(seed), idsOf(root));
