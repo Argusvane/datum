@@ -6,6 +6,7 @@ import { baseTypeOf } from "../../registry/kinds.js";
 import { ANSWER_MASK, answerTextOf, MASKED_ANSWER_TYPES } from "../print/field-answer.js";
 import type { RenderComponentModel } from "./component-model.js";
 import { rowHeadingOf } from "./error-wording.js";
+import { asRecord } from "../../core/util/values.js";
 
 /**
  * A journey's Check answers page (`kind: "review"`, after the GOV.UK check answers pattern) as
@@ -123,11 +124,6 @@ export interface ReviewModelInput {
   text: FormTextResolver;
 }
 
-/** A configuration as a record (never `null`, never an array). */
-function settingsOf(value: unknown): Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
-}
-
 /**
  * The form components each step on the path lists for a Check answers page, in path order and
  * each step's own order: a listed id, the component a reference names, the form field an alias
@@ -169,8 +165,8 @@ export function journeyReviewListed(view: Pick<JourneyView, "path" | "journey" |
         take(entry);
         return;
       }
-      const node = settingsOf(entry);
-      const configuration = settingsOf(node.configuration);
+      const node = asRecord(entry);
+      const configuration = asRecord(node.configuration);
       // A reference names a form component; an alias fills one. A worked-out value is the
       // journey's sum, not the person's answer, and an own field is the journey's alone.
       if (node.type === PRESENTATION_REFERENCE_TYPE) {
@@ -178,7 +174,7 @@ export function journeyReviewListed(view: Pick<JourneyView, "path" | "journey" |
       } else if (node.type !== PRESENTATION_VALUE_TYPE) {
         take(configuration.fills, typeof node.id === "string" && node.id !== "" && node.children === undefined ? node.id : undefined);
       }
-      for (const list of Object.values(settingsOf(node.children))) {
+      for (const list of Object.values(asRecord(node.children))) {
         if (Array.isArray(list)) {
           list.forEach(visit);
         }

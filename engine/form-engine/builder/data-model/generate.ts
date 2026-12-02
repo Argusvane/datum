@@ -14,6 +14,7 @@ import { builderText } from "../data/data-texts-en.js";
 import { isReservedComponentId } from "../../core/tree/component-id.js";
 import { mappingFor, RADIO_MAX_OPTIONS } from "./mapping.js";
 import { printFormula } from "../formula/feel-print.js";
+import { asRecord } from "../../core/util/values.js";
 
 /**
  * Building components from a data model: each place in the data becomes the
@@ -91,10 +92,6 @@ function collectIds(node: ComponentNode, into: Set<string>): void {
   }
 }
 
-function record(value: unknown): Record<string, unknown> {
-  return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
-}
-
 /** An option's words: its title, else the value in words when it reads as a name (`in_progress` → "In progress"), else the value. */
 function optionLabel(value: string, label: string | undefined): string {
   if (label !== undefined && label !== "") {
@@ -157,7 +154,7 @@ class Generator {
     const type = mapping.type;
     const id = this.id(node.key, parentKeys);
     const template = this.options.template?.(type);
-    const configuration: Record<string, unknown> = { ...record(template?.configuration) };
+    const configuration: Record<string, unknown> = { ...asRecord(template?.configuration) };
     configuration.label = node.label ?? humanizeKey(node.key);
     if (node.description) {
       configuration.description = node.description;
