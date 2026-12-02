@@ -8,8 +8,24 @@
 import type { BuilderController } from "./builder-controller.js";
 
 export interface ControllerInternals {
+  builderWords: BuilderController["builderWords"];
+  checkCssClassesFor: BuilderController["checkCssClassesFor"];
+  chosenBindingObject: BuilderController["chosenBindingObject"];
+  claimedIdError: BuilderController["claimedIdError"];
+  composeInspectorModel: BuilderController["composeInspectorModel"];
   draftProperty: BuilderController["draftProperty"];
   readonly drafts: BuilderController["drafts"];
+  drawingNotes: BuilderController["drawingNotes"];
+  readonly drawingSource: BuilderController["drawingSource"];
+  editedNode: BuilderController["editedNode"];
   readonly editor: BuilderController["editor"];
   getProperty: BuilderController["getProperty"];
+  identityProblems: BuilderController["identityProblems"];
+  kindsOffered: BuilderController["kindsOffered"];
+  readonly notesHook: BuilderController["notesHook"];
+  problemCache: BuilderController["problemCache"];
+  readonly problemsHook: BuilderController["problemsHook"];
+  readonly revision: BuilderController["revision"];
+  rootId: BuilderController["rootId"];
+  readonly ruleTargetsOption: BuilderController["ruleTargetsOption"];
 }

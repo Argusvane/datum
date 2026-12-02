@@ -17,10 +17,7 @@ import { bindingById, registeredBindings } from "../../render/live/binding-regis
 import { basesOf, definitionKindsFor, drawnBaseOf, offeredKinds } from "../../registry/kinds.js";
 import { frameOptions } from "../../render/live/datum/frames.js";
 import { componentDrawingOf, isEmptyDrawing, type ComponentAdapterContext, type ComponentDrawing } from "../../plugins/component-adapters.js";
-import { validationCodesRaisedBy } from "../../validation/core/field-constraints.js";
-import { ENGINE_VALIDATION_CODES } from "../../core/localization/validation-messages.js";
 import type { DataSourceResolver } from "../../render/core/component-options.js";
-import { paperOnlyApplies, readComponentPrintSettings } from "../../render/core/print-options.js";
 import type { DataSourceResult, DataSourceSet } from "../../core/schema/contracts.js";
 import type { FormChromeConfiguration } from "../../core/schema/form-chrome.js";
 import { assertValidComponentId, componentIdProblem, isValidComponentId } from "../../core/tree/component-id.js";
@@ -28,7 +25,7 @@ import { ComponentTree } from "../../core/tree/component-tree.js";
 import { kernelMaxComponentDepth } from "../../core/expressions/compile.js";
 import { NESTING_MAX, nestsPast } from "../../core/tree/nesting.js";
 import { assertSafePropertyPath, isPrototypeName } from "../../core/tree/prototype-names.js";
-import { DATA_GRID_COMPONENT_TYPE, DATA_GRID_ROWS_CAP, normalizeDataGrids } from "../../core/schema/data-grid.js";
+import { DATA_GRID_COMPONENT_TYPE, normalizeDataGrids } from "../../core/schema/data-grid.js";
 import {
   DATA_KEY_PROPERTY,
   buildDataPaths,
@@ -92,7 +89,6 @@ import {
   addressKey,
   chromeTextRows,
   moveReviewLabelTexts,
-  newlyRepeatedChromeId,
   sweepConfigurationTexts,
   tabLabelAddress,
   writeTextInConfiguration,
@@ -153,24 +149,21 @@ import {
   type InspectorModelOptions
 } from "../property-editor/inspector-model.js";
 import { createComponentEditorContext } from "../property-editor/component-editor-context.js";
-import { kernelParseFormula } from "../../core/expressions/formula.js";
-import { formulaFunctionSignatures } from "../../core/expressions/function-table.js";
-import { ruleText } from "../property-editor/rule-source.js";
-import { BuilderWords, formulaErrorText, type BuilderTextCatalog } from "../logic/builder-texts.js";
+import { BuilderWords, type BuilderTextCatalog } from "../logic/builder-texts.js";
 import { composePropertyEditor } from "../property-editor/editor-composer.js";
 import { normalizeTrySubmission, type TrySubmissionSettings, type TrySubmissionUpdate } from "./try-submission.js";
 import { dependentsOf, removalOf, rowKeysOf, rulesWithout, withoutDependents, type Dependent, type DependentsSource } from "./dependents.js";
 import { slotChildren } from "../../core/tree/slots.js";
 import { DraftRulesCommand, DraftRenameCommand, renameNodeCommand } from "./controller-commands.js";
-import { SCOPE_DATA_PROPERTY, scratchTreeOf, followCollectionPath, dataPlacesOf, replaceScratchConfiguration, movesData, rowBoundOf, renameDataProblem, checkDataKeyFor, checkScopeDataFor, dataPlaceErrorFor, assertFitsAt, dataPathProblemAfter, scratchAfter } from "./controller-data-paths.js";
+import { SCOPE_DATA_PROPERTY, scratchTreeOf, followCollectionPath, dataPlacesOf, replaceScratchConfiguration, movesData, renameDataProblem, dataPlaceErrorFor, assertFitsAt, dataPathProblemAfter, scratchAfter } from "./controller-data-paths.js";
 import { type ComponentDraft, restoreTouchedPaths } from "./controller-drafts.js";
 import { normalizeFormIdentity, normalizeTestsConfiguration, normalizeLocalizationConfiguration } from "./controller-form-settings.js";
 import type { ControllerInternals } from "./controller-internals.js";
 import { typesOf, DEFAULT_TYPES } from "./controller-palette.js";
-import { identityLimitProblems, newReservedPageId, reservedPageIdMessage, invertedLimitNotes } from "./controller-problems.js";
+import { identityLimitProblems, newReservedPageId, reservedPageIdMessage, validateId, problemsOf, nestingProblemsFor, chromeIdProblemsFor, pageIdProblemsFor, refuseReservedPageId, refuseRepeatedChromeId, rowBoundProblemsFor, ruleProblemsFor, hookProblemsFor, notesOf } from "./controller-problems.js";
 import { canonicalJson, isPlainObject, writeRule, UNSET_WHEN_EMPTY, UNSET_WHEN_DEFAULT, removeNestedValue, setNestedValue, getNestedValue } from "./controller-property-paths.js";
 import { repointRulePaths, renameRules, renameLayoutLanguage } from "./controller-renames.js";
-import { defaultRoot, FORM_TOO_DEEP, assertOpenable, normalizeRoot, reusedNodes, collectIds, componentDepth, structureProblem, componentDepthProblem, componentLevels, collectNodes, treeShape, isSeededSubmit, ancestorsOf } from "./controller-tree-shape.js";
+import { defaultRoot, FORM_TOO_DEEP, assertOpenable, normalizeRoot, reusedNodes, collectIds, componentDepth, structureProblem, componentDepthProblem, componentLevels, collectNodes, treeShape, isSeededSubmit } from "./controller-tree-shape.js";
 import type { TranslatableText, LocalizationActions, DefaultSwapPlan, BuilderComponentType, BuilderTypeInfo, BuilderLocaleOption, BuilderBindingOption, BuilderBindingChoice, FormIdentity, BuilderControllerOptions, BuilderNote, BuilderIdRow, BuilderRootSetting, BuilderChangeReason, AddComponentInit, InsertComponentEntry, InsertComponentsOptions, BuilderProblem, CanvasRegionOwner, CanvasStepper, InsertComponentsResult, BuilderMoveTarget, BuilderMoveToResult, HeldActionKind, HeldRun, UnsavedChangesPrompt, UnsavedChangesDecision, LeaveGuard, BuilderRename, BuilderRenameStepped, BuilderRenameNote, LocaleChanges, BuilderChangeEvent, BuilderControllerEventMap, Listener } from "./controller-types.js";
 
 // What leans on a component: the delete confirmation lists it, and Remove can clear it in one step.
@@ -487,14 +480,45 @@ export class BuilderController {
    * it ({@link ControllerInternals}): each member reaches this controller's own when it is used.
    */
   private readonly internals: ControllerInternals = ((controller: BuilderController): ControllerInternals => ({
+    builderWords: (...args) => controller.builderWords(...args),
+    checkCssClassesFor: (...args) => controller.checkCssClassesFor(...args),
+    chosenBindingObject: (...args) => controller.chosenBindingObject(...args),
+    claimedIdError: (...args) => controller.claimedIdError(...args),
+    composeInspectorModel: (...args) => controller.composeInspectorModel(...args),
     draftProperty: (...args) => controller.draftProperty(...args),
     get drafts() {
       return controller.drafts;
     },
+    drawingNotes: (...args) => controller.drawingNotes(...args),
+    get drawingSource() {
+      return controller.drawingSource;
+    },
+    editedNode: (...args) => controller.editedNode(...args),
     get editor() {
       return controller.editor;
     },
-    getProperty: (...args) => controller.getProperty(...args)
+    getProperty: (...args) => controller.getProperty(...args),
+    identityProblems: (...args) => controller.identityProblems(...args),
+    kindsOffered: (...args) => controller.kindsOffered(...args),
+    get notesHook() {
+      return controller.notesHook;
+    },
+    get problemCache() {
+      return controller.problemCache;
+    },
+    set problemCache(value: ControllerInternals["problemCache"]) {
+      controller.problemCache = value;
+    },
+    get problemsHook() {
+      return controller.problemsHook;
+    },
+    get revision() {
+      return controller.revision;
+    },
+    rootId: (...args) => controller.rootId(...args),
+    get ruleTargetsOption() {
+      return controller.ruleTargetsOption;
+    }
   }))(this);
 
   constructor(options: BuilderControllerOptions = {}) {
@@ -3103,33 +3127,8 @@ export class BuilderController {
       return;
     }
     draft.id = nextIdRaw;
-    this.idError = this.validateId(componentId, nextIdRaw);
+    this.idError = validateId(this.internals, componentId, nextIdRaw);
     this.emitChange("edit");
-  }
-
-  private validateId(currentId: string, nextIdRaw: string): string | undefined {
-    const nextId = nextIdRaw.trim();
-    if (nextId === currentId) {
-      return undefined;
-    }
-    if (nextId.length === 0) {
-      return "ID is required.";
-    }
-    if (this.editor.componentTree().find(nextId)) {
-      return `ID "${nextId}" already exists.`;
-    }
-    const claimed = this.claimedIdError(nextId);
-    if (claimed) {
-      return claimed;
-    }
-    try {
-      assertValidComponentId(nextId);
-    } catch (error) {
-      return error instanceof Error ? error.message : this.builderWords().text("controller.idInvalid");
-    }
-    // A Save writes the draft's configuration with the id: a data key it clears or sets moves
-    // the answer as much as the id does, so the two are checked together.
-    return renameDataProblem(this.internals, currentId, nextId, this.drafts.get(currentId)?.configuration);
   }
 
   /**
@@ -3141,301 +3140,7 @@ export class BuilderController {
    * Empty for a component with nothing wrong, or none at all.
    */
   public problemsOf(componentId: string | undefined): BuilderProblem[] {
-    if (componentId === undefined || !this.editor.componentTree().find(componentId)) {
-      return [];
-    }
-    if (this.problemCache.revision !== this.revision) {
-      this.problemCache = { revision: this.revision, byId: new Map() };
-    }
-    const cached = this.problemCache.byId.get(componentId);
-    if (cached) {
-      return cached.map((problem) => ({ ...problem }));
-    }
-    const problems: BuilderProblem[] = [];
-    const draft = this.drafts.get(componentId);
-    const idProblem = draft ? this.validateId(componentId, draft.id) : undefined;
-    if (idProblem) {
-      problems.push({ target: "id", message: idProblem });
-    } else {
-      const twins = this.twinCount(componentId);
-      // A form written elsewhere can carry one id twice; it opens (Save is never refused for a
-      // problem), but every edit by that id reaches the first only, so the id box
-      // says so until a draft gives the twin an id of its own.
-      if (twins > 1 && (draft === undefined || draft.id.trim() === componentId)) {
-        problems.push({ target: "id", message: `${twins} components have the id "${componentId}"; give each an id of its own (edits by this id reach the first one only).` });
-      }
-    }
-    const cssProblem = this.checkCssClassesFor(componentId).error;
-    if (cssProblem) {
-      problems.push({ target: "cssClass", message: cssProblem });
-    }
-    const keyProblem = checkDataKeyFor(this.internals, componentId);
-    if (keyProblem) {
-      problems.push({ target: DATA_KEY_PROPERTY, message: keyProblem });
-    } else {
-      const scopeProblem = checkScopeDataFor(this.internals, componentId);
-      if (scopeProblem) {
-        problems.push({ target: SCOPE_DATA_PROPERTY, message: scopeProblem });
-      }
-    }
-    problems.push(...this.identityProblemsFor(componentId));
-    problems.push(...this.rowBoundProblemsFor(componentId));
-    problems.push(...this.chromeIdProblemsFor(componentId));
-    problems.push(...this.pageIdProblemsFor(componentId));
-    problems.push(...this.nestingProblemsFor(componentId));
-    problems.push(...this.paperOnlyProblemsFor(componentId));
-    for (const problem of [...this.ruleProblemsFor(componentId), ...this.hookProblemsFor(componentId)]) {
-      if (!problems.some((known) => known.target === problem.target)) {
-        problems.push(problem);
-      }
-    }
-    this.problemCache.byId.set(componentId, problems);
-    return problems.map((problem) => ({ ...problem }));
-  }
-
-  /** How many components of the committed tree carry `componentId` (counted once per revision). */
-  private twinCount(componentId: string): number {
-    let twins = this.problemCache.twins;
-    if (twins === undefined) {
-      twins = new Map([[this.rootId(), 1]]);
-      for (const node of this.editor.componentTree().descendantsOf(this.rootId())) {
-        twins.set(node.id, (twins.get(node.id) ?? 0) + 1);
-      }
-      this.problemCache.twins = twins;
-    }
-    return twins.get(componentId) ?? 0;
-  }
-
-  /**
-   * {@link identityProblems} as `identity.id` / `identity.version` problems of the form root, so
-   * the Save that {@link commitDraft} would refuse leads to them like every other held-back Save
-   * instead of doing nothing.
-   */
-  private identityProblemsFor(componentId: string): BuilderProblem[] {
-    if (componentId !== this.rootId()) {
-      return [];
-    }
-    const found = this.identityProblems();
-    const problems: BuilderProblem[] = [];
-    if (found.id) {
-      problems.push({ target: "identity.id", message: found.id });
-    }
-    if (found.version) {
-      problems.push({ target: "identity.version", message: found.version });
-    }
-    return problems;
-  }
-
-  /**
-   * The settings and rules of `componentId`'s draft that would nest the form past
-   * {@link NESTING_MAX} where the component now sits. Each was measured where it was typed, but a
-   * move since may have put the component deeper; what the draft holds unchanged moved with the
-   * committed tree, which never nests past the limit, so only a changed value can be at fault.
-   */
-  private nestingProblemsFor(componentId: string): BuilderProblem[] {
-    const draft = this.drafts.get(componentId);
-    if (!draft) {
-      return [];
-    }
-    // The component's record (three levels per ancestor, the root's at 1), then `configuration`
-    // or `rules`, then the setting or rule itself.
-    const holder = 3 * this.editor.componentTree().ancestorsOf(componentId).length + 2;
-    const words = (what: string) => `The value for "${what}" nests more than ${NESTING_MAX} levels deep, counted from the form's root (rules, settings and components together).`;
-    const problems: BuilderProblem[] = [];
-    for (const [key, value] of Object.entries(isPlainObject(draft.configuration) ? draft.configuration : {})) {
-      if (nestsPast(value, NESTING_MAX - holder)) {
-        problems.push({ target: key, message: words(key) });
-      }
-    }
-    for (const [key, rule] of Object.entries((draft.rules ?? {}) as Record<string, unknown>)) {
-      if (nestsPast(rule, NESTING_MAX - holder)) {
-        problems.push({ target: `rules:${key}`, message: words(key) });
-      }
-    }
-    return problems;
-  }
-
-  /**
-   * The words for a header or footer part id the other region (or a sibling) already uses (ids are
-   * unique across both regions, since a part's translations are keyed by it).
-   */
-  private repeatedChromeIdMessage(id: string): string {
-    return `The part id "${id}" is used twice; every header and footer part needs an id of its own, unique across both.`;
-  }
-
-  /**
-   * The root's chrome as its draft holds it, when it repeats a part id the committed chrome did
-   * not (the agent's writes refuse the same, `repeatedChromeIds`): a problem under the
-   * chrome, so the Form panel's Save leads to it and nothing is written. An id the two regions
-   * already shared is not made worse by a draft that leaves it alone.
-   */
-  private chromeIdProblemsFor(componentId: string): BuilderProblem[] {
-    if (componentId !== this.rootId()) {
-      return [];
-    }
-    const draft = this.drafts.get(componentId);
-    const node = this.editor.componentTree().find(componentId);
-    if (!draft || !node) {
-      return [];
-    }
-    const repeated = newlyRepeatedChromeId(node.configuration, draft.configuration);
-    return repeated === undefined ? [] : [{ target: "chrome", message: this.repeatedChromeIdMessage(repeated) }];
-  }
-
-  /**
-   * A component set to print on paper only (`print.on: "paper"`) that holds an answer, or holds
-   * a component that does: the form still shows it on screen (`paperOnlyApplies`), so the box
-   * says so. Read from the draft when there is one, so choosing another value clears it at once.
-   * The inspector never offers the choice here; this is for a definition written elsewhere, or
-   * a component moved into a place that holds answers.
-   */
-  private paperOnlyProblemsFor(componentId: string): BuilderProblem[] {
-    const node = this.editor.componentTree().find(componentId);
-    if (!node || componentId === this.rootId()) {
-      return [];
-    }
-    const configuration = this.drafts.get(componentId)?.configuration ?? node.configuration;
-    if (readComponentPrintSettings(configuration).on !== "paper" || paperOnlyApplies(node, this.kindsOffered())) {
-      return [];
-    }
-    return [{ target: "print.on", message: this.builderWords().text("inspector.problem.paperOnly") }];
-  }
-
-  /** A journey page id `componentId`'s draft gives that no translation could be keyed by ({@link newReservedPageId}). */
-  private pageIdProblemsFor(componentId: string): BuilderProblem[] {
-    const draft = this.drafts.get(componentId);
-    const node = this.editor.componentTree().find(componentId);
-    const reserved = draft && node ? newReservedPageId(node.configuration, draft.configuration) : undefined;
-    return reserved === undefined ? [] : [{ target: "pageId", message: reservedPageIdMessage(reserved) }];
-  }
-
-  /** Throws, before any step is made, when a write would give a node a page id no translation could be keyed by. */
-  private refuseReservedPageId(before: unknown, after: unknown): void {
-    const reserved = newReservedPageId(before, after);
-    if (reserved !== undefined) {
-      throw new Error(reservedPageIdMessage(reserved));
-    }
-  }
-
-  /** Throws, before any step is made, when a write to the root would repeat a part id the committed chrome did not ({@link chromeIdProblemsFor}). */
-  private refuseRepeatedChromeId(componentId: string, before: unknown, after: unknown): void {
-    if (componentId !== this.rootId()) {
-      return;
-    }
-    const repeated = newlyRepeatedChromeId(before, after);
-    if (repeated !== undefined) {
-      throw new Error(this.repeatedChromeIdMessage(repeated));
-    }
-  }
-
-  /**
-   * A data grid's row bounds as its draft holds them: a bound past the cap
-   * is said under its own box, and a maximum below the minimum under the maximum's. The form
-   * still works with either (the grid reads a bound past the cap as the cap and a maximum below
-   * the minimum as the minimum, `dataGridSettingsOf`), so this only tells the author that what
-   * they typed is not what will be used. Kept to bounds the draft changes, like the tree owner's
-   * own problems: a grid stored with a bad bound is not held up by it until someone edits one.
-   */
-  private rowBoundProblemsFor(componentId: string): BuilderProblem[] {
-    const node = this.editor.componentTree().find(componentId);
-    if (!node || node.type !== DATA_GRID_COMPONENT_TYPE || !this.drafts.has(componentId)) {
-      return [];
-    }
-    const draft = this.drafts.get(componentId)!.configuration as Record<string, unknown>;
-    const stored = (isPlainObject(node.configuration) ? node.configuration : {}) as Record<string, unknown>;
-    const changed = (key: string): boolean => JSON.stringify(draft[key] ?? null) !== JSON.stringify(stored[key] ?? null);
-    const words = this.builderWords();
-    const problems: BuilderProblem[] = [];
-    const past: string[] = [];
-    for (const key of ["minRows", "maxRows", "initialRows"]) {
-      const bound = rowBoundOf(draft[key]);
-      if (bound !== undefined && bound > DATA_GRID_ROWS_CAP) {
-        past.push(key);
-        if (changed(key)) {
-          problems.push({ target: key, message: words.text("inspector.problem.rowsCap", { max: DATA_GRID_ROWS_CAP }) });
-        }
-      }
-    }
-    const min = rowBoundOf(draft.minRows);
-    const max = rowBoundOf(draft.maxRows);
-    if (
-      min !== undefined &&
-      max !== undefined &&
-      max < min &&
-      !past.includes("maxRows") &&
-      (changed("minRows") || changed("maxRows"))
-    ) {
-      problems.push({ target: "maxRows", message: words.text("inspector.problem.rowsMaxBelowMin") });
-    }
-    return problems;
-  }
-
-  /**
-   * The rules of `componentId`'s draft whose formula does not parse, as `rules:<key>` problems:
-   * the Logic tab writes every keystroke to the draft as typed, so the draft always
-   * equals the box, and this is what holds its Save back. Kept to the rules the draft changes:
-   * a rule stored unparseable by someone else is said under its box, never a Save problem here.
-   * The parser is given the built-in functions only; a call the controller does not know is
-   * left to the panel, which knows the functions the host wired, and to the compile step.
-   */
-  private ruleProblemsFor(componentId: string): BuilderProblem[] {
-    const draft = this.drafts.get(componentId);
-    const node = this.editor.componentTree().find(componentId);
-    if (!draft || !node) {
-      return [];
-    }
-    const committed = (node.rules ?? {}) as Record<string, unknown>;
-    const problems: BuilderProblem[] = [];
-    // A tree owner's own rule properties (see ruleTargets): the draft's value against the stored one.
-    for (const path of this.ruleTargetsOption) {
-      const rule = getNestedValue(draft.configuration, path);
-      if (canonicalJson(rule ?? null) === canonicalJson(getNestedValue(node.configuration, path) ?? null)) {
-        continue;
-      }
-      const text = ruleText(rule);
-      if (text === undefined || text.trim() === "") {
-        continue;
-      }
-      const parsed = kernelParseFormula(text, formulaFunctionSignatures());
-      if (!parsed.ok && parsed.code !== "unknownFunction") {
-        problems.push({ target: `rules:${path}`, message: formulaErrorText(parsed.code, parsed.params, this.builderWords().options()) });
-      }
-    }
-    for (const [key, rule] of Object.entries((draft.rules ?? {}) as Record<string, unknown>)) {
-      if (canonicalJson(rule ?? null) === canonicalJson(committed[key] ?? null)) {
-        continue;
-      }
-      const text = ruleText(rule);
-      if (text === undefined || text.trim() === "") {
-        continue;
-      }
-      const parsed = kernelParseFormula(text, formulaFunctionSignatures());
-      if (!parsed.ok && parsed.code !== "unknownFunction") {
-        problems.push({ target: `rules:${key}`, message: formulaErrorText(parsed.code, parsed.params, this.builderWords().options()) });
-      }
-    }
-    return problems;
-  }
-
-  /**
-   * The tree owner's own problems with `componentId`'s draft (see
-   * {@link BuilderControllerOptions.problems}), kept to those whose property the draft changes.
-   */
-  private hookProblemsFor(componentId: string): BuilderProblem[] {
-    const hook = this.problemsHook;
-    const draft = this.drafts.get(componentId);
-    const node = this.editor.componentTree().find(componentId);
-    const edited = draft ? this.editedNode(componentId) : undefined;
-    if (!hook || !draft || !node || !edited) {
-      return [];
-    }
-    const changes = (target: string): boolean =>
-      target === "id"
-        ? draft.id.trim() !== node.id
-        : JSON.stringify(getNestedValue(draft.configuration, target) ?? null) !== JSON.stringify(getNestedValue(node.configuration, target) ?? null);
-    return hook(edited, this.editor.snapshot(), componentId)
-      .filter((problem) => changes(problem.target))
-      .map((problem) => ({ target: problem.target, message: problem.message }));
+    return problemsOf(this.internals, componentId);
   }
 
   /**
@@ -3445,86 +3150,7 @@ export class BuilderController {
    * {@link commitDraft} counts it. Empty without either, or without the component.
    */
   public notesOf(componentId: string | undefined): BuilderNote[] {
-    const hook = this.notesHook;
-    if (componentId === undefined) {
-      return [];
-    }
-    const edited = this.editedNode(componentId);
-    if (!edited) {
-      return [];
-    }
-    const tree = this.editor.snapshot();
-    const own = hook
-      ? hook(edited, tree, componentId)
-          .filter((note) => note.message.trim() !== "")
-          .map((note) => ({
-            ...(note.target !== undefined ? { target: note.target } : {}),
-            message: note.message,
-            ...(note.severity !== undefined ? { severity: note.severity } : {})
-          }))
-      : [];
-    return [
-      ...own,
-      ...this.unwordedErrorNotes(edited, tree, componentId),
-      ...this.tabLabelNotes(edited),
-      ...invertedLimitNotes(edited),
-      ...(this.drawingSource !== undefined ? this.drawingNotes(this.composeInspectorModel(edited), componentId) : [])
-    ];
-  }
-
-  /**
-   * A tabs container's tabs with no label at all: the form shows them by place, never by id, so
-   * the author is told to word them. Advisory.
-   */
-  private tabLabelNotes(edited: ComponentNode): BuilderNote[] {
-    if (edited.type !== TABS_COMPONENT_TYPE) {
-      return [];
-    }
-    const descriptors = readTabDescriptors(edited);
-    const notes: BuilderNote[] = [];
-    Object.keys(edited.children ?? {}).forEach((slotId, index) => {
-      const caption = descriptors.find((tab) => tab.id === slotId)?.label;
-      if (typeof caption !== "string" || caption.trim() === "") {
-        notes.push({ message: this.builderWords().text("i18n.tab.noLabel", { n: index + 1 }), severity: "warning" });
-      }
-    });
-    return notes;
-  }
-
-  /**
-   * The note a binding whose `unwordedErrors` is `"noted"` asks for (GOV.UK: each error written
-   * for its question): which errors the component's own checks raise that no message words —
-   * its own `messages`, a pattern's own message, or a container's or the form's messages above
-   * it, which apply to it too. Under the messages box; the engine's wording stands in on the
-   * form meanwhile.
-   */
-  private unwordedErrorNotes(edited: ComponentNode, tree: ComponentNode, componentId: string): BuilderNote[] {
-    if (this.chosenBindingObject()?.unwordedErrors !== "noted" || edited.type === FORM_ROOT_COMPONENT_TYPE) {
-      return [];
-    }
-    const { children: _children, ...alone } = edited;
-    const raised = validationCodesRaisedBy(alone as ComponentNode);
-    if (raised.length === 0) {
-      return [];
-    }
-    const worded = (value: unknown): boolean =>
-      typeof value === "string" ? value.trim() !== "" : value !== undefined && value !== null && typeof value === "object";
-    const configurationOf = (node: ComponentNode): Record<string, unknown> => (node.configuration ?? {}) as Record<string, unknown>;
-    const catalogs = [edited, ...ancestorsOf(tree, componentId)].map((node) => configurationOf(node).messages);
-    const authored = (code: string): boolean =>
-      catalogs.some((catalog) => catalog !== null && typeof catalog === "object" && worded((catalog as Record<string, unknown>)[code])) ||
-      (code === "pattern" && worded(configurationOf(edited).patternMessage));
-    const unworded = raised.filter((code) => !authored(code));
-    if (unworded.length === 0) {
-      return [];
-    }
-    const names = unworded.map((code) => ENGINE_VALIDATION_CODES.find((entry) => entry.code === code)?.label ?? code);
-    return [
-      {
-        target: "messages",
-        message: `This design system asks for every error to be written for its question. This field has no message of its own for: ${names.join("; ")}. The engine's neutral wording stands in until you write one.`
-      }
-    ];
+    return notesOf(this.internals, componentId);
   }
 
   /** The advisory note for `componentId`'s CSS classes (a class the binding does not declare); never blocks a Save. */
@@ -3573,7 +3199,7 @@ export class BuilderController {
       return true;
     }
     const nextId = draft.id.trim();
-    const idError = this.validateId(componentId, nextId);
+    const idError = validateId(this.internals, componentId, nextId);
     if (idError) {
       this.idError = idError;
       this.emitChange("edit");
@@ -3602,36 +3228,36 @@ export class BuilderController {
     }
     // The tree owner's own checks, on what this draft changes — this is also the
     // path of the unsaved-changes prompt's Save, which no panel stands in front of.
-    if (this.hookProblemsFor(componentId).length > 0) {
+    if (hookProblemsFor(this.internals, componentId).length > 0) {
       this.emitChange("edit");
       return false;
     }
     // A data grid's row bounds the form would not use as typed: refused like any
     // problem under a box, so the panel's Save and the unsaved-changes prompt's agree.
-    if (this.rowBoundProblemsFor(componentId).length > 0) {
+    if (rowBoundProblemsFor(this.internals, componentId).length > 0) {
       this.emitChange("edit");
       return false;
     }
     // A rule whose formula does not parse: the draft holds the box's text as typed,
     // so saving it would store a rule the engine cannot read. The panel leads to the box.
-    if (this.ruleProblemsFor(componentId).length > 0) {
+    if (ruleProblemsFor(this.internals, componentId).length > 0) {
       this.emitChange("edit");
       return false;
     }
     // A header or footer part id the other region already uses: a part's translations are
     // keyed by its id, so two parts could not be worded apart.
-    if (this.chromeIdProblemsFor(componentId).length > 0) {
+    if (chromeIdProblemsFor(this.internals, componentId).length > 0) {
       this.emitChange("edit");
       return false;
     }
     // A page id no translation could be keyed by.
-    if (this.pageIdProblemsFor(componentId).length > 0) {
+    if (pageIdProblemsFor(this.internals, componentId).length > 0) {
       this.emitChange("edit");
       return false;
     }
     // A setting or rule that fit where it was typed, but not where a move has since put the
     // component: saved, the form could not be opened again.
-    if (this.nestingProblemsFor(componentId).length > 0) {
+    if (nestingProblemsFor(this.internals, componentId).length > 0) {
       this.emitChange("edit");
       return false;
     }
@@ -4234,7 +3860,7 @@ export class BuilderController {
     // Drafts survive a selection change, so the id error has to follow the new selection
     // rather than simply clearing — coming back to a field with a clashing id must still say so.
     const draft = componentId ? this.drafts.get(componentId) : undefined;
-    this.idError = draft ? this.validateId(componentId as string, draft.id) : undefined;
+    this.idError = draft ? validateId(this.internals, componentId as string, draft.id) : undefined;
     // cssClass follows too, and is checked even without a draft: a committed class the
     // binding does not declare is worth flagging the moment the component is selected.
     this.refreshCssClassChecks();
@@ -4260,7 +3886,7 @@ export class BuilderController {
     const created = this.newNodeForType(type);
     const wantedId = init?.id?.trim();
     const node: ComponentNode =
-      wantedId && !this.editor.componentTree().find(wantedId) && this.validateId("", wantedId) === undefined
+      wantedId && !this.editor.componentTree().find(wantedId) && validateId(this.internals, "", wantedId) === undefined
         ? { ...created, id: wantedId }
         : created;
     // A path seeded from the template's id (a data grid's) follows the id the author chose.
@@ -5500,8 +5126,8 @@ export class BuilderController {
       }
       return;
     }
-    this.refuseRepeatedChromeId(componentId, node.configuration, nextConfiguration);
-    this.refuseReservedPageId(node.configuration, nextConfiguration);
+    refuseRepeatedChromeId(this.internals, componentId, node.configuration, nextConfiguration);
+    refuseReservedPageId(this.internals, node.configuration, nextConfiguration);
     const fold = this.gridColumnFoldFor(componentId, nextConfiguration);
     // An option, message, tab or part this write deletes takes its translations with it, in the same entry.
     const renamedTexts: RenamedTextId[] = [];
@@ -5547,7 +5173,7 @@ export class BuilderController {
     assertFitsAt(this.internals, componentId, propertyPath.split(".").length, value, `The value for "${propertyPath}"`);
     const nextConfiguration: Record<string, unknown> = isPlainObject(node.configuration) ? structuredClone(node.configuration) : {};
     setNestedValue(nextConfiguration, propertyPath, value);
-    this.refuseReservedPageId(node.configuration, nextConfiguration);
+    refuseReservedPageId(this.internals, node.configuration, nextConfiguration);
     this.editor.executeUnrecorded(new SetPropertyCommand(tree, componentId, propertyPath, value));
     const draft = this.drafts.get(componentId);
     if (draft) {
@@ -5652,7 +5278,7 @@ export class BuilderController {
       return;
     }
     for (const [componentId, configuration] of next) {
-      this.refuseReservedPageId(tree.find(componentId)?.configuration, configuration);
+      refuseReservedPageId(this.internals, tree.find(componentId)?.configuration, configuration);
     }
     const commands: BuilderCommand[] = edits.flatMap((edit) =>
       edit.target === "rules"
@@ -5676,7 +5302,7 @@ export class BuilderController {
     let translations = this.translationsValue ?? {};
     const renamedTexts: RenamedTextId[] = [];
     for (const [componentId, configuration] of next) {
-      this.refuseRepeatedChromeId(componentId, tree.find(componentId)?.configuration, configuration);
+      refuseRepeatedChromeId(this.internals, componentId, tree.find(componentId)?.configuration, configuration);
       translations = sweepConfigurationTexts(translations, componentId, componentId === this.rootId(), tree.find(componentId)?.configuration, configuration, renamedTexts);
     }
     const swept = this.translationsCommand(this.translationsValue, translations);
