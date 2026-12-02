@@ -1051,6 +1051,26 @@ function renameLayoutLanguage(block: unknown, from: string, to: string): unknown
   return touched ? { ...block, layouts } : block;
 }
 
+/** Every node in a subtree, the top one first. */
+function subtreeNodes(node: ComponentNode): ComponentNode[] {
+  const nodes = [node];
+  for (const group of Object.values(node.children ?? {})) {
+    for (const child of group) {
+      nodes.push(...subtreeNodes(child));
+    }
+  }
+  return nodes;
+}
+
+/** Each node of `gone`'s subtree that `arriving` puts back under its id, with the node that takes its place. */
+function reusedNodes(gone: ComponentNode, arriving: readonly ComponentNode[]): Array<{ before: ComponentNode; after: ComponentNode }> {
+  const incoming = new Map(arriving.flatMap(subtreeNodes).map((node) => [node.id, node] as const));
+  return subtreeNodes(gone).flatMap((before) => {
+    const after = incoming.get(before.id);
+    return after ? [{ before, after }] : [];
+  });
+}
+
 /** Every id in a subtree, so removing a component takes its descendants' drafts with it. */
 function collectIds(node: ComponentNode): string[] {
   const ids = [node.id];
@@ -6035,12 +6055,20 @@ export class BuilderController {
       return this.refuseInsert(clash);
     }
 
-    const going = current.filter((child) => !keep.has(child.id)).flatMap((child) => collectIds(child));
-    // What goes takes its translations with it, from every language and in the same undo entry; an id the new content reuses keeps them (a changed string flags them stale).
+    const leaving = current.filter((child) => !keep.has(child.id));
+    const going = leaving.flatMap((child) => collectIds(child));
+    // What goes takes its translations with it, from every language and in the same undo entry; an id the new content reuses keeps them (a changed string flags them stale),
+    // but not those of an option, message or tab its new configuration no longer has.
     const staying = new Set([...fresh, ...kept].flatMap((node) => collectIds(node)));
-    const prune = this.pruneOwnersCommand(going.filter((id) => !staying.has(id)));
+    const renamedTexts: RenamedTextId[] = [];
+    const prune = this.pruneOwnersCommand(
+      going.filter((id) => !staying.has(id)),
+      leaving.flatMap((child) => reusedNodes(child, fresh)),
+      renamedTexts
+    );
     const replacement = new ReplaceChildrenCommand(tree, root.id, nextChildren);
     this.editor.execute(prune ? new CompositeCommand("REPLACE_CONTENT", [replacement, prune]) : replacement);
+    this.announceRenames(renamedTexts);
     // A draft is of the node it was opened on, which is gone even when a new one reuses its id.
     for (const id of going) {
       this.drafts.delete(id);
@@ -6100,7 +6128,12 @@ export class BuilderController {
     }
     const commands: BuilderCommand[] = [new RemoveComponentCommand(tree, componentId), new AddComponentCommand(tree, fresh, parentId, slotId, index, this.resolver)];
     const arriving = new Set(collectIds(fresh));
-    const prune = this.pruneOwnersCommand([...going].filter((id) => !arriving.has(id)));
+    const renamedTexts: RenamedTextId[] = [];
+    const prune = this.pruneOwnersCommand(
+      [...going].filter((id) => !arriving.has(id)),
+      reusedNodes(location.node, [fresh]),
+      renamedTexts
+    );
     if (prune) {
       commands.push(prune);
     }
@@ -6118,6 +6151,7 @@ export class BuilderController {
     } catch (error) {
       return this.refuseInsert(error instanceof Error ? error.message : this.builderWords().text("controller.notAllowed"));
     }
+    this.announceRenames(renamedTexts);
     for (const id of going) {
       this.drafts.delete(id);
     }
@@ -6171,11 +6205,23 @@ export class BuilderController {
   /**
    * The command that prunes everything under the component ids `ids` from every language (a delete prunes), or `undefined` when the map holds nothing for them. It rides the same
    * undo entry as the removal, so an Undo brings the translations back with the components.
+   *
+   * `reused` are the components a replacement puts back under an id that was there: each keeps
+   * its words, swept against its new configuration as an edit of it is (the entries of an option,
+   * message or tab it no longer has pruned, an option's retyped value followed). The ids that
+   * sweep moves are pushed on `renamed`.
    */
-  private pruneOwnersCommand(ids: Iterable<string>): BuilderCommand | undefined {
+  private pruneOwnersCommand(
+    ids: Iterable<string>,
+    reused: ReadonlyArray<{ before: ComponentNode; after: ComponentNode }> = [],
+    renamed?: RenamedTextId[]
+  ): BuilderCommand | undefined {
     let next = this.translationsValue ?? {};
     for (const id of ids) {
       next = pruneTranslations(next, { kind: "components", owner: id });
+    }
+    for (const { before, after } of reused) {
+      next = sweepConfigurationTexts(next, after.id, false, before.configuration, after.configuration, renamed);
     }
     return this.translationsCommand(this.translationsValue, next);
   }
