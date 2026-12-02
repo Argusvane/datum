@@ -8,11 +8,12 @@
 import type { ComponentRules } from "../../core/schema/types.js";
 import { repointLeadingIds, pluckKeyMovesOf, rowKeyMoveOf, type ValuePathMove } from "../formula/rename.js";
 import { movePrintSlotReferences } from "../references/rewrite-print.js";
+import { moveComponentTranslations } from "../references/rewrite-translations.js";
 import { moveRowKeysInRules, renameRules, ruleHolders } from "../references/rewrite-rules.js";
 import { assertValidComponentId } from "../../core/tree/component-id.js";
 import { ComponentTree } from "../../core/tree/component-tree.js";
 import { buildDataPaths, buildRowCollections, holdsData } from "../../core/tree/data-scope.js";
-import { isSafeSegment, moveTranslations } from "../../core/localization/translations.js";
+import { isSafeSegment } from "../../core/localization/translations.js";
 import { CompositeCommand, SetPropertyCommand, SetRulesCommand } from "../tree-editor/tree-editor.js";
 import type { BuilderCommand } from "../history/command-history.js";
 import { RenameStep } from "../history/rename-step.js";
@@ -23,7 +24,7 @@ import type { ControllerInternals } from "./controller-internals.js";
 import { translationsCommand } from "./controller-languages.js";
 import { isPlainObject } from "./controller-property-paths.js";
 import type { BuilderRenameNote } from "./controller-types.js";
-import { moveReviewLabelTexts, type RenamedTextId } from "./translation-rules.js";
+import type { RenamedTextId } from "./translation-rules.js";
 
 /** `rules` with each rule's reads of a renamed node led by its new id ({@link repointLeadingIds}). */
 export function repointRulePaths(rules: ComponentRules, renames: ReadonlyMap<string, string>): ComponentRules {
@@ -144,15 +145,7 @@ export function renameWith(controller: ControllerInternals, currentId: string, n
       // A Check answers step's row wording is keyed by the component's id too, and moves with it.
       const renamedIds: RenamedTextId[] = [{ kind: "components", from: currentId, to: nextId }];
       if (controller.translationsValue && isSafeSegment(nextId)) {
-        const moved = translationsCommand(controller,
-          controller.translationsValue,
-          moveReviewLabelTexts(
-            moveTranslations(controller.translationsValue, { kind: "components", owner: currentId }, { kind: "components", owner: nextId }),
-            currentId,
-            nextId,
-            renamedIds
-          )
-        );
+        const moved = translationsCommand(controller, controller.translationsValue, moveComponentTranslations(controller.translationsValue, currentId, nextId, renamedIds));
         if (moved) {
           controller.editor.execute(moved);
         }

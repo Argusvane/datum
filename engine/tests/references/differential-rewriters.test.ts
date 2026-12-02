@@ -4,13 +4,15 @@ import { renameEntry, renameJourneyReferences, renameReferencesInConfiguration }
 import { pluckKeyMovesOf, rowKeyMoveOf } from "../../form-engine/builder/formula/rename.js";
 import { renamePdfLayoutConditions } from "../../form-engine/builder/pdf-designer/layout-conditions.js";
 import { moveRowKeysInRules, renameRules, ruleHolders } from "../../form-engine/builder/references/rewrite-rules.js";
+import { moveReviewLabelTexts } from "../../form-engine/builder/controller/translation-rules.js";
 import { buildRowCollections } from "../../form-engine/core/tree/data-scope.js";
 import type { Journey } from "../../form-engine/core/schema/journey.js";
 import type { FormDefinition } from "../../form-engine/core/schema/types.js";
-import { generatedDefinition, repositoryDefinitions, rng } from "./fixtures.js";
+import { generatedDefinition, idsOf, repositoryDefinitions, rng } from "./fixtures.js";
 import { renameEntry as legacyRenameEntry, renameJourneyReferences as legacyRenameJourneyReferences, renameReferencesInConfiguration as legacyRenameReferencesInConfiguration } from "./legacy/journey-rename-legacy.js";
 import { renamePdfLayoutConditions as legacyRenamePdfLayoutConditions } from "./legacy/pdf-rename-legacy.js";
 import { moveRowKeysInRules as legacyMoveRowKeysInRules, renameRules as legacyRenameRules } from "./legacy/rules-rename-legacy.js";
+import { moveReviewLabelTexts as legacyMoveReviewLabelTexts } from "./legacy/review-labels-legacy.js";
 import { nextOp } from "./rewrite-ops.js";
 
 /**
@@ -149,5 +151,29 @@ describe("the rewriters on the reference index rewrite as before", () => {
       }
     });
     expect(operations).toBeGreaterThan(5000);
+  });
+
+  it("moveReviewLabelTexts: every component of every fixture with translations, renamed", () => {
+    let operations = 0;
+    all.forEach(({ name, definition }, at) => {
+      if (!definition.translations) {
+        return;
+      }
+      const r = rng(at + 19);
+      let current = definition.translations;
+      let legacy = definition.translations;
+      for (const id of idsOf(definition.root)) {
+        const to = r.chance(0.2) ? r.pick(idsOf(definition.root)) : `${id}_${r.int(9)}`;
+        const renamed: unknown[] = [];
+        const was: unknown[] = [];
+        const next = moveReviewLabelTexts(current, id, to, renamed as never);
+        const before = legacyMoveReviewLabelTexts(legacy, id, to, was as never);
+        expect(JSON.stringify([next, renamed]), `${name}: ${id}`).toBe(JSON.stringify([before, was]));
+        current = next;
+        legacy = before;
+        operations += 1;
+      }
+    });
+    expect(operations).toBeGreaterThan(3000);
   });
 });
