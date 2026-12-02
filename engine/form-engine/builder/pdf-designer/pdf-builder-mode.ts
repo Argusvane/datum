@@ -126,7 +126,7 @@ import { PdfModeModel, type PdfModeSeed } from "./pdf-mode-model.js";
 import type { PdfTemplateDesigner } from "./pdf-template-designer.js";
 import type { TemplateFormFieldsPlan } from "./template-mode.js";
 import type { TemplatePageViewer } from "./template-pages.js";
-import { hold, whileHeld } from "../held.js";
+import { hold, holds, whileHeld } from "../held.js";
 
 export const PDF_BUILDER_MODE = "pdf";
 
@@ -1770,10 +1770,16 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
     }
     this.previewBusy = true;
     this.syncControls();
+    // The dialog shows the preview where it was asked for: taken off the page meanwhile (the
+    // workspace left, the mode removed), it shows nothing, and the preview is dropped.
+    const shown = hold(holds(() => this.previewDialogEl.isConnected));
     try {
       // The dialog is the chunk's: a Preview before any layout opened brings it in first.
       await this.ensureChunk();
       const result = await this.renderPdf({ runtime, byAnswers, ...(layoutId !== undefined ? { layoutId } : {}) });
+      if (!shown()) {
+        return { error: "The preview dialog is not on the page." };
+      }
       const layout = byAnswers || layoutId !== undefined ? this.model.layouts.find((candidate) => candidate.id === result.layoutId) : this.currentLayout();
       const show = (): void =>
         this.previewDialog?.show(result, {
@@ -1793,6 +1799,9 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       if (this.previewDialog) {
+        if (!shown()) {
+          return { error: message };
+        }
         if (this.opensQuietly(request.quietFocus)) {
           this.showWithoutFocus(() => this.previewDialog?.showError(message));
         } else {

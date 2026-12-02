@@ -361,6 +361,9 @@ release across npm, Maven Central and PyPI. 0.1.0 is published to npm only. What
 - PDF builder: a PDF executor the host assigns (`pdfSupport`, a new `pdf` or `pdf-pages` address) while the previous one
   is still loading is the one later previews use; the previous one no longer replaces it when it arrives, nor reports
   its own failure to load.
+- PDF builder: a Preview PDF whose render finishes after its dialog left the page (the author switched workspace, or the
+  host removed the PDF mode) is dropped, instead of failing to open the dialog with an unhandled error, or, for an
+  assistant's preview, being reported as shown and popping up when the PDF workspace is entered again.
 
 ## [0.1.0] - 2026-11-26
 

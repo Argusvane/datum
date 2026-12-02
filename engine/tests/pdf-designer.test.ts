@@ -1373,3 +1373,50 @@ describe("an executor the host assigns while the last one still loads", () => {
     expect(first.requests.length).toBe(before);
   });
 });
+
+/** A kernel stand-in whose renders wait until `release` is called. */
+function slowProvider() {
+  const provider = modeProvider();
+  const render = provider.render.bind(provider);
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  let rendering = false;
+  provider.render = (async (request: Parameters<typeof render>[0]) => {
+    rendering = true;
+    await gate;
+    return render(request);
+  }) as typeof provider.render;
+  return { provider, release, rendering: () => rendering };
+}
+
+describe("a preview whose render finishes after the dialog left the page", () => {
+  let browser: ReturnType<typeof browserDialogMethods>;
+  afterEach(() => {
+    browser.restore();
+    document.body.innerHTML = "";
+  });
+
+  it("is dropped, without a throw, and does not open when the dialog is back", async () => {
+    browser = browserDialogMethods();
+    // As a browser: a dialog that is not in a document cannot be shown modally.
+    browser.showModal.mockImplementation(function (this: HTMLDialogElement) {
+      if (!this.isConnected) {
+        throw new DOMException("The element is not in a Document.", "InvalidStateError");
+      }
+      this.setAttribute("open", "");
+    });
+    const slow = slowProvider();
+    const { mode, context, dialog } = await modeOnPage({ pdf: { layouts: [modeLayout("a", "Summary")] }, provider: slow.provider });
+    await untilTrue(() => mode.ready);
+    const preview = mode.previewPdf();
+    await untilTrue(() => slow.rendering());
+    // The author leaves the PDF workspace: the shell takes the mode's chrome down.
+    mode.deactivate!();
+    dialog.remove();
+    slow.release();
+    await expect(preview).resolves.toBeUndefined();
+    expect(dialog.hasAttribute("open")).toBe(false);
+    context.root.append(dialog);
+    expect(dialog.hasAttribute("open")).toBe(false);
+  });
+});
