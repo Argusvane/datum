@@ -44,7 +44,8 @@ import { kernelFoldHoldsOwnAnswer } from "../../../core/state/submittable-fold.j
 import { holdsData } from "../../../core/tree/data-scope.js";
 import { extractDependencies } from "../../../rules/dependencies/dependency-extractor.js";
 import type { FormulaFunctionsSource } from "./panel-shared.js";
-import type { RulesWorkingState, DatumBuilderPropertiesElement } from "./inspector-element.js";
+import type { DatumBuilderPropertiesElement } from "./inspector-element.js";
+import type { RulesWorkingState } from "./inspector-shared.js";
 
 /**
  * Why a "Required when" on `node` would never be enforced, or `undefined` where the

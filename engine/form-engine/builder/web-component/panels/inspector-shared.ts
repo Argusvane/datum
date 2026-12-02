@@ -1,0 +1,64 @@
+/**
+ * What the inspector element and the helpers it delegates to (inspector-*.ts) share: the working
+ * copies a tab keeps for the component it edits, and how a number box's text is read. Kept apart
+ * so a helper never imports the inspector's own module for a value.
+ */
+import type { RuleEditorMode } from "../../property-editor/rules-model.js";
+import type { RunScope } from "../../../core/expressions/expression.js";
+
+/**
+ * What a number box drafts: nothing when it is empty or not a finite number. A browser reports ""
+ * for a cleared box and for half-typed text ("-", "1e", "1."), and Number("") is 0, which would
+ * save a limit of 0 where the author meant none. The live box keeps its text (keepLiveControl).
+ */
+export function numberBoxValue(text: string): number | undefined {
+  if (text.trim() === "") {
+    return undefined;
+  }
+  const value = Number(text);
+  return Number.isFinite(value) ? value : undefined;
+}
+
+/**
+ * Panel-local working state for `expression` property controls, kept per selected component.
+ *
+ * The parsed expression lives in the controller's draft; JSON mid-keystroke does not parse and
+ * so has nowhere to go but here. `texts` is what the box shows while the author types, `errors`
+ * why the last keystroke did not reach the draft. Both are dropped when the selection moves
+ * on, like the Rules tab's working state below, and with the draft on Discard or Escape, and
+ * when an Undo or a Redo changes the component: the box then shows the value as it stands.
+ */
+export interface ExpressionWorkingState {
+  nodeId: string;
+  texts: Map<string, string>;
+  errors: Map<string, string>;
+}
+
+export function emptyExpressionState(nodeId: string): ExpressionWorkingState {
+  return { nodeId, texts: new Map(), errors: new Map() };
+}
+
+/**
+ * Panel-local working state for the Logic tab, kept for one component. The draft holds every
+ * rule's text as typed, parseable or not (the draft equals the box, and the
+ * controller's `problemsOf` says when it does not parse); what the draft cannot hold stays here
+ * (the author's Formula choice over a rule not yet written, a run scope chosen before there is a
+ * formula to carry it) and is dropped when the selection moves on.
+ */
+export interface RulesWorkingState {
+  nodeId: string;
+  /** Keyed by rule: a `RuleKey`, or a builder mode's own descriptor key. */
+  modes: Map<string, RuleEditorMode>;
+  /** A run scope chosen while the box is empty, carried into the formula once there is one. */
+  runs: Map<string, RunScope>;
+  open: Set<string>;
+}
+
+export function emptyRulesState(nodeId: string): RulesWorkingState {
+  return {
+    nodeId,
+    modes: new Map(),
+    runs: new Map(),
+    open: new Set()
+  };
+}

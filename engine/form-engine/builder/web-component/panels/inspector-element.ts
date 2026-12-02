@@ -15,8 +15,7 @@ import { encodeBase64 } from "../../../render/core/file-storage.js";
 import { rootStyleMarkup } from "../../../render/web-component/root-styles.js";
 import type { NestedTreeNodeView } from "../../tree-editor/nested-tree-view.js";
 import type { ComponentNode } from "../../../core/schema/types.js";
-import { parseExpressionJson, type RuleEditorMode } from "../../property-editor/rules-model.js";
-import type { RunScope } from "../../../core/expressions/expression.js";
+import { parseExpressionJson } from "../../property-editor/rules-model.js";
 import type { BuilderFormSettingReadOnlyRow, BuilderFormSettingRow, BuilderInspectorAction, BuilderModeChoice, BuilderModeFinding, BuilderModeRules, BuilderOpenModeDetail } from "../builder-modes.js";
 import {
   applyBlockers,
@@ -82,23 +81,11 @@ import {
 import { BuilderPanelElement, PANEL_TITLE_STYLES } from "./panel-element.js";
 import { InspectorOptionsDialog, type InspectorOptionsDialogHost } from "./inspector-options-dialog.js";
 import { InspectorRules, FIELD_FORMULA_PREFIX, type InspectorRulesHost } from "./inspector-rules.js";
+import { numberBoxValue, type ExpressionWorkingState, emptyExpressionState, type RulesWorkingState, emptyRulesState } from "./inspector-shared.js";
 
 /** The sections the properties panel draws for `model`: without the boxes the canvas's binding does not draw. */
 function drawnModel(model: InspectorModel | undefined): InspectorModel | undefined {
   return model === undefined ? undefined : drawnInspectorModel(model);
-}
-
-/**
- * What a number box drafts: nothing when it is empty or not a finite number. A browser reports ""
- * for a cleared box and for half-typed text ("-", "1e", "1."), and Number("") is 0, which would
- * save a limit of 0 where the author meant none. The live box keeps its text (keepLiveControl).
- */
-function numberBoxValue(text: string): number | undefined {
-  if (text.trim() === "") {
-    return undefined;
-  }
-  const value = Number(text);
-  return Number.isFinite(value) ? value : undefined;
 }
 
 /**
@@ -204,41 +191,6 @@ const EMPTY_TREE_VIEW: NestedTreeNodeView = {
   slots: []
 };
 
-/**
- * Panel-local working state for `expression` property controls, kept per selected component.
- *
- * The parsed expression lives in the controller's draft; JSON mid-keystroke does not parse and
- * so has nowhere to go but here. `texts` is what the box shows while the author types, `errors`
- * why the last keystroke did not reach the draft. Both are dropped when the selection moves
- * on, like the Rules tab's working state below, and with the draft on Discard or Escape, and
- * when an Undo or a Redo changes the component: the box then shows the value as it stands.
- */
-interface ExpressionWorkingState {
-  nodeId: string;
-  texts: Map<string, string>;
-  errors: Map<string, string>;
-}
-
-function emptyExpressionState(nodeId: string): ExpressionWorkingState {
-  return { nodeId, texts: new Map(), errors: new Map() };
-}
-
-/**
- * Panel-local working state for the Logic tab, kept for one component. The draft holds every
- * rule's text as typed, parseable or not (the draft equals the box, and the
- * controller's `problemsOf` says when it does not parse); what the draft cannot hold stays here
- * (the author's Formula choice over a rule not yet written, a run scope chosen before there is a
- * formula to carry it) and is dropped when the selection moves on.
- */
-export interface RulesWorkingState {
-  nodeId: string;
-  /** Keyed by rule: a `RuleKey`, or a builder mode's own descriptor key. */
-  modes: Map<string, RuleEditorMode>;
-  /** A run scope chosen while the box is empty, carried into the formula once there is one. */
-  runs: Map<string, RunScope>;
-  open: Set<string>;
-}
-
 
 /**
  * Panel-local working state for the JSON view, kept for one component. The draft
@@ -270,15 +222,6 @@ export interface FormPanelModeSettings {
   rows: readonly BuilderFormSettingRow[];
   /** Rows that only say something, after the choices: nothing drafted, nothing saved. */
   readOnlyRows?: readonly BuilderFormSettingReadOnlyRow[] | undefined;
-}
-
-function emptyRulesState(nodeId: string): RulesWorkingState {
-  return {
-    nodeId,
-    modes: new Map(),
-    runs: new Map(),
-    open: new Set()
-  };
 }
 
 /**
