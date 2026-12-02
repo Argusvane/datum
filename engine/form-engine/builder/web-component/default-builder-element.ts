@@ -7,7 +7,6 @@ import { kernelJsonAnswers } from "../../core/state/submittable-fold.js";
 import type { DefinitionBudget } from "../definition-budget.js";
 import { BuilderWords, type BuilderTextCatalog, type BuilderTextKey, type BuilderTextOptions } from "../logic/builder-texts.js";
 import { pluckKeyMovesOf, type PluckKeyMove, type ValuePathMove } from "../formula/rename.js";
-import { definitionSizeProblem } from "./definition-size.js";
 import { formulaFunctionRows, formulaSignatures, formulaSignaturesKey } from "../formula/feel-functions.js";
 import type { FormulaFunctionsSource } from "./builder-panels.js";
 import type { TryItPdfSource, TryItServerChecksSource } from "./try-it-types.js";
@@ -130,7 +129,6 @@ import type { BuilderLanguagesGotoDetail, DatumBuilderLanguagesElement } from ".
 import type { DatumBuilderPrintElement, PrintWorkspaceSources } from "../print/print-surface.js";
 import type { PrintTheme } from "../../render/print/theme.js";
 import type { DatumBuilderLogicElement, LogicOpenDocumentDetail } from "../logic/logic-surface.js";
-import { showBuilderModal } from "./modal-place.js";
 import type {
   DatumBuilderOptions,
   DatumBuilderChangeDetail,
@@ -138,7 +136,6 @@ import type {
   DatumBuilderPanel,
   TranslationsCatalogSource,
   BuilderFileActions,
-  BuilderFileActionDetail,
   BuilderSaveOutcome,
   BuilderAgentTryParts,
   BuilderAgentLanguageInputs
@@ -171,6 +168,19 @@ import {
   panelShort,
   stripItems
 } from "./shell/strip-panels.js";
+import {
+  MAX_OPEN_FILE_BYTES,
+  suppliedFileActions,
+  syncFileActions,
+  closeFileMenu,
+  fileSave,
+  wireFileActions,
+  fileNew,
+  fileOpen,
+  fileDownload,
+  runSave,
+  type FileActionsHost
+} from "./shell/file-actions.js";
 
 // The builder's `features` list is a pure model; a bundle's element reads it through
 // these, and a host can parse a list the way the builder will.
@@ -256,19 +266,6 @@ const SHELL_GLYPHS: ReadonlyArray<DatumIconName> = [
   "download-form"
 ];
 
-/** The longest form file Open reads unless the host sets another cap: the 2 MiB the elements hold a definition to. */
-const MAX_OPEN_FILE_BYTES = 2 * 1024 * 1024;
-
-/** A chosen file's text. FileReader rather than Blob.text(): the same result, and it also works under a test DOM. */
-function readFileText(file: Blob, unreadable: string): Promise<string> {
-  return new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result ?? ""));
-    reader.onerror = () => reject(reader.error ?? new Error(unreadable));
-    reader.readAsText(file);
-  });
-}
-
 /** What a refusal says: an Error's (or a DOMException's) message, or the thrown value itself. */
 /** The node with this id in a tree, if any. */
 function findNodeById(node: ComponentNode, id: string): ComponentNode | undefined {
@@ -284,14 +281,6 @@ function findNodeById(node: ComponentNode, id: string): ComponentNode | undefine
     }
   }
   return undefined;
-}
-
-function errorMessage(error: unknown): string {
-  if (error instanceof Error) {
-    return error.message;
-  }
-  const message = (error as { message?: unknown } | null | undefined)?.message;
-  return typeof message === "string" ? message : String(error);
 }
 
 /**
@@ -330,27 +319,6 @@ const RAIL_ORDER: readonly string[] = ["text", "textarea", "number", "date", "se
 /** How many types the rail shows before All components. */
 const RAIL_SIZE = 9;
 
-/** Whether the keyboard's command key is ⌘ (the menu names Save's key as the platform does). */
-/**
- * The Submit button File > New seeds, as it was placed: id "submit", a button whose
- * configuration is exactly its label and its Submit action, nothing else set on it. The
- * controller's own check of the same shape is private to it.
- */
-function isUntouchedSeededSubmit(node: ComponentNode): boolean {
-  const { id, type, configuration, children, ...rest } = node;
-  const set = Object.entries(configuration ?? {}).filter(([, value]) => value !== undefined);
-  const { label, action } = (configuration ?? {}) as { label?: unknown; action?: unknown };
-  return (
-    id === "submit" &&
-    type === "button" &&
-    set.length === 2 &&
-    label === "Submit" &&
-    action === "submit" &&
-    Object.values(children ?? {}).every((group) => (group?.length ?? 0) === 0) &&
-    Object.values(rest).every((value) => value === undefined)
-  );
-}
-
 /** The markup keys whose words depend on the `features` list (see textKey); read again as the list changes. */
 const FEATURE_WORD_KEYS: ReadonlySet<string> = new Set(["shell.bottom.try", "view.showHidden.label", "view.showHidden.note"]);
 
@@ -375,24 +343,28 @@ const FEATURE_WORD_KEYS: ReadonlySet<string> = new Set(["shell.bottom.try", "vie
  * `controller` and the `builder-change` event stay the form's; a mode reports its own changes
  * its own way.
  */
-export class DatumBuilderElement extends HTMLElementBase {
-  private readonly rootNode: ShadowRoot;
-  private readonly ctrl = new BuilderController();
+export class DatumBuilderElement
+  extends HTMLElementBase
+  implements
+    FileActionsHost
+{
+  readonly rootNode: ShadowRoot;
+  readonly ctrl = new BuilderController();
   private optionsState: DatumBuilderOptions = {};
   private themeState: BuilderThemeDefinition | undefined;
   private appliedThemeVars: string[] = [];
   /** Where the host's translation catalog comes from (see {@link translationsSource}). */
   private translationsSourceValue: (() => TranslationsCatalogSource) | undefined;
   /** The host's file actions (see {@link fileActions}); a bar button shows for each one supplied. */
-  private fileActionsValue: BuilderFileActions | undefined;
+  fileActionsValue: BuilderFileActions | undefined;
   /** The longest file Open reads (see {@link maxDefinitionBytes}). */
-  private maxDefinitionBytesValue = MAX_OPEN_FILE_BYTES;
+  maxDefinitionBytesValue = MAX_OPEN_FILE_BYTES;
   /** What the file actions' confirmation runs on its OK, while it is up. */
-  private fileConfirmRun: (() => void) | undefined;
+  fileConfirmRun: (() => void) | undefined;
   /** The file button whose action the confirmation is asking about, which focus goes back to. */
-  private fileConfirmOpener: HTMLElement | undefined;
+  fileConfirmOpener: HTMLElement | undefined;
   /** The file button the bar's message is about (Open for a refused file, Download when downloads are unavailable), which Dismiss hands focus back to. */
-  private fileErrorSource: string | undefined;
+  fileErrorSource: string | undefined;
 
   private toolbarEl!: DatumBuilderToolbarElement;
   private outlineEl!: DatumBuilderOutlineElement;
@@ -562,7 +534,7 @@ export class DatumBuilderElement extends HTMLElementBase {
   private textLocaleValue: string | undefined;
   private textCatalogValue: BuilderTextCatalog | undefined;
   /** The builder's words for the shell chrome: the same locale and catalog the panels take. */
-  private readonly words = new BuilderWords();
+  readonly words = new BuilderWords();
 
   /**
    * One of the builder's own words by key, in the builder's language (the host's catalog, else
@@ -600,7 +572,7 @@ export class DatumBuilderElement extends HTMLElementBase {
   private languagesEl: DatumBuilderLanguagesElement | undefined;
   private languagesLoading = false;
   /** Print's surface, once its chunk has loaded. */
-  private printEl: DatumBuilderPrintElement | undefined;
+  printEl: DatumBuilderPrintElement | undefined;
   private printLoading = false;
   private printThemeValue: PrintTheme | undefined;
   private printSourcesValue: PrintWorkspaceSources | undefined;
@@ -2881,7 +2853,7 @@ export class DatumBuilderElement extends HTMLElementBase {
       this.placeModeActions();
       // What the code (not a data-t key) writes: the tabs' problem names, the file menu, the full-window button, the document label, the drawer.
       this.applyWorkspaceCounts();
-      this.syncFileActions();
+      syncFileActions(this);
       this.syncSaveCue();
       this.syncFullWindow();
       this.renderDocuments();
@@ -3221,7 +3193,7 @@ export class DatumBuilderElement extends HTMLElementBase {
     this.setAttribute("scheme", value === "dark" ? "dark" : "light");
   }
 
-  private schemeToggleOffered(): boolean {
+  schemeToggleOffered(): boolean {
     return !this.hasAttribute("no-scheme-toggle");
   }
 
@@ -3248,7 +3220,7 @@ export class DatumBuilderElement extends HTMLElementBase {
       return;
     }
     this.applyTheme();
-    this.syncFileActions();
+    syncFileActions(this);
     if (this.menuOpen) {
       this.renderMenu();
     }
@@ -3260,7 +3232,7 @@ export class DatumBuilderElement extends HTMLElementBase {
   }
 
   /** Dark mode from a menu: the other scheme, remembered for this origin. */
-  private toggleScheme(): void {
+  toggleScheme(): void {
     const next: BuilderScheme = this.scheme === "dark" ? "light" : "dark";
     writeSchemeMemory(next);
     this.rememberedScheme = next;
@@ -3489,7 +3461,7 @@ export class DatumBuilderElement extends HTMLElementBase {
       // The dark builder theme is the dark scheme: the menus' switch follows it. The
       // host chose the theme, so no builder-scheme-change; the next toggle is measured from here.
       if (this.scheme !== scheme) {
-        this.syncFileActions();
+        syncFileActions(this);
         if (this.menuOpen) {
           this.renderMenu();
         }
@@ -3688,7 +3660,7 @@ export class DatumBuilderElement extends HTMLElementBase {
    */
   public set fileActions(value: BuilderFileActions | undefined) {
     this.fileActionsValue = value;
-    this.syncFileActions();
+    syncFileActions(this);
   }
 
   public get fileActions(): BuilderFileActions | undefined {
@@ -4212,7 +4184,7 @@ export class DatumBuilderElement extends HTMLElementBase {
     });
     this.syncHostSeparator();
     this.translationsSource = this.translationsSourceValue;
-    this.wireFileActions();
+    wireFileActions(this);
     this.fileActions = this.fileActionsValue;
     // The `features` list and `hidden-panels`: the strip and the parts of the bar, the
     // canvas and the inspector they leave out, before any panel is pointed at a controller or opened.
@@ -4336,9 +4308,9 @@ export class DatumBuilderElement extends HTMLElementBase {
         void this.openPalette();
       }
       // Save: the host's, when it lends one; otherwise the key is the page's.
-      if ((event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "s" && this.suppliedFileActions().save) {
+      if ((event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "s" && suppliedFileActions(this).save) {
         event.preventDefault();
-        this.fileSave();
+        fileSave(this);
       }
     });
     // Logic's read-only rules open their document's designer; its failure card retries.
@@ -4612,7 +4584,7 @@ export class DatumBuilderElement extends HTMLElementBase {
    * The divider between the leading controls and undo/redo shows only when there is
    * something before it: the file actions, or whatever the host slotted.
    */
-  private syncHostSeparator(): void {
+  syncHostSeparator(): void {
     const slot = this.rootNode.querySelector<HTMLSlotElement>('slot[name="toolbar-start"]');
     const sep = this.rootNode.querySelector<HTMLElement>("[data-host-sep]");
     if (!slot || !sep) {
@@ -4626,617 +4598,7 @@ export class DatumBuilderElement extends HTMLElementBase {
 
   // --- the bar's file actions ---------------------------------------
 
-  /** Which of the file actions the host supplied: each has a button on the bar, the rest none. */
-  private suppliedFileActions(): Record<BuilderFileActionDetail["action"], boolean> {
-    const actions = this.fileActionsValue;
-    return {
-      new: typeof actions?.new === "function",
-      open: typeof actions?.open === "function",
-      download: typeof actions?.download === "function",
-      save: typeof actions?.save === "function"
-    };
-  }
-
-  private hasFileActions(): boolean {
-    const supplied = this.suppliedFileActions();
-    return supplied.new || supplied.open || supplied.download || supplied.save;
-  }
-
-  /** Shows a button for each file action supplied, and the group only with one; a group put away takes its message and its question with it. */
-  private syncFileActions(): void {
-    const group = this.rootNode.querySelector<HTMLElement>("[data-file-actions]");
-    if (!group) {
-      return;
-    }
-    const supplied = this.suppliedFileActions();
-    const show = (selector: string, on: boolean): void => {
-      const button = group.querySelector<HTMLElement>(selector);
-      if (button) {
-        button.hidden = !on;
-      }
-    };
-    show("[data-file-new]", supplied.new);
-    show("[data-file-open]", supplied.open);
-    show("[data-file-download]", supplied.download);
-    show("[data-file-save]", supplied.save);
-    // A rule between Save and the rest, only when there is a rest.
-    show("[data-file-save-sep]", supplied.save && (supplied.new || supplied.open || supplied.download));
-    const label = group.querySelector<HTMLElement>("[data-file-save] .file-item-label");
-    if (label) {
-      label.textContent = this.saving ? this.words.text("shell.file.saving") : this.fileActionsValue?.saveLabel?.trim() || this.words.text("shell.file.save");
-    }
-    const key = group.querySelector<HTMLElement>("[data-file-save-key]");
-    if (key) {
-      key.textContent = isApplePlatform() ? "⌘S" : "Ctrl+S";
-    }
-    // Dark mode keeps the menu on the bar even when the host supplies no file action.
-    const schemeToggle = this.schemeToggleOffered();
-    show("[data-file-scheme]", schemeToggle);
-    show("[data-file-scheme-sep]", schemeToggle && this.hasFileActions());
-    // The item names the scheme it switches to: "Light mode" under a sun while dark is on.
-    const dark = this.scheme === "dark";
-    const schemeLabel = group.querySelector<HTMLElement>("[data-file-scheme-label]");
-    if (schemeLabel) {
-      schemeLabel.textContent = this.words.text(dark ? "shell.menu.lightMode" : "shell.menu.darkMode");
-    }
-    show("[data-file-scheme-moon]", !dark);
-    show("[data-file-scheme-sun]", dark);
-    group.hidden = !this.hasFileActions() && !schemeToggle;
-    if (group.hidden) {
-      this.showFileError(undefined);
-      this.closeFileConfirm();
-      this.closeFileMenu();
-    }
-    this.syncHostSeparator();
-  }
-
-  // The file menu: a menu button, its items roved by the arrows as the document menu's are.
-
-  private fileMenuEl(): HTMLElement | null {
-    return this.rootNode.querySelector<HTMLElement>("[data-file-menu-list]");
-  }
-
-  private fileMenuItems(): HTMLElement[] {
-    return [...(this.fileMenuEl()?.querySelectorAll<HTMLElement>("[role=menuitem]:not([hidden]):not([disabled])") ?? [])];
-  }
-
-  private openFileMenu(focus: "first" | "last" | "none" = "first"): void {
-    const menu = this.fileMenuEl();
-    if (!menu) {
-      return;
-    }
-    this.closeDocumentMenu();
-    menu.hidden = false;
-    this.rootNode.querySelector<HTMLElement>("[data-file-menu]")?.setAttribute("aria-expanded", "true");
-    window.addEventListener("click", this.onFileMenuOutside);
-    const items = this.fileMenuItems();
-    if (focus !== "none") {
-      (focus === "first" ? items[0] : items.at(-1))?.focus();
-    }
-  }
-
-  private closeFileMenu(focusToggle = false): void {
-    const menu = this.fileMenuEl();
-    if (!menu || menu.hidden) {
-      return;
-    }
-    menu.hidden = true;
-    window.removeEventListener("click", this.onFileMenuOutside);
-    const toggle = this.rootNode.querySelector<HTMLElement>("[data-file-menu]");
-    toggle?.setAttribute("aria-expanded", "false");
-    if (focusToggle) {
-      toggle?.focus();
-    }
-  }
-
-  /** The menu's keys: the arrows, Home and End walk the items; Escape and Tab put it away. */
-  private onFileMenuKeyDown(event: KeyboardEvent): void {
-    const target = event.target as HTMLElement | null;
-    const menu = this.fileMenuEl();
-    if (!menu) {
-      return;
-    }
-    if (target?.dataset?.fileMenu !== undefined) {
-      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-        event.preventDefault();
-        this.openFileMenu(event.key === "ArrowDown" ? "first" : "last");
-      }
-      return;
-    }
-    if (menu.hidden || !menu.contains(target)) {
-      return;
-    }
-    const items = this.fileMenuItems();
-    const index = items.indexOf(target as HTMLElement);
-    if (event.key === "Escape") {
-      event.preventDefault();
-      event.stopPropagation();
-      this.closeFileMenu(true);
-    } else if (event.key === "Tab") {
-      this.closeFileMenu();
-    } else if (["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key) && items.length > 0) {
-      event.preventDefault();
-      const next =
-        event.key === "Home" ? 0 : event.key === "End" ? items.length - 1 : (index + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
-      items[next]?.focus();
-    }
-  }
-
-  /**
-   * Save: past the unsaved-edits guard (an edit still in a panel is not in the form yet), the
-   * host's save. One at a time: while a save the host returned is pending, the item says
-   * "Saving…" and another is not started.
-   */
-  private fileSave(): void {
-    const save = this.fileActionsValue?.save;
-    if (typeof save !== "function" || this.saving) {
-      return;
-    }
-    this.activeController.requestLeave(() => {
-      void this.runSave();
-    });
-  }
-
-  /**
-   * The host's save itself, past whatever guard its caller applied: the person's {@link fileSave}
-   * (behind the unsaved-edits prompt) and an assistant's {@link requestSave} (which never raises
-   * one) share it, so both go through the one "Saving…" latch, mark the languages saved, tell the
-   * host (`builder-file-action`) and show a failure beside the File menu alike. Answers how it
-   * ended; the person's path ignores the answer. `trigger` reaches the host's save and the event.
-   */
-  private runSave(trigger?: "agent"): Promise<BuilderSaveOutcome> {
-    const run = this.fileActionsValue?.save;
-    if (typeof run !== "function") {
-      return Promise.resolve({ status: "no-save" });
-    }
-    if (this.saving) {
-      return Promise.resolve({ status: "busy" });
-    }
-    this.flushPrintWrites();
-    let result: void | Promise<void>;
-    const localeChanges = this.ctrl.localeChangesSinceSave();
-    const changed = localeChanges.removed.length > 0 || localeChanges.renamed.length > 0;
-    const asked = trigger === undefined ? {} : { trigger };
-    try {
-      result = run({ localeChanges, ...asked });
-    } catch (error) {
-      return Promise.resolve(this.saveFailed(error));
-    }
-    const saved = (): BuilderSaveOutcome => {
-      this.fileActionDone({ action: "save", ...(changed ? { localeChanges } : {}), ...asked });
-      return { status: "saved", ...(changed ? { localeChanges } : {}) };
-    };
-    if (!(result instanceof Promise)) {
-      this.ctrl.markLocalesSaved();
-      this.localeTargets = new Map();
-      return Promise.resolve(saved());
-    }
-    // The languages the save was handed are the baseline at once: one renamed or removed while it
-    // is pending is the next save's to hand over. A failure puts the baseline back, that move on top.
-    const unsaved = this.ctrl.markLocalesSaving();
-    this.localeTargets = new Map();
-    this.setSaving(true, trigger);
-    return result.then(
-      () => {
-        this.setSaving(false);
-        return saved();
-      },
-      (error: unknown) => {
-        this.setSaving(false);
-        unsaved();
-        this.localeTargets = new Map(this.ctrl.localeChangesSinceSave().renamed.map((entry) => [entry.from, entry.to]));
-        return this.saveFailed(error);
-      }
-    );
-  }
-
-  /**
-   * Print holds a typed value for a moment before it writes it to the form and has no leave guard to
-   * ask first, so a file action that reads or replaces the form (Save by key, an assistant's save,
-   * Download, New, Open) lets it write now: the form it reads is the one the author sees.
-   */
-  private flushPrintWrites(): void {
-    this.printEl?.flushWrites();
-  }
-
-  /** A save the host threw or rejected: its words beside the File menu, and in the answer. */
-  private saveFailed(error: unknown): BuilderSaveOutcome {
-    const message = errorMessage(error);
-    this.showFileError(this.words.text("shell.file.saveFailed", { reason: message }), "[data-file-menu]");
-    return { status: "failed", message };
-  }
-
-  private saving = false;
-
-  /**
-   * Save's item while the host's save is pending: busy, and named so. An assistant's save
-   * (`trigger: "agent"`) never disables the item while the person's focus is on it (an
-   * assistant does not take the person's focus): a disabled button drops focus to the page, so it
-   * is `aria-disabled` then, which says the same, and nothing starts a second save while `saving`
-   * ({@link fileSave} and {@link runSave} both check it). The person's own Save has put the menu
-   * away and moved focus to its button before this runs.
-   */
-  private setSaving(on: boolean, trigger?: "agent"): void {
-    this.saving = on;
-    const item = this.rootNode.querySelector<HTMLButtonElement>("[data-file-save]");
-    if (item) {
-      const focused = on && trigger === "agent" && this.rootNode.activeElement === item;
-      item.toggleAttribute("aria-busy", on);
-      item.disabled = on && !focused;
-      if (focused) {
-        item.setAttribute("aria-disabled", "true");
-      } else {
-        item.removeAttribute("aria-disabled");
-      }
-      const label = item.querySelector<HTMLElement>(".file-item-label");
-      if (label) {
-        label.textContent = on ? this.words.text("shell.file.saving") : this.fileActionsValue?.saveLabel?.trim() || this.words.text("shell.file.save");
-      }
-    }
-  }
-
-  /** Binds the file actions' controls in freshly built markup: the group's buttons, the file picker, the confirmation. */
-  private wireFileActions(): void {
-    // Fresh markup: a question the old markup was asking is gone with it.
-    this.fileConfirmRun = undefined;
-    this.fileConfirmOpener = undefined;
-    const group = this.rootNode.querySelector<HTMLElement>("[data-file-actions]");
-    group?.addEventListener("click", (event) => this.onFileActionsClick(event));
-    group?.addEventListener("keydown", (event) => this.onFileMenuKeyDown(event as KeyboardEvent));
-    const input = this.rootNode.querySelector<HTMLInputElement>("[data-file-input]");
-    input?.addEventListener("change", () => this.onFileChosen(input));
-    const dialog = this.fileConfirmEl();
-    if (!dialog) {
-      return;
-    }
-    dialog.addEventListener("click", (event) => {
-      const path = event.composedPath() as HTMLElement[];
-      if (path.some((el) => el?.dataset?.fileConfirmOk !== undefined)) {
-        this.answerFileConfirm(true);
-      } else if (path.some((el) => el?.dataset?.fileConfirmCancel !== undefined)) {
-        this.answerFileConfirm(false);
-      }
-    });
-    // Escape is Cancel: the modal dialog's own cancel, or the key itself where it is only open.
-    dialog.addEventListener("cancel", (event) => {
-      event.preventDefault();
-      this.answerFileConfirm(false);
-    });
-    dialog.addEventListener("keydown", (event) => {
-      if ((event as KeyboardEvent).key === "Escape") {
-        event.preventDefault();
-        event.stopPropagation();
-        this.answerFileConfirm(false);
-      }
-    });
-  }
-
-  /** A click in the file actions' group: a file button, or the message's Dismiss. Matched along the path, like the bar's other buttons. */
-  private onFileActionsClick(event: Event): void {
-    const path = event.composedPath() as HTMLElement[];
-    const has = (key: string): HTMLElement | undefined => path.find((el) => el?.dataset?.[key] !== undefined);
-    if (has("fileMenu")) {
-      if (this.fileMenuEl()?.hidden === false) {
-        this.closeFileMenu();
-      } else {
-        this.openFileMenu();
-      }
-      return;
-    }
-    // An item puts the menu away first; focus goes back to the menu's button, where a
-    // confirmation also hands it back.
-    if (path.some((el) => el?.getAttribute?.("role") === "menuitem")) {
-      this.closeFileMenu(true);
-    }
-    if (has("fileScheme")) {
-      this.toggleScheme();
-      return;
-    }
-    if (has("fileSave")) {
-      this.fileSave();
-      return;
-    }
-    if (has("fileErrorDismiss")) {
-      const source = this.fileErrorSource;
-      this.showFileError(undefined);
-      // The button that had focus is gone with the message: the file button it was about takes
-      // it (Open for a refused file, Download for "not available"), else the first one shown.
-      const about = source ? this.rootNode.querySelector<HTMLElement>(source) : null;
-      const target =
-        // An item counts only while the menu around it is open: focus cannot land in a shut menu.
-        about?.isConnected && about.closest("[hidden]") === null
-          ? about
-          : this.rootNode.querySelector<HTMLElement>("[data-file-actions] .bar-btn:not([hidden]):not([data-file-error-dismiss])");
-      target?.focus();
-      return;
-    }
-    if (has("fileNew")) {
-      this.fileNew(this.rootNode.querySelector<HTMLElement>("[data-file-menu]") ?? has("fileNew")!);
-      return;
-    }
-    if (has("fileOpen")) {
-      this.fileOpen();
-      return;
-    }
-    if (has("fileDownload")) {
-      this.fileDownload();
-    }
-  }
-
-  /**
-   * New: past the unsaved-edits guard, the host's empty form in place of this one — asked
-   * first, unless the form has nothing to lose (see {@link formIsEmpty} and the host's
-   * `isEmpty`).
-   */
-  private fileNew(opener: HTMLElement): void {
-    if (typeof this.fileActionsValue?.new !== "function") {
-      return;
-    }
-    this.showFileError(undefined);
-    this.activeController.requestLeave(() => {
-      this.flushPrintWrites();
-      const run = (): void => {
-        const action = this.fileActionsValue?.new;
-        if (typeof action !== "function") {
-          return;
-        }
-        action();
-        this.fileActionDone({ action: "new" });
-      };
-      // Asked after the guard: a Save there may have been the form's first component. The host
-      // has the last word on what else the form holds (PDF layouts, journeys).
-      if (this.formIsEmpty() && (this.fileActionsValue?.isEmpty?.() ?? true)) {
-        run();
-        return;
-      }
-      this.askFileConfirm(
-        {
-          title: this.words.text("shell.file.new"),
-          message: this.words.text("shell.file.newConfirm.message"),
-          ok: this.words.text("shell.file.newConfirm.ok"),
-          opener
-        },
-        run
-      );
-    });
-  }
-
-  /**
-   * Whether the form as committed has nothing a New would lose: no component, nothing set on
-   * the form itself (title, header and footer), no languages. A New then asks nothing. A setting
-   * cleared on the Form panel can stay behind as a key with no value, which is nothing set.
-   * The one Submit button File > New seeds, untouched, is not a component to lose: a New straight
-   * after a New asks nothing (the seed is the same form).
-   */
-  private formIsEmpty(): boolean {
-    const root = this.ctrl.snapshot();
-    return (
-      Object.values(root.children ?? {}).every((group) => (group ?? []).every(isUntouchedSeededSubmit)) &&
-      Object.values(root.configuration ?? {}).every((value) => value === undefined) &&
-      this.ctrl.localization() === undefined
-    );
-  }
-
-  /** Open: the file picker, opened here, inside the author's click — a picker opens on a gesture only. */
-  private fileOpen(): void {
-    if (typeof this.fileActionsValue?.open !== "function") {
-      return;
-    }
-    this.rootNode.querySelector<HTMLInputElement>("[data-file-input]")?.click();
-  }
-
-  private onFileChosen(input: HTMLInputElement): void {
-    const file = input.files?.[0];
-    // Cleared so the same file can be chosen again (after fixing it): a file input reports a
-    // change only when its value changes.
-    input.value = "";
-    if (file) {
-      void this.openFile(file);
-    }
-  }
-
-  /**
-   * Reads the chosen file and hands it to the host to check. A refusal shows on the bar; a
-   * file the host accepts goes, past the unsaved-edits guard and a confirmation, in place of
-   * this form.
-   */
-  private async openFile(file: File): Promise<void> {
-    const name = file.name;
-    // A refusal of an earlier file is about that file, not this one: it goes as soon as another is chosen.
-    this.showFileError(undefined);
-    // Measured before it is read: a file past the cap is never read into memory, let alone parsed.
-    const tooLarge = definitionSizeProblem(file.size, this.maxDefinitionBytesValue);
-    if (tooLarge !== undefined) {
-      this.showFileError(this.words.text("shell.file.readFailed", { name, reason: tooLarge }), "[data-file-open]");
-      return;
-    }
-    let text: string;
-    try {
-      text = await readFileText(file, this.words.text("shell.file.unreadable"));
-    } catch (error) {
-      this.showFileError(this.words.text("shell.file.readFailed", { name, reason: errorMessage(error) }), "[data-file-open]");
-      return;
-    }
-    const open = this.fileActionsValue?.open;
-    if (typeof open !== "function") {
-      return;
-    }
-    let apply: () => void;
-    try {
-      apply = await open({ name, text });
-    } catch (error) {
-      this.showFileError(this.words.text("shell.file.openFailed", { name, reason: errorMessage(error) }), "[data-file-open]");
-      return;
-    }
-    if (typeof apply !== "function") {
-      return;
-    }
-    const opener = this.rootNode.querySelector<HTMLElement>("[data-file-menu]") ?? undefined;
-    this.activeController.requestLeave(() => {
-      this.flushPrintWrites();
-      this.askFileConfirm(
-        { title: this.words.text("shell.file.openConfirm.title"), message: this.words.text("shell.file.openConfirm.message", { name }), ok: this.words.text("shell.file.openConfirm.ok"), opener },
-        () => {
-          try {
-            apply();
-          } catch (error) {
-            this.showFileError(this.words.text("shell.file.openFailed", { name, reason: errorMessage(error) }), "[data-file-open]");
-            return;
-          }
-          this.fileActionDone({ action: "open", name });
-        }
-      );
-    });
-  }
-
-  /** Download: past the unsaved-edits guard (an edit still in the inspector is not in the file yet), the host's file as a download. */
-  private fileDownload(): void {
-    if (typeof this.fileActionsValue?.download !== "function") {
-      return;
-    }
-    this.activeController.requestLeave(() => {
-      const download = this.fileActionsValue?.download;
-      if (typeof download !== "function") {
-        return;
-      }
-      this.flushPrintWrites();
-      if (typeof URL.createObjectURL !== "function") {
-        this.showFileError(this.words.text("shell.file.noDownload"), "[data-file-download]");
-        return;
-      }
-      const file = download();
-      const url = URL.createObjectURL(new Blob([file.text], { type: file.type ?? "application/json" }));
-      const anchor = this.ownerDocument.createElement("a");
-      anchor.href = url;
-      anchor.download = file.name;
-      anchor.hidden = true;
-      this.rootNode.append(anchor);
-      anchor.click();
-      anchor.remove();
-      // Revoked a moment later rather than at once: a browser may start reading the blob only after the click.
-      setTimeout(() => {
-        if (typeof URL.revokeObjectURL === "function") {
-          URL.revokeObjectURL(url);
-        }
-      }, 1000);
-      this.fileActionDone({ action: "download", name: file.name });
-    });
-  }
-
-  /**
-   * A file action completed: any old message goes, and the host hears which one. After an
-   * assistant's save the message stays while the person's focus is in it (its Dismiss): hiding it
-   * would drop that focus to the page, and their Dismiss puts it away.
-   */
-  private fileActionDone(detail: BuilderFileActionDetail): void {
-    const box = this.rootNode.querySelector<HTMLElement>("[data-file-error]");
-    if (detail.trigger !== "agent" || !box?.contains(this.rootNode.activeElement)) {
-      this.showFileError(undefined);
-    }
-    this.dispatchEvent(
-      new CustomEvent<BuilderFileActionDetail>("builder-file-action", { detail, bubbles: true, composed: true })
-    );
-  }
-
-  /**
-   * Shows a message beside the file actions (replacing any before it), or with `undefined` puts
-   * it away. `source` is the selector of the file button it is about, which Dismiss hands focus
-   * back to. The line is cut short on the bar, so its title carries the whole of it; the alert
-   * reads the whole of it either way.
-   */
-  private showFileError(message: string | undefined, source?: string): void {
-    this.fileErrorSource = message === undefined ? undefined : source;
-    const box = this.rootNode.querySelector<HTMLElement>("[data-file-error]");
-    const text = box?.querySelector<HTMLElement>("[data-file-error-message]");
-    if (!box || !text) {
-      return;
-    }
-    box.hidden = message === undefined;
-    text.textContent = message ?? "";
-    if (message === undefined) {
-      text.removeAttribute("title");
-    } else {
-      text.title = message;
-    }
-  }
-
-  private fileConfirmEl(): HTMLDialogElement | null {
-    return this.rootNode.querySelector<HTMLDialogElement>("[data-file-confirm]");
-  }
-
-  /**
-   * Asks before a file action replaces the form, in a modal dialog in the look of the panels'
-   * unsaved-changes prompt; `run` runs on its OK. Focus starts on Cancel: the destructive
-   * answer takes a deliberate move. A newer question replaces one still up.
-   */
-  private askFileConfirm(ask: { title: string; message: string; ok: string; opener?: HTMLElement | undefined }, run: () => void): void {
-    const dialog = this.fileConfirmEl();
-    if (!dialog) {
-      return;
-    }
-    this.closeFileConfirm();
-    const title = dialog.querySelector<HTMLElement>("[data-file-confirm-title]");
-    const message = dialog.querySelector<HTMLElement>("[data-file-confirm-message]");
-    const ok = dialog.querySelector<HTMLElement>("[data-file-confirm-ok]");
-    if (title) {
-      title.textContent = ask.title;
-    }
-    if (message) {
-      message.textContent = ask.message;
-    }
-    if (ok) {
-      ok.textContent = ask.ok;
-    }
-    this.fileConfirmRun = run;
-    this.fileConfirmOpener = ask.opener;
-    let modal = false;
-    if (typeof dialog.showModal === "function") {
-      try {
-        showBuilderModal(dialog);
-        modal = true;
-      } catch {
-        modal = false;
-      }
-    }
-    if (!modal) {
-      // No modal dialogs here (a test DOM): open, and answered the same way.
-      dialog.setAttribute("open", "");
-    }
-    dialog.querySelector<HTMLElement>("[data-file-confirm-cancel]")?.focus();
-  }
-
-  /** The confirmation's answer: it goes away, focus goes back to the button that asked, and OK runs the action. */
-  private answerFileConfirm(ok: boolean): void {
-    const run = this.fileConfirmRun;
-    const opener = this.fileConfirmOpener;
-    this.closeFileConfirm();
-    if (!run) {
-      return;
-    }
-    if (opener?.isConnected && !opener.hidden) {
-      opener.focus();
-    }
-    if (ok) {
-      run();
-    }
-  }
-
-  private closeFileConfirm(): void {
-    this.fileConfirmRun = undefined;
-    this.fileConfirmOpener = undefined;
-    const dialog = this.fileConfirmEl();
-    if (!dialog) {
-      return;
-    }
-    if (dialog.hasAttribute("open") && typeof dialog.close === "function") {
-      try {
-        dialog.close();
-      } catch {
-        // Closed below regardless.
-      }
-    }
-    dialog.removeAttribute("open");
-  }
+  saving = false;
 
   // --- the bar's controls -------------------------------------------
 
@@ -6463,7 +5825,7 @@ export class DatumBuilderElement extends HTMLElementBase {
    * controller's lineage, so a rename and the undo of one are both seen, and a save, which makes
    * the codes as they stand the baseline, starts the map over.
    */
-  private localeTargets = new Map<string, string>();
+  localeTargets = new Map<string, string>();
 
   /** The scenarios follow every language whose code changed since the last change, in `given locale`. */
   private followLocaleRenames(): void {
@@ -8163,7 +7525,7 @@ export class DatumBuilderElement extends HTMLElementBase {
       canvasRows.push({ go: "zoom:fit", label: this.words.text("shell.menu.fit"), icon: PHONE_MENU_ICONS.fit });
     }
     sections.push({ id: "canvas", heading: this.words.text("shell.menu.canvas"), rows: canvasRows });
-    const supplied = this.suppliedFileActions();
+    const supplied = suppliedFileActions(this);
     const apple = isApplePlatform();
     sections.push({
       id: "file",
@@ -8259,13 +7621,13 @@ export class DatumBuilderElement extends HTMLElementBase {
       }
       case "file":
         if (argument === "save") {
-          this.fileSave();
+          fileSave(this);
         } else if (argument === "new") {
-          this.fileNew(opener);
+          fileNew(this, opener);
         } else if (argument === "open") {
-          this.fileOpen();
+          fileOpen(this);
         } else if (argument === "download") {
-          this.fileDownload();
+          fileDownload(this);
         }
         return;
       case "search":
@@ -8653,7 +8015,7 @@ export class DatumBuilderElement extends HTMLElementBase {
       this.closeDocumentMenu();
       return;
     }
-    this.closeFileMenu();
+    closeFileMenu(this);
     const active = this.documentTabs().find((tab) => this.isTabSelected(tab));
     const documents = active?.document ? active.mode.documents : undefined;
     if (!active?.document || !documents) {
@@ -8688,7 +8050,7 @@ export class DatumBuilderElement extends HTMLElementBase {
     window.addEventListener("click", this.onWindowClick);
   }
 
-  private closeDocumentMenu(): void {
+  closeDocumentMenu(): void {
     const menu = this.documentMenuEl();
     if (!menu || menu.hidden) {
       return;
@@ -8709,10 +8071,10 @@ export class DatumBuilderElement extends HTMLElementBase {
   };
 
   /** The file menu goes on any click outside it, in the builder or on the page; heard only while it is open. */
-  private readonly onFileMenuOutside = (event: MouseEvent): void => {
+  readonly onFileMenuOutside = (event: MouseEvent): void => {
     const group = this.rootNode?.querySelector("[data-file-actions]");
     if (!group || !event.composedPath().includes(group)) {
-      this.closeFileMenu();
+      closeFileMenu(this);
     }
   };
 
@@ -9676,6 +9038,16 @@ export class DatumBuilderElement extends HTMLElementBase {
     }
     this.drag = undefined;
   };
+
+  // --- what the shell's modules reach through the element -------------
+  // The modules under shell/ that work on the element never import one another: one that needs
+  // another's work calls it here, on the element its host interface names, and the element
+  // hands it on.
+
+  // shell/file-actions.ts
+  runSave(trigger?: "agent"): Promise<BuilderSaveOutcome> {
+    return runSave(this, trigger);
+  }
 }
 
 export function defineDatumBuilderElement(): void {
