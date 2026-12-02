@@ -9,6 +9,7 @@ import type { ComponentRules } from "../../core/schema/types.js";
 import { pluckKeyMovesOf, rowKeyMoveOf, type ValuePathMove } from "../formula/rename.js";
 import { movePrintSlotReferences } from "../references/rewrite-print.js";
 import { moveComponentTranslations } from "../references/rewrite-translations.js";
+import { renamePdfLayoutLanguage } from "../references/rewrite-pdf.js";
 import { moveRowKeysInRules, renameRules, ruleHolders } from "../references/rewrite-rules.js";
 import { assertValidComponentId } from "../../core/tree/component-id.js";
 import { ComponentTree } from "../../core/tree/component-tree.js";
@@ -30,22 +31,13 @@ export { renameRules, repointRules as repointRulePaths } from "../references/rew
 
 /**
  * The PDF layouts' block with every layout's own document language (`accessibility.lang`) that was
- * `from` now `to`: it is a code the form declares written as plain text, outside any translation,
- * so a language renamed in the form must reach it. The block itself when no layout names `from`.
+ * `from` now `to` (the reference index's `pdf-layout-lang`, {@link renamePdfLayoutLanguage}): it is
+ * a code the form declares written as plain text, outside any translation, so a language renamed
+ * in the form must reach it. The block itself when no layout names `from`, or when it is no plain
+ * object.
  */
 export function renameLayoutLanguage(block: unknown, from: string, to: string): unknown {
-  if (!isPlainObject(block) || !Array.isArray(block.layouts)) {
-    return block;
-  }
-  let touched = false;
-  const layouts = block.layouts.map((layout: unknown) => {
-    if (!isPlainObject(layout) || !isPlainObject(layout.accessibility) || layout.accessibility.lang !== from) {
-      return layout;
-    }
-    touched = true;
-    return { ...layout, accessibility: { ...layout.accessibility, lang: to } };
-  });
-  return touched ? { ...block, layouts } : block;
+  return isPlainObject(block) ? renamePdfLayoutLanguage(block, from, to) : block;
 }
 
 /**

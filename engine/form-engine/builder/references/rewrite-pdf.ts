@@ -154,3 +154,18 @@ export function renamePdfReferences(
   }
   return renamed.length === 0 ? { configuration, renamed, unparsed } : { configuration: applyDocumentEdits(configuration, edits), renamed, unparsed };
 }
+
+/**
+ * The layouts' block with every layout's document language (`accessibility.lang`) that was
+ * `from` now `to`: a code the form declares, written as plain text outside any translation, so a
+ * language renamed in the form reaches it. The block itself when no layout names `from`.
+ */
+export function renamePdfLayoutLanguage<T>(configuration: T, from: string, to: string): T {
+  const edits: DocumentEdit[] = [];
+  for (const reference of collectPdfReferences(configuration as PdfConfiguration)) {
+    if (reference.kind === "pdf-layout-lang" && reference.target.type === "locale" && reference.target.code === from) {
+      edits.push({ path: reference.site.path, op: "set", value: to });
+    }
+  }
+  return applyDocumentEdits(configuration, edits);
+}
