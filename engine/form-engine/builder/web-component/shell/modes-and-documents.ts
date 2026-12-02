@@ -28,6 +28,7 @@ import { enterWorkspace, formWorkspaceToReturn, modeExcluded, workspaceLabel } f
 import { endTrying } from "./try-it-wiring.js";
 import { closeFileMenu } from "./file-actions.js";
 import { applyShellWidth } from "./layout-and-scheme.js";
+import { hold, holds, modeTurn, offered, onPage, registered, whileHeld } from "./held-facts.js";
 
 export function addMode(shell: ShellInternals, mode: BuilderMode, options: { before?: string | undefined } = {}): void {
   if (mode.id === PRIMARY_BUILDER_MODE) {
@@ -261,24 +262,19 @@ export function addDocument(shell: ShellInternals, mode: BuilderMode, kind?: str
   }
   if (mode === shell.activeMode) {
     // The new document is selected once made: unsaved edits on the one on the page are settled first.
-    mode.controller.requestLeave(() => {
-      if (shell.activeMode === mode) {
-        void add(addAnchor(shell), kind);
-      }
-    });
+    mode.controller.requestLeave(whileHeld(hold(onPage(shell, mode)), () => void add(addAnchor(shell), kind)));
     return;
   }
   // A designer's mode adds from its overview: the workspace's overview, the flow over it.
   const workspace = workspaceForMode(mode.id);
   if (workspace && shell.availableWorkspaces().includes(workspace) && !shell.hiddenModes.has(PRIMARY_BUILDER_MODE)) {
-    shell.activeController.requestLeave(() => {
-      // The host may have removed the mode, and its workspace with it, while the prompt held the add.
-      if (shell.modeMap.get(mode.id) !== mode || !shell.availableWorkspaces().includes(workspace)) {
-        return;
-      }
-      enterWorkspace(shell, workspace);
-      void addFromOverview(shell, mode, undefined, kind);
-    });
+    // The host may have removed the mode, and its workspace with it, while the prompt held the add.
+    shell.activeController.requestLeave(
+      whileHeld(hold(registered(shell, mode), offered(shell, workspace)), () => {
+        enterWorkspace(shell, workspace);
+        void addFromOverview(shell, mode, undefined, kind);
+      })
+    );
     return;
   }
   shell.activeMode.controller.requestLeave(() => {
@@ -304,12 +300,13 @@ export async function addFromOverview(shell: ShellInternals, mode: BuilderMode, 
     void documents.add(anchor, kind);
     return;
   }
+  const ticket = hold(registered(shell, mode), holds(() => mode !== shell.activeMode));
   try {
     await documents.prepareAdd?.();
   } catch {
     // The flow reports its own failure to load when it starts.
   }
-  if (mode === shell.activeMode || shell.modeMap.get(mode.id) !== mode) {
+  if (!ticket()) {
     return;
   }
   shell.overviewAddDown?.();
@@ -323,6 +320,7 @@ export async function addFromOverview(shell: ShellInternals, mode: BuilderMode, 
     }
   }
   let ended = false;
+  const still = hold(registered(shell, mode));
   // A mode that never calls onEnd still opens its new document: the list gains it.
   const known = new Set(documents.list().map((entry) => entry.id));
   const unsubscribe = documents.subscribe(() => {
@@ -351,7 +349,7 @@ export async function addFromOverview(shell: ShellInternals, mode: BuilderMode, 
     }
     ended = true;
     down();
-    if (documentId !== undefined && shell.modeMap.get(mode.id) === mode) {
+    if (documentId !== undefined && still()) {
       // On an overview the form holds no unapplied draft (entering the workspace asked), so nothing is at stake.
       void activateMode(shell, mode, documentId);
     }
@@ -405,16 +403,6 @@ export function takeDownSuperseded(shell: ShellInternals, mode: BuilderMode | un
   }
 }
 
-/**
- * Runs a document action held behind the unsaved-edits prompt, when the author answers it, only
- * while its mode is still registered: the host may have removed (and disposed) the mode meanwhile.
- */
-export function whileRegistered(shell: ShellInternals, mode: BuilderMode, run: () => void): void {
-  if (shell.modeMap.get(mode.id) === mode) {
-    run();
-  }
-}
-
 /** The drawer's options for the document on the page: the bar's document menu, on a phone. */
 export function runPhoneDocumentAction(shell: ShellInternals, action: string): void {
   const active = shell.documentTabs().find((tab) => isTabSelected(shell, tab));
@@ -431,7 +419,7 @@ export function runPhoneDocumentAction(shell: ShellInternals, action: string): v
       renderDocuments(shell);
       return;
     case "duplicate":
-      mode.controller.requestLeave(() => whileRegistered(shell, mode, () => documents.duplicate?.(id)));
+      mode.controller.requestLeave(whileHeld(hold(registered(shell, mode)), () => documents.duplicate?.(id)));
       return;
     case "default":
       documents.setDefault?.(id);
@@ -441,7 +429,7 @@ export function runPhoneDocumentAction(shell: ShellInternals, action: string): v
       documents.move?.(id, action === "move-up" ? -1 : 1);
       return;
     case "remove":
-      mode.controller.requestLeave(() => whileRegistered(shell, mode, () => documents.remove?.(id)));
+      mode.controller.requestLeave(whileHeld(hold(registered(shell, mode)), () => documents.remove?.(id)));
       return;
     default:
       return;
@@ -653,7 +641,7 @@ export function runDocumentAction(shell: ShellInternals, button: HTMLElement): v
     case "duplicate":
       closeDocumentMenu(shell);
       // The copy is selected once made: unsaved edits on the original are settled first.
-      mode.controller.requestLeave(() => whileRegistered(shell, mode, () => documents.duplicate?.(id)));
+      mode.controller.requestLeave(whileHeld(hold(registered(shell, mode)), () => documents.duplicate?.(id)));
       return;
     case "default":
       closeDocumentMenu(shell);
@@ -688,7 +676,7 @@ export function runDocumentAction(shell: ShellInternals, button: HTMLElement): v
         return;
       }
       closeDocumentMenu(shell);
-      mode.controller.requestLeave(() => whileRegistered(shell, mode, () => documents.remove?.(id)));
+      mode.controller.requestLeave(whileHeld(hold(registered(shell, mode)), () => documents.remove?.(id)));
       return;
     }
     default:
@@ -797,7 +785,8 @@ export async function activateMode(shell: ShellInternals, mode: BuilderMode, doc
     return;
   }
   endTrying(shell);
-  const token = (shell.modeToken += 1);
+  shell.modeToken += 1;
+  const ticket = hold(modeTurn(shell));
   const previous = shell.activeMode;
   const superseded = shell.activating;
   shell.activating = mode;
@@ -812,7 +801,7 @@ export async function activateMode(shell: ShellInternals, mode: BuilderMode, doc
       await mode.documents.select(documentId);
     }
   } catch (error) {
-    if (token === shell.modeToken) {
+    if (ticket()) {
       shell.activating = undefined;
       setDocumentFaceBusy(shell, false);
       shell.dispatchEvent(
@@ -823,7 +812,7 @@ export async function activateMode(shell: ShellInternals, mode: BuilderMode, doc
     takeDownSuperseded(shell, mode);
     return;
   }
-  if (token !== shell.modeToken) {
+  if (!ticket()) {
     takeDownSuperseded(shell, mode);
     return;
   }
@@ -864,7 +853,8 @@ export async function moveToDocument(shell: ShellInternals, mode: BuilderMode, d
     return;
   }
   endTrying(shell);
-  const token = (shell.modeToken += 1);
+  shell.modeToken += 1;
+  const ticket = hold(modeTurn(shell));
   // A mode switch still activating is superseded by this move.
   const superseded = shell.activating;
   shell.activating = undefined;
@@ -873,7 +863,7 @@ export async function moveToDocument(shell: ShellInternals, mode: BuilderMode, d
   try {
     await mode.documents?.select(documentId);
   } catch (error) {
-    if (token === shell.modeToken) {
+    if (ticket()) {
       setDocumentFaceBusy(shell, false);
       shell.dispatchEvent(
         new CustomEvent<BuilderModeErrorDetail>("builder-mode-error", { detail: { mode: mode.id, error }, bubbles: true, composed: true })
@@ -881,7 +871,7 @@ export async function moveToDocument(shell: ShellInternals, mode: BuilderMode, d
     }
     return;
   }
-  if (token !== shell.modeToken || mode !== shell.activeMode) {
+  if (!ticket() || mode !== shell.activeMode) {
     return;
   }
   // Try it pressed while the document loaded ends before the panels move.

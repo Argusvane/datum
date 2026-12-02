@@ -21,6 +21,7 @@ import { hostPanels, hostStripItems } from "./shell-dom.js";
 import { syncPhone } from "./phone-tier.js";
 import { failedCard, reportFailure } from "./workspace-surfaces.js";
 import { feedVariablesFunctions } from "./words-and-glyphs.js";
+import { hold } from "./held-facts.js";
 
 /** Each of SHELL_PANELS with the element it shows. */
 export function shellPanelElements(shell: ShellInternals): Array<[ShellPanel["id"], HTMLElement | undefined]> {
@@ -221,12 +222,14 @@ export function ensureLazyPanel(shell: ShellInternals, id: LazyPanelId): Promise
   if (hadFocus) {
     host.querySelector<HTMLElement>("[role=status]")?.focus();
   }
+  // Markup redrawn while the chunk came asks for itself: the panel lands only in the host it was asked for.
+  const ticket = hold(() => lazyPanelHost(shell, id));
   const promise = loader.load().then(
     () => {
       if (shell.lazyPanelLoads.get(id)?.promise === promise) {
         shell.lazyPanelLoads.delete(id);
       }
-      if (lazyPanelHost(shell, id) === host) {
+      if (ticket()) {
         adoptLazyPanelSafely(shell, id, host, hadFocus || focusIsIn(shell, host));
       }
     },

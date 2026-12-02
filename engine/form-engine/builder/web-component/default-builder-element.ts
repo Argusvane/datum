@@ -113,7 +113,6 @@ import {
   modeExcluded,
   leaveRemovedWorkspace,
   switchWorkspace,
-  enterOfferedWorkspace,
   enterWorkspace,
   reflectWorkspace,
   applyWorkspace
@@ -175,6 +174,7 @@ import {
 } from "./shell/layout-and-scheme.js";
 import { applyPanelControllers, holdInspected } from "./shell/inspection.js";
 import type { ShellInternals } from "./shell/shell-internals.js";
+import { hold, offered, whileHeld } from "./shell/held-facts.js";
 
 // The builder's `features` list is a pure model; a bundle's element reads it through
 // these, and a host can parse a list the way the builder will.
@@ -309,16 +309,15 @@ export class DatumBuilderElement extends HTMLElementBase {
    */
   testsPinsStamp = 0;
   testsPinsMemo: { stamp: number; key: string; source: TestsPinsOf } | undefined;
-  /** Moved by every request for pins, so an answer that lands after a newer request is dropped. */
-  testsPinsRequest = 0;
   /** Set while Try it takes the side column away, so that is not the Tests panel being closed (a showing ends on a close, not on that). */
   enteringTry = false;
   /** A lazy panel's load in flight, per panel, for the host element it was asked for. */
   lazyPanelLoads = new Map<LazyPanelId, { host: HTMLElement; promise: Promise<void> }>();
   /**
    * Moved by every buildDom. A re-connect replaces the shadow DOM, so a surface or palette load
-   * that was in flight for the old markup must land nowhere: each loader captures this before it
-   * waits and drops its answer (resolved or rejected) when it no longer matches.
+   * that was in flight for the old markup must land nowhere: each loader holds its work against
+   * it (`shellDom`, shell/held-facts.ts) and drops its answer (resolved or rejected) when it no
+   * longer matches, or when the builder is off the page.
    */
   domGeneration = 0;
   /** Ends the listeners buildDom put on the shadow root and on the host, before the next build adds its own. */
@@ -1198,12 +1197,13 @@ export class DatumBuilderElement extends HTMLElementBase {
     };
     const target = this.wrapEl ? this.panelWorkspaceTarget(value) : undefined;
     if (target) {
-      this.activeController.requestLeave(() => {
-        // Taken away while the prompt was up: the panel stays as it was, as after a Stay.
-        if (enterOfferedWorkspace(this.internals, target, { fromMode: true })) {
+      // Taken away while the prompt was up: the panel stays as it was, as after a Stay.
+      this.activeController.requestLeave(
+        whileHeld(hold(offered(this.internals, target)), () => {
+          enterWorkspace(this.internals, target, { fromMode: true });
           open();
-        }
-      });
+        })
+      );
       return;
     }
     open();
@@ -1609,11 +1609,14 @@ export class DatumBuilderElement extends HTMLElementBase {
         throw new Error("datum-builder: Record needs the Form workspace.");
       }
       let now = true;
-      const ran = this.activeController.requestLeave(() => {
-        if (enterOfferedWorkspace(this.internals, "form") && now) {
-          setPanel(this.internals, "tests");
-        }
-      });
+      const ran = this.activeController.requestLeave(
+        whileHeld(hold(offered(this.internals, "form")), () => {
+          enterWorkspace(this.internals, "form");
+          if (now) {
+            setPanel(this.internals, "tests");
+          }
+        })
+      );
       if (!ran) {
         now = false;
         throw new Error("datum-builder: Record waits for the unsaved edits.");

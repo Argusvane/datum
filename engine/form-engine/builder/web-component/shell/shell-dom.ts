@@ -49,6 +49,7 @@ import { renderDocuments, addFromOverview } from "./modes-and-documents.js";
 import { applyPanelControllers } from "./inspection.js";
 import { applyLayout } from "./layout-and-scheme.js";
 import { onClick, onChange, onKeyDown, onFocusOut } from "./shell-events.js";
+import { hold, holds } from "./held-facts.js";
 
 /**
  * Widths the bar offers, named for the devices they stand for, so "does this form work on a
@@ -701,9 +702,9 @@ export function buildDom(shell: ShellInternals): void {
       if (shell.chromePanelEl) {
         shell.chromePanelEl.focusRegion(region);
       } else {
-        const host = shell.chromePanelHost;
+        const ticket = hold(() => shell.chromePanelHost, holds(() => shell.activePanel === "chrome"));
         void ensureLazyPanel(shell, "chrome").then(() => {
-          if (shell.chromePanelEl && shell.chromePanelHost === host && shell.activePanel === "chrome") {
+          if (shell.chromePanelEl && ticket()) {
             shell.chromePanelEl.focusRegion(region);
           }
         });

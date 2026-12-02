@@ -21,6 +21,7 @@ import { supersedeActivation } from "./modes-and-documents.js";
 import { bringFormBack, syncLogic, syncData, syncLanguages, syncPrint, syncOverview, onOverview } from "./workspace-surfaces.js";
 import { hostPanels, renderAddRail, hostStripItems } from "./shell-dom.js";
 import { setPanel, savePanels } from "./strip-panel-state.js";
+import { hold, offered, whileHeld } from "./held-facts.js";
 
 /** A workspace's name on the bar, in the builder's words. */
 export function workspaceLabel(shell: ShellInternals, id: BuilderWorkspace): string {
@@ -100,20 +101,26 @@ export function switchWorkspace(shell: ShellInternals, id: BuilderWorkspace): bo
   if (id === shell.workspaceValue) {
     return true;
   }
-  return shell.activeController.requestLeave(() => {
-    if (!enterOfferedWorkspace(shell, id)) {
-      if (id === "languages") {
-        shell.languagesFocus = undefined;
+  // The host may take the workspace away while the prompt holds the switch: it is then not entered.
+  return shell.activeController.requestLeave(
+    whileHeld(
+      hold(offered(shell, id)),
+      () => {
+        enterWorkspace(shell, id);
+        // The leave guard may have held the switch behind its prompt: the run that follows the
+        // answer is what puts Languages on the page, so it is also what tells the surface (the
+        // surface's chunk, when it is not loaded yet, hears it when it arrives: see syncLanguages).
+        if (id === "languages") {
+          deliverLanguagesFocus(shell);
+        }
+      },
+      () => {
+        if (id === "languages") {
+          shell.languagesFocus = undefined;
+        }
       }
-      return;
-    }
-    // The leave guard may have held the switch behind its prompt: the run that follows the
-    // answer is what puts Languages on the page, so it is also what tells the surface (the
-    // surface's chunk, when it is not loaded yet, hears it when it arrives: see syncLanguages).
-    if (id === "languages") {
-      deliverLanguagesFocus(shell);
-    }
-  });
+    )
+  );
 }
 
 /**
@@ -149,24 +156,12 @@ export function leaveLanguagesFor(shell: ShellInternals, then: () => void): void
   if (!shell.availableWorkspaces().includes("form")) {
     return;
   }
-  shell.activeController.requestLeave(() => {
-    if (enterOfferedWorkspace(shell, "form")) {
+  shell.activeController.requestLeave(
+    whileHeld(hold(offered(shell, "form")), () => {
+      enterWorkspace(shell, "form");
       then();
-    }
-  });
-}
-
-/**
- * A switch the leave guard ran, perhaps after holding it behind its prompt: the host may have
- * taken the workspace away while the prompt was up (`features`, `hidden-workspaces`, a mode
- * removed), and an excluded workspace is never entered. Returns whether it is now on the page.
- */
-export function enterOfferedWorkspace(shell: ShellInternals, id: BuilderWorkspace, options: { fromMode?: boolean } = {}): boolean {
-  if (!shell.availableWorkspaces().includes(id)) {
-    return false;
-  }
-  enterWorkspace(shell, id, options);
-  return true;
+    })
+  );
 }
 
 /**

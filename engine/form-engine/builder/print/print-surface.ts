@@ -92,6 +92,7 @@ import {
 import { readPastedAnswers, readReceiptData, readSampleSourceValue, sampleSourceValue, type PastedReading, type PrintSampleSource } from "./print-samples.js";
 import { PRINT_PAPERS, PrintPreview, measurePrintDocument, type PrintMeasurer, type PrintPaper, type PrintShown } from "./print-preview.js";
 import { isRecord } from "../../core/util/values.js";
+import { hold } from "../held.js";
 
 /** The zoom's minus and plus, the strokes the canvas bar draws its own with. */
 const zoomIcon = (path: string): string =>
@@ -1798,12 +1799,12 @@ export class DatumBuilderPrintElement extends HTMLElementBase {
         if (!entry?.scenario || !this.scenarios) {
           return {};
         }
-        const generation = this.replayGeneration;
+        const ticket = hold(() => this.replayGeneration);
         const replay = await this.scenarios.runner.replay(entry.scenario, Math.max(0, entry.scenario.steps.length - 1));
         const values = isRecord(replay.values) ? replay.values : {};
         // An edit while the replay ran let the replays go: this one is of the form before it, drawn
         // once (the draw the edit scheduled replays afresh) and never kept.
-        if (generation === this.replayGeneration) {
+        if (ticket()) {
           this.scenarioValues.set(sample.id, values);
         }
         return values;
@@ -1909,7 +1910,8 @@ export class DatumBuilderPrintElement extends HTMLElementBase {
 
   /** Draws the sheet for the form as it stands, the chosen version, sample, language and paper. */
   private async refresh(): Promise<void> {
-    const token = ++this.refreshToken;
+    this.refreshToken += 1;
+    const ticket = hold(() => this.refreshToken);
     const controller = this.ctrl;
     if (!controller || !this.isConnected || !this.preview || !this.shownValue) {
       this.dirty = true;
@@ -1927,11 +1929,11 @@ export class DatumBuilderPrintElement extends HTMLElementBase {
       return;
     }
     const values = await this.sampleValues();
-    if (token !== this.refreshToken) {
+    if (!ticket()) {
       return;
     }
-    const made = await this.makeRuntime(values, () => token === this.refreshToken);
-    if (!made || token !== this.refreshToken) {
+    const made = await this.makeRuntime(values, ticket);
+    if (!made || !ticket()) {
       made?.dispose?.();
       return;
     }
@@ -1963,13 +1965,13 @@ export class DatumBuilderPrintElement extends HTMLElementBase {
       this.problem = `${this.t("printing.failed")} ${error instanceof Error ? error.message : ""}`.trim();
       prepared = undefined;
     }
-    if (token !== this.refreshToken) {
+    if (!ticket()) {
       return;
     }
     if (prepared) {
       this.lastPrepared = prepared;
       shown = await this.preview.show(prepared, this.paper);
-      if (token !== this.refreshToken) {
+      if (!ticket()) {
         return;
       }
       this.preview.markSelected(this.selectedId);

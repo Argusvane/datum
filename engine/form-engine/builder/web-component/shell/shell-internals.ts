@@ -178,7 +178,6 @@ export interface ShellInternals extends HTMLElement {
   testsPanelEl: DatumBuilderElement["testsPanelEl"];
   testsPanelHost: DatumBuilderElement["testsPanelHost"];
   testsPinsMemo: DatumBuilderElement["testsPinsMemo"];
-  testsPinsRequest: DatumBuilderElement["testsPinsRequest"];
   testsPinsStamp: DatumBuilderElement["testsPinsStamp"];
   testsRenameChain: DatumBuilderElement["testsRenameChain"];
   testsRestored: DatumBuilderElement["testsRestored"];

@@ -126,6 +126,7 @@ import { PdfModeModel, type PdfModeSeed } from "./pdf-mode-model.js";
 import type { PdfTemplateDesigner } from "./pdf-template-designer.js";
 import type { TemplateFormFieldsPlan } from "./template-mode.js";
 import type { TemplatePageViewer } from "./template-pages.js";
+import { hold } from "../held.js";
 
 export const PDF_BUILDER_MODE = "pdf";
 
@@ -2572,7 +2573,8 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
   }
 
   private async rebuildGenerated(entry: LayoutEntry, layout: PdfLayoutDocument & { kind: "generated" }, rootJson: string, valuesJson: string): Promise<void> {
-    const token = (entry.token += 1);
+    entry.token += 1;
+    const ticket = hold(() => entry.token);
     entry.designer = undefined;
     entry.template = undefined;
     entry.kind = "generated";
@@ -2594,7 +2596,7 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
         outputIntentProfiles: await this.hostProfiles(),
         formulaFunctions: this.formulaFunctionsValue
       });
-      if (token !== entry.token) {
+      if (!ticket()) {
         return;
       }
       // The catalog moved on while the designer was built: a form rename followed into the
@@ -2619,7 +2621,7 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
       this.syncControls();
       this.options.onReady?.({ layout: designer.layout });
     } catch (error) {
-      if (token === entry.token) {
+      if (ticket()) {
         entry.failed = true;
         this.options.onError?.("The PDF designer could not be built for this form", error);
       }
@@ -2655,11 +2657,11 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
     entry.failed = undefined;
     const run = this.buildTemplate(entry, requested, rootJson);
     // The build took its token before its first wait: a later one supersedes it.
-    const token = entry.token;
+    const ticket = hold(() => entry.token);
     try {
       await run;
     } catch (error) {
-      if (token === entry.token) {
+      if (ticket()) {
         entry.failed = true;
       }
       throw error;
@@ -2669,12 +2671,13 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
   }
 
   private async buildTemplate(entry: LayoutEntry, requested: PdfTemplateLayout, rootJson: string): Promise<void> {
-    const token = (entry.token += 1);
+    entry.token += 1;
+    const ticket = hold(() => entry.token);
     let layout = requested;
     entry.designer = undefined;
     entry.kind = "template";
     const kit = await this.ensureChunk();
-    if (token !== entry.token) {
+    if (!ticket()) {
       return;
     }
     this.ensureSurface(entry, kit);
@@ -2687,13 +2690,13 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
       } catch (error) {
         problem = error instanceof Error ? error.message : String(error);
       }
-      if (token !== entry.token) {
+      if (!ticket()) {
         return;
       }
     }
     const hostTemplates = await this.hostTemplates();
     const profiles = await this.hostProfiles();
-    if (token !== entry.token) {
+    if (!ticket()) {
       return;
     }
     // The layout as the catalog holds it now: a form rename may have been followed into its

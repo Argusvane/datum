@@ -43,6 +43,7 @@ import { BuilderPreviewRuntime } from "../preview/builder-preview-runtime.js";
 import type { BuilderControllerOptions } from "../controller/builder-controller.js";
 import { formulaSignatures } from "../formula/feel-functions.js";
 import type { FormulaFunctionsSource } from "../web-component/builder-panels.js";
+import { hold } from "../held.js";
 
 export interface PdfDesignerOptions {
   /** The form the layout prints. */
@@ -275,7 +276,8 @@ export async function createPdfDesigner(options: PdfDesignerOptions): Promise<Pd
 
   const refresh = async (values: Record<string, unknown>): Promise<void> => {
     lastValues = values;
-    const run = (refreshRun += 1);
+    refreshRun += 1;
+    const ticket = hold(() => refreshRun);
     const pluginFunctions = formulaSource !== undefined && typeof formulaSource.functions === "function" ? formulaSource.functions() : undefined;
     const preview = new BuilderPreviewRuntime(options.formRoot, {
       ...(pluginFunctions !== undefined ? { functions: pluginFunctions } : {}),
@@ -292,7 +294,7 @@ export async function createPdfDesigner(options: PdfDesignerOptions): Promise<Pd
     const output = await buildRuntimeRenderOutput(preview, "readonly", {
       ...(options.dataSources ? { dataSources: options.dataSources } : {})
     });
-    if (run !== refreshRun) {
+    if (!ticket()) {
       return;
     }
     previews.clear();
