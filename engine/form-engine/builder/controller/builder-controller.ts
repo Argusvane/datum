@@ -20,7 +20,6 @@ import type { DataSourceResolver } from "../../render/core/component-options.js"
 import type { DataSourceResult, DataSourceSet } from "../../core/schema/contracts.js";
 import type { FormChromeConfiguration } from "../../core/schema/form-chrome.js";
 import { ComponentTree } from "../../core/tree/component-tree.js";
-import { assertSafePropertyPath, isPrototypeName } from "../../core/tree/prototype-names.js";
 import { DATA_GRID_COMPONENT_TYPE } from "../../core/schema/data-grid.js";
 import {
   DATA_KEY_PROPERTY,
@@ -46,7 +45,6 @@ import {
 } from "../../core/localization/translations.js";
 import { sameData, type OutsideDocument } from "../../core/localization/locale-documents.js";
 import {
-  sweepConfigurationTexts,
   type RenamedTextId
 } from "./translation-rules.js";
 import { ComponentRegistry } from "../../registry/components/component-registry.js";
@@ -60,16 +58,8 @@ import {
   type DataTransferLike
 } from "../drag-drop/html5-drag-drop.js";
 import {
-  GRID_COMPONENT_TYPE,
-  foldGridChildrenIntoColumns,
-  gridColumnSlotIds
-} from "../../core/schema/grid.js";
-import {
   CompositeCommand,
   RegistryBackedTreeEditor,
-  ReplaceChildrenCommand,
-  SetPropertyCommand,
-  SetRulesCommand,
   TreeEditor,
   type BuilderMutationEvent
 } from "../tree-editor/tree-editor.js";
@@ -96,21 +86,22 @@ import { BuilderWords, type BuilderTextCatalog } from "../logic/builder-texts.js
 import { composePropertyEditor } from "../property-editor/editor-composer.js";
 import { normalizeTrySubmission, type TrySubmissionSettings, type TrySubmissionUpdate } from "./try-submission.js";
 import { dependentsOf, withoutDependents, type Dependent, type DependentsSource } from "./dependents.js";
-import { replaceScratchConfiguration, movesData, dataPlaceErrorFor, assertFitsAt, dataPathProblemAfter } from "./controller-data-paths.js";
-import { type ComponentDraft, ensureDraft, hasPendingChanges, setDraftProperty, commitDraft, keepDraftsInStep, stepThroughHistory } from "./controller-drafts.js";
+import { dataPlaceErrorFor, assertFitsAt, dataPathProblemAfter } from "./controller-data-paths.js";
+import { type ComponentDraft, ensureDraft, hasPendingChanges, setDraftProperty, commitDraft, stepThroughHistory } from "./controller-drafts.js";
 import { normalizeFormIdentity, normalizeTestsConfiguration, normalizeLocalizationConfiguration } from "./controller-form-settings.js";
 import { addNode, beforeSeededSubmit, insertComponents, replaceContent, replaceComponent, copyOf } from "./controller-inserts.js";
 import type { ControllerInternals } from "./controller-internals.js";
 import { followLocales, translationsCommand, rewriteTranslations, setTranslations, reconcileTranslations, addLocale, relabelLocale, removeLocale, makeDefaultLocale, renameLocale, leaveLocaleIfGone, setLocalization } from "./controller-languages.js";
 import { typesOf, DEFAULT_TYPES } from "./controller-palette.js";
 import { slotTakes, fixedMoveReason, isFixedType, moveTargetsIn, moveToResult, isOwnPlace, moveIndexAfterRemoval } from "./controller-placement.js";
-import { identityLimitProblems, validateId, problemsOf, refuseReservedPageId, refuseRepeatedChromeId, notesOf } from "./controller-problems.js";
-import { canonicalJson, isPlainObject, writeRule, setNestedValue, getNestedValue } from "./controller-property-paths.js";
+import { identityLimitProblems, validateId, problemsOf, notesOf } from "./controller-problems.js";
+import { isPlainObject, getNestedValue } from "./controller-property-paths.js";
 import { remove, removeComponents, removeEachWithReferences } from "./controller-removal.js";
-import { renameWith, executeMovingData, followRename } from "./controller-renames.js";
+import { renameWith, followRename } from "./controller-renames.js";
 import { textsOf } from "./controller-texts.js";
-import { defaultRoot, assertOpenable, normalizeRoot, collectIds, componentDepthProblem, collectNodes } from "./controller-tree-shape.js";
+import { defaultRoot, assertOpenable, normalizeRoot, collectIds, collectNodes } from "./controller-tree-shape.js";
 import type { TranslatableText, LocalizationActions, BuilderComponentType, BuilderTypeInfo, BuilderLocaleOption, BuilderBindingOption, BuilderBindingChoice, FormIdentity, BuilderControllerOptions, BuilderNote, BuilderIdRow, BuilderRootSetting, BuilderChangeReason, AddComponentInit, InsertComponentEntry, InsertComponentsOptions, BuilderProblem, CanvasRegionOwner, CanvasStepper, InsertComponentsResult, BuilderMoveTarget, BuilderMoveToResult, HeldActionKind, HeldRun, UnsavedChangesPrompt, UnsavedChangesDecision, LeaveGuard, BuilderRename, BuilderRenameStepped, BuilderRenameNote, LocaleChanges, BuilderChangeEvent, BuilderControllerEventMap, Listener } from "./controller-types.js";
+import { setRules, setProperty, setPropertyUnrecorded, setProperties } from "./controller-writes.js";
 
 // What leans on a component: the delete confirmation lists it, and Remove can clear it in one step.
 export { dependentLines, dependentsHeading, dependentsOf, withoutDependents } from "./dependents.js";
@@ -461,7 +452,6 @@ export class BuilderController {
     emitChange: (...args) => controller.emitChange(...args),
     executeJoining: (...args) => controller.executeJoining(...args),
     getProperty: (...args) => controller.getProperty(...args),
-    gridColumnFoldFor: (...args) => controller.gridColumnFoldFor(...args),
     hasPendingChanges: (...args) => controller.hasPendingChanges(...args),
     get heldAction() {
       return controller.heldAction;
@@ -2612,28 +2602,6 @@ export class BuilderController {
   }
 
   /**
-   * The re-filing a grid needs once `nextConfiguration` is its configuration: children in a
-   * column it will no longer declare move into its last column (see
-   * `foldGridChildrenIntoColumns`), so reducing the count never loses a field. `undefined`
-   * for any other component, or when every child already sits in a declared column.
-   */
-  private gridColumnFoldFor(
-    componentId: string,
-    nextConfiguration: unknown
-  ): ReplaceChildrenCommand | undefined {
-    const tree = this.editor.componentTree();
-    const node = tree.find(componentId);
-    if (node?.type !== GRID_COMPONENT_TYPE) {
-      return undefined;
-    }
-    const folded = foldGridChildrenIntoColumns(
-      node.children,
-      gridColumnSlotIds(nextConfiguration)
-    );
-    return folded ? new ReplaceChildrenCommand(tree, componentId, folded) : undefined;
-  }
-
-  /**
    * Writes the draft to the tree as a single undoable edit, then clears it. Refuses — leaving
    * the draft intact so nothing is lost — when the pending id is not usable.
    */
@@ -3544,24 +3512,7 @@ export class BuilderController {
    * {@link setDraftRules} instead; this is the direct path for a host driving the builder.
    */
   public setRules(componentId: string, rules: ComponentRules | undefined): void {
-    assertFitsAt(this.internals, componentId, 0, rules, "The rules");
-    // Rules the component already has are no edit: no undo entry for the author to step through.
-    // A rules object with no rule in it (none, or only `undefined` ones) is no rules at all.
-    const next = rules && Object.values(rules).some((rule) => rule !== undefined) ? rules : undefined;
-    const node = this.editor.componentTree().find(componentId);
-    const same = node !== undefined && canonicalJson(next ?? null) === canonicalJson(node.rules ?? null);
-    if (!same) {
-      this.editor.setRules(componentId, next);
-    }
-    // An open draft is kept in step, as {@link setProperty} keeps it, even by rules the tree
-    // already has: its Save would otherwise write the rules it was opened over straight back.
-    const draft = this.drafts.get(componentId);
-    if (draft) {
-      draft.rules = next && structuredClone(next);
-    } else if (same) {
-      return;
-    }
-    this.emitChange("edit");
+    return setRules(this.internals, componentId, rules);
   }
 
   /**
@@ -3571,59 +3522,7 @@ export class BuilderController {
    * kept in step so the canvas preview does not fall behind the tree.
    */
   public setProperty(componentId: string, propertyPath: string, value: unknown): void {
-    assertSafePropertyPath(propertyPath);
-    const tree = this.editor.componentTree();
-    const node = tree.find(componentId);
-    if (!node) {
-      throw new Error(`Component not found: ${componentId}`);
-    }
-    assertFitsAt(this.internals, componentId, propertyPath.split(".").length, value, `The value for "${propertyPath}"`);
-    const set = new SetPropertyCommand(tree, componentId, propertyPath, value);
-    // What the configuration will be once `set` runs — a grid's column fold is decided from
-    // it, and joins the same undo entry (see commitDraft).
-    const nextConfiguration: Record<string, unknown> = isPlainObject(node.configuration)
-      ? structuredClone(node.configuration)
-      : {};
-    setNestedValue(nextConfiguration, propertyPath, value);
-    // A value the component already has is no edit: no undo entry for the author to step through.
-    // An open draft is still kept in step, as by any other write.
-    if (canonicalJson(nextConfiguration) === canonicalJson(node.configuration ?? {})) {
-      if (keepDraftsInStep(this.internals, [{ componentId, propertyPath, value }])) {
-        this.idError = undefined;
-        this.refreshCssClassChecks();
-        this.emitChange("edit");
-      }
-      return;
-    }
-    refuseRepeatedChromeId(this.internals, componentId, node.configuration, nextConfiguration);
-    refuseReservedPageId(this.internals, node.configuration, nextConfiguration);
-    const fold = this.gridColumnFoldFor(componentId, nextConfiguration);
-    // An option, message, tab or part this write deletes takes its translations with it, in the same entry.
-    const renamedTexts: RenamedTextId[] = [];
-    const swept = translationsCommand(this.internals,
-      this.translationsValue,
-      sweepConfigurationTexts(this.translationsValue ?? {}, componentId, componentId === this.rootId(), node.configuration, nextConfiguration, renamedTexts)
-    );
-    const steps: BuilderCommand[] = [set, ...(fold ? [fold] : []), ...(swept ? [swept] : [])];
-    const command = steps.length > 1 ? new CompositeCommand(set.id, steps) : set;
-    // A key that moves where answers are stored takes what reads them by path along, in one step,
-    // and is refused when it would put the answer where another component's is.
-    const moving = movesData(node.configuration, nextConfiguration);
-    const clash = moving ? dataPathProblemAfter(this.internals, (scratch) => replaceScratchConfiguration(scratch, componentId, nextConfiguration)) : undefined;
-    if (clash) {
-      throw new Error(clash);
-    }
-    const moved = moving ? executeMovingData(this.internals, command) : (this.editor.execute(command), undefined);
-    this.announceRenames(renamedTexts);
-    keepDraftsInStep(this.internals, [{ componentId, propertyPath, value }]);
-    this.idError = undefined;
-    this.refreshCssClassChecks();
-    // Heard inside the step a move of data opened, so a follow-up made as it is heard joins it.
-    if (moved) {
-      moved.join(() => this.emitChange("edit"));
-    } else {
-      this.emitChange("edit");
-    }
+    return setProperty(this.internals, componentId, propertyPath, value);
   }
 
   /**
@@ -3633,25 +3532,7 @@ export class BuilderController {
    * menu, so the author's next Undo takes back their own last edit.
    */
   public setPropertyUnrecorded(componentId: string, propertyPath: string, value: unknown): void {
-    assertSafePropertyPath(propertyPath);
-    const tree = this.editor.componentTree();
-    const node = tree.find(componentId);
-    if (!node) {
-      throw new Error(`Component not found: ${componentId}`);
-    }
-    assertFitsAt(this.internals, componentId, propertyPath.split(".").length, value, `The value for "${propertyPath}"`);
-    const nextConfiguration: Record<string, unknown> = isPlainObject(node.configuration) ? structuredClone(node.configuration) : {};
-    setNestedValue(nextConfiguration, propertyPath, value);
-    refuseReservedPageId(this.internals, node.configuration, nextConfiguration);
-    this.editor.executeUnrecorded(new SetPropertyCommand(tree, componentId, propertyPath, value));
-    const draft = this.drafts.get(componentId);
-    if (draft) {
-      if (!isPlainObject(draft.configuration)) {
-        draft.configuration = {};
-      }
-      setNestedValue(draft.configuration as Record<string, unknown>, propertyPath, value);
-    }
-    this.emitChange("edit");
+    return setPropertyUnrecorded(this.internals, componentId, propertyPath, value);
   }
 
   /**
@@ -3675,144 +3556,7 @@ export class BuilderController {
     edits: ReadonlyArray<{ componentId: string; propertyPath: string; value: unknown; target?: "rules" | "children" | undefined }>,
     options: { unrecorded?: boolean } = {}
   ): void {
-    if (edits.length === 0) {
-      return;
-    }
-    // Every path first: a refused one leaves no half of the batch written and no empty entry.
-    for (const edit of edits) {
-      // An unknown id is named as such, before its value is measured against a place it has not.
-      if (!this.editor.componentTree().find(edit.componentId)) {
-        throw new Error(`Component not found: ${edit.componentId}`);
-      }
-      // A rule sits one level under `rules`, a children map is the node's own `children`, a
-      // setting as deep under `configuration` as its path goes.
-      const levels = edit.target === "rules" ? 1 : edit.target === "children" ? 0 : edit.propertyPath.split(".").length;
-      assertFitsAt(this.internals, edit.componentId, levels, edit.value, `The value for "${edit.propertyPath}"`);
-      if (edit.target === "rules") {
-        if (isPrototypeName(edit.propertyPath)) {
-          throw new Error(`Invalid rule name "${edit.propertyPath}": it is a reserved name.`);
-        }
-      } else if (edit.target !== "children") {
-        assertSafePropertyPath(edit.propertyPath);
-      }
-    }
-    // A children map is measured where it lands too, against the component depth the server reads.
-    if (edits.some((edit) => edit.target === "children")) {
-      const committed = this.editor.snapshot();
-      const scratch = new ComponentTree(committed);
-      for (const edit of edits) {
-        if (edit.target === "children") {
-          scratch.replaceChildren(edit.componentId, edit.value as Record<string, ComponentNode[]>);
-        }
-      }
-      const deep = componentDepthProblem(committed, scratch.getRoot());
-      if (deep) {
-        throw new Error(deep);
-      }
-    }
-    const tree = this.editor.componentTree();
-    const next = new Map<string, Record<string, unknown>>();
-    const nextRules = new Map<string, Record<string, unknown>>();
-    for (const edit of edits) {
-      const node = tree.find(edit.componentId);
-      if (!node) {
-        throw new Error(`Component not found: ${edit.componentId}`);
-      }
-      if (edit.target === "rules") {
-        const rules = nextRules.get(edit.componentId) ?? (isPlainObject(node.rules) ? structuredClone(node.rules as Record<string, unknown>) : {});
-        writeRule(rules, edit.propertyPath, edit.value);
-        nextRules.set(edit.componentId, rules);
-        continue;
-      }
-      if (edit.target === "children") {
-        continue;
-      }
-      const configuration = next.get(edit.componentId) ?? (isPlainObject(node.configuration) ? structuredClone(node.configuration) : {});
-      setNestedValue(configuration, edit.propertyPath, edit.value);
-      next.set(edit.componentId, configuration);
-    }
-    // A batch that leaves every component as it was is no edit: no undo entry, and nothing heard.
-    const same = (before: unknown, after: unknown): boolean => canonicalJson(before) === canonicalJson(after);
-    if (
-      [...next].every(([componentId, configuration]) => same(tree.find(componentId)?.configuration ?? {}, configuration)) &&
-      [...nextRules].every(([componentId, rules]) => same(tree.find(componentId)?.rules ?? {}, rules)) &&
-      edits.every((edit) => edit.target !== "children" || same(tree.find(edit.componentId)?.children, edit.value))
-    ) {
-      // An open draft is still kept in step, as by any other write.
-      if (keepDraftsInStep(this.internals, edits)) {
-        this.idError = undefined;
-        this.refreshCssClassChecks();
-        this.emitChange("edit");
-      }
-      return;
-    }
-    for (const [componentId, configuration] of next) {
-      refuseReservedPageId(this.internals, tree.find(componentId)?.configuration, configuration);
-    }
-    const commands: BuilderCommand[] = edits.flatMap((edit) =>
-      edit.target === "rules"
-        ? []
-        : [
-            edit.target === "children"
-              ? new ReplaceChildrenCommand(tree, edit.componentId, edit.value as Record<string, ComponentNode[]>)
-              : new SetPropertyCommand(tree, edit.componentId, edit.propertyPath, edit.value)
-          ]
-    );
-    for (const [componentId, rules] of nextRules) {
-      commands.push(new SetRulesCommand(tree, componentId, rules as ComponentRules));
-    }
-    for (const [componentId, configuration] of next) {
-      const fold = this.gridColumnFoldFor(componentId, configuration);
-      if (fold) {
-        commands.push(fold);
-      }
-    }
-    // The options, messages, tabs and parts these writes delete take their translations with them.
-    let translations = this.translationsValue ?? {};
-    const renamedTexts: RenamedTextId[] = [];
-    for (const [componentId, configuration] of next) {
-      refuseRepeatedChromeId(this.internals, componentId, tree.find(componentId)?.configuration, configuration);
-      translations = sweepConfigurationTexts(translations, componentId, componentId === this.rootId(), tree.find(componentId)?.configuration, configuration, renamedTexts);
-    }
-    const swept = translationsCommand(this.internals, this.translationsValue, translations);
-    if (swept) {
-      commands.push(swept);
-    }
-    const [first] = commands;
-    if (!first) {
-      return;
-    }
-    const command = commands.length === 1 ? first : new CompositeCommand(first.id, commands);
-    const moving = [...next].some(([componentId, configuration]) => movesData(tree.find(componentId)?.configuration, configuration));
-    // Refused, as a single write is, when the batch would put two answers in one place: a key that
-    // moves, or a children map whose components store their answers anywhere. An unrecorded batch
-    // follows a step already made elsewhere, and is not this write's to refuse.
-    const clash = (moving || edits.some((edit) => edit.target === "children")) && !options.unrecorded
-      ? dataPathProblemAfter(this.internals, (scratch) => {
-          for (const edit of edits) {
-            if (edit.target === "children") {
-              scratch.replaceChildren(edit.componentId, structuredClone(edit.value) as Record<string, ComponentNode[]>);
-            }
-          }
-          for (const [componentId, configuration] of next) {
-            replaceScratchConfiguration(scratch, componentId, configuration);
-          }
-        })
-      : undefined;
-    if (clash) {
-      throw new Error(clash);
-    }
-    const moved = options.unrecorded ? (this.editor.executeUnrecorded(command), undefined) : moving ? executeMovingData(this.internals, command) : (this.editor.execute(command), undefined);
-    this.announceRenames(renamedTexts);
-    keepDraftsInStep(this.internals, edits);
-    this.idError = undefined;
-    this.refreshCssClassChecks();
-    // Heard inside the step a move of data opened, so a follow-up made as it is heard joins it.
-    if (moved) {
-      moved.join(() => this.emitChange("edit"));
-    } else {
-      this.emitChange("edit");
-    }
+    return setProperties(this.internals, edits, options);
   }
 
   /**

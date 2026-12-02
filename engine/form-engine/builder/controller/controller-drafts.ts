@@ -22,6 +22,7 @@ import { renameWith, executeMovingData } from "./controller-renames.js";
 import { treeShape } from "./controller-tree-shape.js";
 import { validateComponentCssClasses } from "../property-editor/css-classes.js";
 import { translationsCommand } from "./controller-languages.js";
+import { gridColumnFoldFor } from "./controller-writes.js";
 
 /**
  * Uncommitted properties-panel edits for one component. The panel writes here on every
@@ -314,7 +315,7 @@ export function commitDraft(controller: ControllerInternals, componentId: string
       );
       // A grid whose column count shrank takes the orphaned columns' children with it, in
       // the same undo entry — to the author that is one edit.
-      const fold = controller.gridColumnFoldFor(componentId, nextConfiguration);
+      const fold = gridColumnFoldFor(controller, componentId, nextConfiguration);
       if (fold) {
         commands.push(fold);
       }

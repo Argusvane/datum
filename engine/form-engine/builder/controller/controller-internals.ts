@@ -40,7 +40,6 @@ export interface ControllerInternals {
   emitChange: BuilderController["emitChange"];
   executeJoining: BuilderController["executeJoining"];
   getProperty: BuilderController["getProperty"];
-  gridColumnFoldFor: BuilderController["gridColumnFoldFor"];
   hasPendingChanges: BuilderController["hasPendingChanges"];
   heldAction: BuilderController["heldAction"];
   historyStepToAnnounce: BuilderController["historyStepToAnnounce"];
