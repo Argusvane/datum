@@ -45,6 +45,29 @@ function alwaysRequired(node: DataModelNode): boolean {
   return node.required === true && node.mayBeHidden !== true && node.mayBeSkipped !== true;
 }
 
+/** What a form's answer is when it is a person's answer: not a container's object, nor a section's or grid's list of entries. */
+function isFormAnswer(node: DataModelNode): boolean {
+  return (
+    node.componentId !== undefined &&
+    node.collectionPath === undefined &&
+    node.kind !== "unknown" &&
+    node.kind !== "null" &&
+    (node.kind !== "object" || node.format === "flags")
+  );
+}
+
+/** Whether `schema` (a value's own keywords) already takes the empty string. */
+function takesBlank(schema: Record<string, unknown>): boolean {
+  return (
+    schema.type === "string" &&
+    schema.format === undefined &&
+    schema.pattern === undefined &&
+    !(typeof schema.minLength === "number" && schema.minLength > 0) &&
+    schema.enum === undefined &&
+    schema.oneOf === undefined
+  );
+}
+
 /** The sentence that says when a required answer is required, when that depends on something. */
 function requiredSentence(node: DataModelNode): string | undefined {
   if (node.required) {
@@ -62,7 +85,9 @@ function requiredSentence(node: DataModelNode): string | undefined {
  * is `$defs/attachment`, which a schema read back in reads as a file again.
  *
  * A form's model is written to take every submission the form takes: an answer a rule may
- * hide, or a journey's path pass over, is not in `required` (its description says when it is).
+ * hide, or a journey's path pass over, is not in `required` (its description says when it is),
+ * and an answer not always required may be sent blank, `""`, whatever its kind
+ * (`anyOf: [<the answer>, { const: "" }]` where the answer's own keywords would refuse it).
  */
 export function dataModelToJsonSchema(model: DataModel): Record<string, unknown> {
   let usesAttachment = false;
@@ -160,6 +185,19 @@ export function dataModelToJsonSchema(model: DataModel): Record<string, unknown>
     }
     if (node.default !== undefined) {
       schema.default = node.default;
+    }
+    if (isFormAnswer(node) && !alwaysRequired(node)) {
+      // An answer the person may leave blank reaches the server as "" (a cleared box, no pick),
+      // and the form takes it: the answer's own keywords hold for any other value.
+      const { title, description: said, default: given, ...value } = schema;
+      if (!takesBlank(value)) {
+        return {
+          ...(title !== undefined ? { title } : {}),
+          ...(said !== undefined ? { description: said } : {}),
+          anyOf: Array.isArray(value.anyOf) && Object.keys(value).length === 1 ? [...value.anyOf, { const: "" }] : [value, { const: "" }],
+          ...(given !== undefined ? { default: given } : {})
+        };
+      }
     }
     return schema;
   };

@@ -277,6 +277,11 @@ function isConstBranch(value: unknown): value is Record<string, unknown> {
   return isRecord(value) && "const" in value;
 }
 
+/** `{ "const": "" }` alone: the blank a form's export allows beside an optional answer. */
+function isBlankBranch(value: unknown): boolean {
+  return isRecord(value) && Object.keys(value).length === 1 && value.const === "";
+}
+
 /** How many entries a keyword's value holds, for the expansion budget. */
 function sizeOf(value: unknown): number {
   return isRecord(value) ? Object.keys(value).length : Array.isArray(value) ? value.length : 0;
@@ -604,6 +609,22 @@ function read(
   for (const keyword of Object.keys(schema)) {
     if (!READ_KEYWORDS.has(keyword) && !QUIET_KEYWORDS.has(keyword)) {
       context.ignored.add(keyword);
+    }
+  }
+
+  // An answer the form may send blank, as a form's export writes it (`anyOf: [<the answer>,
+  // { const: "" }]`): the answer itself, its choices and bounds read as written.
+  const either = schema.anyOf;
+  if (Array.isArray(either) && either.length === 2 && either.some(isBlankBranch)) {
+    const answer = either.find((branch) => !isBlankBranch(branch));
+    if (isRecord(answer) && !isConstBranch(answer)) {
+      const { anyOf: _blank, ...rest } = schema;
+      const inner = flatten(answer, context, refs, []);
+      const folded: DataModelNote[] = [];
+      schema = inner === "cycle" ? rest : foldSchemas([inner.schema, rest], context, folded);
+      for (const note of folded) {
+        addNote(node, note);
+      }
     }
   }
 

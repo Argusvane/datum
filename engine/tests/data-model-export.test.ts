@@ -71,33 +71,46 @@ describe("a data model as a JSON Schema", () => {
     const properties = schema.properties as Record<string, Record<string, unknown>>;
     expect(Object.keys(properties)).toEqual(["fullName", "notes", "age", "agree", "country", "size", "source", "contact", "topics", "born", "scan", "photos", "billing", "order"]);
     expect(properties.fullName).toEqual({ title: "Full name", type: "string", pattern: "^(?:[A-Za-z ]+)$", minLength: 2 });
-    expect(properties.age).toEqual({ title: "Age", type: "number", minimum: 0 });
-    expect(properties.agree).toEqual({ title: "Agree", description: "Required when a rule of the form says so.", type: "boolean" });
+    // An answer that is not always required may be sent blank, which the answer's own keywords would refuse.
+    const blank = { const: "" };
+    expect(properties.notes).toEqual({ title: "Notes", type: "string" });
+    expect(properties.age).toEqual({ title: "Age", anyOf: [{ type: "number", minimum: 0 }, blank] });
+    expect(properties.agree).toEqual({ title: "Agree", description: "Required when a rule of the form says so.", anyOf: [{ type: "boolean" }, blank] });
     expect(properties.country).toEqual({
       title: "Country",
-      type: "string",
-      oneOf: [
-        { const: "CA", title: "Canada" },
-        { const: "FR", title: "France" }
+      anyOf: [
+        {
+          type: "string",
+          oneOf: [
+            { const: "CA", title: "Canada" },
+            { const: "FR", title: "France" }
+          ]
+        },
+        blank
       ]
     });
-    expect(properties.size).toEqual({ title: "Size", type: "string", enum: ["s", "m"] });
+    expect(properties.size).toEqual({ title: "Size", anyOf: [{ type: "string", enum: ["s", "m"] }, blank] });
     expect(properties.source).toEqual({ title: "Source", type: "string" });
     expect(properties.contact).toEqual({
       title: "Contact",
-      type: "object",
-      properties: { email: { title: "Email", type: "boolean" }, phone: { title: "Phone", type: "boolean" } },
-      required: ["email", "phone"],
-      additionalProperties: false
+      anyOf: [
+        {
+          type: "object",
+          properties: { email: { title: "Email", type: "boolean" }, phone: { title: "Phone", type: "boolean" } },
+          required: ["email", "phone"],
+          additionalProperties: false
+        },
+        blank
+      ]
     });
-    expect(properties.topics).toEqual({ title: "Topics", type: "object", additionalProperties: { type: "boolean" } });
-    expect(properties.born).toEqual({ title: "Born", type: "string", format: "date" });
-    expect(properties.scan).toEqual({ title: "Scan", $ref: "#/$defs/attachment" });
-    expect(properties.photos).toEqual({ title: "Photos", type: "array", items: { $ref: "#/$defs/attachment" } });
+    expect(properties.topics).toEqual({ title: "Topics", anyOf: [{ type: "object", additionalProperties: { type: "boolean" } }, blank] });
+    expect(properties.born).toEqual({ title: "Born", anyOf: [{ type: "string", format: "date" }, blank] });
+    expect(properties.scan).toEqual({ title: "Scan", anyOf: [{ $ref: "#/$defs/attachment" }, blank] });
+    expect(properties.photos).toEqual({ title: "Photos", anyOf: [{ type: "array", items: { $ref: "#/$defs/attachment" } }, blank] });
     expect(properties.billing).toMatchObject({ type: "object", required: ["street"], properties: { street: { type: "string" } } });
     expect(properties.order).toMatchObject({
       type: "object",
-      properties: { items: { type: "array", items: { type: "object", properties: { name: { type: "string" }, qty: { type: "number" } } } } }
+      properties: { items: { type: "array", items: { type: "object", properties: { name: { type: "string" }, qty: { anyOf: [{ type: "number" }, blank] } } } } }
     });
     expect(schema.$defs).toMatchObject({ attachment: { required: ["storage", "name", "type", "size"] } });
   });
@@ -279,7 +292,41 @@ describe("the export against what the form accepts", () => {
     expect(dataModelToJsonSchema(dataModelFromForm(root)).required).toEqual(["route", "branch", "last", "loose"]);
   });
 
-  it("reads an export with conditional answers back as the same model", () => {
+  it("takes an optional answer sent blank, of every kind, and still refuses a value the form refuses", () => {
+    const root: ComponentNode = {
+      id: "root",
+      type: "form",
+      configuration: {},
+      children: {
+        content: [
+          { id: "code", type: "text", configuration: { label: "Code", pattern: "[A-Z]{3}", minLength: 3 } },
+          { id: "mail", type: "email", configuration: { label: "Mail" } },
+          { id: "pick", type: "select", configuration: { label: "Pick", options: [{ value: "a", label: "A" }, { value: "b", label: "B" }] } },
+          { id: "size", type: "radio", configuration: { label: "Size", options: [{ value: "s" }, { value: "m" }] } },
+          { id: "count", type: "number", configuration: { label: "Count", min: 1, max: 9 } },
+          { id: "day", type: "date", configuration: { label: "Day" } },
+          { id: "tick", type: "checkbox", configuration: { label: "Tick" } },
+          { id: "ways", type: "checkboxes", configuration: { label: "Ways", options: [{ value: "x" }, { value: "y" }] } },
+          { id: "many", type: "multiselect", configuration: { label: "Many", options: [{ value: "x" }, { value: "y" }] } },
+          { id: "scan", type: "file", configuration: { label: "Scan" } },
+          { id: "name", type: "text", configuration: { label: "Name", required: true } }
+        ]
+      }
+    };
+    const schema = dataModelToJsonSchema(dataModelFromForm(root));
+    const blanks = { code: "", mail: "", pick: "", size: "", count: "", day: "", tick: "", ways: "", many: "", scan: "", name: "Ada" };
+    expect(kernelAccepts(root, blanks)).toBe(true);
+    expect(schemaAccepts(schema, blanks)).toBe(true);
+    for (const wrong of [{ code: "ab" }, { pick: "z" }, { size: "z" }, { count: 50 }]) {
+      expect(kernelAccepts(root, { name: "Ada", ...wrong })).toBe(false);
+      expect(schemaAccepts(schema, { name: "Ada", ...wrong })).toBe(false);
+    }
+    const given = { code: "ABC", mail: "a@b.c", pick: "a", size: "m", count: 3, day: "2026-01-31", tick: true, ways: { x: true, y: false }, many: ["x"], name: "Ada" };
+    expect(kernelAccepts(root, given)).toBe(true);
+    expect(schemaAccepts(schema, given)).toBe(true);
+  });
+
+  it("reads an export with blank answers and conditional ones back as the same model", () => {
     const root = shownByRule();
     const formModel = dataModelFromForm(root);
     const read = readDataModelInput(JSON.stringify(dataModelToJsonSchema(formModel)));

@@ -215,6 +215,12 @@ form's own model in three views:
     journey.", or both. An answer on no step of a journey is asked whatever the path, and stays
     required. An answer only a `requiredWhen` rule requires reads "Required when a rule of the
     form says so."
+  - An answer that is not always required may be sent blank: a cleared box or no pick reaches the
+    server as `""`, and the form takes it. Where the answer's own keywords would refuse the empty
+    string (a pattern, a format, a minimum length, choices, or a kind other than text) it is
+    written `anyOf: [<the answer>, { "const": "" }]`, the title and description beside the
+    `anyOf`. A value the form refuses (a pattern not met, a choice it does not offer, a number
+    past its bounds) is still refused.
 - as an **example** document, with a Copy button.
 
 Selecting a row opens the answer's storage settings, which edit the selection's draft as the
@@ -284,6 +290,7 @@ The subset a form can hold, from draft-07 and 2020-12:
 | `items` (one schema) | A list's entries; a tuple (`prefixItems`, or `items` as a list) is noted and not built |
 | `enum`, `const`, a `oneOf` or `anyOf` of `const`s | Choices, with each branch's `title` as its label |
 | a `oneOf` or `anyOf` of one schema and `null` | That schema, nullable, with the keywords beside the `oneOf` or `anyOf` folded in the same way as an `allOf`'s parts |
+| an `anyOf` of one schema and `{ "const": "" }` | That schema, as the export writes an answer that may be sent blank, folded the same way |
 | `allOf` | Its parts folded into one: properties merged, requirements joined, the tightest of each bound kept and only the choices every part allows offered. A property, or the `items`, that more than one part describes is folded the same way, and so is a part's own `allOf`. Two different patterns or formats, or choices with none in common, keep the first part's, with a note, and a lower bound left above its upper one (`minimum` and `maximum`, the lengths, or `minItems` and `maxItems`) is noted |
 | `$ref` to `#`, `#/$defs/…` or `#/definitions/…` | Followed, and its siblings folded in the same way as an `allOf`'s parts, a sibling's title or description standing over the target's; a reference back to itself stops with a note |
 | `title`, `description`, `default`, `format` | Label, description, default, format |
