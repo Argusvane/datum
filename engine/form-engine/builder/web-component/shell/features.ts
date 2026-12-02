@@ -48,6 +48,7 @@ export interface FeaturesHost {
   featureEnabled(feature: BuilderFeature): boolean;
   textKey(key: BuilderTextKey): BuilderTextKey;
   panelOff(id: string | undefined): boolean;
+  usablePanel(panel: DatumBuilderPanel | undefined): DatumBuilderPanel | undefined;
   findingsMode: BuilderMode | undefined;
   findingsOff: (() => void) | undefined;
   syncStripItems(): void;
@@ -169,7 +170,7 @@ export function syncFieldsOffer(shell: FeaturesHost): void {
     return;
   }
   shell.syncStripItems();
-  const open = usablePanel(shell, shell.activePanel);
+  const open = shell.usablePanel(shell.activePanel);
   if (open !== shell.activePanel) {
     shell.setPanel(open);
   }
@@ -205,7 +206,7 @@ export function syncFeatures(shell: FeaturesHost): void {
     shell.lastFormWorkspace = "form";
   }
   shell.syncStripItems();
-  const open = usablePanel(shell, shell.activePanel);
+  const open = shell.usablePanel(shell.activePanel);
   if (open !== shell.activePanel) {
     shell.setPanel(open);
   }

@@ -60,6 +60,7 @@ export interface WorkspaceSurfacesHost extends HTMLElement {
   printSourcesValue: PrintWorkspaceSources | undefined;
   phone: boolean;
   reportFailure(message: string, cause: unknown): void;
+  failedCard(key: BuilderTextKey, retryAttribute: string): string;
   deliverLanguagesFocus(): void;
   onOverview(): boolean;
   bringFormBack(toOverview: boolean): void;
@@ -95,7 +96,7 @@ export function loadingCard(shell: WorkspaceSurfacesHost, key: BuilderTextKey): 
  * resilience), so a deleted or blocked chunk is neither a blank area nor silent.
  */
 export function surfaceFailed(shell: WorkspaceSurfacesHost, host: HTMLElement, key: BuilderTextKey, retryAttribute: string, cause: unknown): void {
-  host.innerHTML = failedCard(shell, key, retryAttribute);
+  host.innerHTML = shell.failedCard(key, retryAttribute);
   shell.reportFailure(shell.words.text(key), cause);
 }
 

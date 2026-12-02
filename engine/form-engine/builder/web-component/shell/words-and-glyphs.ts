@@ -86,6 +86,7 @@ export interface WordsAndGlyphsHost {
   textKey(key: BuilderTextKey): BuilderTextKey;
   syncOverviewBack(): void;
   applyPanelTexts(): void;
+  feedVariablesFunctions(panel: DatumBuilderVariablesPanelElement): void;
   renderAddRail(): void;
   syncFullWindow(): void;
   iconSet(): IconSet;
@@ -211,7 +212,7 @@ export function applyFormulaFunctions(shell: WordsAndGlyphsHost): void {
     shell.formSettingsEl.textCatalog = shell.textCatalogValue;
   }
   if (shell.variablesPanelEl) {
-    feedVariablesFunctions(shell, shell.variablesPanelEl);
+    shell.feedVariablesFunctions(shell.variablesPanelEl);
   }
   // The Tests panel parses and runs scenarios with the plugin functions a host wired.
   if (shell.testsPanelEl) {

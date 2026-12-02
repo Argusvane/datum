@@ -25,7 +25,6 @@ import {
 import type { BuilderMutationEvent } from "../tree-editor/tree-editor.js";
 import type { TranslationCatalog } from "../../core/schema/contracts.js";
 import { adoptBuilderHostControlStyles, isBuilderHostControlRoot } from "./host-control-styles.js";
-import { escapeHtml } from "../../render/core/escape-html.js";
 import { defaultIconSet, type IconSet } from "../../render/icons/icon-set.js";
 import { setRootStyles } from "../../render/web-component/root-styles.js";
 import {
@@ -71,7 +70,7 @@ import type {
 import type { FormulaFunctionSignature } from "../../core/expressions/formula-types.js";
 import type { FormTestConfiguration } from "../../core/form-tests/form-test-types.js";
 import { loadTestsPanel, testsPanelLoaded } from "./tests-panel-loader.js";
-import { PROPS_MAX, PROPS_MIN, SIDE_MAX, SIDE_MIN, readPanelMemory, writePanelMemory, type PanelMemory, readSchemeMemory, writeSchemeMemory, type BuilderScheme } from "./panel-memory.js";
+import { PROPS_MAX, PROPS_MIN, SIDE_MAX, SIDE_MIN, readSchemeMemory, writeSchemeMemory, type BuilderScheme } from "./panel-memory.js";
 import { DATUM_DARK_BUILDER_THEME } from "./studio-dark-theme.js";
 import {
   featureOn,
@@ -103,7 +102,7 @@ import type {
 } from "./shell/element-types.js";
 import { type BuilderWorkspace, BUILDER_WORKSPACES, DESIGNER_WORKSPACES, type FormWorkspace, isDesignerWorkspace, isWorkspace } from "./shell/workspace-ids.js";
 import { fullWindowGlyph } from "./shell/glyphs-and-keys.js";
-import { type ShellPanel, SHELL_PANELS, INITIAL_PANEL, REMEMBERED_PANELS, type LazyPanelId, panelLoader, isLazyPanel } from "./shell/strip-panels.js";
+import { SHELL_PANELS, INITIAL_PANEL, type LazyPanelId } from "./shell/strip-panels.js";
 import {
   MAX_OPEN_FILE_BYTES,
   suppliedFileActions,
@@ -242,6 +241,21 @@ import { openMenu, closeMenu, renderMenu, onMenuGo, type PhoneMenuDrawerHost } f
 import { buildDom, syncHostSeparator, hostPanels, hostStripItems, renderAddRail, type ShellDomHost } from "./shell/shell-dom.js";
 import { bindBar, unbindBar, readHostValues, runSourceAction, listenModeHistory, syncBar, pickBinding, type BarControlsHost } from "./shell/bar-controls.js";
 import { onChange, onClick, onKeyDown, onFocusOut, type ShellEventsHost } from "./shell/shell-events.js";
+import {
+  switchPanel,
+  setPanel,
+  settlePalette,
+  dismissAutoPalette,
+  lazyPanelHost,
+  ensureLazyPanel,
+  adoptLazyPanelSafely,
+  syncInspector,
+  openInspector,
+  foldInspector,
+  restorePanels,
+  savePanels,
+  type StripPanelStateHost
+} from "./shell/strip-panel-state.js";
 
 // The builder's `features` list is a pure model; a bundle's element reads it through
 // these, and a host can parse a list the way the builder will.
@@ -361,7 +375,8 @@ export class DatumBuilderElement
     PhoneMenuDrawerHost,
     ShellDomHost,
     BarControlsHost,
-    ShellEventsHost
+    ShellEventsHost,
+    StripPanelStateHost
 {
   readonly rootNode: ShadowRoot;
   readonly ctrl = new BuilderController();
@@ -433,7 +448,7 @@ export class DatumBuilderElement
   /** The rule key (`visibleWhen`, ...) the Tests panel named with it, so the surface opens that rule. */
   private pendingRuleKind: string | undefined;
   /** Set when `persist-panels` put the Tests panel back open: its first wiring says so, and the panel skips its opening run. */
-  private testsRestored = false;
+  testsRestored = false;
   /**
    * The Logic surface's "Pinned by" source, memoised by the controller change
    * it was built at and the tests block it read, so a repaint or a second connect costs nothing.
@@ -513,7 +528,7 @@ export class DatumBuilderElement
   /** Strip panels the host leaves off (`hidden-panels`); the ids of SHELL_PANELS. */
   hiddenPanelsValue: string[] = [];
   managedSettingsValue: string[] = [];
-  private workspaceRestored = false;
+  workspaceRestored = false;
   /** Problem counts a host or the wrapper reports per workspace (journey diagnostics, layout rules); Data adds the form's own. */
   workspaceProblemsValue: Partial<Record<BuilderWorkspace, number>> = {};
   /** The document whose name is being edited in place, in the dropdown's face. */
@@ -522,11 +537,11 @@ export class DatumBuilderElement
   drag: { kind: "side" | "props"; startX: number; startW: number } | undefined;
   private unsub: Array<() => void> = [];
   /** The `persist-panels` key the panels are remembered under; none, nothing is remembered. */
-  private persistKey: string | undefined;
+  persistKey: string | undefined;
   /** Set while a remembered layout is being applied, so applying it is not written back. */
-  private restoring = false;
+  restoring = false;
   /** Set once the shell is up and any remembered layout applied: only then are changes written back. */
-  private panelsReady = false;
+  panelsReady = false;
   /** Whether the shell is narrow: the side column and the inspector are drawers. */
   narrow = false;
   /** Whether the shell is medium: 900px up to 1280px, where one drawer sits beside the canvas. */
@@ -534,11 +549,11 @@ export class DatumBuilderElement
   /** Set while the palette or another panel drawer has put the inspector away at the medium tier; session only, never written to panel memory. */
   yieldedProps = false;
   /** Set while the shell closes a drawer on its own (a selection opening the inspector at the medium tier): not remembered. */
-  private passing = false;
+  passing = false;
   /** Set while the shell settles its own palette at connect: the panel changes without announcing it. */
   quietPanel = false;
   /** The panels as they stood before the shell went narrow, restored when it widens again. */
-  private wideState: { panel: DatumBuilderPanel | undefined; propsCollapsed: boolean } | undefined;
+  wideState: { panel: DatumBuilderPanel | undefined; propsCollapsed: boolean } | undefined;
   /** Logic's surface, once its chunk has loaded. */
   logicEl: DatumBuilderLogicElement | undefined;
   /** The plugin functions the host wired, listed with the built-ins everywhere a formula is written. */
@@ -627,7 +642,7 @@ export class DatumBuilderElement
   hostSlotHomes: Array<{ part: HTMLElement; marker: Comment }> = [];
   saveStateValue: "saved" | "unsaved" | undefined;
   /** The selection the last syncInspector saw, so a phone tells a new selection from a repaint. */
-  private selectionSeen: string | undefined;
+  selectionSeen: string | undefined;
 
   constructor() {
     super();
@@ -665,9 +680,9 @@ export class DatumBuilderElement
       this.wrapEl.dataset.mode = this.activeMode.id;
       applySurface(this, this.surfaces.get(this.activeMode));
     }
-    this.restorePanels();
+    restorePanels(this);
     // The palette opens on an empty form only, unless a remembered layout (restorePanels) already chose.
-    this.settlePalette(true);
+    settlePalette(this, true);
     // The workspace: a remembered one (restorePanels) wins over the host's attribute.
     if (!this.workspaceRestored) {
       const wanted = this.getAttribute("workspace");
@@ -765,7 +780,7 @@ export class DatumBuilderElement
       // The key is kept whether or not the DOM is up: connectedCallback restores under it.
       this.persistKey = value === null ? undefined : value.trim() || "default";
       if (this.wrapEl) {
-        this.restorePanels();
+        restorePanels(this);
       }
       return;
     }
@@ -1383,7 +1398,7 @@ export class DatumBuilderElement
     const open = (): void => {
       // A host naming the panel has chosen it.
       this.autoPalette = false;
-      this.setPanel(value);
+      setPanel(this, value);
     };
     const target = this.wrapEl ? this.panelWorkspaceTarget(value) : undefined;
     if (target) {
@@ -1454,7 +1469,7 @@ export class DatumBuilderElement
     // is also emitted for a definitions-only rebuild (a plugin registering late), which must
     // not move a palette under the author.
     if (value.initialRoot !== undefined) {
-      this.settlePalette();
+      settlePalette(this);
     }
   }
 
@@ -1784,170 +1799,6 @@ export class DatumBuilderElement
   /** The mode whose `subscribeHistory` is heard, and the unsubscribe. */
   historySubscription: { mode: BuilderMode; off: () => void } | undefined;
 
-  // --- the activity strip -------------------------------------------
-
-  /** Each of SHELL_PANELS with the element it shows. */
-  private shellPanelElements(): Array<[ShellPanel["id"], HTMLElement | undefined]> {
-    const elements: Record<ShellPanel["id"], HTMLElement | undefined> = {
-      form: this.formSettingsEl,
-      // The lazy panels' elements in the markup, loaded or not: hiding one is an attribute.
-      chrome: this.chromePanelHost,
-      components: this.toolbarEl,
-      outline: this.outlineEl,
-      fields: this.fieldsEl,
-      variables: this.variablesPanelHost,
-      tests: this.testsPanelHost,
-      view: this.viewPanelEl,
-      settings: this.settingsPanelEl
-    };
-    return SHELL_PANELS.map((panel) => [panel.id, elements[panel.id]]);
-  }
-
-  /**
-   * The author's own move between side panels (a strip item, the rail's All components): a panel
-   * that edits the root's draft — Form, Header & footer — asks about its unapplied edits before
-   * it goes, as the inspector does when its selection changes.
-   */
-  switchPanel(panel: DatumBuilderPanel | undefined): void {
-    // The author's own move: the palette's state is theirs from here.
-    this.autoPalette = false;
-    const holdsRoot = this.activePanel === "form" || this.activePanel === "chrome";
-    if (holdsRoot && panel !== this.activePanel) {
-      // The Form panel edits the root of the tree on the page (a PDF layout's too); Header & footer the form's.
-      const controller = this.activePanel === "chrome" ? this.ctrl : this.activeMode.controller;
-      controller.requestPanelLeave(() => this.setPanel(panel));
-      return;
-    }
-    this.setPanel(panel);
-  }
-
-  setPanel(requested: DatumBuilderPanel | undefined): void {
-    // A panel the `features` list or `hidden-panels` leaves off is never the open one, nor loaded:
-    // the workspace's own opens in its place, a remembered one at connect included.
-    const panel = usablePanel(this, requested);
-    const leftTests = this.activePanel === "tests" && panel !== "tests";
-    this.activePanel = panel;
-    // The panel that handed the canvas a scenario step closing ends the showing. Try it taking
-    // the side column away to make room for its panel is not the author closing it: the showing is why Try it is on.
-    if (leftTests && !this.enteringTry) {
-      this.showScenarioOnCanvas(undefined);
-    }
-    // Another panel open is somebody's choice, not the shell's palette.
-    if (panel !== undefined && panel !== "components") {
-      this.autoPalette = false;
-    }
-    if (!this.wrapEl) {
-      return;
-    }
-    this.wrapEl.toggleAttribute("data-side-collapsed", panel === undefined);
-    this.wrapEl.toggleAttribute("data-drawer-open", panel !== undefined);
-    // The open panel's id, for the drawer widths a panel sets for itself (PANEL_DRAWER_WIDTHS).
-    if (panel === undefined) {
-      delete this.wrapEl.dataset.openPanel;
-    } else {
-      this.wrapEl.dataset.openPanel = panel;
-    }
-    for (const [id, element] of this.shellPanelElements()) {
-      if (element) {
-        element.hidden = panel !== id;
-      }
-    }
-    let hostFloating = false;
-    for (const hosted of hostPanels(this)) {
-      hosted.hidden = hosted.dataset.panel !== panel;
-      hostFloating ||= !hosted.hidden && hosted.hasAttribute("data-floating");
-    }
-    // A host's panel that draws its own cards says so (data-floating); slotted, the drawer's :has() cannot see it.
-    this.rootNode.querySelector("[data-side]")?.toggleAttribute("data-host-floating", hostFloating);
-    // A lazy panel's body is fetched the first time it opens: a remembered one at connect.
-    if (isLazyPanel(panel)) {
-      void this.ensureLazyPanel(panel);
-    }
-    // A host's items are marked as the shell's are, so one item shows selected whichever opened it.
-    for (const button of [...this.rootNode.querySelectorAll<HTMLElement>("[data-strip] [role=tab]"), ...hostStripItems(this)]) {
-      const selected = button.dataset.panel === panel;
-      button.setAttribute("aria-selected", String(selected));
-    }
-    // The rail's All components opens the palette: it shows pressed while the palette is open.
-    this.rootNode.querySelector("[data-rail-more]")?.setAttribute("aria-pressed", String(panel === "components"));
-    // Narrow: a panel opening as a drawer folds the inspector, so one drawer is up at a time.
-    if (this.narrow && panel !== undefined && !this.propertiesEl.collapsed) {
-      this.foldInspector(true);
-    } else if (this.medium && panel !== undefined && !this.propertiesEl.collapsed && !this.wrapEl.hasAttribute("data-no-selection")) {
-      // Medium: one drawer beside the canvas. The palette opening puts the inspector away for the session.
-      this.yieldedProps = true;
-      this.foldInspector(true);
-    } else if (this.medium && panel === undefined && this.yieldedProps) {
-      // The drawer that sent the inspector away has gone: the inspector comes back.
-      this.yieldedProps = false;
-      this.foldInspector(false);
-    }
-    syncPhone(this);
-    this.savePanels();
-    this.syncLazyPanelNotes();
-    // The shell settling its own palette as it mounts is no move for a host to hear of.
-    if (this.quietPanel) {
-      return;
-    }
-    this.dispatchEvent(new CustomEvent<{ panel: DatumBuilderPanel | undefined }>("builder-panel-change", { detail: { panel }, bubbles: true, composed: true }));
-  }
-
-  /**
-   * Whether the form has nothing to add to yet: no component, or only the Submit
-   * button File > New seeds (an untouched one, id and words as seeded). A form with anything
-   * else is one the author is working on, and the palette has no business over its canvas.
-   */
-  private formHasNoComponents(): boolean {
-    const components = Object.values(this.ctrl.snapshot().children ?? {}).flatMap((group) => group ?? []);
-    if (components.length === 0) {
-      return true;
-    }
-    const [only] = components;
-    const configuration = (only?.configuration ?? {}) as { label?: unknown; action?: unknown };
-    return components.length === 1 && only?.id === "submit" && only.type === "button" && configuration.label === "Submit" && configuration.action === "submit";
-  }
-
-  /**
-   * Puts the Components palette as the shell's own rule has it: open for a form with no
-   * components, shut for one with some, and never the other way over a choice the author made.
-   * Run as the shell comes up and whenever a form is put in place (File > Open and New, a host's
-   * definition). A phone or narrow shell keeps its drawers put away. Not written to `persist-panels`.
-   */
-  private settlePalette(quiet = false): void {
-    if (!this.autoPalette || !this.wrapEl || this.workspaceValue !== "form" || this.activeMode.id !== PRIMARY_BUILDER_MODE) {
-      return;
-    }
-    const open = this.activePanel;
-    if (open !== undefined && open !== "components") {
-      return;
-    }
-    const wanted = this.formHasNoComponents() ? "components" : undefined;
-    if (wanted === open || (wanted !== undefined && (this.narrow || this.phone))) {
-      return;
-    }
-    this.passing = true;
-    this.quietPanel = quiet;
-    try {
-      this.setPanel(wanted);
-    } finally {
-      this.passing = false;
-      this.quietPanel = false;
-    }
-  }
-
-  /** A click on the canvas puts away a palette the shell opened itself; one the author opened stays. */
-  dismissAutoPalette(): void {
-    if (!this.autoPalette || this.activePanel !== "components") {
-      return;
-    }
-    this.passing = true;
-    try {
-      this.setPanel(undefined);
-    } finally {
-      this.passing = false;
-    }
-  }
-
   // --- the Tests panel -------------------------------------------------------------
 
   /**
@@ -1981,7 +1832,7 @@ export class DatumBuilderElement
       let now = true;
       const ran = this.activeController.requestLeave(() => {
         if (enterOfferedWorkspace(this, "form") && now) {
-          this.setPanel("tests");
+          setPanel(this, "tests");
           canvas?.showScenario?.(showing);
         }
       });
@@ -2043,7 +1894,7 @@ export class DatumBuilderElement
       let now = true;
       const ran = this.activeController.requestLeave(() => {
         if (enterOfferedWorkspace(this, "form") && now) {
-          this.setPanel("tests");
+          setPanel(this, "tests");
         }
       });
       if (!ran) {
@@ -2094,7 +1945,7 @@ export class DatumBuilderElement
     // A leave held for the panel's unapplied edit is asked in the panel: a closed panel is opened to ask it.
     host.addEventListener("builder-tests-reveal", () => {
       if (this.activePanel !== "tests" && !panelOff(this, "tests")) {
-        this.setPanel("tests");
+        setPanel(this, "tests");
       }
     });
     this.applyTestsCount();
@@ -2173,8 +2024,8 @@ export class DatumBuilderElement
     if (panelOff(this, "tests")) {
       return;
     }
-    this.switchPanel("tests");
-    await this.ensureLazyPanel("tests");
+    switchPanel(this, "tests");
+    await ensureLazyPanel(this, "tests");
     const panel = this.testsPanelEl as unknown as { openEntry?(id: string): void; writeTestFor?(ruleId: string): void } | undefined;
     if (panel && this.activePanel === "tests") {
       call(panel);
@@ -2496,274 +2347,7 @@ export class DatumBuilderElement
     }
   }
 
-  lazyPanelHost(id: LazyPanelId): HTMLElement | undefined {
-    return id === "chrome" ? this.chromePanelHost : id === "variables" ? this.variablesPanelHost : this.testsPanelHost;
-  }
-
-  /** The upgraded element of a lazy panel, once its chunk is wired. */
-  private lazyPanelElement(id: LazyPanelId): HTMLElement | undefined {
-    return id === "chrome" ? this.chromePanelEl : id === "variables" ? this.variablesPanelEl : this.testsPanelEl;
-  }
-
-  /**
-   * Makes a lazy strip panel's body ready: at once when its chunk is already on the
-   * page, else fetched, its element showing the loading card meanwhile and the failure card
-   * with Retry when the fetch fails. Resolves once the panel is wired (or the load failed, or
-   * the markup was redrawn while it was in flight: the new markup asks for itself). One load
-   * per panel at a time; the loaders fetch each chunk once per page.
-   */
-  ensureLazyPanel(id: LazyPanelId): Promise<void> {
-    const host = this.lazyPanelHost(id);
-    const loader = panelLoader(id);
-    if (!host || !loader || this.lazyPanelElement(id)) {
-      return Promise.resolve();
-    }
-    // Focus on the failure card's Retry (or the loading card) is destroyed when the card is replaced: remember it, and put it back.
-    const hadFocus = this.focusIsIn(host);
-    if (loader.loaded()) {
-      this.adoptLazyPanelSafely(id, host, hadFocus);
-      return Promise.resolve();
-    }
-    const inFlight = this.lazyPanelLoads.get(id);
-    if (inFlight && inFlight.host === host) {
-      return inFlight.promise;
-    }
-    // No aria-busy: a busy live region is not announced, and nothing would clear it (the card is replaced).
-    host.innerHTML = `<div class="logic-state" role="status" tabindex="-1"><p>${escapeHtml(this.words.text(`shell.load.${id}`))}</p></div>`;
-    if (hadFocus) {
-      host.querySelector<HTMLElement>("[role=status]")?.focus();
-    }
-    const promise = loader.load().then(
-      () => {
-        if (this.lazyPanelLoads.get(id)?.promise === promise) {
-          this.lazyPanelLoads.delete(id);
-        }
-        if (this.lazyPanelHost(id) === host) {
-          this.adoptLazyPanelSafely(id, host, hadFocus || this.focusIsIn(host));
-        }
-      },
-      (cause: unknown) => {
-        if (this.lazyPanelLoads.get(id)?.promise === promise) {
-          this.lazyPanelLoads.delete(id);
-        }
-        this.lazyPanelFailed(id, host, cause, hadFocus || this.focusIsIn(host));
-      }
-    );
-    this.lazyPanelLoads.set(id, { host, promise });
-    return promise;
-  }
-
-  private focusIsIn(host: HTMLElement): boolean {
-    const active = this.rootNode.activeElement;
-    return active !== null && host.contains(active);
-  }
-
-  /**
-   * Adopts a loaded panel; a throw (a panel setter, its resume paint) is the failure card and a
-   * datum-error, never an unhandled rejection. The focus the card held moves into the panel.
-   */
-  adoptLazyPanelSafely(id: LazyPanelId, host: HTMLElement, hadFocus: boolean): void {
-    try {
-      this.adoptLazyPanel(id);
-    } catch (cause) {
-      this.lazyPanelFailed(id, host, cause, hadFocus);
-      return;
-    }
-    // The card that held focus is gone: focus the panel's heading, so the keyboard stays in the drawer (Escape still reaches the shell).
-    if (hadFocus && this.lazyPanelHost(id) === host && this.rootNode.activeElement === null) {
-      const heading = host.shadowRoot?.querySelector<HTMLElement>(".chrome-head, .variables-head, .tests-head");
-      if (heading) {
-        heading.tabIndex = -1;
-        heading.focus();
-      }
-    }
-  }
-
-  private lazyPanelFailed(id: LazyPanelId, host: HTMLElement, cause: unknown, hadFocus: boolean): void {
-    const adopted = this.lazyPanelElement(id);
-    if (this.lazyPanelHost(id) === host && !adopted) {
-      // Adopting hides the host while it upgrades: put its visibility back for the card.
-      host.hidden = this.activePanel !== id;
-      host.innerHTML = failedCard(this, `shell.load.failed.${id}`, `data-panel-retry="${id}"`);
-      if (hadFocus) {
-        host.querySelector<HTMLElement>("[data-panel-retry]")?.focus();
-      }
-    } else if (this.lazyPanelHost(id) === host && adopted) {
-      // The panel was upgraded and wired before a setter threw: it keeps what it drew, and its
-      // shadow root cannot take a light-DOM card, so the failure sits beside it.
-      this.showWiredPanelFailure(id, host, cause);
-    }
-    // The host hears it too (absent-code resilience); Retry, or opening the panel again, fetches anew.
-    reportFailure(this, `${this.words.text(`shell.load.failed.${id}`)} ${this.words.text("shell.load.check")}`, cause);
-  }
-
-  /** The alert beside a panel that wired but threw: shown while that panel is the open one, gone with the markup. */
-  private showWiredPanelFailure(id: LazyPanelId, host: HTMLElement, cause: unknown): void {
-    this.lazyPanelNotes.get(id)?.remove();
-    const reason = cause instanceof Error ? cause.message : String(cause);
-    host.insertAdjacentHTML(
-      "beforebegin",
-      `<div class="logic-state" role="alert" data-panel-failed="${id}"${this.activePanel === id ? "" : " hidden"}><p><strong>${escapeHtml(this.words.text(`shell.load.failed.${id}`))}</strong></p><p>${escapeHtml(reason)}</p></div>`
-    );
-    this.lazyPanelNotes.set(id, host.previousElementSibling as HTMLElement);
-  }
-
   readonly lazyPanelNotes = new Map<LazyPanelId, HTMLElement>();
-
-  /** Keeps a wired panel's failure note in step with which panel is open. */
-  private syncLazyPanelNotes(): void {
-    for (const [id, note] of this.lazyPanelNotes) {
-      note.hidden = this.activePanel !== id;
-    }
-  }
-
-  /**
-   * Upgrades a lazy panel's element in the side column and feeds it everything the shell would
-   * have set on it, in one paint: hidden while it upgrades, so its connect paints
-   * nothing, then the properties under suspendPaints, its own hidden state put back last.
-   */
-  private adoptLazyPanel(id: LazyPanelId): void {
-    const host = this.lazyPanelHost(id);
-    const module = panelLoader(id)?.loaded();
-    if (!host || !module || this.lazyPanelElement(id)) {
-      return;
-    }
-    const shown = !host.hidden;
-    host.hidden = true;
-    // The loading or failure card was light DOM; the panel draws in its own shadow root.
-    host.replaceChildren();
-    module.define();
-    if (typeof customElements !== "undefined") {
-      customElements.upgrade(host);
-    }
-    if (typeof (host as Partial<DatumBuilderChromePanelElement>).suspendPaints !== "function") {
-      // No custom elements here (a server render): the element stays bare.
-      host.hidden = !shown;
-      return;
-    }
-    const primary = this.activeMode.id === PRIMARY_BUILDER_MODE;
-    if (id === "chrome") {
-      const panel = host as DatumBuilderChromePanelElement;
-      panel.suspendPaints();
-      try {
-        panel.textLocale = this.textLocaleValue;
-        panel.textCatalog = this.textCatalogValue;
-        panel.icons = this.optionsState.icons;
-        panel.primary = primary;
-        panel.jsonEnabled = featureOn(this.featuresValue, "json");
-        panel.translationsEnabled = featureOn(this.featuresValue, "translations");
-        panel.languagesWorkspace = this.availableWorkspaces().includes("languages");
-        panel.controller = this.activeMode.controller;
-      } finally {
-        // Its own hidden state goes back even when a setter threw, so the resume paint can draw.
-        host.hidden = !shown;
-        this.chromePanelEl = panel;
-        panel.resumePaints();
-      }
-    } else if (id === "variables") {
-      const panel = host as DatumBuilderVariablesPanelElement;
-      panel.suspendPaints();
-      try {
-        panel.workspace = this.workspaceValue;
-        panel.syntax = this.workspaceValue === "print" ? "placeholders" : undefined;
-        // The references are the form's fields on every tab, so the panel reads the form's controller throughout.
-        panel.controller = this.ctrl;
-        feedVariablesFunctions(this, panel);
-        panel.icons = this.optionsState.icons;
-        panel.primary = primary;
-        panel.modeSyntax = this.activeMode.variables;
-        panel.journeyController = this.activeMode.id === DESIGNER_WORKSPACES.journeys ? this.activeMode.controller : undefined;
-      } finally {
-        host.hidden = !shown;
-        this.variablesPanelEl = panel;
-        panel.resumePaints();
-      }
-    } else {
-      const panel = host as DatumBuilderTestsPanelElement;
-      panel.suspendPaints();
-      try {
-        panel.textLocale = this.textLocaleValue;
-        panel.textCatalog = this.textCatalogValue;
-        panel.icons = this.optionsState.icons;
-        panel.primary = primary;
-        // Tests are the form's on every tab: the panel reads the form's controller throughout, as Variables does.
-        panel.controller = this.ctrl;
-        // The whole definition (journeys, layouts, localization) for the runtime a scenario runs on; the panel swaps in the committed tree.
-        panel.definition = () => this.logicDefinitionSource?.();
-        panel.formulaFunctions = this.formulaFunctionsValue;
-        panel.dataSources = () => this.ctrl.dataSources();
-        // Put back open by persist-panels: its first opening does not run the suite (set before it is shown).
-        (panel as unknown as { restored?: boolean }).restored = this.testsRestored;
-        this.testsRestored = false;
-        this.syncTestsPanelFeatures(panel);
-      } finally {
-        host.hidden = !shown;
-        this.testsPanelEl = panel;
-        panel.resumePaints();
-      }
-    }
-  }
-
-  /**
-   * The inspector column follows the selection: it is there when a component is
-   * selected and gone — no stub, no grip, the canvas taking the width — when none is. Its own
-   * `collapsed` state is left alone, so an author who folded it gets it back folded.
-   *
-   * The root is not an inspector subject. Selecting it (the outline's first row, the canvas's
-   * root) opens the Form panel instead, so form-level settings are edited in one place.
-   */
-  syncInspector(): void {
-    if (!this.wrapEl) {
-      return;
-    }
-    const controller = this.activeMode.controller;
-    const selected = controller.selectedComponentId();
-    const isRoot = selected !== undefined && selected === controller.rootId();
-    this.wrapEl.toggleAttribute("data-no-selection", selected === undefined || isRoot);
-    // In Logic the inspector opens on the selection's rules.
-    if (this.workspaceValue === "logic" && selected !== undefined && !isRoot) {
-      this.propertiesEl.inspectorTab = "rules";
-    }
-    // A phone: picking a component in the Components or Outline sheet puts the sheet away.
-    if (this.phone && selected !== this.selectionSeen && (this.activePanel === "components" || this.activePanel === "outline")) {
-      this.setPanel(undefined);
-    }
-    // Medium: a selection that brings the inspector up sends the palette drawer away, for the session only.
-    if (
-      this.medium && selected !== undefined && !isRoot && selected !== this.selectionSeen && this.activePanel !== undefined &&
-      !this.propertiesEl.collapsed && !["logic", "data", "languages", "print"].includes(this.workspaceValue)
-    ) {
-      this.passing = true;
-      try {
-        this.setPanel(undefined);
-      } finally {
-        this.passing = false;
-      }
-    }
-    this.selectionSeen = selected;
-    if (isRoot && this.activePanel !== "form" && !panelOff(this, "form")) {
-      this.setPanel("form");
-    }
-    syncPhone(this);
-  }
-
-  /** Opens the inspector; Narrow shows one drawer at a time, so the side drawer goes. */
-  openInspector(): void {
-    this.yieldedProps = false;
-    this.foldInspector(false);
-    if ((this.narrow || this.medium) && this.activePanel !== undefined) {
-      this.setPanel(undefined);
-    }
-  }
-
-  /** Folds or opens the inspector from the shell's side (its stub's button goes through panel-toggle). */
-  foldInspector(collapsed: boolean): void {
-    if (this.propertiesEl.collapsed !== collapsed) {
-      this.propertiesEl.collapsed = collapsed;
-    }
-    this.wrapEl.toggleAttribute("data-props-collapsed", collapsed);
-    syncPhone(this);
-  }
 
   // --- the phone tier ---------------------------------------
 
@@ -3089,92 +2673,6 @@ export class DatumBuilderElement
 
   // --- remembered panels and the narrow layout ---------------
 
-  /** Puts back the layout remembered under the key, if any: widths first, then the panel and the inspector's fold. */
-  private restorePanels(): void {
-    if (!this.persistKey || !this.wrapEl) {
-      return;
-    }
-    const memory = readPanelMemory(this.persistKey);
-    if (!memory) {
-      return;
-    }
-    // A layout the author left behind is their choice, the palette's state in it included, except that a
-    // record naming no panel is what the shell writes while its own palette rule stands and a drawer
-    // width or the folded inspector is stored (savePanels): the palette stays the shell's to settle.
-    this.autoPalette = memory.panel === null;
-    this.restoring = true;
-    try {
-      if (memory.sideWidth !== undefined) {
-        this.wrapEl.style.setProperty("--db-side-w", `${memory.sideWidth}px`);
-      }
-      if (memory.propsWidth !== undefined) {
-        this.wrapEl.style.setProperty("--db-props-w", `${memory.propsWidth}px`);
-      }
-      const panel = memory.panel ?? undefined;
-      // A Tests panel put back open skips its opening run: a page load never runs a suite by itself.
-      // Consumed when the panel is wired; dropped below when the panel is not the one that ends up open.
-      this.testsRestored = panel === "tests";
-      // A chunk already on the page wired the panel while the markup was drawn, before this ran: tell that one now, still hidden.
-      if (this.testsRestored && this.testsPanelEl) {
-        (this.testsPanelEl as unknown as { restored?: boolean }).restored = true;
-        this.testsRestored = false;
-      }
-      if (memory.workspace && this.availableWorkspaces().includes(memory.workspace)) {
-        this.workspaceValue = memory.workspace;
-        this.lastFormWorkspace = memory.workspace;
-        this.workspaceRestored = true;
-      }
-      if (this.narrow) {
-        // Applied when the shell widens; the drawers stay put away for now.
-        this.wideState = { panel, propsCollapsed: memory.propsCollapsed };
-      } else {
-        this.setPanel(panel);
-        this.foldInspector(memory.propsCollapsed);
-        if (this.activePanel !== "tests") {
-          this.testsRestored = false;
-        }
-      }
-    } finally {
-      this.restoring = false;
-    }
-  }
-
-  /** Writes the panels as they stand under the key; a narrow shell writes nothing, its drawers being a passing state. */
-  savePanels(): void {
-    if (!this.persistKey || !this.wrapEl || !this.panelsReady || this.narrow || this.restoring || this.passing || (this.medium && this.yieldedProps)) {
-      return;
-    }
-    const width = (name: string): number | undefined => {
-      const value = parseInt(this.wrapEl.style.getPropertyValue(name), 10);
-      return Number.isFinite(value) ? value : undefined;
-    };
-    /*
-     * Only the shell's own panels are remembered, not a host's own panel, which may not be
-     * slotted next time.
-     */
-    const open = this.activePanel;
-    // The palette the shell opened or shut by its own rule is not the author's choice:
-    // nothing is written for it, so the next visit decides again by the form it finds.
-    const remembered = this.autoPalette ? null : (REMEMBERED_PANELS.find((candidate) => candidate === open) ?? null);
-    const memory: PanelMemory = {
-      panel: remembered,
-      propsCollapsed: this.propertiesEl.collapsed,
-      workspace: this.lastFormWorkspace
-    };
-    const sideWidth = width("--db-side-w");
-    if (sideWidth !== undefined) {
-      memory.sideWidth = sideWidth;
-    }
-    const propsWidth = width("--db-props-w");
-    if (propsWidth !== undefined) {
-      memory.propsWidth = propsWidth;
-    }
-    if (this.autoPalette && sideWidth === undefined && propsWidth === undefined && !memory.propsCollapsed && memory.workspace === "form") {
-      return;
-    }
-    writePanelMemory(this.persistKey, memory);
-  }
-
   /** Follows the wrap's width: a ResizeObserver where there is one, the window's resize otherwise (and in jsdom). */
   private watchWidth(): void {
     this.widthObserver?.disconnect();
@@ -3260,8 +2758,8 @@ export class DatumBuilderElement
       this.wideState = { panel: this.activePanel, propsCollapsed: this.propertiesEl.collapsed };
       this.narrow = true;
       this.wrapEl.toggleAttribute("data-narrow", true);
-      this.setPanel(undefined);
-      this.foldInspector(true);
+      setPanel(this, undefined);
+      foldInspector(this, true);
     } else {
       this.narrow = false;
       this.wrapEl.toggleAttribute("data-narrow", false);
@@ -3269,8 +2767,8 @@ export class DatumBuilderElement
       this.wideState = undefined;
       if (wide) {
         // The fold first: setPanel writes the record, and must see the inspector as it will be.
-        this.foldInspector(wide.propsCollapsed);
-        this.setPanel(wide.panel);
+        foldInspector(this, wide.propsCollapsed);
+        setPanel(this, wide.panel);
       }
     }
   }
@@ -3347,7 +2845,7 @@ export class DatumBuilderElement
     }
     syncBar(this);
     // A move between documents brings another selection with it.
-    this.syncInspector();
+    syncInspector(this);
   }
 
   // --- the inspector on another controller ----------
@@ -3651,7 +3149,7 @@ export class DatumBuilderElement
       chromeItem.hidden = !primary || panelOff(this, "chrome");
     }
     if (!primary && this.activePanel === "chrome") {
-      this.setPanel("form");
+      setPanel(this, "form");
     }
     // Whether the Rules tab is offered is the mode's to say: a PDF layout's nodes carry none the
     // PDF reads; a journey's offer their own, stored in their configuration.
@@ -3910,7 +3408,7 @@ export class DatumBuilderElement
     if (this.drag) {
       this.wrapEl.toggleAttribute("data-resizing", false);
       this.drag = undefined;
-      this.savePanels();
+      savePanels(this);
     }
     this.drag = undefined;
   };
@@ -4080,6 +3578,10 @@ export class DatumBuilderElement
     return panelOff(this, id);
   }
 
+  usablePanel(panel: DatumBuilderPanel | undefined): DatumBuilderPanel | undefined {
+    return usablePanel(this, panel);
+  }
+
   syncStripItems(): void {
     syncStripItems(this);
   }
@@ -4091,6 +3593,10 @@ export class DatumBuilderElement
   // shell/workspace-surfaces.ts
   reportFailure(message: string, cause: unknown): void {
     reportFailure(this, message, cause);
+  }
+
+  failedCard(key: BuilderTextKey, retryAttribute: string): string {
+    return failedCard(this, key, retryAttribute);
   }
 
   syncLogic(): void {
@@ -4198,6 +3704,10 @@ export class DatumBuilderElement
 
   applyFormulaFunctions(): void {
     applyFormulaFunctions(this);
+  }
+
+  feedVariablesFunctions(panel: DatumBuilderVariablesPanelElement): void {
+    feedVariablesFunctions(this, panel);
   }
 
   // shell/phone-tier.ts
@@ -4323,6 +3833,47 @@ export class DatumBuilderElement
 
   onFocusOut(event: FocusEvent): void {
     onFocusOut(this, event);
+  }
+
+  // shell/strip-panel-state.ts
+  switchPanel(panel: DatumBuilderPanel | undefined): void {
+    switchPanel(this, panel);
+  }
+
+  setPanel(requested: DatumBuilderPanel | undefined): void {
+    setPanel(this, requested);
+  }
+
+  dismissAutoPalette(): void {
+    dismissAutoPalette(this);
+  }
+
+  lazyPanelHost(id: LazyPanelId): HTMLElement | undefined {
+    return lazyPanelHost(this, id);
+  }
+
+  ensureLazyPanel(id: LazyPanelId): Promise<void> {
+    return ensureLazyPanel(this, id);
+  }
+
+  adoptLazyPanelSafely(id: LazyPanelId, host: HTMLElement, hadFocus: boolean): void {
+    adoptLazyPanelSafely(this, id, host, hadFocus);
+  }
+
+  syncInspector(): void {
+    syncInspector(this);
+  }
+
+  openInspector(): void {
+    openInspector(this);
+  }
+
+  foldInspector(collapsed: boolean): void {
+    foldInspector(this, collapsed);
+  }
+
+  savePanels(): void {
+    savePanels(this);
   }
 }
 
