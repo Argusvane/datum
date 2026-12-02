@@ -4262,9 +4262,13 @@ export class BuilderController {
    * builder's own inspector rather than with a walk over the configuration, which cannot see a
    * text nobody typed. Committed, not drafted: translations are made against the form the
    * renderer shows. The journeys' and layouts' texts are their modes' to list.
+   *
+   * Each row's `componentLabel` is worded as the canvas words it, the host's catalog included;
+   * `catalog: false` words it through the form's own translations alone, for a reader that must
+   * never pass the catalog's wording on (the assistant's `languages` tool).
    */
-  public translatableTexts(): TranslatableText[] {
-    return this.textsOf(this.editor.snapshot(), true, {});
+  public translatableTexts(options: { catalog?: boolean } = {}): TranslatableText[] {
+    return this.textsOf(this.editor.snapshot(), true, {}, options.catalog === false ? { translations: this.translationsValue, catalog: undefined } : undefined);
   }
 
   /**
@@ -4281,9 +4285,14 @@ export class BuilderController {
     return this.textsOf(root, false, options);
   }
 
-  private textsOf(root: ComponentNode, isForm: boolean, options: { group?: string | undefined; groupLabel?: string | undefined }): TranslatableText[] {
+  private textsOf(
+    root: ComponentNode,
+    isForm: boolean,
+    options: { group?: string | undefined; groupLabel?: string | undefined },
+    labelSources: { translations: FormTranslations | undefined; catalog: TranslationCatalog | undefined } = this.labelSources()
+  ): TranslatableText[] {
     const words = this.builderWords();
-    const sources = this.labelSources();
+    const sources = labelSources;
     const texts: TranslatableText[] = [];
     const visit = (node: ComponentNode): void => {
       const config = isPlainObject(node.configuration) ? node.configuration : {};

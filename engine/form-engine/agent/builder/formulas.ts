@@ -108,7 +108,7 @@ function fieldsOf(scope: BuilderCallScope): { fields: FormulaField[]; ids: Set<s
   }
   const controller = scope.controller;
   const root = controller.snapshot();
-  const fields = formulaFieldsOf(root, { dataPathOf: (id) => controller.dataPathOf(id), locale: controller.currentLocale(), translations: controller.translations(), translationCatalog: controller.translationCatalog() });
+  const fields = formulaFieldsOf(root, { dataPathOf: (id) => controller.dataPathOf(id), locale: controller.currentLocale(), translations: controller.translations() });
   const ids = new Set<string>();
   const stack = [root];
   while (stack.length > 0) {

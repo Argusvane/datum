@@ -50,7 +50,7 @@ function slotsByType(scope: BuilderCallScope): ReadonlyMap<string, readonly Slot
   return slots;
 }
 
-/** A node's label as the tree view words it, over the committed node: its label in the builder's locale (through the form's translations), else its id. */
+/** A node's label as the tree view words it, over the committed node: its label in the builder's locale (through the form's own translations, never the site's catalog), else its id. */
 function labelOfNode(node: ComponentNode, locale: string, sources: TextSources): string {
   const configuration = isRecord(node.configuration) ? node.configuration : {};
   const label = configuration.label;
@@ -72,7 +72,8 @@ export function committedView(scope: BuilderCallScope): NestedTreeNodeView {
   }
   const declared = slotsByType(scope);
   const locale = scope.controller.currentLocale();
-  const sources = { translations: scope.controller.translations(), catalog: scope.controller.translationCatalog() };
+  // The form's own translations alone: the site's catalog wording is never returned to an assistant.
+  const sources = { translations: scope.controller.translations() };
   const build = (node: ComponentNode, depth: number): NestedTreeNodeView => {
     const definitions = declared.get(node.type) ?? [];
     const slotIds = [...new Set([...(configuredSlotIds(node) ?? []), ...definitions.map((slot) => slot.id), ...Object.keys(node.children ?? {})])];

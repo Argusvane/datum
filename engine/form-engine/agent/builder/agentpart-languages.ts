@@ -213,7 +213,8 @@ export function languagesBody(shared: BuilderToolsShared): ToolBody<Input, Build
     const seen = new Set<string>();
     // The tree's texts (the header and footer's, the options' and the messages' among them), then the journeys' and the layouts' the shell lends.
     const listed = [
-      ...controller.translatableTexts().map((text) => ({ text, inForm: true })),
+      // Worded without the site's catalog: its wording is never returned.
+      ...controller.translatableTexts({ catalog: false }).map((text) => ({ text, inForm: true })),
       ...(inputs?.extraTexts ?? []).map((text) => ({ text, inForm: false })),
       ...(inputs?.pdfTexts ?? []).map((text) => ({ text, inForm: false }))
     ];
