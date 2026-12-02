@@ -25,7 +25,7 @@ import type { DataSourceResult, DataSourceSet } from "../../core/schema/contract
 import type { FormChromeConfiguration } from "../../core/schema/form-chrome.js";
 import { assertValidComponentId, componentIdProblem, isValidComponentId } from "../../core/tree/component-id.js";
 import { ComponentTree } from "../../core/tree/component-tree.js";
-import { kernelComponentTooDeep, kernelMaxComponentDepth } from "../../core/expressions/compile.js";
+import { kernelMaxComponentDepth } from "../../core/expressions/compile.js";
 import { kernelStructureLimitsInverted, kernelStructureMessage, kernelStructureNameMax, kernelStructureVersionMax } from "../../core/expressions/definition-structure.js";
 import { NESTING_MAX, nestsPast } from "../../core/tree/nesting.js";
 import { assertSafePropertyPath, isPrototypeName } from "../../core/tree/prototype-names.js";
@@ -169,6 +169,7 @@ import { normalizeTrySubmission, type TrySubmissionSettings, type TrySubmissionU
 import { dependentsOf, removalOf, rowKeysOf, rulesWithout, withoutDependents, type Dependent, type DependentsSource } from "./dependents.js";
 import { slotChildren } from "../../core/tree/slots.js";
 import { canonicalJson, isPlainObject, writeRule, UNSET_WHEN_EMPTY, UNSET_WHEN_DEFAULT, removeNestedValue, setNestedValue, getNestedValue } from "./controller-property-paths.js";
+import { defaultRoot, FORM_TOO_DEEP, assertOpenable, normalizeRoot, reusedNodes, collectIds, componentDepth, structureProblem, componentDepthProblem, componentLevels, collectNodes, treeShape, isSeededSubmit, ancestorsOf } from "./controller-tree-shape.js";
 import type { TranslatableText, LocalizationActions, DefaultSwapPlan, BuilderComponentType, BuilderTypeInfo, BuilderLocaleOption, BuilderBindingOption, BuilderBindingChoice, FormIdentity, BuilderControllerOptions, BuilderNote, BuilderIdRow, BuilderRootSetting, BuilderChangeReason, AddComponentInit, InsertComponentEntry, InsertComponentsOptions, BuilderProblem, CanvasRegionOwner, CanvasStepper, InsertComponentsResult, BuilderMoveTarget, BuilderMoveToResult, HeldActionKind, HeldRun, UnsavedChangesPrompt, UnsavedChangesDecision, LeaveGuard, BuilderRename, BuilderRenameStepped, BuilderRenameNote, LocaleChanges, BuilderChangeEvent, BuilderControllerEventMap, Listener } from "./controller-types.js";
 
 // What leans on a component: the delete confirmation lists it, and Remove can clear it in one step.
@@ -439,37 +440,6 @@ function renameLayoutLanguage(block: unknown, from: string, to: string): unknown
   return touched ? { ...block, layouts } : block;
 }
 
-/** Every node in a subtree, the top one first. */
-function subtreeNodes(node: ComponentNode): ComponentNode[] {
-  const nodes = [node];
-  for (const group of Object.values(node.children ?? {})) {
-    for (const child of group) {
-      nodes.push(...subtreeNodes(child));
-    }
-  }
-  return nodes;
-}
-
-/** Each node of `gone`'s subtree that `arriving` puts back under its id, with the node that takes its place. */
-function reusedNodes(gone: ComponentNode, arriving: readonly ComponentNode[]): Array<{ before: ComponentNode; after: ComponentNode }> {
-  const incoming = new Map(arriving.flatMap(subtreeNodes).map((node) => [node.id, node] as const));
-  return subtreeNodes(gone).flatMap((before) => {
-    const after = incoming.get(before.id);
-    return after ? [{ before, after }] : [];
-  });
-}
-
-/** Every id in a subtree, so removing a component takes its descendants' drafts with it. */
-function collectIds(node: ComponentNode): string[] {
-  const ids = [node.id];
-  for (const group of Object.values(node.children ?? {})) {
-    for (const child of group) {
-      ids.push(...collectIds(child));
-    }
-  }
-  return ids;
-}
-
 /**
  * What is wrong with an identity's id and version against the kernel's limits, in words, by field
  * (the Identity section and {@link BuilderController.setIdentity} read the same limits).
@@ -483,89 +453,6 @@ function identityLimitProblems(identity: FormIdentity | undefined): { id?: strin
     problems.version = `The version can be at most ${kernelStructureVersionMax()} characters.`;
   }
   return problems;
-}
-
-/**
- * How deep `root` nests its components, counted as the kernel counts them
- * ({@link kernelComponentTooDeep}): the root at level 1 and every component in a slot one level
- * under its parent, whether or not it has children of its own, so an empty container at the
- * limit's level is within it. `deepest` is the deepest level reached and `past` how many
- * components sit deeper than {@link kernelMaxComponentDepth}. An explicit stack, so a tree
- * nested however deep is measured without exhausting the call stack.
- */
-function componentDepth(root: ComponentNode): { deepest: number; past: number } {
-  const limit = kernelMaxComponentDepth();
-  let deepest = 0;
-  let past = 0;
-  const stack: Array<{ node: ComponentNode; level: number }> = [{ node: root, level: 1 }];
-  while (stack.length > 0) {
-    const { node, level } = stack.pop() as { node: ComponentNode; level: number };
-    deepest = Math.max(deepest, level);
-    if (level > limit) {
-      past += 1;
-    }
-    for (const group of Object.values(node.children ?? {})) {
-      for (const child of group) {
-        stack.push({ node: child, level: level + 1 });
-      }
-    }
-  }
-  return { deepest, past };
-}
-
-/**
- * Why an edit that turns `before` into `after` nests the form past what is read, in words, or
- * `undefined`: components past the depth the server reads (such a form would save and download,
- * then be refused on Open), else what the components hold (a rule tree, settings) past the
- * NESTING_MAX levels hosts read.
- */
-function structureProblem(before: ComponentNode, after: ComponentNode): string | undefined {
-  return componentDepthProblem(before, after) ?? (nestsPast(after) && !nestsPast(before) ? FORM_TOO_DEEP : undefined);
-}
-
-/**
- * Why an edit that turns `before` into `after` nests components past the depth the server reads,
- * in words, or `undefined`. A tree the kernel accepts is never refused. A form that was already
- * too deep is not exempt: the edit is refused when it puts another component past the limit or
- * nests deeper than the form did, anywhere in the tree, while an edit that leaves the depth as it
- * was (a rename, a setting, a field added within the limit) goes through.
- */
-function componentDepthProblem(before: ComponentNode, after: ComponentNode): string | undefined {
-  if (kernelComponentTooDeep(after, undefined) === undefined) {
-    return undefined;
-  }
-  const was = componentDepth(before);
-  const now = componentDepth(after);
-  if (now.past <= was.past && now.deepest <= was.deepest) {
-    return undefined;
-  }
-  const limit = kernelMaxComponentDepth();
-  return `Components nest more than ${limit} levels deep: the validator reads at most ${limit}.`;
-}
-
-/**
- * How deep each component sits, the root at 1: the first component of each id, as the tree's own
- * lookups find it.
- */
-function componentLevels(root: ComponentNode): Map<string, number> {
-  const levels = new Map<string, number>();
-  const walk = (node: ComponentNode, level: number): void => {
-    if (!levels.has(node.id)) {
-      levels.set(node.id, level);
-    }
-    for (const group of Object.values(node.children ?? {})) {
-      for (const child of group) {
-        walk(child, level + 1);
-      }
-    }
-  };
-  walk(root, 1);
-  return levels;
-}
-
-/** Every node in a subtree, in document order. */
-function collectNodes(node: ComponentNode): ComponentNode[] {
-  return [node, ...Object.values(node.children ?? {}).flat().flatMap(collectNodes)];
 }
 
 /** `rules` with each rule's reads of a renamed node led by its new id ({@link repointLeadingIds}). */
@@ -629,36 +516,6 @@ function restoreTouchedPaths(draft: unknown, before: unknown, after: unknown, ke
   return after === undefined ? undefined : structuredClone(after);
 }
 
-/** A tree's ids, types and slots in order, nothing of their configuration: what a structural step changes. */
-function treeShape(node: ComponentNode): string {
-  const slots = Object.keys(node.children ?? {})
-    .sort()
-    .filter((slotId) => (node.children?.[slotId]?.length ?? 0) > 0)
-    .map((slotId) => `${slotId}[${(node.children?.[slotId] ?? []).map(treeShape).join(",")}]`);
-  return `${node.id}:${node.type}(${slots.join(";")})`;
-}
-
-/**
- * The Submit button File > New seeds (and Try it's "Add a Submit button" adds), as it was
- * placed: nothing about it changed since. An add that names no position goes before it when
- * it closes its slot (see {@link BuilderController.add}).
- */
-function isSeededSubmit(node: ComponentNode): boolean {
-  const { id, type, configuration, children, ...rest } = node;
-  return (
-    id === "submit" &&
-    type === "button" &&
-    canonicalJson(configuration) === canonicalJson({ label: "Submit", action: "submit" }) &&
-    Object.values(children ?? {}).every((group) => group.length === 0) &&
-    Object.values(rest).every((value) => value === undefined)
-  );
-}
-
-function defaultRoot(): ComponentNode {
-  return { id: "root", type: "form", configuration: { label: "Form" }, children: { content: [] } };
-}
-
-/** The words for a write that would nest the form past {@link NESTING_MAX}. */
 /**
  * How many of the latest renames and moves of data a late follow-up may name. A follow-up lands
  * a moment after its step (a chunk's load), so a few dozen steps back is far more than enough.
@@ -667,27 +524,6 @@ const RECENT_STEPS_KEPT = 32;
 
 /** A container's switch between holding its children's answers in a record of its own and leaving them where it sits. */
 const SCOPE_DATA_PROPERTY = "scopeData";
-
-const FORM_TOO_DEEP = `The form would nest more than ${NESTING_MAX} levels deep (rules, settings and components together).`;
-
-/** Throws, in words, for a form nested past {@link NESTING_MAX}: one the builder cannot open. */
-function assertOpenable(root: ComponentNode | undefined): void {
-  if (nestsPast(root)) {
-    throw new Error(`The form nests more than ${NESTING_MAX} levels deep (rules, settings and components together), so it cannot be opened.`);
-  }
-}
-
-/**
- * A definition entering the controller, copied. A data grid with no collection binding is given
- * one at its id, so everything the builder walks after this finds a grid's rows where the
- * runtime keeps them (`normalizeDataGrids`); a tree with no grid comes back untouched.
- */
-function normalizeRoot(root: ComponentNode | undefined): ComponentNode {
-  // Refused before the copy, whose recursion a tree nested thousands of levels would exhaust
-  // (a rule tree, or components in components); the validator refuses the same form.
-  assertOpenable(root);
-  return structuredClone(normalizeDataGrids(root ?? defaultRoot()));
-}
 
 /**
  * A copy of `root` to try an edit on before it is made. Deep: a snapshot copies the components
@@ -7271,23 +7107,4 @@ export class BuilderController {
     this.emitChange(intent.kind === "insert-template" ? "add" : "move");
     return true;
   }
-}
-
-/** The components above `componentId` in `tree`, nearest first (the form's root last); none when it is not there. */
-function ancestorsOf(tree: ComponentNode, componentId: string): ComponentNode[] {
-  const walk = (node: ComponentNode, trail: ComponentNode[]): ComponentNode[] | undefined => {
-    if (node.id === componentId) {
-      return trail;
-    }
-    for (const slot of Object.values(node.children ?? {})) {
-      for (const child of slot ?? []) {
-        const found = walk(child, [node, ...trail]);
-        if (found) {
-          return found;
-        }
-      }
-    }
-    return undefined;
-  };
-  return walk(tree, []) ?? [];
 }
