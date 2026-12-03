@@ -142,14 +142,13 @@ for (const prefix of ["datum-binding"]) {
 const guards = await loadGuards(join(dist, "..", "scripts", "guards"));
 const BASE_BUDGETS_KB = {
   // The two entries (datum-form.js, datum-builder.js) are held to the gzip gates below, not to a size here.
-  // datum-wasm.js: measured 984.4 KB, plus 3 KB, rounded up. It carries the sandbox's security code
-  // (the regex reader, the structural `check` pass, the output limits), the grid normalizer mirror,
-  // the row-count check, the formula bounds, the form-test parser, judge and kernel driver for the
-  // `test` op, the bind-time ABI probe, the per-request size term, the prepared-definition cache,
-  // the host context read, the bounded journey walks and the freeze's guard on the global object.
-  // Raised to 990 for the third builder audit: a section read as the list of its entries, the tab id check and
-  // the own-key slot reads in the sandbox program (CI measured 989.2 KB).
-  "datum-wasm.js": 990,
+  // datum-wasm.js: the module's bytes on disk (minified, uncompressed), so no compressor and no machine
+  // enters the number: the same commit builds the same file under any Node and on any platform, and the
+  // size here is the size CI reads. It carries the sandbox's security code, the validation kernel and
+  // the form-test driver for the `test` op. The budget is the measurement plus 3 KB, rounded up:
+  // measured 1,013,567 B (989.8 KB), so 993 KB: 3 KB more than the 990 it replaces, which left 193 B,
+  // so the next small fix to the sandbox would have tripped it, not an import that crept in.
+  "datum-wasm.js": 993,
   // The two PDF modules are one file each (vite.config.ts), so pdf-integrity and pdf-pages-integrity
   // can import the bytes they checked from a blob: URL. Measured with the integrity check inlined
   // (src/integrity.ts: the font, worker and data checks against the manifest): datum-pdf.js
