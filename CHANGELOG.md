@@ -132,6 +132,10 @@ release across npm, Maven Central and PyPI. 0.1.0 is published to npm only. What
 
 ### Fixed
 
+- The npm packages' declaration files rewrite only module specifiers. A string or a string literal type whose text
+  reads like an import (`'filled from "{source}"'`, `'import the form from "@argusvane/datum-engine" first'`) is
+  left as written: it used to be rewritten when it named a private package, or to stop the build as an undeclared
+  dependency.
 - Live form: a feature's `reveal` that throws is reported as `<feature id>.reveal`, as every other feature hook is,
   so one feature's failure no longer hides another's on the same component.
 - Live form: on a Check answers page, a Change pressed while an earlier one is still moving keeps its own way back.
