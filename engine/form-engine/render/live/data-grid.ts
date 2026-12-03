@@ -34,6 +34,7 @@ import { datumGridAdapter } from "./datum/grid.js";
 import type { PresentationGrid, PresentationGridRow } from "../core/presentation-tree.js";
 import { html, repeat, type TemplateResult } from "./lit.js";
 import type { DrawContext, DrawnField, LiveContext, LiveFeature, LiveRuntime } from "./mount.js";
+import { isRecord } from "../../core/util/values.js";
 
 const OWNER = "data-grid";
 
@@ -87,7 +88,7 @@ function isDisabled(element: HTMLElement): boolean {
 /** A column's width hint: the column component's `configuration.width`, when the author gave one. */
 function widthOf(column: PresentationGrid["columns"][number]): string | undefined {
   const configuration = column.model.node.configuration;
-  const width = configuration && typeof configuration === "object" && !Array.isArray(configuration) ? (configuration as Record<string, unknown>)["width"] : undefined;
+  const width = isRecord(configuration) ? configuration["width"] : undefined;
   const text = typeof width === "string" ? width.trim() : typeof width === "number" && Number.isFinite(width) ? `${width}px` : "";
   // Only a length or a fraction: the hint ends up in a style attribute.
   return /^\d+(\.\d+)?(px|em|rem|%|ch|fr|vw)$/.test(text) ? text : undefined;

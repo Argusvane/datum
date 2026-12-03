@@ -11,11 +11,11 @@ import type { ComponentNode } from "../../core/schema/types.js";
 import type { RenderComponentModel } from "../core/component-model.js";
 import { printAnswerText } from "./answer-text.js";
 import type { PrintAnswer, PrintField, PrintOption, PrintRendition } from "./model.js";
+import { asRecord } from "../../core/util/values.js";
 
 /** A configuration as a record (never `null`, never an array). */
 function configurationOf(node: ComponentNode | undefined): Record<string, unknown> {
-  const configuration = node?.configuration;
-  return configuration && typeof configuration === "object" && !Array.isArray(configuration) ? (configuration as Record<string, unknown>) : {};
+  return asRecord(node?.configuration);
 }
 
 /** No answer given, as validation reads one (`isEmptyValue`): text of spaces alone is none. */

@@ -12,6 +12,7 @@
 import { workedOutTextOwner } from "../../core/journey/worked-out-text.js";
 import { addressOf, resolveText, type TextSources } from "../../core/localization/translations.js";
 import type { ComponentNode } from "../../core/schema/types.js";
+import { isRecord } from "../../core/util/values.js";
 
 /** One component's text of `property` in the locale; `undefined` when the component authors no such text. */
 export type ComponentText = (property: string) => string | undefined;
@@ -31,7 +32,7 @@ export function componentTextOf(node: ComponentNode | undefined, locale: string,
   const from: TextSources = sources ?? {};
   return (property) => {
     const configuration: unknown = node.configuration;
-    if (typeof property !== "string" || configuration === null || typeof configuration !== "object" || Array.isArray(configuration)) {
+    if (typeof property !== "string" || !isRecord(configuration)) {
       return undefined;
     }
     if (!Object.prototype.hasOwnProperty.call(configuration, property)) {

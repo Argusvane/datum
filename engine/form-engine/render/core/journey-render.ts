@@ -10,6 +10,7 @@ import type { FormTextCatalog } from "../../core/localization/form-texts.js";
 import { addressOf, resolveText, type FormTranslations, type TextSources } from "../../core/localization/translations.js";
 import { BUTTON_COMPONENT_TYPE, readButtonAction } from "../../core/schema/button.js";
 import { flattenComponentTree, type RenderComponentModel } from "./component-model.js";
+import { asRecord } from "../../core/util/values.js";
 
 /**
  * A journey page as the render layer draws it. The runtime hands the renderer a
@@ -81,11 +82,7 @@ export interface JourneyMetaContext {
 }
 
 function configuredLabel(node: ComponentNode, locale: string, sources: TextSources): string | undefined {
-  const configuration = node.configuration;
-  if (!configuration || typeof configuration !== "object" || Array.isArray(configuration)) {
-    return undefined;
-  }
-  const raw = (configuration as Record<string, unknown>).label;
+  const raw = asRecord(node.configuration).label;
   if (typeof raw !== "string") {
     return undefined;
   }
@@ -116,11 +113,7 @@ export function referencedComponentId(node: ComponentNode): string | undefined {
   if (node.type !== PRESENTATION_REFERENCE_TYPE || !node.id.startsWith(PRESENTATION_KEY_PREFIX)) {
     return undefined;
   }
-  const configuration = node.configuration;
-  const componentId =
-    configuration !== null && typeof configuration === "object" && !Array.isArray(configuration)
-      ? (configuration as Record<string, unknown>).componentId
-      : undefined;
+  const componentId = asRecord(node.configuration).componentId;
   return typeof componentId === "string" && componentId.length > 0 ? componentId : undefined;
 }
 

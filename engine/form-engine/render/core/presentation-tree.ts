@@ -35,6 +35,7 @@ import type { RenderJourneyMeta } from "./journey-render.js";
 import type { JourneyRenderKit } from "./journey-render-kit.js";
 import { defaultJourneyRenderKit } from "./journey-render-kit-default.js";
 import { containerCaptionOf, gridOfCellError, rowHeadingOf, rowModelsByValuePath } from "./error-wording.js";
+import { asRecord, isRecord } from "../../core/util/values.js";
 
 /**
  * The presentation fold: the render output (a flat, depth-first model list with parent links)
@@ -389,16 +390,13 @@ const ENGINE_CONTAINER_TYPES: ReadonlySet<string> = new Set([...ALWAYS_CONTAINER
 const FALLBACK_SLOT_ID = "content";
 
 function configurationOf(node: ComponentNode): Record<string, unknown> {
-  const configuration = node.configuration;
-  return configuration && typeof configuration === "object" && !Array.isArray(configuration)
-    ? (configuration as Record<string, unknown>)
-    : {};
+  return asRecord(node.configuration);
 }
 
 /** Whether the author gave the component a label (`model.label` falls back to the id). */
-function hasConfiguredLabel(node: ComponentNode): boolean {
+export function hasConfiguredLabel(node: ComponentNode): boolean {
   const raw = configurationOf(node)["label"];
-  return (typeof raw === "string" && raw.length > 0) || (raw !== null && typeof raw === "object" && !Array.isArray(raw));
+  return (typeof raw === "string" && raw.length > 0) || isRecord(raw);
 }
 
 function legendMarkOf(node: ComponentNode): "required" | "optional" | undefined {

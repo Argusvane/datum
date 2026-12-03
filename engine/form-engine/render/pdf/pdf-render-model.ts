@@ -133,7 +133,7 @@ import {
 } from "./standard-renditions.js";
 import { evaluateTemplateExpression, pdfRegexCache, renderTemplateText, templateSegmentsToRuns } from "./template-text.js";
 import { slotChildren } from "../../core/tree/slots.js";
-import { isRecord } from "../../core/util/values.js";
+import { asRecord, isRecord } from "../../core/util/values.js";
 
 export interface PdfRenderModelOptions {
   /** The layout to render, as authored. Wins over `pdf` + `layoutId`, and no condition is tried. */
@@ -315,7 +315,7 @@ interface RowScope {
 }
 
 function readConfig(node: ComponentNode): Record<string, unknown> {
-  return isRecord(node.configuration) ? node.configuration : {};
+  return asRecord(node.configuration);
 }
 
 /** A text a layout authors: a string in the form's default language. */

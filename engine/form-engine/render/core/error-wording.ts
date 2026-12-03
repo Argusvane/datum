@@ -17,6 +17,7 @@ import { addressOf, resolveText, type EngineWordSources, type FormTranslations, 
 import type { TranslationCatalog } from "../../core/schema/contracts.js";
 import { stringifyComponentPath } from "../../core/tree/component-path.js";
 import type { RenderCollectionRows, RenderComponentModel, RenderNotice } from "./component-model.js";
+import { asRecord } from "../../core/util/values.js";
 
 /**
  * Where a field's error words come from, beyond what the definition itself authors.
@@ -221,11 +222,7 @@ export function wordComponentErrors(models: readonly RenderComponentModel[], opt
  * `components › <id> › <key>`; `undefined` when unset or blank.
  */
 export function containerCaptionOf(node: ComponentNode, key: string, locale: string, sources: TextSources): string | undefined {
-  const configuration = node.configuration;
-  if (!configuration || typeof configuration !== "object" || Array.isArray(configuration)) {
-    return undefined;
-  }
-  const raw = (configuration as Record<string, unknown>)[key];
+  const raw = asRecord(node.configuration)[key];
   return typeof raw === "string" && raw.length > 0 ? resolveText(raw, addressOf.component(node.id, key), locale, sources) : undefined;
 }
 

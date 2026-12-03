@@ -1,5 +1,6 @@
 import { kernelStructureIsTabId } from "../../core/expressions/definition-structure.js";
 import type { ComponentNode } from "../../core/schema/types.js";
+import { asRecord, isRecord } from "../../core/util/values.js";
 
 // The tabs a container declares, apart from the other configured slots (tab-slots.ts): the
 // form's own drawing reads tabs and nothing else, and the other readers bring in the PDF
@@ -26,17 +27,13 @@ export interface TabDescriptor {
  * slot. The tab's content stays in the tree, where the builder still lists its slot.
  */
 export function readTabDescriptors(node: ComponentNode): TabDescriptor[] {
-  const configuration = node.configuration;
-  const raw =
-    configuration && typeof configuration === "object" && !Array.isArray(configuration)
-      ? (configuration as Record<string, unknown>).tabs
-      : undefined;
+  const raw = asRecord(node.configuration).tabs;
   if (!Array.isArray(raw)) {
     return [];
   }
   const out: TabDescriptor[] = [];
   for (const entry of raw) {
-    if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
+    if (!isRecord(entry)) {
       continue;
     }
     const id = (entry as { id?: unknown }).id;

@@ -34,6 +34,7 @@ import type { FormNoticeState, FormStatusState, RequiredNoteState, View } from "
 import { datumNotice, datumRequiredNote, datumStatus } from "./datum/notice.js";
 import { html, nothing } from "./lit.js";
 import type { DrawContext, FormDecor, FormRegion, LiveContext, LiveFeature } from "./mount.js";
+import { isRecord } from "../../core/util/values.js";
 
 /** What the host gives the feature; each is read at every draw, so a later change shows on the next one. */
 export interface FormNoticesOptions {
@@ -86,7 +87,7 @@ function noticeState(notice: FormNotice | undefined, position: FormNoticePlaceme
   const title = text(notice.title);
   const message = text(notice.message);
   const details = (Array.isArray(notice.details) ? notice.details : [])
-    .filter((detail): detail is FormNoticeDetail => typeof detail === "object" && detail !== null && !Array.isArray(detail))
+    .filter((detail): detail is FormNoticeDetail => isRecord(detail))
     .map((detail) => ({ label: text(detail.label) ?? "", value: scalarText(detail.value) }));
   // A notice that carries only its `data` (the receipt a printed form's header reads) draws nothing.
   if (!title && !message && details.length === 0) {

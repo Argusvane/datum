@@ -5,6 +5,7 @@
  */
 import type { FieldState, View } from "../contract.js";
 import { html, nothing, type TemplateResult } from "../lit.js";
+import { asRecord } from "../../../core/util/values.js";
 
 /** A class list from names, skipping empty ones. */
 export function classes(...names: ReadonlyArray<string | false | undefined>): string {
@@ -42,6 +43,5 @@ export function headingOf(level: number, className: string, content: View | stri
 
 /** The component's configuration as a plain record. */
 export function configurationOf(state: Pick<FieldState, "model">): Readonly<Record<string, unknown>> {
-  const configuration = state.model.node.configuration;
-  return configuration !== null && typeof configuration === "object" && !Array.isArray(configuration) ? (configuration as Record<string, unknown>) : {};
+  return asRecord(state.model.node.configuration);
 }

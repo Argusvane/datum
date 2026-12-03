@@ -49,6 +49,7 @@ import { pdfBlocksPrint } from "./pdf-document.js";
 import type { PdfRenditionContext, PdfRenditionRenderer } from "./pdf-renditions.js";
 import { stripAnswerBidi, type PdfChoiceItem, type PdfFormattedValue } from "./pdf-values.js";
 import { slotChildren } from "../../core/tree/slots.js";
+import { isRecord } from "../../core/util/values.js";
 
 export const GENERIC_PDF_RENDITION_ID = "text";
 
@@ -766,7 +767,7 @@ function groupRendition(keepTogether: boolean): Renderer {
 /** A label the author gave a component, as authored (before any translation). */
 function configuredLabel(node: ComponentNode): string | undefined {
   const configuration = node.configuration;
-  const raw = configuration && typeof configuration === "object" && !Array.isArray(configuration) ? (configuration as Record<string, unknown>)["label"] : undefined;
+  const raw = isRecord(configuration) ? configuration["label"] : undefined;
   return typeof raw === "string" && raw !== "" ? raw : undefined;
 }
 

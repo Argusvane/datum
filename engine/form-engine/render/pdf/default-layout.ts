@@ -37,6 +37,7 @@ import { createFormTextResolver } from "../../core/localization/form-texts.js";
 import { hasPlaceholders } from "../../core/text/placeholders.js";
 import { DEFAULT_PDF_TEXTS } from "./pdf-theme.js";
 import { slotChildren } from "../../core/tree/slots.js";
+import { asRecord } from "../../core/util/values.js";
 
 export const DEFAULT_PDF_LAYOUT_ID = "default";
 
@@ -77,10 +78,7 @@ export interface DefaultPdfLayoutOptions {
 }
 
 function readConfig(node: ComponentNode): Record<string, unknown> {
-  const configuration = node.configuration;
-  return configuration && typeof configuration === "object" && !Array.isArray(configuration)
-    ? (configuration as Record<string, unknown>)
-    : {};
+  return asRecord(node.configuration);
 }
 
 /** A text the form authors, in the language asked for: the string in the default language, worded through the translations at `address`. */

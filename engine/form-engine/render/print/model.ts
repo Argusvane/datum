@@ -13,7 +13,7 @@ import { rowHeadingOf } from "../core/error-wording.js";
 import { baseTypeOf } from "../../registry/kinds.js";
 import type { JourneyRenderKit } from "../core/journey-render-kit.js";
 import { defaultJourneyRenderKit } from "../core/journey-render-kit-default.js";
-import { foldPresentation, type PresentationField, type PresentationGrid, type PresentationNode } from "../core/presentation-tree.js";
+import { foldPresentation, hasConfiguredLabel, type PresentationField, type PresentationGrid, type PresentationNode } from "../core/presentation-tree.js";
 import { holdsPrintAnswer, keepTogetherApplies, livePrintPlan, readComponentPrintNote, readComponentPrintSettings, readComponentPrintShow } from "../core/print-options.js";
 import type { RenderOutput } from "../core/render-orchestrator.js";
 import { panelLookOf, type PanelLook } from "../live/look-classes.js";
@@ -21,7 +21,7 @@ import { buildRuntimeRenderOutput, type RenderableRuntime, type RuntimeRenderOpt
 import { trustedPrintHtml, type SafeHtml } from "./safe-html.js";
 import { fieldOf, formatPrintDate, signGapOf, type FieldContext } from "./field-answer.js";
 import { localPrintDay, resolvePrintSlot, type PrintSlotPiece, type PrintSlotScope } from "./slot-text.js";
-import { isRecord } from "../../core/util/values.js";
+import { asRecord, isRecord } from "../../core/util/values.js";
 
 // A field's answer is worded in its own module, which a journey's Check answers page shares (field-answer.ts).
 export { answerTextOf, fieldOf, formatPrintDate, formatPrintNumber, type AnswerText } from "./field-answer.js";
@@ -334,13 +334,7 @@ function marginOf(value: string | undefined): string {
 
 /** A configuration as a record (never `null`, never an array). */
 function configurationOf(node: ComponentNode | undefined): Record<string, unknown> {
-  const configuration = node?.configuration;
-  return configuration && typeof configuration === "object" && !Array.isArray(configuration) ? (configuration as Record<string, unknown>) : {};
-}
-
-function hasConfiguredLabel(node: ComponentNode): boolean {
-  const raw = configurationOf(node)["label"];
-  return (typeof raw === "string" && raw.length > 0) || (raw !== null && typeof raw === "object" && !Array.isArray(raw));
+  return asRecord(node?.configuration);
 }
 
 /**
@@ -356,7 +350,7 @@ export function journeyPagePrintMembers(entries: readonly unknown[] | undefined)
       out.push(entry);
       return;
     }
-    if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
+    if (!isRecord(entry)) {
       return;
     }
     const node = entry as { type?: unknown; configuration?: unknown; children?: unknown };
