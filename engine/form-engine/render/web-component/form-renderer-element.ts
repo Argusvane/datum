@@ -55,6 +55,7 @@ import {
   type LiveMountOptions,
   type LiveRuntime
 } from "../live/renderer.js";
+import { hold, holds, newest, type Ticket } from "../../core/util/held.js";
 
 export const DATUM_FORM_RENDERER_TAG = "datum-form-renderer";
 
@@ -75,6 +76,9 @@ export {
   type FormOptInFeature,
   type ParsedFormFeatures
 } from "./form-features.js";
+
+/** The slot `print()` holds its work in: a newer print, or the element leaving the page, supersedes the one in flight. */
+const PRINT_SLOT = "print";
 
 /**
  * A runtime as the renderer reads it when `journeys` is left out of `features`: the
@@ -524,7 +528,6 @@ export class DatumFormRendererElement extends HTMLElementBase {
   /** Stops hearing the binding registry. */
   private stopBindings: (() => void) | undefined;
   /** Orders overlapping {@link print} calls. */
-  private printToken = 0;
   /** The frame the last {@link print} presented, kept until its `afterprint` (see there). */
   private printFrame: HTMLIFrameElement | undefined;
   /** The print theme {@link print} draws with; the basic one when unset. */
@@ -598,7 +601,7 @@ export class DatumFormRendererElement extends HTMLElementBase {
         // dialog, but an element leaving the page has nothing left to print. A print still
         // being built or waiting on its sheets is superseded, so it opens no dialog and
         // removes the frame it made.
-        this.printToken++;
+        newest(this, PRINT_SLOT);
         this.printFrame?.remove();
         this.printFrame = undefined;
       }
@@ -1904,15 +1907,16 @@ export class DatumFormRendererElement extends HTMLElementBase {
     if (!runtime) {
       return;
     }
-    const token = ++this.printToken;
-    const prepared = await this.buildPrintDocument(runtime, options, () => token === this.printToken);
+    // A newer print, or the element leaving the page, supersedes this one.
+    const ticket = hold(newest(this, PRINT_SLOT));
+    const prepared = await this.buildPrintDocument(runtime, options, ticket);
     if (!prepared) {
       return;
     }
     if (prepared.fellBack) {
       console.warn(`[${DATUM_FORM_RENDERER_TAG}] the print theme cannot print as it should (${prepared.fellBack.join("; ")}); printed with the basic print theme instead.`);
     }
-    await this.presentPrint(prepared, token, options.prepare);
+    await this.presentPrint(prepared, ticket, options.prepare);
   }
 
   /**
@@ -1936,9 +1940,11 @@ export class DatumFormRendererElement extends HTMLElementBase {
    * still wants it (a newer `print()` supersedes an older one); `undefined` when it does not, or
    * when the element's runtime changed meanwhile. Touches nothing of the live form.
    */
-  private async buildPrintDocument(runtime: RenderHostRuntime, options: PrintCallOptions, current: () => boolean): Promise<PreparedPrint | undefined> {
+  private async buildPrintDocument(runtime: RenderHostRuntime, options: PrintCallOptions, current: Ticket): Promise<PreparedPrint | undefined> {
+    // The caller's ticket, and the runtime the build reads, which a host may replace meanwhile.
+    const ticket = hold(holds(current), () => this.runtimeRef);
     const { readPrintSource, preparePrint, basicPrintTheme } = await loadPrintPipeline();
-    if (!current() || this.runtimeRef !== runtime) {
+    if (!ticket()) {
       return undefined;
     }
     const binding = this.drawingBinding();
@@ -1955,7 +1961,7 @@ export class DatumFormRendererElement extends HTMLElementBase {
       // A receipt prints with the form; a submission in flight does not.
       notice: this.noticeValue
     });
-    if (!current() || this.runtimeRef !== runtime) {
+    if (!ticket()) {
       return undefined;
     }
     return preparePrint(source, {
@@ -1966,9 +1972,9 @@ export class DatumFormRendererElement extends HTMLElementBase {
   }
 
   /** Presents a prepared print through the print frame, after the cancelable `datum-print`: the half of {@link print} a preview never runs. */
-  private async presentPrint(prepared: PreparedPrint, token: number, prepare: PrintDocumentPrepare | undefined): Promise<void> {
+  private async presentPrint(prepared: PreparedPrint, ticket: Ticket, prepare: PrintDocumentPrepare | undefined): Promise<void> {
     const { presentPrintDocument } = await loadPrintPipeline();
-    if (token !== this.printToken) {
+    if (!ticket()) {
       return;
     }
     // A frame whose afterprint never came (Safari, a cancelled dialog) goes now.
@@ -1979,10 +1985,10 @@ export class DatumFormRendererElement extends HTMLElementBase {
       fellBack: prepared.fellBack,
       selfCheck: prepared.selfCheck,
       fallback: prepared.fallback,
-      stillWanted: () => token === this.printToken,
+      stillWanted: ticket,
       ...(prepare !== undefined ? { prepare } : {}),
       beforePrint: ({ html, theme, fellBack }) =>
-        token === this.printToken &&
+        ticket() &&
         this.dispatchEvent(
           new CustomEvent<DatumPrintDetail>("datum-print", {
             detail: { html, theme: theme ?? prepared.theme, ...(fellBack ? { fellBack } : {}) },
@@ -1996,7 +2002,7 @@ export class DatumFormRendererElement extends HTMLElementBase {
     if (!frame) {
       return;
     }
-    if (token !== this.printToken) {
+    if (!ticket()) {
       frame.remove();
       return;
     }

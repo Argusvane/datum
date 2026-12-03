@@ -53,6 +53,7 @@ import {
 } from "./contract.js";
 import type { LiveContext, LiveFeature } from "./mount.js";
 import { messageOf } from "../core/thrown.js";
+import { hold, newest } from "../../core/util/held.js";
 
 /** What the files feature takes from the host. */
 export interface FilesOptions {
@@ -134,8 +135,6 @@ export function createFilesFeature(options: FilesOptions = {}): LiveFeature {
   const stores = new Map<string, (files: readonly File[]) => void>();
   /** The status regions holding words to clear, with the timer that clears them. */
   const clearing = new Map<HTMLElement, ReturnType<typeof setTimeout>>();
-  /** How many picks each form's single-file fields have taken, by instance key: the latest is the one that lands. */
-  const picks = new WeakMap<LiveContext, Map<string, number>>();
 
   /**
    * Once the draw that follows has landed, writes `words` into the field's status region. A pick
@@ -269,14 +268,7 @@ export function createFilesFeature(options: FilesOptions = {}): LiveFeature {
         const taken = configuration.multiple ? list : list.slice(0, 1);
         // A field that holds one file holds the latest pick: an earlier pick whose storage answers
         // after it writes nothing. A field that holds several keeps every pick.
-        let counts = picks.get(live);
-        if (counts === undefined) {
-          counts = new Map();
-          picks.set(live, counts);
-        }
-        const pick = (counts.get(key) ?? 0) + 1;
-        counts.set(key, pick);
-        const latest = (): boolean => configuration.multiple || counts.get(key) === pick;
+        const latest = configuration.multiple ? () => true : hold(newest(live, `files:${key}`));
         let stored: FileAttachment[];
         try {
           stored = await Promise.all(taken.map((item) => storage.store(item, { componentId: state.componentId, valuePath: path, configuration })));

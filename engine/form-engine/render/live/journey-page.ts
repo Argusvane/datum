@@ -41,6 +41,7 @@ import type { SummaryTargetFeature } from "./summary.js";
 import type { ErrorSummaryEntry } from "../core/error-summary.js";
 import { messageOf } from "../core/thrown.js";
 import { headingLevelOf as levelOf } from "./heading.js";
+import { hold, newest, whileHeld } from "../../core/util/held.js";
 
 const OWNER = "journey-page";
 
@@ -77,7 +78,6 @@ interface PageMemory {
   /** A page change awaiting the draw of its page. */
   queued: { pageId: string; direction: string } | undefined;
   quiet: boolean;
-  generation: number;
   /** A Continue or Submit is out. */
   running: boolean;
   /** The page drawn is where a refused page request put the person. */
@@ -85,7 +85,7 @@ interface PageMemory {
 }
 
 function memoryOf(live: LiveContext): PageMemory {
-  return live.memory<PageMemory>(OWNER, () => ({ queued: undefined, quiet: false, generation: 0, running: false, redirected: false }));
+  return live.memory<PageMemory>(OWNER, () => ({ queued: undefined, quiet: false, running: false, redirected: false }));
 }
 
 /** The id of a page's heading: what focus goes to after a page change. */
@@ -404,15 +404,13 @@ export function createJourneyPageFeature(review?: JourneyReviewKit): JourneyPage
         return () => undefined;
       }
       const memory = memoryOf(live);
-      memory.generation += 1;
-      const generation = memory.generation;
+      // A later request takes the quiet over: this one's release then leaves it be.
+      const ticket = hold(newest(memory, "quiet"));
       memory.quiet = true;
       memory.queued = undefined;
-      return () => {
-        if (memory.generation === generation) {
-          memory.quiet = false;
-        }
-      };
+      return whileHeld(ticket, () => {
+        memory.quiet = false;
+      });
     }
   };
 }

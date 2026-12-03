@@ -107,6 +107,7 @@ import { errorFieldOf } from "./error-target.js";
 import { installReadOnlyGuard, markReadOnly } from "./guards.js";
 import { html, ifDefined, nothing, render, repeat, type TemplateResult } from "./lit.js";
 import { messageOf } from "../core/thrown.js";
+import { hold, holds, newest } from "../../core/util/held.js";
 
 // ── What the renderer needs of the runtime ─────────────────────────────────────────────────
 
@@ -710,7 +711,8 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
   /** The form could not be drawn: no draw happens any more. */
   let failed = false;
   let draws = 0;
-  let token = 0;
+  /** The slot each build is held in: a newer build supersedes the one in flight. */
+  const builds = {};
   let requested = false;
   /**
    * The features are prepared and started and the first build is out: until then a request is
@@ -1091,7 +1093,8 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
     if (!mounted || failed) {
       return;
     }
-    const mine = ++token;
+    // A newer build carries this one's change; nothing after unmount or a failure.
+    const ticket = hold(newest(builds, "build"), holds(() => mounted && !failed));
     const renderMode = mode === "readonly" ? "readonly" : "interactive";
     let answered = false;
     /** The runtime's output; a runtime that throws before the build has a promise (its `errors()` broken) rejects it the same way. */
@@ -1105,8 +1108,7 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
     const next = outputOf(false).then(
       (output) => {
         answered = true;
-        // A newer build carries this one's change; nothing after unmount.
-        if (mine === token && mounted && !failed) {
+        if (ticket()) {
           draw(output);
         }
       },
@@ -1120,12 +1122,12 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
     // so far is drawn, the fields still waiting drawn as loading, until this one lands.
     if (draws > 0 || options.dataSourceWait !== "all") {
       setTimeout(() => {
-        if (answered || mine !== token || !mounted || failed) {
+        if (answered || !ticket()) {
           return;
         }
         outputOf(true).then(
           (output) => {
-            if (!answered && mine === token && mounted && !failed) {
+            if (!answered && ticket()) {
               provisionalDraw = true;
               try {
                 draw(output);
@@ -2675,7 +2677,6 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
         release(key, instance);
       }
       mounted = false;
-      token += 1;
       for (const stop of stops.splice(0).reverse()) {
         try {
           stop();
