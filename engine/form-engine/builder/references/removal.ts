@@ -47,6 +47,8 @@ export interface Removal {
   readonly rowKeys: ReadonlyMap<string, readonly string[]>;
   /** Where the subtree's data sits, as `buildDataPaths` has it (`items[].sku`): what reads an answer by value path alone reads. */
   readonly paths: readonly string[];
+  /** Every id of the form, so a PDF field's binding by another component's id is told from one by a value path ({@link componentIdReads}). */
+  readonly formIds?: ReadonlySet<string>;
 }
 
 /** `id` and every id inside it, with their data paths and pluck keys remembered for the readers. */
@@ -125,16 +127,20 @@ export function removalOf(root: ComponentNode, componentId: string): Removal {
       paths.push(path);
     }
   }
-  return { ids, rows, rowKeys, paths };
+  return { ids, rows, rowKeys, paths, formIds: subtreeIdsOnly(root, root.id) };
 }
 
 /**
  * Whether a generated layout's field binding (`componentId`) names a component the removal takes,
  * as the renderer resolves it (`PdfModelIndex.named`): its id exactly, or its value path outside
- * any collection, exactly.
+ * any collection, exactly, unless that is the id of a component the removal leaves, which the
+ * renderer finds first.
  */
 export function componentIdReads(value: string, removal: Removal): boolean {
-  return removal.ids.has(value) || removal.paths.some((path) => path === value && !path.includes("[]"));
+  if (removal.ids.has(value)) {
+    return true;
+  }
+  return removal.formIds?.has(value) !== true && removal.paths.some((path) => path === value && !path.includes("[]"));
 }
 
 /**

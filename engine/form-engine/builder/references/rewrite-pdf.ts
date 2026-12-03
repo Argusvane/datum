@@ -76,19 +76,21 @@ export function renamePlaceholdersIn(value: unknown, from: string, to: string, d
  * the data when the rename carries one (`dataPath`), else by its leading name. A field's
  * component id (`key` `componentId`) names a component as the renderer resolves it
  * (`PdfModelIndex.named`): by its id exactly, else by its value path outside any collection,
- * exactly. So it follows the id when it is `from` itself; one with a `.` or a `[` is no id (an id
- * holds neither), so it is a value path and follows as one does (a scoped path names no
- * component and stays); any other is the id of another component, which the renderer finds
- * first, and stays.
+ * exactly. So it follows the id when it is `from` itself; the id of another component, which
+ * the renderer finds first, stays; any other value is a value path and follows as one does (a
+ * scoped path names no component and stays). `formIds` are the form's ids: without them, a value
+ * with no `.` and no `[` is taken for an id (an id holds neither), so a bare data key (`amt`)
+ * follows a move of its data only when the caller gives them.
  */
-export function renameBinding(value: string, from: string, to: string, dataPath?: ValuePathMoves, key?: string): string {
+export function renameBinding(value: string, from: string, to: string, dataPath?: ValuePathMoves, key?: string, formIds?: ReadonlySet<string>): string {
   if (key !== "componentId") {
     return renameAnswerPath(value, from, to, dataPath);
   }
   if (from !== "" && value === from) {
     return to;
   }
-  return !/[.[]/.test(value) || isScopedExpressionPath(value) ? value : renameAnswerPath(value, from, to, dataPath);
+  const id = formIds !== undefined ? formIds.has(value) : !/[.[]/.test(value);
+  return id || isScopedExpressionPath(value) ? value : renameAnswerPath(value, from, to, dataPath);
 }
 
 /**
@@ -105,7 +107,7 @@ export function renameComponentSource(id: string, from: string, to: string): str
  * `dataPath` says): the value itself when nothing in it changes. `report` hears a formula that
  * spells `from` but does not parse.
  */
-function renamedValue(reference: Reference, from: string, to: string, dataPath: ValuePathMoves | undefined, report: (formula: string) => void): unknown {
+function renamedValue(reference: Reference, from: string, to: string, dataPath: ValuePathMoves | undefined, report: (formula: string) => void, formIds?: ReadonlySet<string>): unknown {
   const { target } = reference;
   switch (target.type) {
     case "formula": {
@@ -117,7 +119,7 @@ function renamedValue(reference: Reference, from: string, to: string, dataPath: 
     }
     case "component":
       // A field's binding follows the id as a path does; a template's component source only an exact match.
-      return reference.kind === "pdf-binding" ? renameBinding(target.id, from, to, dataPath, "componentId") : renameComponentSource(target.id, from, to);
+      return reference.kind === "pdf-binding" ? renameBinding(target.id, from, to, dataPath, "componentId", formIds) : renameComponentSource(target.id, from, to);
     case "value-path":
       return renameBinding(target.path, from, to, dataPath, reference.site.property);
     case "template":
@@ -134,13 +136,15 @@ function renamedValue(reference: Reference, from: string, to: string, dataPath: 
  * says (with no id renamed when `from` is empty): every layout's condition, a generated layout's
  * bindings, texts and expressions, and a template layout's sources. The ids of the layouts that
  * changed, in order, and the formulas that spell `from` but do not parse (the condition's, then
- * the fields', then the areas'). The block itself when no layout changed.
+ * the fields', then the areas'). The block itself when no layout changed. `formIds`, the form's
+ * ids, tell a field's binding by id from one by a bare data key ({@link renameBinding}).
  */
 export function renamePdfReferences(
   configuration: PdfConfiguration,
   from: string,
   to: string,
-  dataPath?: ValuePathMoves
+  dataPath?: ValuePathMoves,
+  formIds?: ReadonlySet<string>
 ): { configuration: PdfConfiguration; renamed: string[]; unparsed: PdfRenameUnparsed[] } {
   const renamed: string[] = [];
   const changed = new Set<number>();
@@ -154,7 +158,7 @@ export function renamePdfReferences(
     }
     const where = reference.site.binding === undefined ? "when" : `${reference.site.binding.list}[${reference.site.binding.index}]`;
     const current = reference.target.type === "component" ? reference.target.id : reference.target.type === "value-path" ? reference.target.path : reference.target.type === "template" ? reference.target.text : reference.target.type === "expression" ? reference.target.tree : reference.target.type === "formula" ? reference.target.source : undefined;
-    const next = renamedValue(reference, from, to, dataPath, (formula) => unparsed.push({ layoutId: layout.id, where, formula }));
+    const next = renamedValue(reference, from, to, dataPath, (formula) => unparsed.push({ layoutId: layout.id, where, formula }), formIds);
     if (next !== current) {
       edits.push({ path: reference.site.path, op: "set", value: next });
       if (!changed.has(layout.index)) {

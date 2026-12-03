@@ -433,6 +433,10 @@ release across npm, Maven Central and PyPI. 0.1.0 is published to npm only. What
   The kernel's driver (in-process and the sandbox's `test` op) no longer reads a hidden field with
   `hiddenRequiredBehavior: "required"` alone as required; it needs `hiddenValidationBehavior: "validate"` too, as
   the browser's driver and `requiredMap()` say. A test recorded from a journey's Try it no longer fails on the server.
+- PDF builder: a generated layout's field bound by a bare data key (`amt`, a field's `dataKey`, not any component's
+  id) follows when that data moves, in the catalog and in an open designer, and Undo and Redo take it back and forth
+  with the edit. A delete no longer lists or clears a field binding that is the id of a component it leaves, because
+  the renderer prints that component, even when the deleted field's data sits at the same path.
 
 ## [0.1.0] - 2026-11-26
 

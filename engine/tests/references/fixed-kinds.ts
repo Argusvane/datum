@@ -6,6 +6,8 @@
  * the oracle byte for byte. Each mask names the behaviour that changed.
  */
 import { validateJourneyShape } from "../../form-engine/core/schema/journey.js";
+import type { ComponentNode } from "../../form-engine/core/schema/types.js";
+import { buildDataPaths } from "../../form-engine/core/tree/data-scope.js";
 import { isRecord } from "../../form-engine/core/util/values.js";
 
 /** Whether a journey condition is an expression tree (or the object form's `expression`), not a formula. */
@@ -172,6 +174,28 @@ export function withoutPdfFieldBindings<T>(pdf: T): T {
   const copy = structuredClone(pdf);
   eachPdfNode(copy, (node) => {
     if (node.type === "pdf-field" && isRecord(node.configuration)) {
+      delete node.configuration.componentId;
+    }
+  });
+  return copy;
+}
+
+/**
+ * For a delete: a generated layout's field binding (`componentId`) that is the id of one component
+ * and the value path of another. The renderer prints the component whose id it is, so a delete of
+ * the other no longer lists or clears it (the legacy delete read it by the path as well).
+ */
+export function withoutPdfFieldBindingsIdAndPath<T>(pdf: T, root: ComponentNode): T {
+  const paths = buildDataPaths(root);
+  const ambiguous = new Set<string>();
+  for (const [id, path] of paths) {
+    if (path !== id && paths.has(path)) {
+      ambiguous.add(path);
+    }
+  }
+  const copy = structuredClone(pdf);
+  eachPdfNode(copy, (node) => {
+    if (node.type === "pdf-field" && isRecord(node.configuration) && ambiguous.has(node.configuration.componentId as string)) {
       delete node.configuration.componentId;
     }
   });

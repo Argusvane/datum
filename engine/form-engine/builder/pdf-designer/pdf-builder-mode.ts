@@ -76,6 +76,7 @@ import {
 } from "../../render/pdf/pdf-provider.js";
 import { renderFormPdf, type RenderFormPdfResult } from "../../render/pdf/pdf-service.js";
 import { BuilderController, type BuilderChangeReason, type BuilderControllerOptions, type BuilderNote, type InsertComponentsResult, type TranslatableText } from "../controller/builder-controller.js";
+import { collectIds } from "../controller/controller-tree-shape.js";
 import type {
   BuilderDocument,
   BuilderDocuments,
@@ -1369,8 +1370,8 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
    * `scopeData`; `BuilderChangeEvent.dataMoved`): every layout's path sources and
    * collection paths follow the moves, as they follow a rename's, and the block's change is a
    * step of the form's history that joins the edit's own. The moves of one edit are applied as
-   * one map, so two keys swapped stay swapped. Conditions and component bindings address
-   * components by id, so they stay.
+   * one map, so two keys swapped stay swapped. Conditions address components by id, so they
+   * stay; a field's binding stays on an id and follows as a value path (`renameBinding`).
    */
   public formDataMoved(moves: readonly ValuePathMove[]): void {
     const real = moves.filter((move) => move.from !== "" && move.from !== move.to);
@@ -1386,7 +1387,7 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
       return;
     }
     const blockBefore = this.model.configuration;
-    const followed = renamePdfLayoutConditions(this.model.configuration, from, to, dataPath);
+    const followed = renamePdfLayoutConditions(this.model.configuration, from, to, dataPath, this.formIds());
     const rewritten: string[] = [];
     for (const id of followed.renamed) {
       const layout = pdfLayoutsOf(followed.configuration).find((entry) => entry.id === id);
@@ -1437,6 +1438,7 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
    */
   private followInTrees(from: string, to: string, dataPath: ValuePathMoves | undefined, options: { unrecorded: boolean; report: boolean }): LayoutEntry[] {
     const changed: LayoutEntry[] = [];
+    const formIds = this.formIds();
     this.syncingName = true;
     try {
       for (const entry of [...this.entries.values()]) {
@@ -1444,7 +1446,7 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
           continue;
         }
         // The committed condition in place, and the Rules tab's unsaved one renamed with it.
-        let moved = followRenameInLayoutTree(entry.controller, from, to, dataPath, { unrecorded: options.unrecorded });
+        let moved = followRenameInLayoutTree(entry.controller, from, to, dataPath, { unrecorded: options.unrecorded, formIds });
         // An open template designer's fields and areas hold their formulas in the tree too (it was made by the chunk, which is in).
         if (entry.template && this.chunk) {
           const followedTree = this.chunk.followRenameInTemplateTree(entry.controller, from, to, dataPath, { unrecorded: options.unrecorded });
@@ -1514,6 +1516,11 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
       },
       undo: () => carry(true, () => block.undo())
     };
+  }
+
+  /** The form's ids, which tell a field bound by a bare data key from one bound by an id (`renameBinding`). */
+  private formIds(): Set<string> {
+    return new Set(collectIds(this.options.formRoot()));
   }
 
   /** A formula a rename could not follow, said on the layout's status line and through `onError`. */

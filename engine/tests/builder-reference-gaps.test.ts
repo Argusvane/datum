@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { BuilderController, dependentLines } from "../form-engine/builder/controller/builder-controller.js";
+import { collectIds } from "../form-engine/builder/controller/controller-tree-shape.js";
 import { renameReferencesInConfiguration } from "../form-engine/builder/journey-designer/journey-config-rename.js";
 import { renamePlaceholderPaths } from "../form-engine/builder/formula/rename.js";
 import { missingLayoutBindings } from "../form-engine/builder/pdf-designer/layout-bindings.js";
@@ -58,12 +59,14 @@ export function harness(root: ComponentNode, blocks: { journeys?: unknown; pdf?:
     if (rename && rename.from !== rename.to && held.journeys!.value !== undefined) {
       held.journeys!.value = renameReferencesInConfiguration(held.journeys!.value as never, rename.from, rename.to);
     }
+    // As the PDF mode gives them: the form's ids, which tell a binding by id from one by a data key.
+    const formIds = new Set(collectIds(ctrl.snapshot()));
     if (rename && rename.from !== rename.to && held.pdf!.value !== undefined) {
       const dataPath = event.renamed?.dataPath;
-      held.pdf!.value = renamePdfLayoutConditions(held.pdf!.value as never, rename.from, rename.to, dataPath ? [dataPath] : undefined).configuration;
+      held.pdf!.value = renamePdfLayoutConditions(held.pdf!.value as never, rename.from, rename.to, dataPath ? [dataPath] : undefined, formIds).configuration;
     }
     if (event.dataMoved && event.dataMoved.length > 0 && held.pdf!.value !== undefined) {
-      held.pdf!.value = renamePdfLayoutConditions(held.pdf!.value as never, "", "", [...event.dataMoved]).configuration;
+      held.pdf!.value = renamePdfLayoutConditions(held.pdf!.value as never, "", "", [...event.dataMoved], formIds).configuration;
     }
   });
   return { ctrl, held };
@@ -461,6 +464,45 @@ describe("a PDF field's and a template source's component id, as the renderer re
     expect(ids(held.pdf!)).toEqual(["g.inner", "amount.first", "amount"]);
     ctrl.undo();
     expect(ids(held.pdf!)).toEqual(["grp.inner", "amount.first", "amount"]);
+  });
+
+  it("a field bound by a bare data key: the delete, the missing check and a move of data read it as the renderer does, an id first", () => {
+    // `price` keeps its answer at `amt`; `fee` keeps its answer at `rate`, which is also the id of
+    // another field, so a binding `rate` prints the field `rate` (`PdfModelIndex.named`).
+    const keyed = (): ComponentNode => ({
+      ...form(),
+      children: {
+        content: [
+          { id: "price", type: "text", configuration: { label: "Price", dataKey: "amt" } },
+          { id: "rate", type: "text", configuration: { label: "Rate", dataKey: "r" } },
+          { id: "fee", type: "text", configuration: { label: "Fee", dataKey: "rate" } }
+        ]
+      }
+    });
+    const bound = (): unknown => generated([
+      { id: "byKey", type: "pdf-field", configuration: { componentId: "amt" } },
+      { id: "byId", type: "pdf-field", configuration: { componentId: "rate" } }
+    ]);
+    const nodes = (ctrl: BuilderController, id: string): unknown[] => ctrl.dependentsOf(id).map((entry) => entry.kind === "pdf" && `${entry.where}:${entry.detail}`);
+    const { ctrl, held } = harness(keyed(), { pdf: bound() });
+    expect(missingLayoutBindings(ctrl.snapshot(), held.pdf!.value as never)).toEqual([]);
+    expect(nodes(ctrl, "price")).toEqual(["node:byKey"]);
+    expect(nodes(ctrl, "rate")).toEqual(["node:byId"]);
+    // `fee`'s data is at `rate`, but the binding names the field whose id it is.
+    expect(nodes(ctrl, "fee")).toEqual([]);
+    ctrl.remove("fee", { removeReferences: true });
+    expect(ids(held.pdf!)).toEqual(["amt", "rate"]);
+    ctrl.undo();
+    // A move of `price`'s data takes the binding with it; one of `fee`'s leaves the id alone.
+    ctrl.setProperty("price", "dataKey", "cost");
+    ctrl.setProperty("fee", "dataKey", "charge");
+    expect(ids(held.pdf!)).toEqual(["cost", "rate"]);
+    expect(missingLayoutBindings(ctrl.snapshot(), held.pdf!.value as never)).toEqual([]);
+    ctrl.undo();
+    ctrl.undo();
+    expect(ids(held.pdf!)).toEqual(["amt", "rate"]);
+    ctrl.redo();
+    expect(ids(held.pdf!)).toEqual(["cost", "rate"]);
   });
 
   it("a template source's id follows a rename only as the whole id, in the catalog and in an open template designer alike", () => {
