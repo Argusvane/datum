@@ -1027,7 +1027,9 @@ describe("journey runtime: presentations — one lookup for a node's state", () 
     expect(runtime.effectiveState("secret")).toMatchObject({ visible: false, runValidation: false, requiredApplies: false });
     expect(runtime.effectiveState("more_info")).toMatchObject({ visible: false, runValidation: false });
     expect(runtime.isRequired("secret")).toBe(true);
-    expect(runtime.requiredMap().get("more_info")).toBe(true);
+    // Required by its tick, but not held to it while off the path: the map says what a submission holds.
+    expect(runtime.isRequired("more_info")).toBe(true);
+    expect(runtime.requiredMap().get("more_info")).toBe(false);
     expect(runtime.effectiveStatesMap().get("nick")).toMatchObject({ visible: true, runValidation: true });
 
     // An own field's shape is held like a form field's.

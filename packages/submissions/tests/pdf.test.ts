@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { X509Certificate } from "node:crypto";
 import type { FormDefinition, PdfGeneratedLayout, PdfTemplateLayout } from "@argusvane/datum-engine";
-import { DEFAULT_FONT_PACK, createInProcessPdfProvider, handlePdfRequest, loadFontPack, parseCertificate } from "@argusvane/datum-pdf-kernel";
+import { DEFAULT_FONT_PACK, createInProcessPdfProvider, handlePdfRequest, loadFontPack, mintSelfSignedCertificate, parseCertificate } from "@argusvane/datum-pdf-kernel";
 
 import {
   InMemorySubmissionStore,
@@ -9,6 +9,7 @@ import {
   base64ToBytes,
   buildSubmissionAttachment,
   bytesDigest,
+  bytesToBase64,
   createKernelValidator,
   createProviderPdfRenderer,
   createServerKeys,
@@ -57,6 +58,69 @@ describe("the server's signing identity", () => {
     expect(signer.certificates).toEqual([a.certificateDer]);
     const value = await signer.sign(new TextEncoder().encode("hello"), "ECDSA-P256-SHA256");
     expect(value.length).toBe(64);
+  });
+
+  it("replaces a stored certificate minted the old way (a bare r‖s for its signature) with a fresh key and one that verifies, and says why", async () => {
+    // What the server stored before r‖s was always read as r‖s: one signer's value in 256 starts with 0x30 and was carried as it was.
+    const subtle = crypto.subtle;
+    const pair = (await subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"])) as CryptoKeyPair;
+    const spki = new Uint8Array(await subtle.exportKey("spki", pair.publicKey));
+    let tbs: Uint8Array | undefined;
+    let raw: Uint8Array | undefined;
+    await mintSelfSignedCertificate({
+      spki,
+      subject: { commonName: "Old server" },
+      notBefore: "2026-01-01T00:00:00.000Z",
+      notAfter: "2036-01-01T00:00:00.000Z",
+      sign: async (bytes) => {
+        tbs = bytes;
+        do {
+          raw = new Uint8Array(await subtle.sign({ name: "ECDSA", hash: "SHA-256" }, pair.privateKey, bytes as BufferSource));
+        } while (raw[0] !== 0x30);
+        return raw;
+      }
+    });
+    const tlv = (tag: number, body: Uint8Array): Uint8Array => new Uint8Array([tag, ...(body.length < 128 ? [body.length] : body.length < 256 ? [0x81, body.length] : [0x82, body.length >> 8, body.length & 0xff]), ...body]);
+    const ecdsaWithSha256 = new Uint8Array([0x30, 0x0a, 0x06, 0x08, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x04, 0x03, 0x02]);
+    const old = tlv(0x30, new Uint8Array([...tbs!, ...ecdsaWithSha256, ...tlv(0x03, new Uint8Array([0, ...raw!]))]));
+    expect(new X509Certificate(Buffer.from(old)).verify(new X509Certificate(Buffer.from(old)).publicKey)).toBe(false);
+    const oldMaterial = {
+      algorithm: "ECDSA-P256-SHA256" as const,
+      privateKeyPkcs8: bytesToBase64(new Uint8Array(await subtle.exportKey("pkcs8", pair.privateKey))),
+      certificateDer: bytesToBase64(old),
+      subject: "CN=Old server",
+      createdAt: "2026-01-01T00:00:00.000Z"
+    };
+    const store = new InMemorySubmissionStore();
+    await store.putKeyMaterial(oldMaterial);
+    const warnings: string[] = [];
+    const keys = createServerKeys(store, { commonName: "Test server", clock: fixedClock(), warn: (message) => warnings.push(message) });
+
+    const [replaced, again] = await Promise.all([keys.material(), keys.material()]);
+    expect(again.certificateDer).toBe(replaced.certificateDer);
+    expect(replaced.certificateDer).not.toBe(oldMaterial.certificateDer);
+    expect(replaced.privateKeyPkcs8).not.toBe(oldMaterial.privateKeyPkcs8);
+    expect((await store.getKeyMaterial())?.certificateDer).toBe(replaced.certificateDer);
+    const certificate = new X509Certificate(Buffer.from(base64ToBytes(replaced.certificateDer)));
+    expect(certificate.verify(certificate.publicKey)).toBe(true);
+    expect(certificate.subject).toContain("CN=Test server");
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toMatch(/stored signing certificate .*CN=Old server.* does not verify/);
+    // Once replaced, the new identity stays: no second mint, no second warning.
+    expect((await keys.material()).certificateDer).toBe(replaced.certificateDer);
+    expect((await createServerKeys(store, { warn: (message) => warnings.push(message) }).material()).certificateDer).toBe(replaced.certificateDer);
+    expect(warnings).toHaveLength(1);
+  });
+
+  it("leaves a sound stored certificate as it is: the same bytes and the same key, and nothing said", async () => {
+    const store = new InMemorySubmissionStore();
+    const sound = await mintServerKey({ commonName: "Kept", clock: fixedClock() });
+    await store.putKeyMaterial(sound);
+    const warnings: string[] = [];
+    const material = await createServerKeys(store, { warn: (message) => warnings.push(message) }).material();
+    expect(material).toEqual(sound);
+    expect(await store.getKeyMaterial()).toEqual(sound);
+    expect(warnings).toEqual([]);
   });
 
   it("mints material with a clock and a subject of the caller's", async () => {

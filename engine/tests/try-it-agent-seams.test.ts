@@ -153,6 +153,17 @@ describe("check(): the panel's own Check, handed back", () => {
     expect(drawnProblems(agent.panel)[0]).toContain(outcome.problems[0]!.message);
   });
 
+  it("draws the site's catalog wording for the person, and hands back the form's own beside it", async () => {
+    const agent = made({ answers: { email: "ana@example.org" } });
+    agent.controller.setTranslationCatalog({ en: { components: { fullName: { label: "Nom (catalogue)" } }, texts: { messages: { required: "Requis (catalogue)" } } } } as never);
+    const outcome = await agent.tryIt.check();
+    expect(outcome.problems).toEqual([
+      { componentId: "fullName", label: "Nom (catalogue)", message: "Requis (catalogue)", own: { label: "Full name", message: expect.not.stringContaining("catalogue") } }
+    ]);
+    expect(drawnProblems(agent.panel)[0]).toContain("Nom (catalogue)");
+    expect(drawnProblems(agent.panel)[0]).toContain("Requis (catalogue)");
+  });
+
   it("answers no problems on answers the form takes, and the panel says so as the person's Check does", async () => {
     const agent = made({ answers: { fullName: "Ana", email: "ana@example.org" } });
     const person = made({ answers: { fullName: "Ana", email: "ana@example.org" } });

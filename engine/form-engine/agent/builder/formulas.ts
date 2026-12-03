@@ -5,6 +5,10 @@
  * (`unknown-field`, a warning, never a refusal); and the editor's lint, only when the formula
  * editor's chunk is already on the page. No tool, read or write, ever fetches that chunk.
  *
+ * A formula reads a field by its component id; a data key moves only where the answer is
+ * stored. So a name that is a field's data path (`billing.street` for `billing_street`) is
+ * `unknown-field` too, and its suggestion is the id that holds it.
+ *
  * The parse is the kernel's (`kernelParseFormula`), the same one the inspector, the runtime and
  * the sandbox run, so a formula the agent is told parses is one the person's form runs.
  */
@@ -57,10 +61,11 @@ export type RuleParse =
   | { ok: true; formula: string; blank: boolean; paths: FormulaPathRef[]; parsed: FormulaParseResult }
   | { ok: false; formula: string; problem: FormulaProblem };
 
-/** What a batch adds to the form before it is written: its ids and value paths count as known names. */
+/** What a batch adds to the form before it is written: its ids count as known names, and its data paths name the ids that hold them. */
 export interface PendingNames {
   ids?: Iterable<string>;
-  paths?: Iterable<string>;
+  /** Data path to the id of the component that would be stored there. */
+  paths?: ReadonlyMap<string, string>;
 }
 
 export interface FormulaChecker {
@@ -100,15 +105,32 @@ function invalidShapeProblem(rule: RuleRef, source: unknown): FormulaProblem {
   return problem;
 }
 
+/** The form's names for formulas, once per call (the walk costs a pass over the tree). */
+interface FormulaNames {
+  /** The fields a formula may read, each by its component id. */
+  fields: FormulaField[];
+  /** Every component id. */
+  ids: Set<string>;
+  /** A field's data path, where it is not its id, to that id. */
+  holders: Map<string, string>;
+}
+
 /** The fields a formula may read, once per call (the walk costs a pass over the tree). */
-function fieldsOf(scope: BuilderCallScope): { fields: FormulaField[]; ids: Set<string> } {
-  const cached = scope.cache.get("formula-fields") as { fields: FormulaField[]; ids: Set<string> } | undefined;
+function fieldsOf(scope: BuilderCallScope): FormulaNames {
+  const cached = scope.cache.get("formula-fields") as FormulaNames | undefined;
   if (cached !== undefined) {
     return cached;
   }
   const controller = scope.controller;
   const root = controller.snapshot();
-  const fields = formulaFieldsOf(root, { dataPathOf: (id) => controller.dataPathOf(id), locale: controller.currentLocale(), translations: controller.translations() });
+  const fields = formulaFieldsOf(root, { locale: controller.currentLocale(), translations: controller.translations() });
+  const holders = new Map<string, string>();
+  for (const field of fields) {
+    const path = controller.dataPathOf(field.path);
+    if (path !== undefined && path !== field.path && !holders.has(path)) {
+      holders.set(path, field.path);
+    }
+  }
   const ids = new Set<string>();
   const stack = [root];
   while (stack.length > 0) {
@@ -121,9 +143,33 @@ function fieldsOf(scope: BuilderCallScope): { fields: FormulaField[]; ids: Set<s
       stack.push(...group);
     }
   }
-  const entry = { fields, ids };
+  const entry = { fields, ids, holders };
   scope.cache.set("formula-fields", entry);
   return entry;
+}
+
+/**
+ * What a formula should have read for `path` when it, or a leading part of it
+ * (`billing.street.line1`), is a field's data path rather than an id: the id that holds it, with
+ * the rest of the path after it. The longest part wins, and an id at any length reads by id
+ * (a name that is both an id and another field's data path is the id's). `undefined` when no
+ * field is stored there.
+ */
+function holderOf(path: string, ids: ReadonlySet<string>, holders: ReadonlyMap<string, string>, pending: PendingNames | undefined, added: ReadonlySet<string>): string | undefined {
+  for (let at = path.length; at > 0; at -= 1) {
+    if (at < path.length && path.charAt(at) !== "." && path.charAt(at) !== "[") {
+      continue;
+    }
+    const lead = path.slice(0, at);
+    if (ids.has(lead) || added.has(lead)) {
+      return undefined;
+    }
+    const id = pending?.paths?.get(lead) ?? holders.get(lead);
+    if (id !== undefined) {
+      return id + path.slice(at);
+    }
+  }
+  return undefined;
 }
 
 /** Whether `path` or one of its leading parts (`address` of `address.city`, `items` of `items[0]`) is in `known`. */
@@ -175,13 +221,19 @@ export function createFormulaChecker(signatures: () => readonly FormulaFunctionS
     },
 
     unknownFields(scope, rule, pending) {
-      const { fields, ids } = fieldsOf(scope);
-      const extra = new Set<string>([...(pending?.ids ?? []), ...(pending?.paths ?? [])]);
+      const { fields, ids, holders } = fieldsOf(scope);
+      const added = new Set<string>(pending?.ids ?? []);
       const problems: FormulaProblem[] = [];
       const reported = new Set<string>();
       for (const ref of rule.paths) {
         const path = ref.path;
-        if (path.startsWith("@") || isScopedExpressionPath(path) || isKnownFormulaPath(path, fields) || knownByPrefix(path, ids) || knownByPrefix(path, extra)) {
+        if (path.startsWith("@") || isScopedExpressionPath(path)) {
+          continue;
+        }
+        // A field's data path is not a name a formula reads, even where it starts with a
+        // container's id (`billing.street` under `billing`): the id that holds it is.
+        const holder = holderOf(path, ids, holders, pending, added);
+        if (holder === undefined && (isKnownFormulaPath(path, fields) || knownByPrefix(path, ids) || knownByPrefix(path, added))) {
           continue;
         }
         const key = `${ref.start}:${ref.end}`;
@@ -189,13 +241,13 @@ export function createFormulaChecker(signatures: () => readonly FormulaFunctionS
           continue;
         }
         reported.add(key);
-        const nearest = suggestFormulaField(path, fields);
+        const suggestion = holder ?? suggestFormulaField(path, fields)?.path;
         let message = builderText("formula.unknownField", { name: path }, scope.words.options());
         const problem: FormulaProblem = { propertyPath: `rules.${rule.key}`, formula: rule.formula, code: "unknownField", message, start: ref.start, end: ref.end };
-        if (nearest !== undefined) {
-          message += " " + builderText("formula.unknownField.hint", { suggestion: nearest.path }, scope.words.options());
+        if (suggestion !== undefined) {
+          message += " " + builderText("formula.unknownField.hint", { suggestion }, scope.words.options());
           problem.message = message;
-          problem.suggestion = nearest.path;
+          problem.suggestion = suggestion;
         }
         if (rule.componentId !== undefined) {
           problem.componentId = rule.componentId;

@@ -1,5 +1,5 @@
 import { createWebCryptoPdfSigner, type PdfSigner } from "@argusvane/datum-engine";
-import { mintSelfSignedCertificate, parseCertificate } from "@argusvane/datum-pdf-kernel";
+import { mintSelfSignedCertificate, parseCertificate, verifySelfSignedCertificate } from "@argusvane/datum-pdf-kernel";
 
 import { base64ToBytes, bytesToBase64 } from "../pdf/submission-attachment.js";
 import type { SubmissionStore } from "../store/submission-store.js";
@@ -12,6 +12,10 @@ import type { StoredKeyMaterial } from "../types.js";
  * server samples. The key never leaves the host: the `PdfSigner` the kernel is handed signs
  * with it and hands back the value. A deployment replaces this with a key file, a hardware
  * token or a KMS behind the same `PdfSigner` shape.
+ *
+ * A stored certificate is checked when it is first read: one that does not verify under its own
+ * key (minted before the kernel always read the signer's `r‖s` as `r‖s`, one in 256 of them) is
+ * replaced by a fresh key and certificate, with a warning saying why.
  */
 export interface ServerKeyOptions {
   commonName?: string;
@@ -20,6 +24,8 @@ export interface ServerKeyOptions {
   days?: number;
   subtle?: SubtleCrypto;
   clock?: () => Date;
+  /** Where the warning goes when a stored certificate is replaced; `console.warn` when absent. */
+  warn?: (message: string) => void;
 }
 
 export interface ServerKeys {
@@ -84,21 +90,29 @@ export function createServerSigner(material: StoredKeyMaterial, subtle?: SubtleC
 export function createServerKeys(store: SubmissionStore, options: ServerKeyOptions = {}): ServerKeys {
   let pending: Promise<StoredKeyMaterial> | undefined;
   let signerCache: { for: string; signer: PdfSigner } | undefined;
-  const material = async (): Promise<StoredKeyMaterial> => {
+  /** The stored certificate last found sound (or minted) here, so it is checked once. */
+  let sound: string | undefined;
+  const load = async (): Promise<StoredKeyMaterial> => {
     const existing = await store.getKeyMaterial();
-    if (existing) {
+    if (existing && (existing.certificateDer === sound || (await verifySelfSignedCertificate(base64ToBytes(existing.certificateDer), subtleOf(options))))) {
+      sound = existing.certificateDer;
       return existing;
     }
-    if (!pending) {
-      pending = mintServerKey(options)
-        .then(async (minted) => {
-          await store.putKeyMaterial(minted);
-          return minted;
-        })
-        .finally(() => {
-          pending = undefined;
-        });
+    if (existing) {
+      (options.warn ?? ((message: string) => console.warn(message)))(
+        `datum submissions: the stored signing certificate (${existing.subject}, minted ${existing.createdAt}) does not verify under its own key, so a new key and certificate replace it. Hand out the new certificate (keys.export()) to anyone who trusts this server.`
+      );
     }
+    const minted = await mintServerKey(options);
+    await store.putKeyMaterial(minted);
+    sound = minted.certificateDer;
+    return minted;
+  };
+  // One read at a time, so concurrent callers share one check and at most one mint.
+  const material = (): Promise<StoredKeyMaterial> => {
+    pending ??= load().finally(() => {
+      pending = undefined;
+    });
     return pending;
   };
   return {

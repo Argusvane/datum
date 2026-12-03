@@ -411,6 +411,24 @@ release across npm, Maven Central and PyPI. 0.1.0 is published to npm only. What
   held behind that component's unsaved-edits prompt is dropped when the host removes the mode while the prompt is up;
   answering the prompt then settles only the draft, instead of also removing from, or acting on, the removed mode's
   tree.
+- `serializeDraftFile` sorts a draft file's keys by code unit, as every other sorted-key JSON does, instead of by the
+  machine's collation, so one draft writes the same bytes on every machine. Files written in the earlier order read
+  back as before.
+- Builder: the assistant's `try_it` no longer returns the site's translation catalog wording. Its fields' labels and
+  choices, the labels its refusals and problems name and a Check's problems are worded through the form's own
+  translations, as `get_form`'s are, and `fill` matches a choice by the form's own label. The Try panel still shows
+  the person the catalog's wording.
+- Builder: the assistant's formula check (`set_properties`, `add_components`, `check_form`) warns `unknown-field`
+  about a field's data path (`billing.street` for the field `billing_street`), as the runtime reads a field by its id
+  only, and suggests the id that holds it. Its suggestions for a name no field has are ids too, no longer data paths.
+- `FormRuntime.requiredMap()` reports a hidden field as required only when a submission holds it to that: when it
+  opts in to both `hiddenRequiredBehavior: "required"` and `hiddenValidationBehavior: "validate"`. A hidden field
+  with neither, or with `hiddenRequiredBehavior: "required"` alone, is no longer reported as required. Shown fields,
+  and `isRequired`, are unchanged.
+- Submissions server: a signing certificate stored before the PDF kernel's r‖s fix, whose signature value is a bare
+  r‖s that never verifies, is no longer kept. `createServerKeys` checks the stored certificate when it first reads it
+  (`verifySelfSignedCertificate`, new in the PDF kernel: strict DER, then the signature under its own key) and, when it
+  fails, mints a new key and certificate in its place and logs a warning saying why.
 
 ## [0.1.0] - 2026-11-26
 

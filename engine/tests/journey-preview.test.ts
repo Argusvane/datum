@@ -491,6 +491,20 @@ describe("the session Try it runs", () => {
     expect(preview.runtime).toBe(runtime);
   });
 
+  it("words a check's field through the site's catalog for the person, and hands back the form's own beside it", async () => {
+    const value = setup(deferred());
+    const catalog = { en: { components: { fullName: { label: "Nom (catalogue)" } } } } as never;
+    const preview = session(value, undefined, {
+      formIndex: () => indexJourneyForm(value.form.snapshot(), "en", { catalog }),
+      translations: () => catalog
+    });
+    const runtime = runtimeOf(preview);
+    runtime.setValue("contactMethod", "mail");
+    await runtime.nextPage();
+    const [problem] = await preview.check();
+    expect(problem).toMatchObject({ componentId: "fullName", label: "Nom (catalogue)", own: { label: "Full name", message: problem!.message } });
+  });
+
   it("checks without moving, and a clean path submits with nothing held back", async () => {
     const value = setup(deferred());
     const preview = session(value, undefined, withIndex(value));

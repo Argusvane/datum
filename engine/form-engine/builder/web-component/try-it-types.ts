@@ -72,6 +72,12 @@ export interface TryCheckProblem {
   componentId?: string | undefined;
   label: string;
   message: string;
+  /**
+   * The same problem worded through the form's own translations alone, present only where the
+   * site's translation catalog changed the panel's wording: what an assistant is told, as no
+   * agent tool returns the catalog's values.
+   */
+  own?: { label: string; message: string } | undefined;
 }
 
 /**

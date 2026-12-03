@@ -1,24 +1,11 @@
+import { stableJson } from "../../core/util/values.js";
 import { readDraftJourney, type FormDraft } from "../core/draft-store.js";
 
-function stableObject(input: unknown): unknown {
-  if (Array.isArray(input)) {
-    return input.map(stableObject);
-  }
-
-  if (input && typeof input === "object") {
-    const entries = Object.entries(input as Record<string, unknown>).sort(([a], [b]) =>
-      a.localeCompare(b)
-    );
-
-    return Object.fromEntries(entries.map(([key, value]) => [key, stableObject(value)]));
-  }
-
-  return input;
-}
-
 export function serializeDraftFile(draft: FormDraft): string {
-  // Stable ordering keeps exported draft files deterministic for signing/diffing.
-  return JSON.stringify(stableObject(draft));
+  // Keys sorted by code unit, at every level, so the same draft writes the same bytes on every
+  // machine (collation, `localeCompare`'s order, differs between engines and ICU versions).
+  // Reading a file back never depends on its key order.
+  return stableJson(draft);
 }
 
 export function parseDraftFile(payload: string): FormDraft {

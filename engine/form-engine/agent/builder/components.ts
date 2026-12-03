@@ -821,12 +821,18 @@ export function planComponents(shared: BuilderToolsShared, scope: BuilderCallSco
   const lints: FormulaProblem[] = [];
   const formulaProblems: FormulaProblem[] = [];
   const pendingIds = checkedNodes.map((node) => node.id);
-  let pendingPaths: string[] = [];
+  // Where each added component would be stored, to the id a formula reads it by.
+  const pendingPaths = new Map<string, string>();
   try {
     const paths = buildDataPaths(wouldBeRoot);
-    pendingPaths = pendingIds.map((id) => paths.get(id)).filter((path): path is string => path !== undefined);
+    for (const id of pendingIds) {
+      const path = paths.get(id);
+      if (path !== undefined && path !== id && !pendingPaths.has(path)) {
+        pendingPaths.set(path, id);
+      }
+    }
   } catch {
-    pendingPaths = [];
+    pendingPaths.clear();
   }
   for (const node of checkedNodes) {
     for (const [key, source] of Object.entries(node.rules ?? {})) {

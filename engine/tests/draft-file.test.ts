@@ -40,4 +40,36 @@ describe("draft file serialization", () => {
 
     expect(() => parseDraftFile(JSON.stringify({ id: "d2" }))).toThrow(/Invalid draft file/);
   });
+
+  it("orders keys by code unit, whatever the machine's collation", () => {
+    const payload = serializeDraftFile({
+      id: "d1",
+      formId: "f1",
+      formVersion: "1",
+      runtime: { schemaVersion: "1", rendererVersion: "1.0.0" },
+      locale: "en",
+      values: { b: 1, B: 2, a: 3, _x: 4, "\u00e9": 5, z: { y: 1, Y: 2 } },
+      state: { mode: "normal", touched: [], dirty: [], visitedSteps: [], completedSteps: [] },
+      updatedAt: 1
+    });
+
+    const parsed = JSON.parse(payload) as { values: Record<string, unknown> & { z: Record<string, unknown> } };
+    expect(Object.keys(parsed)).toEqual(["formId", "formVersion", "id", "locale", "runtime", "state", "updatedAt", "values"]);
+    expect(Object.keys(parsed.values)).toEqual(["B", "_x", "a", "b", "z", "\u00e9"]);
+    expect(Object.keys(parsed.values.z)).toEqual(["Y", "y"]);
+  });
+
+  it("reads back a draft file written in the earlier collated order", () => {
+    // How drafts were written before: keys sorted with `localeCompare`, so "a" before "B".
+    const written =
+      '{"formId":"f1","formVersion":"1","id":"d1","locale":"en",' +
+      '"runtime":{"rendererVersion":"1.0.0","schemaVersion":"1"},' +
+      '"state":{"completedSteps":[],"dirty":["a"],"mode":"normal","touched":["a"],"visitedSteps":[]},' +
+      '"updatedAt":1,"values":{"_x":4,"a":3,"b":1,"B":2}}';
+
+    const parsed = parseDraftFile(written);
+    expect(parsed.values).toEqual({ B: 2, _x: 4, a: 3, b: 1 });
+    expect(parsed.state.touched).toEqual(["a"]);
+    expect(parseDraftFile(serializeDraftFile(parsed))).toEqual(parsed);
+  });
 });

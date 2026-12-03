@@ -236,6 +236,10 @@ export function describeProblems(
   const words = areaWords(given);
   const catalog = readValidationMessages(root.configuration);
   const labels = new Map<string, string>();
+  // The form's own translations alone, when the site's catalog is in the sources: each problem
+  // it words differently also carries that wording (`own`), for an assistant.
+  const plain: TextSources | undefined = sources.catalog !== undefined ? { translations: sources.translations } : undefined;
+  const plainLabels = new Map<string, string>();
   // As the renderer words an error: the component's own messages (and its patternMessage) over its containers' over the form's.
   const catalogs = new Map<string, ValidationMessageCatalog | undefined>();
   const walk = (node: ComponentNode, inherited?: ValidationMessageCatalog): void => {
@@ -243,6 +247,10 @@ export function describeProblems(
     catalogs.set(node.id, layered);
     const label = labelIn(node, locale, sources);
     labels.set(node.id, label && label.trim() ? label.trim() : node.id);
+    if (plain !== undefined) {
+      const own = labelIn(node, locale, plain);
+      plainLabels.set(node.id, own && own.trim() ? own.trim() : node.id);
+    }
     for (const children of Object.values(node.children ?? {})) {
       for (const child of children) {
         walk(child, layered);
@@ -250,14 +258,22 @@ export function describeProblems(
     }
   };
   walk(root);
-  return errors.map((error) => {
-    const message = resolveValidationMessage(error, (error.componentId !== undefined ? catalogs.get(error.componentId) : undefined) ?? catalog, locale, sources);
+  const word = (error: ValidationResult["errors"][number], through: TextSources, named: ReadonlyMap<string, string>): { label: string; message: string } => {
+    const message = resolveValidationMessage(error, (error.componentId !== undefined ? catalogs.get(error.componentId) : undefined) ?? catalog, locale, through);
     // Nothing words the code (the page's catalog does that for the live form): the engine's description of it.
     const described = message === error.code ? ENGINE_VALIDATION_CODES.find((entry) => entry.code === error.code)?.label : undefined;
     return {
-      componentId: error.componentId,
-      label: error.componentId !== undefined ? (labels.get(error.componentId) ?? error.componentId) : words.text("try.theForm"),
+      label: error.componentId !== undefined ? (named.get(error.componentId) ?? error.componentId) : words.text("try.theForm"),
       message: described ?? message
+    };
+  };
+  return errors.map((error) => {
+    const shown = word(error, sources, labels);
+    const own = plain !== undefined ? word(error, plain, plainLabels) : shown;
+    return {
+      componentId: error.componentId,
+      ...shown,
+      ...(own.label !== shown.label || own.message !== shown.message ? { own } : {})
     };
   });
 }
