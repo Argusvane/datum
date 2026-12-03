@@ -131,10 +131,17 @@ def font(id, family, weight, file):
     return {"id": id, "family": family, "weight": weight, "style": "normal", "data": data}
 
 
-FONTS = [font("dejavu-sans", "sans-serif", 400, "DejaVuSans.ttf"), font("dejavu-sans-bold", "sans-serif", 700, "DejaVuSans-Bold.ttf")]
+FONTS = [
+    font("dejavu-sans", "sans-serif", 400, "DejaVuSans.ttf"),
+    font("dejavu-sans-bold", "sans-serif", 700, "DejaVuSans-Bold.ttf"),
+]
 
 # What the Country select shows, resolved here: the layout's "{{country}}" writes the option's label.
-COUNTRIES = [{"value": "CA", "label": "Canada"}, {"value": "US", "label": "United States"}, {"value": "MX", "label": "Mexico"}]
+COUNTRIES = [
+    {"value": "CA", "label": "Canada"},
+    {"value": "US", "label": "United States"},
+    {"value": "MX", "label": "Mexico"},
+]
 
 # What becomes of the filled fields. "editable" leaves them fields a reader may still change;
 # "readonly" locks each one the fill touched; "flatten" burns the values into the page and drops
@@ -152,27 +159,46 @@ def submit(envelope: dict):
     submission = envelope["submission"]
     locale = submission.get("locale", "en")
     # The journey, if the answers came through one: the path is worked out again from the values (see journey_of).
-    context = {"formId": FORM["id"], "form": FORM["root"], "values": submission["values"], "locale": locale, "journey": journey_of(submission), "optionSnapshot": {"countries": COUNTRIES}}
+    context = {
+        "formId": FORM["id"],
+        "form": FORM["root"],
+        "values": submission["values"],
+        "locale": locale,
+        "journey": journey_of(submission),
+        "optionSnapshot": {"countries": COUNTRIES},
+    }
     outcome = json.loads(qjs(VALIDATE, json.dumps(context), 0.25, 32 * 1024 * 1024))
     if outcome["errors"]:  # 422 with codes and fields, never text; the page's messages word them
         errors = [{"field": e.get("componentId"), "code": e["code"]} for e in outcome["errors"]]
         return JSONResponse(status_code=422, content={"errors": errors})
-    response = render({
-        "abi": "1.0.0",
-        "op": "document",
-        "form": FORM["root"],
-        # The template layout, inline, with this server's fill options: this server's choice, so no
-        # layout's "when" is tried, and the bytes below are that layout's.
-        "layout": {**LAYOUT, "options": {"flatten": FIELDS == "flatten", "readOnly": FIELDS == "readonly", "appearances": "regenerate"}},
-        # The PDF to fill: the bytes the layout's source names, resolved by this server.
-        "template": {"data": TEMPLATE},
-        "values": outcome["values"],
-        "locale": locale,  # the language template texts resolve in: the country's name, here
-        "optionSnapshot": {"country": COUNTRIES},
-        "fonts": FONTS,
-        # The only time and identity the program ever sees: the same request gives the same bytes.
-        "env": {"createdAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z"), "documentId": str(uuid.uuid4())},
-    })
+    response = render(
+        {
+            "abi": "1.0.0",
+            "op": "document",
+            "form": FORM["root"],
+            # The template layout, inline, with this server's fill options: this server's choice, so no
+            # layout's "when" is tried, and the bytes below are that layout's.
+            "layout": {
+                **LAYOUT,
+                "options": {
+                    "flatten": FIELDS == "flatten",
+                    "readOnly": FIELDS == "readonly",
+                    "appearances": "regenerate",
+                },
+            },
+            # The PDF to fill: the bytes the layout's source names, resolved by this server.
+            "template": {"data": TEMPLATE},
+            "values": outcome["values"],
+            "locale": locale,  # the language template texts resolve in: the country's name, here
+            "optionSnapshot": {"country": COUNTRIES},
+            "fonts": FONTS,
+            # The only time and identity the program ever sees: the same request gives the same bytes.
+            "env": {
+                "createdAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z"),
+                "documentId": str(uuid.uuid4()),
+            },
+        }
+    )
     if not response["ok"]:  # {"code": "template" | "font" | "internal", "message": ...}
         return JSONResponse(status_code=500, content={"error": response["error"]})
     # The fill report, one entry per mapped field: filled; cleared (no answer, or one a rule hid);
@@ -182,7 +208,10 @@ def submit(envelope: dict):
     return Response(
         content=base64.b64decode(response["bytes"]),
         media_type="application/pdf",
-        headers={"Content-Disposition": 'attachment; filename="customer-intake-filled.pdf"', "X-Page-Count": str(response["pageCount"])},
+        headers={
+            "Content-Disposition": 'attachment; filename="customer-intake-filled.pdf"',
+            "X-Page-Count": str(response["pageCount"]),
+        },
     )
 
 

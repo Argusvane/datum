@@ -136,7 +136,9 @@ def key_type_of(public_key: Any) -> str:
     if isinstance(public_key, rsa.RSAPublicKey):
         return "RSA%d" % public_key.key_size
     if isinstance(public_key, ec.EllipticCurvePublicKey):
-        return {"secp256r1": "ECCP256", "secp384r1": "ECCP384"}.get(public_key.curve.name, "EC-" + public_key.curve.name)
+        return {"secp256r1": "ECCP256", "secp384r1": "ECCP384"}.get(
+            public_key.curve.name, "EC-" + public_key.curve.name
+        )
     if isinstance(public_key, ed25519.Ed25519PublicKey):
         return "ED25519"
     if isinstance(public_key, x25519.X25519PublicKey):
@@ -150,7 +152,9 @@ def describe_certificate(slot: str, cert: Any, metadata: Optional[dict], chain: 
 
     key_type = key_type_of(cert.public_key())
     algorithm = KERNEL_ALGORITHMS.get(key_type)
-    reason = UNUSABLE.get(key_type) or (None if algorithm else "%s is not a key type the PDF kernel signs with" % key_type)
+    reason = UNUSABLE.get(key_type) or (
+        None if algorithm else "%s is not a key type the PDF kernel signs with" % key_type
+    )
     common_names = cert.subject.get_attributes_for_oid(NameOID.COMMON_NAME)
     entry = {
         "slot": slot,
@@ -399,7 +403,10 @@ class NativePrompter:
             if sys.platform == "darwin":
                 self._run(["osascript", "-e", MAC_NOTIFY_SCRIPT], {"DATUM_NOTE": text, "DATUM_NOTE_TITLE": title})
             elif sys.platform.startswith("win"):
-                self._run(["powershell", "-NoProfile", "-NonInteractive", "-Command", WINDOWS_TOAST_SCRIPT], {"DATUM_NOTE": text, "DATUM_NOTE_TITLE": title})
+                self._run(
+                    ["powershell", "-NoProfile", "-NonInteractive", "-Command", WINDOWS_TOAST_SCRIPT],
+                    {"DATUM_NOTE": text, "DATUM_NOTE_TITLE": title},
+                )
             elif shutil.which("notify-send"):
                 self._run(["notify-send", title, text], {})
         except Exception as error:  # a banner is a courtesy, never a failure
@@ -444,11 +451,17 @@ class NativePrompter:
         return done.returncode == 0 and done.stdout.strip() == "sign"
 
     def _windows(self, text: str, title: str) -> Optional[str]:
-        done = self._run(["powershell", "-NoProfile", "-NonInteractive", "-Command", WINDOWS_DIALOG_SCRIPT], {"DATUM_PIN_PROMPT": text, "DATUM_PIN_TITLE": title})
+        done = self._run(
+            ["powershell", "-NoProfile", "-NonInteractive", "-Command", WINDOWS_DIALOG_SCRIPT],
+            {"DATUM_PIN_PROMPT": text, "DATUM_PIN_TITLE": title},
+        )
         return done.stdout if done.returncode == 0 else None
 
     def _windows_confirm(self, text: str, title: str) -> bool:
-        done = self._run(["powershell", "-NoProfile", "-NonInteractive", "-Command", WINDOWS_CONFIRM_SCRIPT], {"DATUM_PIN_PROMPT": text, "DATUM_PIN_TITLE": title})
+        done = self._run(
+            ["powershell", "-NoProfile", "-NonInteractive", "-Command", WINDOWS_CONFIRM_SCRIPT],
+            {"DATUM_PIN_PROMPT": text, "DATUM_PIN_TITLE": title},
+        )
         return done.returncode == 0
 
     def _zenity(self, text: str, title: str) -> Optional[str]:
@@ -456,7 +469,21 @@ class NativePrompter:
         return done.stdout.rstrip("\n") if done.returncode == 0 else None
 
     def _zenity_confirm(self, text: str, title: str) -> bool:
-        done = self._run(["zenity", "--question", "--title", title, "--text", text, "--ok-label", "Sign", "--cancel-label", "Cancel"], {})
+        done = self._run(
+            [
+                "zenity",
+                "--question",
+                "--title",
+                title,
+                "--text",
+                text,
+                "--ok-label",
+                "Sign",
+                "--cancel-label",
+                "Cancel",
+            ],
+            {},
+        )
         return done.returncode == 0
 
     def _kdialog(self, text: str, title: str) -> Optional[str]:
@@ -464,7 +491,9 @@ class NativePrompter:
         return done.stdout.rstrip("\n") if done.returncode == 0 else None
 
     def _kdialog_confirm(self, text: str, title: str) -> bool:
-        done = self._run(["kdialog", "--title", title, "--yes-label", "Sign", "--no-label", "Cancel", "--yesno", text], {})
+        done = self._run(
+            ["kdialog", "--title", title, "--yes-label", "Sign", "--no-label", "Cancel", "--yesno", text], {}
+        )
         return done.returncode == 0
 
     @staticmethod
@@ -481,7 +510,10 @@ class NativePrompter:
 
     def _pinentry_confirm(self, text: str, title: str) -> bool:
         # CONFIRM answers OK, or ERR when the person cancels; every earlier command answers OK too.
-        script = "SETTITLE %s\nSETDESC %s\nSETOK Sign\nSETCANCEL Cancel\nCONFIRM\nBYE\n" % (self._assuan(title), self._assuan(text))
+        script = "SETTITLE %s\nSETDESC %s\nSETOK Sign\nSETCANCEL Cancel\nCONFIRM\nBYE\n" % (
+            self._assuan(title),
+            self._assuan(text),
+        )
         done = self._run(["pinentry"], {}, stdin=script)
         answers = [line for line in done.stdout.splitlines() if line.startswith("OK") or line.startswith("ERR")]
         return done.returncode == 0 and len(answers) >= 6 and answers[5].startswith("OK")
@@ -523,7 +555,12 @@ class Backend(Protocol):
 class YubiKeyBackend:
     """PIV over PC/SC through Yubico's yubikit; every call opens its own connection."""
 
-    def __init__(self, serial: Optional[int] = None, chain: Optional[list[bytes]] = None, log: Callable[[str], None] = lambda _: None) -> None:
+    def __init__(
+        self,
+        serial: Optional[int] = None,
+        chain: Optional[list[bytes]] = None,
+        log: Callable[[str], None] = lambda _: None,
+    ) -> None:
         self.serial = serial
         self.chain = chain or []
         self.log = log
@@ -547,7 +584,9 @@ class YubiKeyBackend:
         try:
             devices = self._list_all_devices()
         except Exception as error:
-            raise AgentError("no_device", "Could not enumerate YubiKeys (is the smart card service running?): %s" % error)
+            raise AgentError(
+                "no_device", "Could not enumerate YubiKeys (is the smart card service running?): %s" % error
+            )
         for device, info in devices:
             if self.serial is None or info.serial == self.serial:
                 return device, info
@@ -582,7 +621,10 @@ class YubiKeyBackend:
                 metadata = None
                 try:
                     meta = session.get_slot_metadata(slot)
-                    metadata = {"pinPolicy": meta.pin_policy.name.lower(), "touchPolicy": meta.touch_policy.name.lower()}
+                    metadata = {
+                        "pinPolicy": meta.pin_policy.name.lower(),
+                        "touchPolicy": meta.touch_policy.name.lower(),
+                    }
                 except self._NotSupportedError:
                     pass
                 except Exception as error:
@@ -618,7 +660,11 @@ class YubiKeyBackend:
             except self._InvalidPinError as error:
                 remaining = getattr(error, "attempts_remaining", None)
                 if remaining == 0:
-                    raise AgentError("pin_blocked", "The PIN is blocked; unblock it with the PUK (ykman piv access unblock-pin)", attemptsRemaining=0)
+                    raise AgentError(
+                        "pin_blocked",
+                        "The PIN is blocked; unblock it with the PUK (ykman piv access unblock-pin)",
+                        attemptsRemaining=0,
+                    )
                 raise AgentError("pin_invalid", "Wrong PIN", attemptsRemaining=remaining)
             try:
                 if key_type.startswith("RSA"):
@@ -684,8 +730,14 @@ class FileBackend:
             else:
                 self.encrypted = True
                 if prompter is None:
-                    raise AgentError("pin_cancelled", "%s is protected by a passphrase and there is no way to ask for it" % self.name)
-                passphrase = prompter.ask_pin("Enter the passphrase of %s to read its certificate.\nIt will be asked again for each signature." % self.name, FILE_DIALOG_TITLE)
+                    raise AgentError(
+                        "pin_cancelled", "%s is protected by a passphrase and there is no way to ask for it" % self.name
+                    )
+                passphrase = prompter.ask_pin(
+                    "Enter the passphrase of %s to read its certificate.\nIt will be asked again for each signature."
+                    % self.name,
+                    FILE_DIALOG_TITLE,
+                )
                 if not passphrase:
                     raise AgentError("pin_cancelled", "No passphrase was given for %s" % self.name)
                 try:
@@ -711,8 +763,13 @@ class FileBackend:
             self.encrypted = True  # "Password was not given but private key is encrypted"
         else:
             try:
-                if key.public_key().public_bytes(_encoding("PEM"), _spki()) != cert.public_key().public_bytes(_encoding("PEM"), _spki()):
-                    raise ValueError("%s is not the key of the certificate in %s" % (self.name, os.path.basename(self.cert_path or "")))
+                if key.public_key().public_bytes(_encoding("PEM"), _spki()) != cert.public_key().public_bytes(
+                    _encoding("PEM"), _spki()
+                ):
+                    raise ValueError(
+                        "%s is not the key of the certificate in %s"
+                        % (self.name, os.path.basename(self.cert_path or ""))
+                    )
             finally:
                 del key
         return cert, [issuer.public_bytes(_der_encoding()) for issuer in issuers]
@@ -845,7 +902,9 @@ class Config:
 class Agent:
     """Everything above the socket: origin policy, the routes, the one-at-a-time signing flow."""
 
-    def __init__(self, config: Config, backend: Backend, prompter: Prompter, log: Callable[[str], None] = lambda _: None) -> None:
+    def __init__(
+        self, config: Config, backend: Backend, prompter: Prompter, log: Callable[[str], None] = lambda _: None
+    ) -> None:
         self.config = config
         self.backend = backend
         self.prompter = prompter
@@ -866,14 +925,20 @@ class Agent:
 
     def certificates(self) -> dict:
         found = self.backend.inventory()
-        return {"agent": self.about(), "devices": found.get("devices", []), "certificates": found.get("certificates", [])}
+        return {
+            "agent": self.about(),
+            "devices": found.get("devices", []),
+            "certificates": found.get("certificates", []),
+        }
 
     def sign(self, body: Any, origin: str) -> dict:
         if not isinstance(body, dict):
             raise AgentError("bad_request", "The body must be a JSON object")
         slot = body.get("slot") or self.config.slot
         if not isinstance(slot, str) or not slot.strip() or slot.lower() not in SLOT_NAMES:
-            raise AgentError("bad_request", "slot must be a PIV slot such as \"9c\", or \"%s\" for a certificate file" % FILE_SLOT)
+            raise AgentError(
+                "bad_request", 'slot must be a PIV slot such as "9c", or "%s" for a certificate file' % FILE_SLOT
+            )
         slot = slot.lower()
         message = unb64(body.get("toBeSigned"), "toBeSigned")
         context = body.get("context") if isinstance(body.get("context"), dict) else {}
@@ -881,16 +946,25 @@ class Agent:
         if entry is None:
             raise AgentError("no_certificate", "Slot %s holds no certificate" % slot)
         if not entry.get("usable") or not entry.get("algorithm"):
-            raise AgentError("unusable_key", entry.get("unusableReason") or "The key in slot %s cannot sign a PDF" % slot)
+            raise AgentError(
+                "unusable_key", entry.get("unusableReason") or "The key in slot %s cannot sign a PDF" % slot
+            )
         algorithm = body.get("algorithm")
         if algorithm is not None and algorithm != entry["algorithm"]:
-            raise AgentError("algorithm_mismatch", "The certificate in slot %s signs with %s, not %s" % (slot, entry["algorithm"], algorithm))
+            raise AgentError(
+                "algorithm_mismatch",
+                "The certificate in slot %s signs with %s, not %s" % (slot, entry["algorithm"], algorithm),
+            )
         if not self.signing.acquire(blocking=False):
             raise AgentError("busy", "Another signature is waiting for the PIN; finish or cancel it first")
         try:
             attempts = self.backend.pin_attempts(slot)
             if attempts == 0:
-                raise AgentError("pin_blocked", "The PIN is blocked; unblock it with the PUK (ykman piv access unblock-pin)", attemptsRemaining=0)
+                raise AgentError(
+                    "pin_blocked",
+                    "The PIN is blocked; unblock it with the PUK (ykman piv access unblock-pin)",
+                    attemptsRemaining=0,
+                )
             digest_prefix = hashlib.sha256(message).hexdigest()[:12]
             text = prompt_text(origin, context, entry, digest_prefix)
             title = dialog_title(entry)
@@ -934,22 +1008,40 @@ def parse_allowed_origin(value: str) -> str:
     """
     text = value.strip()
     if text != value or not text or any(ch.isspace() for ch in text):
-        raise argparse.ArgumentTypeError("%r is not an origin: give http(s)://host[:port], for example https://forms.example" % value)
+        raise argparse.ArgumentTypeError(
+            "%r is not an origin: give http(s)://host[:port], for example https://forms.example" % value
+        )
     try:
         parts = urlsplit(text)
         port = parts.port
     except ValueError:
-        raise argparse.ArgumentTypeError("%r is not an origin: give http(s)://host[:port], for example https://forms.example" % value) from None
+        raise argparse.ArgumentTypeError(
+            "%r is not an origin: give http(s)://host[:port], for example https://forms.example" % value
+        ) from None
     if parts.scheme.lower() not in ("http", "https") or not parts.hostname:
-        raise argparse.ArgumentTypeError("%r is not an origin: give http(s)://host[:port], for example https://forms.example" % value)
-    if parts.username is not None or parts.password is not None or parts.path or parts.query or parts.fragment or text.endswith(("/", "?", "#")):
-        raise argparse.ArgumentTypeError("%r is not an origin: it has a path, query, fragment or credentials; give only http(s)://host[:port]" % value)
+        raise argparse.ArgumentTypeError(
+            "%r is not an origin: give http(s)://host[:port], for example https://forms.example" % value
+        )
+    if (
+        parts.username is not None
+        or parts.password is not None
+        or parts.path
+        or parts.query
+        or parts.fragment
+        or text.endswith(("/", "?", "#"))
+    ):
+        raise argparse.ArgumentTypeError(
+            "%r is not an origin: it has a path, query, fragment or credentials; give only http(s)://host[:port]"
+            % value
+        )
     if port == 0:
         raise argparse.ArgumentTypeError("%r is not an origin: port 0 is not a port a page is served from" % value)
     return text
 
 
-def build_server(config: Config, backend: Backend, prompter: Prompter, log: Callable[[str], None] = lambda _: None) -> ThreadingHTTPServer:
+def build_server(
+    config: Config, backend: Backend, prompter: Prompter, log: Callable[[str], None] = lambda _: None
+) -> ThreadingHTTPServer:
     """A server on 127.0.0.1 only. `port` 0 picks a free port (tests)."""
     agent = Agent(config, backend, prompter, log)
 
@@ -993,7 +1085,11 @@ def build_server(config: Config, backend: Backend, prompter: Prompter, log: Call
             """The Origin the reply may echo, or an `origin_denied` error already sent."""
             origin = self._origin()
             if not agent.origin_allowed(origin):
-                raise AgentError("origin_denied", "Origin %s is not in the agent's allowlist (start it with --allow-origin %s)" % (origin or "(none)", origin or "<origin>"))
+                raise AgentError(
+                    "origin_denied",
+                    "Origin %s is not in the agent's allowlist (start it with --allow-origin %s)"
+                    % (origin or "(none)", origin or "<origin>"),
+                )
             return origin
 
         def _handle(self, route: Callable[[], tuple[int, Optional[dict]]]) -> None:
@@ -1011,7 +1107,10 @@ def build_server(config: Config, backend: Backend, prompter: Prompter, log: Call
                 status = 500
                 self._send(status, AgentError("device_error", "%s: %s" % (type(error).__name__, error)).body(), origin)
             finally:
-                log("%s %s origin=%s -> %d (%.0f ms)" % (self.command, self.path, origin or "-", status, (time.monotonic() - started) * 1000))
+                log(
+                    "%s %s origin=%s -> %d (%.0f ms)"
+                    % (self.command, self.path, origin or "-", status, (time.monotonic() - started) * 1000)
+                )
 
         def _read_body(self) -> Any:
             length = int(self.headers.get("Content-Length") or 0)
@@ -1053,19 +1152,67 @@ def build_server(config: Config, backend: Backend, prompter: Prompter, log: Call
 
 
 def main(argv: Optional[list[str]] = None) -> int:
-    parser = argparse.ArgumentParser(prog=AGENT_NAME, description="Signs Datum PDFs with the certificate on a YubiKey's PIV applet, or with a certificate file on this computer, for a page on this computer.")
-    parser.add_argument("--port", type=int, default=DEFAULT_PORT, help="TCP port on 127.0.0.1 (default %d)" % DEFAULT_PORT)
-    parser.add_argument("--allow-origin", action="append", default=None, type=parse_allowed_origin, metavar="ORIGIN", help="a web origin, http(s)://host[:port] with no path, that may use the agent; repeat for several (required, unless --dev)")
-    parser.add_argument("--dev", action="store_true", help="also allow the Vite dev origins (%s), for working on a page here" % ", ".join(DEV_ORIGINS))
-    parser.add_argument("--slot", default=None, help="the slot a request without one signs with (default 9c, Digital Signature; %s when a certificate file is given)" % FILE_SLOT)
-    parser.add_argument("--serial", type=int, default=None, help="use the YubiKey with this serial number when several are plugged in")
-    parser.add_argument("--chain", default=None, metavar="PEM", help="issuer certificates to send with the leaf (PEM file, any number)")
-    parser.add_argument("--p12", default=None, metavar="FILE", help="a PKCS#12 certificate file (.p12 / .pfx) on this computer to sign with, beside or instead of a YubiKey")
-    parser.add_argument("--key", default=None, metavar="PEM", help="a PEM private key on this computer to sign with (with --cert)")
-    parser.add_argument("--cert", default=None, metavar="PEM", help="the PEM certificate of --key, the leaf first and any issuers after it")
-    parser.add_argument("--allow-no-origin", action="store_true", help="answer requests without an Origin header too (curl, scripts)")
-    parser.add_argument("--terminal-pin", action="store_true", help="ask for the PIN or passphrase in this terminal instead of a native dialog")
-    parser.add_argument("--verbose", "-v", action="store_true", help="log every request to stderr (never the PIN, the passphrase or the bytes)")
+    parser = argparse.ArgumentParser(
+        prog=AGENT_NAME,
+        description="Signs Datum PDFs with the certificate on a YubiKey's PIV applet, or with a certificate file on this computer, for a page on this computer.",
+    )
+    parser.add_argument(
+        "--port", type=int, default=DEFAULT_PORT, help="TCP port on 127.0.0.1 (default %d)" % DEFAULT_PORT
+    )
+    parser.add_argument(
+        "--allow-origin",
+        action="append",
+        default=None,
+        type=parse_allowed_origin,
+        metavar="ORIGIN",
+        help="a web origin, http(s)://host[:port] with no path, that may use the agent; repeat for several (required, unless --dev)",
+    )
+    parser.add_argument(
+        "--dev",
+        action="store_true",
+        help="also allow the Vite dev origins (%s), for working on a page here" % ", ".join(DEV_ORIGINS),
+    )
+    parser.add_argument(
+        "--slot",
+        default=None,
+        help="the slot a request without one signs with (default 9c, Digital Signature; %s when a certificate file is given)"
+        % FILE_SLOT,
+    )
+    parser.add_argument(
+        "--serial", type=int, default=None, help="use the YubiKey with this serial number when several are plugged in"
+    )
+    parser.add_argument(
+        "--chain", default=None, metavar="PEM", help="issuer certificates to send with the leaf (PEM file, any number)"
+    )
+    parser.add_argument(
+        "--p12",
+        default=None,
+        metavar="FILE",
+        help="a PKCS#12 certificate file (.p12 / .pfx) on this computer to sign with, beside or instead of a YubiKey",
+    )
+    parser.add_argument(
+        "--key", default=None, metavar="PEM", help="a PEM private key on this computer to sign with (with --cert)"
+    )
+    parser.add_argument(
+        "--cert",
+        default=None,
+        metavar="PEM",
+        help="the PEM certificate of --key, the leaf first and any issuers after it",
+    )
+    parser.add_argument(
+        "--allow-no-origin", action="store_true", help="answer requests without an Origin header too (curl, scripts)"
+    )
+    parser.add_argument(
+        "--terminal-pin",
+        action="store_true",
+        help="ask for the PIN or passphrase in this terminal instead of a native dialog",
+    )
+    parser.add_argument(
+        "--verbose",
+        "-v",
+        action="store_true",
+        help="log every request to stderr (never the PIN, the passphrase or the bytes)",
+    )
     args = parser.parse_args(argv)
 
     def log(line: str) -> None:
@@ -1077,10 +1224,18 @@ def main(argv: Optional[list[str]] = None) -> int:
     if bool(args.key) != bool(args.cert):
         parser.error("--key and --cert go together")
     if not args.allow_origin and not args.dev:
-        parser.error("name the page that may use the agent with --allow-origin ORIGIN (repeat it for several), or use --dev for the Vite dev origins")
+        parser.error(
+            "name the page that may use the agent with --allow-origin ORIGIN (repeat it for several), or use --dev for the Vite dev origins"
+        )
     has_file = bool(args.p12 or args.key)
     slot = (args.slot or (FILE_SLOT if has_file else DEFAULT_SLOT)).lower()
-    config = Config(port=args.port, origins=[*(args.allow_origin or []), *(DEV_ORIGINS if args.dev else [])], slot=slot, allow_no_origin=args.allow_no_origin, verbose=args.verbose)
+    config = Config(
+        port=args.port,
+        origins=[*(args.allow_origin or []), *(DEV_ORIGINS if args.dev else [])],
+        slot=slot,
+        allow_no_origin=args.allow_no_origin,
+        verbose=args.verbose,
+    )
     if config.slot not in SLOT_NAMES:
         parser.error("--slot must be a PIV slot such as 9c, or %s" % FILE_SLOT)
     prompter = NativePrompter(terminal_only=args.terminal_pin, log=log)
@@ -1090,22 +1245,38 @@ def main(argv: Optional[list[str]] = None) -> int:
         backends.append(YubiKeyBackend(serial=args.serial, chain=chain, log=log))
     except ImportError as error:
         if not has_file:
-            print("%s: %s\nInstall Yubico's package first: pip install yubikey-manager" % (AGENT_NAME, error), file=sys.stderr)
+            print(
+                "%s: %s\nInstall Yubico's package first: pip install yubikey-manager" % (AGENT_NAME, error),
+                file=sys.stderr,
+            )
             return 2
         log("no YubiKey support (%s); serving the certificate file only" % error)
     if has_file:
         try:
-            backends.append(FileBackend(p12=args.p12, key=args.key, cert=args.cert, chain=chain, prompter=prompter, log=log))
+            backends.append(
+                FileBackend(p12=args.p12, key=args.key, cert=args.cert, chain=chain, prompter=prompter, log=log)
+            )
         except ImportError as error:
-            print("%s: %s\nInstall PyCA cryptography first: pip install cryptography" % (AGENT_NAME, error), file=sys.stderr)
+            print(
+                "%s: %s\nInstall PyCA cryptography first: pip install cryptography" % (AGENT_NAME, error),
+                file=sys.stderr,
+            )
             return 2
         except (AgentError, ValueError, OSError) as error:
             print("%s: %s" % (AGENT_NAME, getattr(error, "message", None) or error), file=sys.stderr)
             return 2
     backend: Backend = backends[0] if len(backends) == 1 else CompositeBackend(backends, log)
     server = build_server(config, backend, prompter, log)
-    served = ", ".join(["YubiKey PIV"] * (1 if isinstance(backends[0], YubiKeyBackend) else 0) + ["file %s" % os.path.basename(args.p12 or args.key)] * (1 if has_file else 0))
-    print("%s %s listening on http://127.0.0.1:%d for %s (%s; default slot %s)" % (AGENT_NAME, AGENT_VERSION, server.server_address[1], ", ".join(config.origins), served, config.slot), file=sys.stderr, flush=True)
+    served = ", ".join(
+        ["YubiKey PIV"] * (1 if isinstance(backends[0], YubiKeyBackend) else 0)
+        + ["file %s" % os.path.basename(args.p12 or args.key)] * (1 if has_file else 0)
+    )
+    print(
+        "%s %s listening on http://127.0.0.1:%d for %s (%s; default slot %s)"
+        % (AGENT_NAME, AGENT_VERSION, server.server_address[1], ", ".join(config.origins), served, config.slot),
+        file=sys.stderr,
+        flush=True,
+    )
     try:
         server.serve_forever()
     except KeyboardInterrupt:

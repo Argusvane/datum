@@ -109,14 +109,23 @@ def qjs(argv: list, request: str, seconds: float, memory: int) -> str:
 # What one run evaluates: the program, the page's rules registered into it, then the call — the
 # context from stdin, the outcome to stdout. The program itself disables Date and Math.random.
 RULES = Path("rules/intake-rules.js").read_text()
-VALIDATE = ["-I", "/app/datum-sandbox-program.js", "-e", "__datum_register(" + RULES + "); print(__datum_run(std.in.readAsString()));"]
+VALIDATE = [
+    "-I",
+    "/app/datum-sandbox-program.js",
+    "-e",
+    "__datum_register(" + RULES + "); print(__datum_run(std.in.readAsString()));",
+]
 
 # What the rules read beside the values. The page injected a copy of its own; the server has the say.
 PHONE_COUNTRIES = ["CA", "US"]
 
 # What the Country select shows, resolved here: the program never fetches a data source. An answer to a
 # choice whose source is missing from the optionSnapshot below is refused (option.sourceUnavailable).
-COUNTRIES = [{"value": "CA", "label": "Canada"}, {"value": "US", "label": "United States"}, {"value": "MX", "label": "Mexico"}]
+COUNTRIES = [
+    {"value": "CA", "label": "Canada"},
+    {"value": "US", "label": "United States"},
+    {"value": "MX", "label": "Mexico"},
+]
 
 # The run log comes back with the outcome — the sandbox has no console — and goes to this
 # process's logger: what the kernel did, step by step, and what the rules said, at LOG_LEVEL.
@@ -159,5 +168,6 @@ def submit(body: dict):
     return {"ok": True}
 
 
-def store(key: str, values: dict) -> None:
-    ...  # wherever submissions go: one record per key: the same key with the same values is that record again; the same key with other values is refused (409 submission.keyConflict)
+def store(
+    key: str, values: dict
+) -> None: ...  # wherever submissions go: one record per key: the same key with the same values is that record again; the same key with other values is refused (409 submission.keyConflict)

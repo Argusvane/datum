@@ -131,10 +131,17 @@ def font(id, family, weight, file):
     return {"id": id, "family": family, "weight": weight, "style": "normal", "data": data}
 
 
-FONTS = [font("dejavu-sans", "sans-serif", 400, "DejaVuSans.ttf"), font("dejavu-sans-bold", "sans-serif", 700, "DejaVuSans-Bold.ttf")]
+FONTS = [
+    font("dejavu-sans", "sans-serif", 400, "DejaVuSans.ttf"),
+    font("dejavu-sans-bold", "sans-serif", 700, "DejaVuSans-Bold.ttf"),
+]
 
 # What the Country select shows, resolved here: the program never fetches a data source.
-COUNTRIES = [{"value": "CA", "label": "Canada"}, {"value": "US", "label": "United States"}, {"value": "MX", "label": "Mexico"}]
+COUNTRIES = [
+    {"value": "CA", "label": "Canada"},
+    {"value": "US", "label": "United States"},
+    {"value": "MX", "label": "Mexico"},
+]
 
 # The server's key and certificate chain. The key stays in this process; the chain rides with the
 # request (DER, base64, the signer's certificate first) and ends up in the PDF for any viewer to check.
@@ -179,7 +186,14 @@ def submit(envelope: dict):
     submission = envelope["submission"]
     locale = submission.get("locale", "en")
     # The journey, if the answers came through one: the path is worked out again from the values (see journey_of).
-    context = {"formId": FORM["id"], "form": FORM["root"], "values": submission["values"], "locale": locale, "journey": journey_of(submission), "optionSnapshot": {"countries": COUNTRIES}}
+    context = {
+        "formId": FORM["id"],
+        "form": FORM["root"],
+        "values": submission["values"],
+        "locale": locale,
+        "journey": journey_of(submission),
+        "optionSnapshot": {"countries": COUNTRIES},
+    }
     outcome = json.loads(qjs(VALIDATE, json.dumps(context), 0.25, 32 * 1024 * 1024))
     if outcome["errors"]:  # 422 with codes and fields, never text; the page's messages word them
         errors = [{"field": e.get("componentId"), "code": e["code"]} for e in outcome["errors"]]
@@ -189,24 +203,33 @@ def submit(envelope: dict):
     signature = {"certificates": CERTIFICATES}
     if CERTIFY is not None:
         signature["certify"] = CERTIFY
-    prepared = render({
-        "abi": "1.0.0",
-        "op": "document",
-        "form": FORM["root"],
-        "pdf": FORM["pdf"],  # the sealed layout, as designed in the builder's PDF mode
-        "values": outcome["values"],
-        "locale": locale,
-        "optionSnapshot": {"country": COUNTRIES},
-        "fonts": FONTS,
-        "signature": signature,
-        # The only time and identity the program ever sees; the signature's /M is this instant.
-        "env": {"createdAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z"), "documentId": str(uuid.uuid4())},
-    })
+    prepared = render(
+        {
+            "abi": "1.0.0",
+            "op": "document",
+            "form": FORM["root"],
+            "pdf": FORM["pdf"],  # the sealed layout, as designed in the builder's PDF mode
+            "values": outcome["values"],
+            "locale": locale,
+            "optionSnapshot": {"country": COUNTRIES},
+            "fonts": FONTS,
+            "signature": signature,
+            # The only time and identity the program ever sees; the signature's /M is this instant.
+            "env": {
+                "createdAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z"),
+                "documentId": str(uuid.uuid4()),
+            },
+        }
+    )
     if not prepared["ok"]:  # {"code": "signature" | "font" | "layout" | "internal", "message": ...}
         return JSONResponse(status_code=500, content={"error": prepared["error"]})
     handoff = prepared["signing"]
     value = sign_bytes(base64.b64decode(handoff["toBeSigned"]))
-    signing = {"certificates": CERTIFICATES, "value": base64.b64encode(value).decode("ascii"), "toBeSignedDigest": handoff["toBeSignedDigest"]}
+    signing = {
+        "certificates": CERTIFICATES,
+        "value": base64.b64encode(value).decode("ascii"),
+        "toBeSignedDigest": handoff["toBeSignedDigest"],
+    }
     if TSA_URL:
         signing["timestamp"] = {"token": timestamp(value)}
     completed = render({"abi": "1.0.0", "op": "complete", "pdf": {"data": prepared["bytes"]}, "signing": signing})
@@ -236,26 +259,36 @@ async def verify(request: Request):
     verdicts = []
     for sig in report["signatures"]:
         signer = sig["signer"]
-        valid = bool(signer) and verify_bytes(base64.b64decode(signer["publicKey"]), base64.b64decode(sig["toBeVerified"]), base64.b64decode(sig["signature"]))
-        verdicts.append({
-            "field": sig["field"],
-            "signer": signer["subject"] if signer else None,
-            "signingTime": sig["signingTime"],
-            "digestMatches": sig["digestMatches"],  # the file still hashes to what was signed
-            "certificateMatches": sig["certificateMatches"],  # the signed attributes name this certificate
-            "signatureValid": valid,  # the value checks out under the signer's public key
-            "coversDocument": sig["coversDocument"],  # nothing was appended after this signature
-            "trusted": bool(signer) and signer["certificate"] == CERTIFICATES[0],  # the signer is this server
-            "certification": sig["certification"],
-            "timestamp": sig.get("timestamp"),
-        })
+        valid = bool(signer) and verify_bytes(
+            base64.b64decode(signer["publicKey"]),
+            base64.b64decode(sig["toBeVerified"]),
+            base64.b64decode(sig["signature"]),
+        )
+        verdicts.append(
+            {
+                "field": sig["field"],
+                "signer": signer["subject"] if signer else None,
+                "signingTime": sig["signingTime"],
+                "digestMatches": sig["digestMatches"],  # the file still hashes to what was signed
+                "certificateMatches": sig["certificateMatches"],  # the signed attributes name this certificate
+                "signatureValid": valid,  # the value checks out under the signer's public key
+                "coversDocument": sig["coversDocument"],  # nothing was appended after this signature
+                "trusted": bool(signer) and signer["certificate"] == CERTIFICATES[0],  # the signer is this server
+                "certification": sig["certification"],
+                "timestamp": sig.get("timestamp"),
+            }
+        )
     # The files the signature sealed, by digest: what a record's JSON must hash to.
     return {"signatures": verdicts, "attachments": report["attachments"]}
 
 
 def timestamp(value: bytes) -> str:
-    tsq = render({"abi": "1.0.0", "op": "timestampRequest", "signature": base64.b64encode(value).decode("ascii")})["request"]
-    request = urllib.request.Request(TSA_URL, data=base64.b64decode(tsq), headers={"Content-Type": "application/timestamp-query"})
+    tsq = render({"abi": "1.0.0", "op": "timestampRequest", "signature": base64.b64encode(value).decode("ascii")})[
+        "request"
+    ]
+    request = urllib.request.Request(
+        TSA_URL, data=base64.b64decode(tsq), headers={"Content-Type": "application/timestamp-query"}
+    )
     with urllib.request.urlopen(request, timeout=10) as response:
         return base64.b64encode(response.read()).decode("ascii")
 

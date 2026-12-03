@@ -6,6 +6,7 @@ keyframes (`.in-N`) and three windows (`.win-1/2/3`, `.sel-1/2/3`) shared by all
 the bespoke part at the bottom is written by hand and copied through verbatim. Re-run after
 editing this file: `python3 scripts/gen-scenes-css.py`.
 """
+
 from pathlib import Path
 
 OUT = Path(__file__).resolve().parent.parent / "src" / "scenes.css"
