@@ -437,6 +437,10 @@ release across npm, Maven Central and PyPI. 0.1.0 is published to npm only. What
   id) follows when that data moves, in the catalog and in an open designer, and Undo and Redo take it back and forth
   with the edit. A delete no longer lists or clears a field binding that is the id of a component it leaves, because
   the renderer prints that component, even when the deleted field's data sits at the same path.
+- Builder: the delete prompt lists a test scenario that calls a plugin function the host wired, as the assistant's
+  `testsAffected` lists it. The controller reads the scenarios with the host's signatures
+  (`BuilderController.setFormulaSignatures`, which the builder element wires from `formulaFunctions`), so such a
+  scenario parses and is listed by `dependentsOf`.
 
 ## [0.1.0] - 2026-11-26
 

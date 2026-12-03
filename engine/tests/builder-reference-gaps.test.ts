@@ -607,6 +607,17 @@ describe("a form test that reads a deleted field", () => {
     expect(mixed).toContain("Tests are never changed by a delete, even with references removed: edit or remove them in Tests.");
   });
 
+  it("is listed when it calls a host's plugin function, as the assistant's testsAffected lists it", () => {
+    const { ctrl } = make();
+    ctrl.setTests({ scenarios: [...tests().scenarios, { id: "s5", source: 'test "plugin"\n  expect discount(amount) = 3\n' }] }, { silent: true });
+    // Without the host's signatures the scenario does not parse, so nothing of it is read.
+    expect(ctrl.dependentsOf("amount").map((entry) => entry.kind === "test" && entry.testId)).toEqual(["s1", "s3"]);
+    ctrl.setFormulaSignatures(() => [{ name: "discount", min: 1, max: 1 }]);
+    expect(ctrl.dependentsOf("amount").map((entry) => entry.kind === "test" && entry.testId)).toEqual(["s1", "s3", "s5"]);
+    expect(deleteConfirmHtml(describeDelete(ctrl, "amount"))).toContain("Test “plugin” reads it and will fail (tests are never changed)");
+    expect(ctrl.dependentsOf("other").map((entry) => entry.kind === "test" && entry.testId)).toEqual(["s1", "s4"]);
+  });
+
   it("is left as written by a delete with its references, and by its Undo and Redo", () => {
     const { ctrl } = make();
     ctrl.remove("amount", { removeReferences: true });
