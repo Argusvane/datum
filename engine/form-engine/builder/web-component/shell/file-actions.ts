@@ -6,6 +6,7 @@
  */
 import type { ComponentNode } from "../../../core/schema/types.js";
 import { definitionSizeProblem } from "../definition-size.js";
+import { hold, newest, whileHeld } from "../../held.js";
 import { showBuilderModal } from "../modal-place.js";
 import type { BuilderFileActionDetail, BuilderSaveOutcome } from "./element-types.js";
 import { isApplePlatform } from "./glyphs-and-keys.js";
@@ -465,9 +466,11 @@ export function onFileChosen(shell: ShellInternals, input: HTMLInputElement): vo
 /**
  * Reads the chosen file and hands it to the host to check. A refusal shows on the bar; a
  * file the host accepts goes, past the unsaved-edits guard and a confirmation, in place of
- * this form.
+ * this form. A file chosen after it wins: this one, still being read or checked, is dropped,
+ * and asks nothing.
  */
 export async function openFile(shell: ShellInternals, file: File): Promise<void> {
+  const ticket = hold(newest(shell, openFile));
   const name = file.name;
   // A refusal of an earlier file is about that file, not this one: it goes as soon as another is chosen.
   showFileError(shell, undefined);
@@ -481,7 +484,7 @@ export async function openFile(shell: ShellInternals, file: File): Promise<void>
   try {
     text = await readFileText(file, shell.words.text("shell.file.unreadable"));
   } catch (error) {
-    showFileError(shell, shell.words.text("shell.file.readFailed", { name, reason: errorMessage(error) }), "[data-file-open]");
+    whileHeld(ticket, () => showFileError(shell, shell.words.text("shell.file.readFailed", { name, reason: errorMessage(error) }), "[data-file-open]"))();
     return;
   }
   const open = shell.fileActionsValue?.open;
@@ -492,18 +495,18 @@ export async function openFile(shell: ShellInternals, file: File): Promise<void>
   try {
     apply = await open({ name, text });
   } catch (error) {
-    showFileError(shell, shell.words.text("shell.file.openFailed", { name, reason: errorMessage(error) }), "[data-file-open]");
+    whileHeld(ticket, () => showFileError(shell, shell.words.text("shell.file.openFailed", { name, reason: errorMessage(error) }), "[data-file-open]"))();
     return;
   }
-  if (typeof apply !== "function") {
+  if (typeof apply !== "function" || !ticket()) {
     return;
   }
   const opener = shell.rootNode.querySelector<HTMLElement>("[data-file-menu]") ?? undefined;
-  shell.activeController.requestLeave(() => {
+  shell.activeController.requestLeave(whileHeld(ticket, () => {
     flushPrintWrites(shell);
     askFileConfirm(shell,
       { title: shell.words.text("shell.file.openConfirm.title"), message: shell.words.text("shell.file.openConfirm.message", { name }), ok: shell.words.text("shell.file.openConfirm.ok"), opener },
-      () => {
+      whileHeld(ticket, () => {
         try {
           apply();
         } catch (error) {
@@ -511,9 +514,9 @@ export async function openFile(shell: ShellInternals, file: File): Promise<void>
           return;
         }
         fileActionDone(shell, { action: "open", name });
-      }
+      })
     );
-  });
+  }));
 }
 
 /** Download: past the unsaved-edits guard (an edit still in the inspector is not in the file yet), the host's file as a download. */

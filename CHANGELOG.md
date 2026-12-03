@@ -433,6 +433,28 @@ release across npm, Maven Central and PyPI. 0.1.0 is published to npm only. What
   The kernel's driver (in-process and the sandbox's `test` op) no longer reads a hidden field with
   `hiddenRequiredBehavior: "required"` alone as required; it needs `hiddenValidationBehavior: "validate"` too, as
   the browser's driver and `requiredMap()` say. A test recorded from a journey's Try it no longer fails on the server.
+- PDF builder: a generated layout's field bound by a bare data key (`amt`, a field's `dataKey`, not any component's
+  id) follows when that data moves, in the catalog and in an open designer, and Undo and Redo take it back and forth
+  with the edit. A delete no longer lists or clears a field binding that is the id of a component it leaves, because
+  the renderer prints that component, even when the deleted field's data sits at the same path.
+- Builder: the delete prompt lists a test scenario that calls a plugin function the host wired, as the assistant's
+  `testsAffected` lists it. The controller reads the scenarios with the host's signatures
+  (`BuilderController.setFormulaSignatures`, which the builder element wires from `formulaFunctions`), so such a
+  scenario parses and is listed by `dependentsOf`.
+- Journeys builder: when the page-only fields' chunk fails to load after the host has disposed of the Journeys mode,
+  "The page-only fields could not load" is no longer reported through `onError`.
+- Journeys builder: when the designer's chunk fails to load after the host has disposed of the Journeys mode,
+  "The Journeys designer could not load" is no longer reported through `onError`.
+- Journeys builder: a rule the map asked the Logic workspace to open while Logic was still loading is forgotten when
+  the journeys are reseeded (`journeyConfiguration` set, another form loaded), so Logic no longer opens whatever rule
+  of the new journeys sits at the old journey, step and route.
+- Builder: of two files picked one after the other, the newer one wins. File > Open drops the older pick still being
+  read or checked by the host, so it no longer asks to replace the form a second time after the newer one was opened,
+  and a file picked into an inspector's file control no longer lands over a newer pick into the same control.
+- PDF builder: of two PDFs uploaded one after the other in the Add popover, the newer one wins. The older one, still
+  being read, is dropped and no longer replaces the newer one's name prompt with its own.
+- Builder: of two files chosen one after the other in Data import, the newer one wins. The older one, still being
+  read, is dropped and no longer replaces the newer one's text in the box and what was read from it.
 
 ## [0.1.0] - 2026-11-26
 

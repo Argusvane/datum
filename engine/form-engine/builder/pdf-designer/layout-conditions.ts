@@ -470,15 +470,17 @@ export function withPdfLayoutCondition(configuration: PdfConfiguration, layoutId
  * `pdf-text`'s `expression` tree. Nor is a `when`
  * or an expression that names no such path rewritten. A formula the
  * parser rejects is left as written; `unparsed` lists those that spell the old id, for the
- * rename to report. The references are the reference index's (`renamePdfReferences`).
+ * rename to report. The references are the reference index's (`renamePdfReferences`); `formIds`
+ * are the form's ids, which tell a field bound by a bare data key from one bound by an id.
  */
 export function renamePdfLayoutConditions(
   configuration: PdfConfiguration,
   from: string,
   to: string,
-  dataPath?: ValuePathMoves
+  dataPath?: ValuePathMoves,
+  formIds?: ReadonlySet<string>
 ): { configuration: PdfConfiguration; renamed: string[]; unparsed: PdfRenameUnparsed[] } {
-  return renamePdfReferences(configuration, from, to, dataPath);
+  return renamePdfReferences(configuration, from, to, dataPath, formIds);
 }
 
 /** One value a rename's follow-up writes into an open tree: a node's property, by its path. */
@@ -506,6 +508,8 @@ export interface TreeRenameWrites {
  */
 export interface TreeRenameOptions {
   unrecorded?: boolean;
+  /** The form's ids, so a field bound by a bare data key follows its data (`renameBinding`). */
+  formIds?: ReadonlySet<string>;
 }
 
 /** Writes `writes` into `controller`'s tree as {@link TreeRenameOptions} says. Whether anything was written. */
@@ -535,7 +539,7 @@ export function followRenameInLayoutTree(controller: BuilderController, from: st
     const node = record as unknown as ComponentNode;
     for (const { kind, key } of pdfNodeSites(node.type)) {
       if (kind === "pdf-binding") {
-        followBindingProperty(controller, node, key, key, from, to, dataPath, writes);
+        followBindingProperty(controller, node, key, key, from, to, dataPath, writes, options.formIds);
       } else if (kind === "pdf-text") {
         // A plain text only: an open tree has never followed a localized one, as the catalog does.
         followStringProperty(controller, node, key, (text) => renamePlaceholderPaths(text, from, to, dataPath), writes);
@@ -575,8 +579,8 @@ export function followRenameInLayoutTree(controller: BuilderController, from: st
  * an unsaved one in the node's draft renamed with it, both added to `writes` (the caller writes
  * them, {@link writeTreeRename}); written at once, as one step of the layout's history, without
  * it. `key` is the configuration key the node stores it under, `property` the path the
- * controller edits it by (they differ for a template source: `source.componentId`). Whether
- * anything changed.
+ * controller edits it by (they differ for a template source: `source.componentId`), `formIds`
+ * the form's ids (`renameBinding`). Whether anything changed.
  */
 export function followBindingProperty(
   controller: BuilderController,
@@ -586,9 +590,10 @@ export function followBindingProperty(
   from: string,
   to: string,
   dataPath?: ValuePathMoves,
-  writes?: TreeRenameWrites
+  writes?: TreeRenameWrites,
+  formIds?: ReadonlySet<string>
 ): boolean {
-  return followStringProperty(controller, node, property, (value) => renameBinding(value, from, to, dataPath, key), writes, key);
+  return followStringProperty(controller, node, property, (value) => renameBinding(value, from, to, dataPath, key, formIds), writes, key);
 }
 
 /**

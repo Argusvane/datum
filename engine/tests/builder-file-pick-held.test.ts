@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { defineDatumBuilderElement, type DatumBuilderElement } from "../form-engine/builder/web-component/default-builder-element.js";
 import type { CapabilityDefinition, ComponentDefinition } from "../form-engine/core/schema/contracts.js";
@@ -14,6 +14,7 @@ defineDatumBuilderElement();
 
 afterEach(() => {
   document.body.innerHTML = "";
+  vi.restoreAllMocks();
 });
 
 const attachment: CapabilityDefinition = {
@@ -66,5 +67,35 @@ describe("a file picked in the inspector while another form loads", () => {
     input.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
     await settle();
     expect(element.controller.draftProperty("a", "attachment")).toMatchObject({ storage: "base64", name: "hello.txt" });
+  });
+});
+
+describe("two files picked into one control", () => {
+  it("lands the newer pick, and drops the older one that is read more slowly", async () => {
+    const element = document.createElement("datum-builder") as DatumBuilderElement;
+    element.options = options("A");
+    document.body.append(element);
+    element.controller.select("a");
+    const props = (element.shadowRoot!.querySelector(".props") as HTMLElement).shadowRoot!;
+    const input = props.querySelector<HTMLInputElement>('input[type="file"][data-control="file"]')!;
+    // The older file takes longer to read than the newer one.
+    const read = FileReader.prototype.readAsDataURL;
+    vi.spyOn(FileReader.prototype, "readAsDataURL").mockImplementation(function (this: FileReader, blob: Blob) {
+      const run = (): void => read.call(this, blob);
+      if ((blob as File).name === "older.txt") {
+        setTimeout(run, 40);
+      } else {
+        run();
+      }
+    });
+    const pick = (name: string): void => {
+      Object.defineProperty(input, "files", { value: [new File([name], name, { type: "text/plain" })], configurable: true });
+      input.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
+    };
+    pick("older.txt");
+    pick("newer.txt");
+    await settle();
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    expect(element.controller.draftProperty("a", "attachment")).toMatchObject({ storage: "base64", name: "newer.txt" });
   });
 });

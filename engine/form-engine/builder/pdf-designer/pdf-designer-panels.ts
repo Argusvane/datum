@@ -14,6 +14,7 @@ import type { PdfTemplateSource } from "../../core/schema/pdf-layout.js";
 import { escapeHtml } from "../../render/core/escape-html.js";
 import { placePopover } from "../popover-place.js";
 import { composingKey } from "../composing-key.js";
+import { hold, newest } from "../held.js";
 import { beginDialogDrag, captureDialogFrame, type DialogFrameState } from "../web-component/dialog-frame.js";
 import type { PdfAreaReport, PdfFillReport } from "../../render/pdf/pdf-abi.js";
 import type { PdfTemplateOption } from "../../render/pdf/pdf-provider.js";
@@ -520,6 +521,8 @@ export function createAddPopover(host: HTMLElement, context: AddPopoverContext):
     if (!file) {
       return;
     }
+    // A PDF picked after this one wins: this one, still being read, is dropped and asks for no name.
+    const ticket = hold(newest(host, "upload"));
     void (async () => {
       try {
         if (file.size === 0) {
@@ -533,6 +536,9 @@ export function createAddPopover(host: HTMLElement, context: AddPopoverContext):
           return;
         }
         const bytes = new Uint8Array(await file.arrayBuffer());
+        if (!ticket()) {
+          return;
+        }
         if (!hasPdfHeader(bytes)) {
           error = words().text("pdf.add.error.notPdf", { name: file.name });
           render();
@@ -549,6 +555,9 @@ export function createAddPopover(host: HTMLElement, context: AddPopoverContext):
         // The file's stem, made readable, is the suggestion; the author confirms it or types another.
         askName(layoutNameForFile(file.name, words().options()), (name) => context.onTemplate(source, name));
       } catch (failure) {
+        if (!ticket()) {
+          return;
+        }
         error = words().text("pdf.add.error.read", { name: file.name, message: failure instanceof Error ? failure.message : String(failure) });
         render();
       }

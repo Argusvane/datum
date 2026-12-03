@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { dependentsOf, withoutDependents } from "../../form-engine/builder/controller/dependents.js";
 import { missingLayoutBindings } from "../../form-engine/builder/pdf-designer/layout-bindings.js";
 import type { ComponentNode, FormDefinition } from "../../form-engine/core/schema/types.js";
-import { withoutJourneyConditionsDeleteReadsNow, withoutPdfExpressions, withoutPdfFieldBindings, withoutPrintSlots } from "./fixed-kinds.js";
+import { withoutJourneyConditionsDeleteReadsNow, withoutPdfExpressions, withoutPdfFieldBindings, withoutPdfFieldBindingsIdAndPath, withoutPrintSlots } from "./fixed-kinds.js";
 import { generatedDefinition, idsOf, repositoryDefinitions } from "./fixtures.js";
 import { dependentsOf as legacyDependentsOf, withoutDependents as legacyWithoutDependents } from "./legacy/dependents-legacy.js";
 import { missingLayoutBindings as legacyMissingLayoutBindings } from "./legacy/layout-bindings-legacy.js";
@@ -47,8 +47,10 @@ describe("the readers on the reference index read as before", () => {
   it("dependentsOf and withoutDependents, for every component of every fixture", () => {
     for (const { name, definition } of all) {
       // The journey conditions a delete now reads as the journeys do, and the text blocks' expressions, the Check
-      // answers labels and the print header and footer it now lists and clears, are out of the comparison (fixed-kinds.ts).
-      const source = { root: withoutPrintSlots(definition.root), journey: withoutJourneyConditionsDeleteReadsNow(definition.journey), pdf: withoutPdfExpressions(definition.pdf) };
+      // answers labels and the print header and footer it now lists and clears, are out of the comparison (fixed-kinds.ts),
+      // and so is a field binding that is one component's id and another's value path, which a delete now reads as the id alone.
+      const pdf = withoutPdfFieldBindingsIdAndPath(withoutPdfExpressions(definition.pdf), definition.root);
+      const source = { root: withoutPrintSlots(definition.root), journey: withoutJourneyConditionsDeleteReadsNow(definition.journey), pdf };
       for (const id of idsOf(definition.root)) {
         operations += 1;
         expect(dependentsOf(source, id), `${name}: ${id}`).toEqual(legacyDependentsOf(source, id));

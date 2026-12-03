@@ -21,6 +21,7 @@ import type { ComponentNode, ComponentRules } from "../../core/schema/types.js";
 import type { JourneyConfiguration } from "../../core/schema/journey.js";
 import type { PdfConfiguration } from "../../core/schema/pdf-layout.js";
 import type { FormTestConfiguration } from "../../core/form-tests/form-test-types.js";
+import type { FormulaFunctionSignature } from "../../core/expressions/formula-types.js";
 import { collectTestReferences } from "../references/collect-tests.js";
 import { builderPlural, builderText, type BuilderTextOptions } from "../logic/builder-texts.js";
 import { isRecord } from "../../core/util/values.js";
@@ -43,6 +44,8 @@ export interface DependentsSource {
   pdf?: PdfConfiguration | undefined;
   /** The form's test scenarios: listed when one reads what a delete takes, never changed. */
   tests?: FormTestConfiguration | undefined;
+  /** The host's plugin functions' signatures, so a scenario that calls one parses and is read. */
+  signatures?: readonly FormulaFunctionSignature[] | undefined;
 }
 
 /** A rule of another component that reads the component. */
@@ -241,7 +244,7 @@ export function dependentsOf(source: DependentsSource, componentId: string): Dep
   }
   // Last, the test scenarios that read it, each once: the test runner fails a read of a field the form lacks.
   const tests = new Set<number>();
-  for (const reference of collectTestReferences(source.tests)) {
+  for (const reference of collectTestReferences(source.tests, source.signatures)) {
     const scenario = reference.site.scenario!;
     if (!tests.has(scenario.index) && TEST_KINDS.has(reference.kind) && referenceReadsRemoval(reference, removal)) {
       tests.add(scenario.index);

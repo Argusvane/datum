@@ -2,8 +2,9 @@
 import { describe, expect, it } from "vitest";
 
 import { BuilderController } from "../form-engine/builder/controller/builder-controller.js";
+import { followRenameInLayoutTree } from "../form-engine/builder/pdf-designer/layout-conditions.js";
 import { createPdfBuilderMode } from "../form-engine/builder/pdf-designer/pdf-builder-mode.js";
-import type { PdfTemplateLayout } from "../form-engine/core/schema/pdf-layout.js";
+import type { PdfGeneratedLayout, PdfTemplateLayout } from "../form-engine/core/schema/pdf-layout.js";
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
 import type { RenderableRuntime } from "../form-engine/render/core/runtime-render-bridge.js";
 import type { PdfRenderProvider } from "../form-engine/render/pdf/pdf-provider.js";
@@ -174,3 +175,73 @@ function setUpBoth() {
   const paper = (): PdfTemplateLayout => mode.pdfConfiguration.layouts![0] as PdfTemplateLayout;
   return { form, paper, mode };
 }
+
+describe("a generated layout's field bound by a data key", () => {
+  // `price` keeps its answer at `amt`; `fee` keeps its answer at `rate`, which is also the id of
+  // another field. The renderer (`PdfModelIndex.named`) reads a field's component id as an id
+  // first, then as a value path outside any collection, so `amt` prints `price` and `rate` prints
+  // the field whose id it is.
+  const root = (): ComponentNode => ({
+    id: "root",
+    type: "form",
+    configuration: {},
+    children: {
+      content: [
+        { id: "price", type: "text", configuration: { label: "Price", dataKey: "amt" } },
+        { id: "rate", type: "text", configuration: { label: "Rate", dataKey: "r" } },
+        { id: "fee", type: "text", configuration: { label: "Fee", dataKey: "rate" } }
+      ]
+    }
+  });
+  const body = (): unknown[] => [
+    { id: "byKey", type: "pdf-field", configuration: { componentId: "amt" } },
+    { id: "byId", type: "pdf-field", configuration: { componentId: "rate" } }
+  ];
+  const generated: PdfGeneratedLayout = {
+    id: "letter",
+    kind: "generated",
+    name: "Letter",
+    root: { id: "document", type: "pdf-document", configuration: {}, children: { body: body() } }
+  } as unknown as PdfGeneratedLayout;
+
+  function setUpGenerated() {
+    const form = new BuilderController({ initialRoot: root() });
+    const provider = { id: "fake", abiVersion: "1.0.0", inspect: async () => ({}), render: async () => ({}) } as unknown as PdfRenderProvider;
+    const mode = createPdfBuilderMode({ formRoot: () => structuredClone(form.snapshot()), form: () => form, runtime: () => ({}) as RenderableRuntime, pdf: { layouts: [structuredClone(generated)], defaultLayoutId: "letter" }, support: { provider } });
+    form.on("change", (event) => {
+      if (event.renamed) {
+        mode.formRenamed?.(event.renamed);
+      }
+      if (event.dataMoved && !event.historyStep) {
+        mode.formDataMoved(event.dataMoved);
+      }
+    });
+    const bound = (): unknown[] =>
+      ((mode.pdfConfiguration.layouts![0] as PdfGeneratedLayout).root.children!.body as Array<{ configuration: { componentId: string } }>).map((node) => node.configuration.componentId);
+    return { form, bound };
+  }
+
+  it("follows the data key's move, and Undo and Redo take it back and forth with the edit", () => {
+    const { form, bound } = setUpGenerated();
+    form.setProperty("price", "dataKey", "cost");
+    expect(bound()).toEqual(["cost", "rate"]);
+    form.undo();
+    expect(form.getProperty("price", "dataKey")).toBe("amt");
+    expect(bound()).toEqual(["amt", "rate"]);
+    form.redo();
+    expect(bound()).toEqual(["cost", "rate"]);
+  });
+
+  it("stays on another component's id when the data at that path moves: the renderer finds the id first", () => {
+    const { form, bound } = setUpGenerated();
+    form.setProperty("fee", "dataKey", "charge");
+    expect(bound()).toEqual(["amt", "rate"]);
+  });
+
+  it("follows in an open designer's tree as in the catalog", () => {
+    const tree = new BuilderController({ initialRoot: structuredClone(generated.root) as ComponentNode });
+    const ids = new Set(["root", "price", "rate", "fee"]);
+    followRenameInLayoutTree(tree, "", "", [{ from: "amt", to: "cost" }, { from: "rate", to: "charge" }], { formIds: ids });
+    expect((tree.snapshot().children!.body as ComponentNode[]).map((node) => (node.configuration as { componentId?: string }).componentId)).toEqual(["cost", "rate"]);
+  });
+});

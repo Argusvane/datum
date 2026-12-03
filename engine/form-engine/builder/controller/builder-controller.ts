@@ -11,6 +11,7 @@ import type {
   LocalizationConfiguration
 } from "../../core/schema/types.js";
 import type { FormTestConfiguration } from "../../core/form-tests/form-test-types.js";
+import type { FormulaFunctionSignature } from "../../core/expressions/formula-types.js";
 import type { AdapterEntry, LiveAssets, LiveBinding } from "../../render/live/contract.js";
 import { bindingById, registeredBindings } from "../../render/live/binding-registry.js";
 import { basesOf, definitionKindsFor, drawnBaseOf, offeredKinds } from "../../registry/kinds.js";
@@ -343,6 +344,8 @@ export class BuilderController {
   private previewWidthValue: number | undefined;
   /** The modes' blocks that carry default texts outside the tree (see {@link setOutsideDocuments}). */
   private outsideDocuments: (() => readonly OutsideDocument[]) | undefined;
+  /** The host's plugin functions' signatures (see {@link setFormulaSignatures}). */
+  private formulaSignaturesSource: (() => readonly FormulaFunctionSignature[]) | undefined;
   /** {@link BuilderControllerOptions.sheetWidth}: the tree's say over the sheet, when a host gives it one. */
   private sheetWidthResolver: ((root: ComponentNode) => number | undefined) | undefined;
   /** {@link BuilderControllerOptions.previewWidths}. */
@@ -970,6 +973,15 @@ export class BuilderController {
    */
   public setOutsideDocuments(provider: (() => readonly OutsideDocument[]) | undefined): void {
     this.outsideDocuments = provider;
+  }
+
+  /**
+   * Lends the controller the signatures of the plugin functions the host wired, read each time
+   * {@link dependentsOf} reads the test scenarios: a scenario that calls one parses only with
+   * them, as the assistant and Logic parse it. `undefined` clears it: the built-ins only.
+   */
+  public setFormulaSignatures(provider: (() => readonly FormulaFunctionSignature[]) | undefined): void {
+    this.formulaSignaturesSource = provider;
   }
 
   /**
@@ -2925,7 +2937,8 @@ export class BuilderController {
       root: this.editor.snapshot(),
       journey: documents.find((document) => document.id === "journeys")?.read() as DependentsSource["journey"],
       pdf: documents.find((document) => document.id === "pdf")?.read() as DependentsSource["pdf"],
-      tests: this.testsValue
+      tests: this.testsValue,
+      signatures: this.formulaSignaturesSource?.()
     };
   }
 

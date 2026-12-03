@@ -146,6 +146,24 @@ describe("plugin formula functions in the builder", () => {
     expect(canvas.preview!.state().values.fee).toBe(42);
   });
 
+  it("lists a test that calls a plugin function in the delete prompt, as the assistant's testsAffected does", async () => {
+    const element = await mount((el) => {
+      const definition = feeDefinition();
+      definition.tests = { scenarios: [{ id: "twice", source: 'test "twice"\n  expect double(employees) = 4\n' }] };
+      el.definition = definition;
+      el.plugins = [DOUBLE_PLUGIN];
+    });
+    const controller = element.builder!.controller;
+    expect(controller.dependentsOf("employees")).toEqual([{ kind: "test", testId: "twice", testName: "twice" }]);
+    const properties = (): ShadowRoot => shell(element).querySelector("datum-builder-properties")!.shadowRoot!;
+    controller.select("employees");
+    await until(() => properties().querySelector("[data-inspector-delete]"));
+    properties().querySelector<HTMLButtonElement>("[data-inspector-delete]")!.click();
+    const dialog = properties().querySelector<HTMLElement>("[data-delete-prompt]")!;
+    const lines = [...dialog.querySelectorAll<HTMLElement>("[data-confirm-dependents] li")].map((line) => line.textContent);
+    expect(lines).toEqual(["Test “twice” reads it and will fail (tests are never changed)"]);
+  });
+
   it("forwards the builder's text locale and catalog to the shell, before and after it mounts", async () => {
     const catalog = { xx: { "logic.diag.showThem": "[xx] show" } };
     const early = await mount((el) => {

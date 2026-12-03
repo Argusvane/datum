@@ -1103,6 +1103,36 @@ describe("the designer's chunk", () => {
   });
 });
 
+describe("the designer's chunk failing after the mode is disposed", () => {
+  afterEach(() => {
+    vi.doUnmock(DESIGNER_MODULE);
+    vi.resetModules();
+  });
+
+  it("says nothing of it", async () => {
+    vi.resetModules();
+    let fail!: () => void;
+    const failing = new Promise<void>((resolve) => {
+      fail = resolve;
+    });
+    vi.doMock(DESIGNER_MODULE, async () => {
+      await failing;
+      throw new Error("chunk missing");
+    });
+    const fresh = await import("../form-engine/builder/journey-designer/journey-builder-mode.js");
+    const errors: string[] = [];
+    const mode = fresh.createJourneyBuilderMode({ form: formController(), journey: seed(), onError: (message) => errors.push(message) });
+    const activated = mode.activate?.(context());
+    // The host takes the mode away while the chunk is still loading, and then the load fails.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    mode.dispose?.();
+    fail();
+    await activated?.catch(() => undefined);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(errors).toEqual([]);
+  });
+});
+
 describe("the page-only fields' chunk", () => {
   const AUTHORING_MODULE = "../form-engine/builder/journey-designer/journey-authoring.js";
 
@@ -1143,6 +1173,34 @@ describe("the page-only fields' chunk", () => {
     await mode.selectJourney("b");
     expect(mode.controller.componentTypes().map((entry) => entry.type)).toContain("text");
     expect(errors).toEqual(["The page-only fields could not load"]);
+  });
+
+  it("says nothing of a failed load that ends after the mode is disposed", async () => {
+    vi.resetModules();
+    let fail!: () => void;
+    const failing = new Promise<void>((resolve) => {
+      fail = resolve;
+    });
+    vi.doMock(AUTHORING_MODULE, async () => {
+      await failing;
+      throw new Error("chunk missing");
+    });
+    const fresh = await import("../form-engine/builder/journey-designer/journey-builder-mode.js");
+    const form = new BuilderController({ initialRoot: formRoot() });
+    const errors: string[] = [];
+    const mode = fresh.createJourneyBuilderMode({
+      form,
+      journey: { journeys: [{ id: "a", pages: [{ id: "one", components: ["fullName"] }] }] },
+      onError: (message) => errors.push(message)
+    });
+    const activated = mode.activate?.(context());
+    // The host takes the mode away while the chunk is still loading, and then the load fails.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    mode.dispose?.();
+    fail();
+    await activated?.catch(() => undefined);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(errors).toEqual([]);
   });
 
   it("is tried again when another journey is opened, which is built once it is in", async () => {

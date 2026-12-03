@@ -202,7 +202,7 @@ import { slotChildren } from "../../core/tree/slots.js";
 // The id lives with the mode's loader, so naming the mode never carries the mode.
 import { JOURNEY_BUILDER_MODE } from "./journey-mode-loader.js";
 import { isRecord } from "../../core/util/values.js";
-import { hold } from "../held.js";
+import { hold, holds, whileHeld } from "../held.js";
 
 export { JOURNEY_BUILDER_MODE };
 
@@ -1059,8 +1059,10 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
     // The page-only fields before any journey is built on it: a controller's types
     // are fixed when it is built. Without them a journey still opens; its own nodes are drawn as
     // types nothing knows, and the chunk is tried again on the next activation, `+` or journey
-    // opened (`selectJourney`) — for the journeys built then. One try at a time, said once.
+    // opened (`selectJourney`) — for the journeys built then. One try at a time, said once, and
+    // not at all once the host has disposed of the mode.
     if (!this.authoringReady) {
+      const ticket = hold(holds(() => !this.disposed));
       this.authoringLoad ??= designer.loadAuthoring().then(
         () => {
           this.authoringReady = true;
@@ -1069,7 +1071,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
         },
         (error: unknown) => {
           this.authoringLoad = undefined;
-          this.options.onError?.("The page-only fields could not load", error);
+          whileHeld(ticket, () => this.options.onError?.("The page-only fields could not load", error))();
         }
       );
       await this.authoringLoad;
@@ -1078,11 +1080,13 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
   }
 
   private async createDesigner(): Promise<void> {
+    // Said only while the mode is in use: a host that disposed of it meanwhile hears nothing.
+    const ticket = hold(holds(() => !this.disposed));
     let module: JourneyDesignerModule;
     try {
       module = await loadJourneyDesigner();
     } catch (error) {
-      this.options.onError?.("The Journeys designer could not load", error);
+      whileHeld(ticket, () => this.options.onError?.("The Journeys designer could not load", error))();
       throw error;
     }
     if (!this.designer) {
@@ -1122,6 +1126,9 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
       entry.unsubscribe();
     }
     this.entries.clear();
+    // A rule the map asked Logic to open is a rule of the journeys replaced: Logic must not open
+    // whatever now sits at that journey, step and route.
+    this.logicPending = undefined;
     // Another definition: Try it ends, its journey dropped first, so none of the answers given to
     // the form it replaced are handed back to the canvas.
     if (this.trying) {

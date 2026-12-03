@@ -518,6 +518,8 @@ export class DatumBuilderElement extends HTMLElementBase {
     syncControllerWords(this.internals);
     // The journeys' and the PDF layouts' default texts change with the form's, in its one history entry.
     this.ctrl.setOutsideDocuments(() => [...this.modeMap.values()].flatMap((mode) => mode.localeDocument?.() ?? []));
+    // A delete lists the test scenarios that call the host's plugin functions too.
+    this.ctrl.setFormulaSignatures(() => this.formulaFunctionsValue?.signatures() ?? []);
   }
 
   public connectedCallback(): void {

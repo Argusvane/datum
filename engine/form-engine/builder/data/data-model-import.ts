@@ -21,7 +21,7 @@ import { areaWords } from "./data-texts-en.js";
 // The planner's pieces without the DOM: the browser-assistant tools load the
 // same module, so a field they build from a sample is the one Add missing fields builds here.
 import { dataModelClassifier, dataModelGenerateOptions, formDataModel } from "./data-model-plan.js";
-import { hold, holds, type Ticket } from "../held.js";
+import { hold, holds, newest, whileHeld, type Ticket } from "../held.js";
 
 export { formDataModel } from "./data-model-plan.js";
 
@@ -645,6 +645,9 @@ export class DataModelImporter {
     if (!file) {
       return;
     }
+    // A file chosen after this one wins, one refused as too big included: this one, still being
+    // read, is dropped, so a slow read never replaces the text of the file chosen after it.
+    const ticket = hold(newest(this, "file"));
     // Over the cap: said before the file is read into memory, the box and the status line. The
     // cap counts characters and a character is at most four bytes, so only a file past that many
     // bytes is refused here; the exact count is readDataModelInput's, once the text is in.
@@ -656,19 +659,19 @@ export class DataModelImporter {
       return;
     }
     const reader = new FileReader();
-    reader.onload = () => {
+    reader.onload = whileHeld(ticket, () => {
       this.text = typeof reader.result === "string" ? reader.result : "";
       const box = this.host.scope()?.querySelector<HTMLTextAreaElement>("[data-model-input]");
       if (box) {
         box.value = this.text;
       }
       this.readNow();
-    };
-    reader.onerror = () => {
+    });
+    reader.onerror = whileHeld(ticket, () => {
       this.statusText = this.words.text("data.import.file.failed", { name: file.name });
       this.host.announce(this.statusText);
       this.host.paint();
-    };
+    });
     reader.readAsText(file);
     // The same file picked again is a change too.
     input.value = "";
