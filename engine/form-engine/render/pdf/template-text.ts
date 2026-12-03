@@ -110,7 +110,7 @@ export function templateSegmentsToRuns(segments: readonly TemplateSegment[]): Pd
   return segments.map((segment) =>
     segment.kind === "text"
       ? { text: segment.text }
-      : { text: segment.token === "pageNumber" ? "#" : "#", token: segment.token }
+      : { text: "#", token: segment.token }
   );
 }
 
