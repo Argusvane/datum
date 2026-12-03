@@ -421,6 +421,10 @@ release across npm, Maven Central and PyPI. 0.1.0 is published to npm only. What
 - Builder: the assistant's formula check (`set_properties`, `add_components`, `check_form`) warns `unknown-field`
   about a field's data path (`billing.street` for the field `billing_street`), as the runtime reads a field by its id
   only, and suggests the id that holds it. Its suggestions for a name no field has are ids too, no longer data paths.
+- `FormRuntime.requiredMap()` reports a hidden field as required only when a submission holds it to that: when it
+  opts in to both `hiddenRequiredBehavior: "required"` and `hiddenValidationBehavior: "validate"`. A hidden field
+  with neither, or with `hiddenRequiredBehavior: "required"` alone, is no longer reported as required. Shown fields,
+  and `isRequired`, are unchanged.
 
 ## [0.1.0] - 2026-11-26
 

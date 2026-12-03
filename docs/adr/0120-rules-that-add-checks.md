@@ -98,10 +98,12 @@ reference for what each rule does.
      requiredness, so a program that does not enforce the rule accepts an empty answer the
      browser refuses; every host needs a program that does (`docs/reference/sandbox-abi.md`).
 
-5. **Public API.** `FormRuntime.isRequired` and `requiredMap` answer Required OR Required when,
-   before the hidden policy, for every component but the root, so they answer `true` for a field
-   that is only ticked. The renderer's `requiredByComponent` is that map; the marker shows when it
-   says so or the tick is set. The builder canvas runs the same orchestrator, so its asterisk
+5. **Public API.** `FormRuntime.isRequired` answers Required OR Required when, before the hidden
+   policy, for every component but the root, so it answers `true` for a field that is only ticked.
+   `requiredMap` answers the same after the hidden policy, as a submission holds the field: a
+   hidden field only when it opts in to both `hiddenRequiredBehavior: "required"` and
+   `hiddenValidationBehavior: "validate"`. The renderer's `requiredByComponent` is that map; the
+   marker shows when it says so or the tick is set. The builder canvas runs the same orchestrator, so its asterisk
    follows the same rule.
 
 6. **The builder offers Required when only where it is read.** The Rules tab offers it where the

@@ -1580,16 +1580,38 @@ export class FormRuntime {
   }
 
   /**
-   * {@link isRequired} for every component but the root, in document order, from the last
-   * recompute: `required` OR `requiredWhen`, before the hidden-required policy. What
-   * the renderer's required marker reads (`runtime-render-bridge.ts`). While a presentation
-   * runs its own nodes follow the form's: an own field by its own Required or
-   * Required-when, an alias by its own or the form field's, a worked-out value's copy by the
-   * form field's.
+   * Whether each component but the root is required as a submission holds it, in document order,
+   * from the last recompute: {@link isRequired}, after the hidden-required policy. A shown
+   * component is as {@link isRequired} says; a hidden one only when it opts in to both
+   * `hiddenRequiredBehavior: "required"` and `hiddenValidationBehavior: "validate"`, as the
+   * checks hold it (`errorPassesHiddenPolicy`). What the renderer's required marker reads
+   * (`runtime-render-bridge.ts`). While a presentation runs its own nodes follow the form's: an
+   * own field by its own Required or Required-when, an alias by its own or the form field's, a
+   * worked-out value's copy by the form field's.
    */
   public requiredMap(): ReadonlyMap<string, boolean> {
-    return this.orchestrator.mergedRequiredComponents();
+    const raw = this.orchestrator.mergedRequiredComponents();
+    const states = this.orchestrator.mergedEffectiveStates();
+    const kept = this.requiredView;
+    if (kept !== undefined && kept.raw === raw && kept.states === states) {
+      return kept.map;
+    }
+    let map = raw;
+    for (const [id, required] of raw) {
+      const state = states.get(id);
+      if (required && state !== undefined && !state.visible && !(state.requiredApplies && state.runValidation)) {
+        if (map === raw) {
+          map = new Map(raw);
+        }
+        (map as Map<string, boolean>).set(id, false);
+      }
+    }
+    this.requiredView = { raw, states, map };
+    return map;
   }
+
+  /** {@link requiredMap}'s answer, kept while the fold's maps it was read from stand. */
+  private requiredView: { raw: ReadonlyMap<string, boolean>; states: ReadonlyMap<string, EffectiveNodeState>; map: ReadonlyMap<string, boolean> } | undefined;
 
   /**
    * The components whose Validate rule (`rules.validWhen`) does not hold over the
