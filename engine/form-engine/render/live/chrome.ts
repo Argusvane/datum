@@ -48,8 +48,9 @@ import {
 import { isSafeUrl, sanitizeStaticHtml } from "../../core/schema/static-html.js";
 import type { LocalizationConfiguration } from "../../core/schema/types.js";
 import type { ChromeAdapter, ChromeState, GroupAdapter, LanguageSwitcherState, View } from "./contract.js";
+import { datumChrome, datumLanguageSwitcher } from "./datum/chrome.js";
 import { frameClassName, isKnownFrame } from "./datum/frames.js";
-import { html, ifDefined, live, nothing, unsafeHTML, type TemplateResult } from "./lit.js";
+import { html, nothing, type TemplateResult } from "./lit.js";
 import { headingElement as sharedHeading } from "./heading.js";
 import type { DrawContext, FormDecor, FormRegion, LiveContext, LiveFeature } from "./mount.js";
 import { messageOf } from "../core/thrown.js";
@@ -141,11 +142,7 @@ function formTextOf(property: "title" | "description", region: RegionDraw): stri
 }
 
 /** The part drawn through the binding's chrome adapter for its type, else as the renderer's own markup. */
-function adapted(part: ChromePart, region: RegionDraw, content: TemplateResult, extra: Partial<ChromeState> = {}): TemplateResult {
-  const adapter = adapterOf(region.draw.live, part.type);
-  if (adapter === undefined) {
-    return content;
-  }
+function adapted(part: ChromePart, region: RegionDraw, extra: Partial<ChromeState>, drawn?: TemplateResult): TemplateResult {
   const form = region.draw.form;
   const state: ChromeState = {
     part: part.type,
@@ -156,33 +153,19 @@ function adapted(part: ChromePart, region: RegionDraw, content: TemplateResult, 
     words: region.draw.words,
     headingLevel: region.headingLevel,
     ...extra,
-    content
+    content: nothing
   };
-  return region.draw.live.call("chrome", part.type, () => adapter.template(state)) ?? content;
+  // The renderer's own drawing of the part is Datum's, from the same state an adapter reads; a
+  // group and the switcher, which Datum has no part adapter for, hand theirs over.
+  const content = drawn ?? (datumChrome[part.type] as ChromeAdapter).template(state);
+  const adapter = adapterOf(region.draw.live, part.type);
+  if (adapter === undefined) {
+    return content;
+  }
+  return region.draw.live.call("chrome", part.type, () => adapter.template({ ...state, content })) ?? content;
 }
 
 // ── The language switcher ──────────────────────────────────────────────────────────────────
-
-/** The engine's own switcher: a labelled `<select>`, one option per locale, each with its `lang`. */
-function defaultSwitcher(state: LanguageSwitcherState): TemplateResult {
-  const labelClass = state.hideLabel ? "datum-form__language-switcher-label datum-form__visually-hidden" : "datum-form__language-switcher-label";
-  // A current locale none of the options is shows a blank, never the first language, so choosing that one is still a switch.
-  const unlisted = !state.locales.some((entry) => entry.code === state.current);
-  return html`<div class="datum-form__language-switcher" data-chrome-part=${LANGUAGE_SWITCHER_PART_TYPE}><label class=${labelClass} for=${state.controlId}>${state.label}</label><select
-      id=${state.controlId}
-      class="datum-form__language-switcher-select datum-form__control datum-form__control--select"
-      data-locale-switch
-      .value=${live(unlisted ? "" : state.current)}
-      @change=${(event: Event) => {
-        const control = event.currentTarget as HTMLSelectElement;
-        if (!state.switchTo(control.value)) {
-          control.value = unlisted ? "" : state.current;
-        }
-      }}
-    >${unlisted ? html`<option value="" disabled hidden selected></option>` : nothing}${state.locales.map(
-      (entry) => html`<option value=${entry.code} lang=${entry.code} ?selected=${entry.code === state.current}>${entry.label}</option>`
-    )}</select></div>`;
-}
 
 function switcherPart(part: ChromePart, region: RegionDraw): TemplateResult | undefined {
   const locales = supportedLocaleOptions(region.localization);
@@ -203,8 +186,8 @@ function switcherPart(part: ChromePart, region: RegionDraw): TemplateResult | un
     words: region.draw.words
   };
   const hook = live.binding.languageSwitcher ?? live.datum.languageSwitcher;
-  const content = (hook ? live.call("languageSwitcher", part.type, () => hook.call(live.binding, state)) : undefined) ?? defaultSwitcher(state);
-  return adapted(part, region, content);
+  const content = (hook ? live.call("languageSwitcher", part.type, () => hook.call(live.binding, state)) : undefined) ?? datumLanguageSwitcher(state);
+  return adapted(part, region, {}, content);
 }
 
 // ── Parts ──────────────────────────────────────────────────────────────────────────────────
@@ -221,9 +204,7 @@ function imagePart(part: ChromePart, region: RegionDraw): TemplateResult | undef
   const alt = textOf(part, "alt", region) ?? "";
   const width = positive(part.width);
   const height = positive(part.height);
-  const picture = html`<img src=${src} alt=${alt} width=${ifDefined(width)} height=${ifDefined(height)} referrerpolicy="no-referrer" />`;
-  const content = html`<figure class="datum-form__chrome-image" data-chrome-part="image">${safeHref ? html`<a href=${safeHref}>${picture}</a>` : picture}</figure>`;
-  return adapted(part, region, content, { image: { src, alt, ...(safeHref ? { href: safeHref } : {}), ...(width !== undefined ? { width } : {}), ...(height !== undefined ? { height } : {}) } });
+  return adapted(part, region, { image: { src, alt, ...(safeHref ? { href: safeHref } : {}), ...(width !== undefined ? { width } : {}), ...(height !== undefined ? { height } : {}) } });
 }
 
 function partView(part: ChromePart, region: RegionDraw): TemplateResult | undefined {
@@ -235,11 +216,11 @@ function partView(part: ChromePart, region: RegionDraw): TemplateResult | undefi
     case "heading": {
       const text = textOf(part, "text", region);
       const level = levelOr(part.level, 2);
-      return text === undefined ? undefined : adapted(part, region, headingElement(level, "datum-form__chrome-heading", "heading", text), { text, level });
+      return text === undefined ? undefined : adapted(part, region, { text, level });
     }
     case "text": {
       const text = textOf(part, "text", region);
-      return text === undefined ? undefined : adapted(part, region, html`<p class="datum-form__chrome-text" data-chrome-part="text">${text}</p>`, { text });
+      return text === undefined ? undefined : adapted(part, region, { text });
     }
     case "html": {
       const raw = textOf(part, "html", region);
@@ -247,7 +228,7 @@ function partView(part: ChromePart, region: RegionDraw): TemplateResult | undefi
       if (markup.trim().length === 0) {
         return undefined;
       }
-      return adapted(part, region, html`<div class="datum-form__chrome-html datum-form__html" data-chrome-part="html">${unsafeHTML(markup)}</div>`, { html: markup });
+      return adapted(part, region, { html: markup });
     }
     case "form-title": {
       const text = formTextOf("title", region);
@@ -257,14 +238,11 @@ function partView(part: ChromePart, region: RegionDraw): TemplateResult | undefi
       const level = levelOr(part.level, 1);
       // An author's title set below the page heading's level stays a heading of its own.
       const caption = region.journey !== undefined && level <= region.journey.headingLevel;
-      const content = caption
-        ? html`<p class="datum-form__chrome-title datum-form__journey-title" data-chrome-part="form-title">${text}</p>`
-        : headingElement(level, "datum-form__title datum-form__chrome-title", "form-title", text);
-      return adapted(part, region, content, { text, level, ...(caption ? { caption: true } : {}) });
+      return adapted(part, region, { text, level, ...(caption ? { caption: true } : {}) });
     }
     case "form-description": {
       const text = formTextOf("description", region);
-      return text === undefined ? undefined : adapted(part, region, html`<p class="datum-form__chrome-description" data-chrome-part="form-description">${text}</p>`, { text });
+      return text === undefined ? undefined : adapted(part, region, { text });
     }
     case "group": {
       // A group without a list of parts (a hand-built one) draws nothing rather than throwing.
@@ -276,7 +254,7 @@ function partView(part: ChromePart, region: RegionDraw): TemplateResult | undefi
       const justify = justifyOr(part.justify, "space-between");
       const verticalAlign = alignOr(part.verticalAlign, "center");
       const content = html`<div class="datum-form__chrome-group datum-form__chrome-group--${justify} datum-form__chrome-group--valign-${verticalAlign}" data-chrome-part="group">${drawn}</div>`;
-      return adapted(part, region, content, { justify, verticalAlign });
+      return adapted(part, region, { justify, verticalAlign }, content);
     }
     default:
       return undefined;
