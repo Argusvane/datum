@@ -132,6 +132,8 @@ release across npm, Maven Central and PyPI. 0.1.0 is published to npm only. What
 
 ### Fixed
 
+- `<datum-form-renderer>` with `journeys` left out of `features` hands `renderPdf` and `downloadPdf` the runtime
+  without its journey, as the form and `print()` read it, so the PDF no longer prints a journey the page ignores.
 - Live form: a `headingLevel` that is not a finite number heads the form's title at level 1, as when it is left out,
   instead of at level 6, and the chrome's parts read the same level.
 - Live form: a file field that holds one file keeps the latest pick. An earlier pick whose storage answers after it
