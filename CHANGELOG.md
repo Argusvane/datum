@@ -441,6 +441,8 @@ release across npm, Maven Central and PyPI. 0.1.0 is published to npm only. What
   `testsAffected` lists it. The controller reads the scenarios with the host's signatures
   (`BuilderController.setFormulaSignatures`, which the builder element wires from `formulaFunctions`), so such a
   scenario parses and is listed by `dependentsOf`.
+- Journeys builder: when the page-only fields' chunk fails to load after the host has disposed of the Journeys mode,
+  "The page-only fields could not load" is no longer reported through `onError`.
 
 ## [0.1.0] - 2026-11-26
 
