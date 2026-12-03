@@ -420,6 +420,10 @@ describe("live steps: Datum's look stands in", () => {
     expect(hidden).toEqual([false, true, true]);
     expect(form.unsupported()).toContain('journey: component "steps"');
     expect(form.adapterOf("journey")).toMatchObject({ from: "renderer", name: "datum-steps" });
+    // The console hears it once, as for tabs and a data grid no adapter draws.
+    const heard = vi.mocked(console.warn).mock.calls.filter(([message]) => String(message).includes('draws "steps"'));
+    expect(heard).toHaveLength(1);
+    expect(String(heard[0]![0])).toContain('No adapter of this binding draws "steps" (component "journey"): Datum\'s draws it.');
     // The default Continue works like any adapter's.
     type(input(root, "name"), "Ada");
     await settled(form);
