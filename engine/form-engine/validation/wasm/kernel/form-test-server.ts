@@ -42,9 +42,9 @@ import {
   kernelPartitionValues
 } from "./data-scope.js";
 import { kernelRowFields, kernelRowKeyParts } from "./field-constraints.js";
-import { kernelIsJourney, kernelPageComponentIds, type KernelSubmissionFold } from "./fold.js";
+import { kernelErrorPassesFold, kernelIsJourney, kernelPageComponentIds, type KernelSubmissionFold } from "./fold.js";
 import type { KernelPrepared } from "./prepared.js";
-import type { KernelEvaluation } from "../portable-kernel.js";
+import type { KernelEvaluation, KernelValidationError } from "../portable-kernel.js";
 
 // --- Form tests: the server's reading ---------------------
 //
@@ -979,14 +979,16 @@ export function kernelFormTestServerEvaluation(
 
 /**
  * Each component's requiredness after the hidden-required policy: the fold's `required` (its
- * flag or its `requiredWhen`, relaxed where the server cannot replay a visibility) where the
- * effective state lets requiredness apply.
+ * flag or its `requiredWhen`, relaxed where the server cannot replay a visibility) where a
+ * `required` error on it would stand ({@link kernelErrorPassesFold}, the submit's own filter). A
+ * hidden component is held to it only when it opts in to both `hiddenRequiredBehavior:
+ * "required"` and `hiddenValidationBehavior: "validate"`, as `FormRuntime.requiredMap` says.
  */
 export function kernelFormTestServerRequired(fold: KernelSubmissionFold, effective: Record<string, EffectiveNodeState>): Record<string, boolean> {
   const required = kernelRecord() as Record<string, boolean>;
   for (const id of Object.keys(fold.required)) {
-    const state = kernelOwn(effective, id);
-    required[id] = fold.required[id] === true && state !== undefined && state.requiredApplies === true;
+    required[id] =
+      fold.required[id] === true && kernelOwn(effective, id) !== undefined && kernelErrorPassesFold({ componentId: id, code: "required" } as KernelValidationError, effective);
   }
   return required;
 }

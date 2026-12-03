@@ -45,7 +45,7 @@ describe("the TST catalogue", () => {
       expect(vector.applies.parity, vector.id).toBe(false);
       expect(vector.provenance.tests.map((test) => test.path), vector.id).toContain("engine/tests/form-tests/kernel-test-op.test.ts");
     }
-    expect(VECTOR_SET_ID).toBe("2026.11.15-2");
+    expect(VECTOR_SET_ID).toBe("2026.12.02-1");
   });
 
   it("builds its big inputs when a run needs them: no request in the catalogue is over a few KiB", () => {
@@ -62,7 +62,7 @@ describe("the TST vectors on the program built from this checkout", () => {
     const report = await run(builtProgramText());
     expect(report.program?.detectedAbi).toBe(WASM_ABI_VERSION);
     expect(report.results.map((entry) => `${entry.id} ${entry.status} ${entry.gate}`)).toEqual(IDS.map((id) => `${id} PASS enforced`));
-    expect(variantStatuses(resultOf(report, "TST-01"))).toEqual({ "empty-sidecar": "PASS", "parse-problem-is-listed": "PASS", "list-set-on-a-text-field-is-refused": "PASS", "list-in-an-added-row-cell-is-refused": "PASS", "list-in-an-added-checkbox-cell-is-stored-as-the-group": "PASS", "scenario-that-cannot-start-is-an-error": "PASS" });
+    expect(variantStatuses(resultOf(report, "TST-01"))).toEqual({ "empty-sidecar": "PASS", "parse-problem-is-listed": "PASS", "list-set-on-a-text-field-is-refused": "PASS", "list-in-an-added-row-cell-is-refused": "PASS", "list-in-an-added-checkbox-cell-is-stored-as-the-group": "PASS", "hidden-required-needs-both-settings": "PASS", "scenario-that-cannot-start-is-an-error": "PASS" });
     expect(variantStatuses(resultOf(report, "TST-02"))).toEqual({ "sidecar-replaces-entries": "PASS", "no-tests-block-is-an-empty-report": "PASS" });
     expect(variantStatuses(resultOf(report, "TST-03"))).toEqual({ "201-scenarios": "PASS", "1001-statements": "PASS", "entries-together-over-256-KiB": "PASS", "definition-over-a-size-cap": "PASS" });
     expect(variantStatuses(resultOf(report, "TST-04"))).toEqual({ "major-next": "PASS", "no-abi": "PASS", "tests-is-a-number": "PASS", "tests-is-a-list": "PASS" });

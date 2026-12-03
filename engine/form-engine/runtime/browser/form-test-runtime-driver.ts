@@ -861,10 +861,12 @@ export function createFormTestRuntimeDriver(definition: FormDefinition, options:
       for (const [id, state] of form.effectiveStatesMap()) {
         effective[id] = state;
       }
-      // `requiredMap` is before the hidden-required policy; the snapshot's is after it.
+      // `requiredMap` is after the hidden-required policy, as the snapshot's is: a hidden field
+      // is required only when it opts in to both `hiddenRequiredBehavior: "required"` and
+      // `hiddenValidationBehavior: "validate"`, the rule the kernel side reads from its filter.
       const required = record<boolean>();
       for (const [id, isRequired] of form.requiredMap()) {
-        required[id] = isRequired && own(effective, id)?.requiredApplies !== false;
+        required[id] = isRequired;
       }
       const byPath = record<unknown>();
       const view = form.submittableValues();
