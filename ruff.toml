@@ -1,0 +1,35 @@
+# Ruff for the Python outside the FastAPI workspace: the PIV signing agent (tools/piv-agent), the site's
+# scripts and the docs' server snippets. integrations/fastapi has its own configuration in its
+# pyproject.toml, which Ruff uses for the files under it; the two share the line length and the rules,
+# less the docstring and annotation rules, which suit a typed library more than a script.
+line-length = 120
+target-version = "py311"
+# Python files only: the Python in the Markdown docs is shown as written.
+extend-exclude = ["*.md"]
+
+[lint]
+select = [
+  "E", "W", "F", "I", "N", "UP", "B", "A", "C4", "C90", "SIM", "RUF", "PL", "PERF", "PIE", "PT", "RET", "RSE",
+  "ASYNC", "S", "LOG", "G", "TRY", "TID", "TC", "ARG", "PTH", "PGH", "ISC", "ICN", "FA", "FURB", "SLOT", "FLY", "ERA",
+]
+ignore = [
+  "TRY003",   # long messages inline are the norm for errors that name the field
+  "COM812", "ISC001",  # formatter conflicts
+]
+
+[lint.per-file-ignores]
+# The agent's tests are unittest's, as its CI job runs them, not pytest's.
+"tools/piv-agent/test_*.py" = ["PT", "S101", "PLR2004", "ARG", "S105", "S106"]
+
+# Findings older than these rules, file by file. Fixing a file's findings removes its codes here; a new
+# file starts with none.
+"tools/piv-agent/piv_agent.py" = [
+  "A002", "ARG002", "B904", "C901", "E501", "PIE810", "PLC0415", "PLR0912", "PLR0913", "PLR0915", "PLR0917",
+  "PLR2004", "PLW1510", "PTH119", "PTH123", "RUF012", "S603", "TC003", "TRY301", "UP031",
+]
+"tools/piv-agent/test_piv_agent.py" = ["E501", "ICN001", "PLW0603", "PTH118", "PTH123", "RUF012", "S310", "S505", "UP031"]
+"site/scripts/gen-scenes-css.py" = ["E501"]
+"site/docs/snippets/server/*/main.py" = ["A001", "A002", "E501", "S310", "TRY300"]
+
+[lint.mccabe]
+max-complexity = 15
