@@ -1401,7 +1401,8 @@ describe("the fold and the kernel's browser-reachable code import no path engine
 
   it("the kernel reads the path engine only in the server's fold and the splice list", () => {
     const source = sourceOf("../form-engine/validation/wasm/portable-kernel.ts");
-    expect(valueImportsFrom(source, "/journey/journey-path.js")).toEqual(["JOURNEY_PATH_FUNCTIONS", "journeyOwnership", "journeyPath", "journeyPlacements", "journeyReachable", "journeyRuleTree"]);
+    expect(valueImportsFrom(source, "/journey/journey-path.js")).toEqual(["JOURNEY_PATH_FUNCTIONS", "journeyReachable"]);
+    expect(valueImportsFrom(sourceOf("../form-engine/validation/wasm/kernel/fold.ts"), "/journey/journey-path.js")).toEqual(["journeyOwnership", "journeyPath", "journeyPlacements", "journeyRuleTree"]);
     // The kernel's own functions, the spliced modules' too: only kernelFoldSubmission,
     // kernelJourneyClockPages (run by runKernel and the in-process host, never by a browser form)
     // kernelFormTestOpPerform (the `test` op, reached through `__datum_inspect` only; its `go to`
