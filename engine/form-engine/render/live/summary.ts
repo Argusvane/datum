@@ -38,6 +38,7 @@ import { focusGridOwner } from "./data-grid.js";
 import { errorFieldOf } from "./error-target.js";
 import { html, type TemplateResult } from "./lit.js";
 import type { DrawContext, FormRegion, LiveContext, LiveFeature } from "./mount.js";
+import { headingElement } from "./heading.js";
 
 /** The attribute of the wrapper the summary is drawn in: focus falls back to it, and the renderer finds the summary by it (also written in the template). */
 const SUMMARY_ATTRIBUTE = "data-datum-summary";
@@ -46,20 +47,7 @@ const DRAW_WAIT_FRAMES = 10;
 
 /** The summary's heading at `level` (clamped to what HTML has: a form nested deep still gets a real heading). */
 function summaryHeading(level: number, id: string, text: string): TemplateResult {
-  switch (Math.min(6, Math.max(1, Math.round(Number.isFinite(level) ? level : 2)))) {
-    case 1:
-      return html`<h1 id=${id} class="datum-live-summary__heading">${text}</h1>`;
-    case 2:
-      return html`<h2 id=${id} class="datum-live-summary__heading">${text}</h2>`;
-    case 3:
-      return html`<h3 id=${id} class="datum-live-summary__heading">${text}</h3>`;
-    case 4:
-      return html`<h4 id=${id} class="datum-live-summary__heading">${text}</h4>`;
-    case 5:
-      return html`<h5 id=${id} class="datum-live-summary__heading">${text}</h5>`;
-    default:
-      return html`<h6 id=${id} class="datum-live-summary__heading">${text}</h6>`;
-  }
+  return headingElement(level, { className: "datum-live-summary__heading", id }, text);
 }
 
 /** Datum's own summary: an alert box holding the heading (a level under the form's) and one link per line. */

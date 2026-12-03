@@ -50,6 +50,7 @@ import type { LocalizationConfiguration } from "../../core/schema/types.js";
 import type { ChromeAdapter, ChromeState, GroupAdapter, LanguageSwitcherState, View } from "./contract.js";
 import { frameClassName, isKnownFrame } from "./datum/frames.js";
 import { html, ifDefined, live, nothing, unsafeHTML, type TemplateResult } from "./lit.js";
+import { headingElement as sharedHeading } from "./heading.js";
 import type { DrawContext, FormDecor, FormRegion, LiveContext, LiveFeature } from "./mount.js";
 import { messageOf } from "../core/thrown.js";
 
@@ -98,21 +99,7 @@ function nonBlank(value: unknown): string | undefined {
 
 /** A heading element of `level` (clamped to what HTML has) with the classes and part marker given. */
 function headingElement(level: number, className: string, part: string | undefined, content: string): TemplateResult {
-  const marker = part ?? nothing;
-  switch (Math.min(6, Math.max(1, Math.round(level)))) {
-    case 1:
-      return html`<h1 class=${className} data-chrome-part=${marker}>${content}</h1>`;
-    case 2:
-      return html`<h2 class=${className} data-chrome-part=${marker}>${content}</h2>`;
-    case 3:
-      return html`<h3 class=${className} data-chrome-part=${marker}>${content}</h3>`;
-    case 4:
-      return html`<h4 class=${className} data-chrome-part=${marker}>${content}</h4>`;
-    case 5:
-      return html`<h5 class=${className} data-chrome-part=${marker}>${content}</h5>`;
-    default:
-      return html`<h6 class=${className} data-chrome-part=${marker}>${content}</h6>`;
-  }
+  return sharedHeading(level, { className, part }, content);
 }
 
 /** Own entries only, so a part type named like an `Object.prototype` member resolves to nothing. */

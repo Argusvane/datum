@@ -23,6 +23,7 @@ import type { LiveBinding, ReviewCardState, ReviewItemState, ReviewLinkState, Re
 import { html, nothing, type TemplateResult } from "./lit.js";
 import type { DrawContext, LiveContext, LiveRuntime } from "./mount.js";
 import { messageOf } from "../core/thrown.js";
+import { headingElement } from "./heading.js";
 
 const OWNER = "journey-review";
 
@@ -195,22 +196,7 @@ function reviewStateOf(draw: DrawContext, model: ReviewModel, headingLevel: numb
 
 /** A heading at `level` (clamped to what HTML has). */
 function heading(level: number, id: string | undefined, className: string, content: string): TemplateResult {
-  const at = Math.min(6, Math.max(1, Math.round(Number.isFinite(level) ? level : 2)));
-  const own = id ?? nothing;
-  switch (at) {
-    case 1:
-      return html`<h1 id=${own} class=${className}>${content}</h1>`;
-    case 2:
-      return html`<h2 id=${own} class=${className}>${content}</h2>`;
-    case 3:
-      return html`<h3 id=${own} class=${className}>${content}</h3>`;
-    case 4:
-      return html`<h4 id=${own} class=${className}>${content}</h4>`;
-    case 5:
-      return html`<h5 id=${own} class=${className}>${content}</h5>`;
-    default:
-      return html`<h6 id=${own} class=${className}>${content}</h6>`;
-  }
+  return headingElement(level, { className, id }, content);
 }
 
 /** A link's words: the visible text, then the rest of its name visually hidden. */

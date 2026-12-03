@@ -11,24 +11,12 @@
  */
 import type { LiveBinding, PageState } from "../contract.js";
 import { html, nothing, type TemplateResult } from "../lit.js";
+import { headingElement } from "../heading.js";
 
 /** Datum's heading block and buttons, for a binding that has none. */
 /** The page's heading element at its level (`PageState.headingLevel`, the form's own), focusable by script. */
 function pageHeading(p: PageState, content: TemplateResult): TemplateResult {
-  switch (Math.min(6, Math.max(1, Math.round(Number.isFinite(p.headingLevel) ? p.headingLevel : 1)))) {
-    case 1:
-      return html`<h1 class="datum-form__journey-heading" id=${p.headingId} tabindex="-1" data-journey-heading>${content}</h1>`;
-    case 2:
-      return html`<h2 class="datum-form__journey-heading" id=${p.headingId} tabindex="-1" data-journey-heading>${content}</h2>`;
-    case 3:
-      return html`<h3 class="datum-form__journey-heading" id=${p.headingId} tabindex="-1" data-journey-heading>${content}</h3>`;
-    case 4:
-      return html`<h4 class="datum-form__journey-heading" id=${p.headingId} tabindex="-1" data-journey-heading>${content}</h4>`;
-    case 5:
-      return html`<h5 class="datum-form__journey-heading" id=${p.headingId} tabindex="-1" data-journey-heading>${content}</h5>`;
-    default:
-      return html`<h6 class="datum-form__journey-heading" id=${p.headingId} tabindex="-1" data-journey-heading>${content}</h6>`;
-  }
+  return headingElement(p.headingLevel, { className: "datum-form__journey-heading", id: p.headingId, focusable: true, journey: true }, content, 1);
 }
 
 export const datumPage: NonNullable<LiveBinding["page"]> = {
