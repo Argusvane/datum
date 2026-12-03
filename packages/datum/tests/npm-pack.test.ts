@@ -264,7 +264,9 @@ describe("build-types: no private package left in a declaration", () => {
       'import { a } from "./a.js";',
       'import type { Server } from "node:http";',
       'import type { TemplateResult } from "lit-html/directives/ref.js";',
+      "/**",
       " * import { plugins } from \"@argusvane/datum\";",
+      " */",
       '// export { x } from "@acme/example";',
       "/* it reads from \"the browser\" */"
     ].join("\n");
@@ -273,6 +275,20 @@ describe("build-types: no private package left in a declaration", () => {
     expect([...left]).toEqual(["lit-html/directives/ref.js"]);
     expect(packageOf("lit-html/directives/ref.js")).toBe("lit-html");
     expect(packageOf("@codemirror/state/dist/index.js")).toBe("@codemirror/state");
+  });
+
+  it("leaves a string, a string literal type or a template that reads like an import as it is", () => {
+    const text = [
+      "export declare const TEXTS: {",
+      '  readonly unresolved: "{name}: filled from \\"{source}\\", which the form no longer has";',
+      "  readonly missing: 'Filled from \"{id}\", which the form no longer has';",
+      "  readonly engine: 'import the form from \"@argusvane/datum-engine\" first';",
+      '  readonly template: `import "@argusvane/datum-engine" then ${"a" | `from "x-${string}"`}`;',
+      "};"
+    ].join("\n");
+    const { text: out, left, missing } = rewriteSpecifiers(text, join(types, "x.d.ts"), emitted);
+    expect(out).toBe(text);
+    expect([...left, ...missing]).toEqual([]);
   });
 
   it("reports a private specifier no declaration was emitted for", () => {
