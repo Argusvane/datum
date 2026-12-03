@@ -20,16 +20,15 @@ import time
 import unittest
 import urllib.error
 import urllib.request
-from typing import Any, Optional
+from typing import Any
 from unittest import mock
 
+import piv_agent
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec, padding, rsa
 from cryptography.hazmat.primitives.serialization import pkcs12
 from cryptography.x509.oid import NameOID
-
-import piv_agent
 from piv_agent import (
     FILE_DIALOG_TITLE,
     FILE_SLOT,
@@ -51,7 +50,7 @@ def self_signed(common_name: str, key: Any) -> x509.Certificate:
     name = x509.Name(
         [x509.NameAttribute(NameOID.COMMON_NAME, common_name), x509.NameAttribute(NameOID.ORGANIZATION_NAME, "Datum")]
     )
-    start = datetime.datetime(2026, 1, 1, tzinfo=datetime.timezone.utc)
+    start = datetime.datetime(2026, 1, 1, tzinfo=datetime.UTC)
     return (
         x509.CertificateBuilder()
         .subject_name(name)
@@ -68,7 +67,7 @@ class FakeBackend:
     def __init__(self, entries: list[dict]) -> None:
         self.entries = entries
         self.calls: list[tuple] = []
-        self.attempts: Optional[int] = 3
+        self.attempts: int | None = 3
         self.fail_with: list[AgentError] = []
         self.value = b"\x07" * 256
 
@@ -78,10 +77,10 @@ class FakeBackend:
             "certificates": list(self.entries),
         }
 
-    def pin_attempts(self, slot: str) -> Optional[int]:
+    def pin_attempts(self, slot: str) -> int | None:
         return self.attempts
 
-    def sign(self, slot: str, key_type: str, message: bytes, pin: Optional[str]) -> bytes:
+    def sign(self, slot: str, key_type: str, message: bytes, pin: str | None) -> bytes:
         self.calls.append((slot, key_type, message, pin))
         if self.fail_with:
             raise self.fail_with.pop(0)
@@ -90,16 +89,16 @@ class FakeBackend:
 
 class FakePrompter:
     def __init__(self) -> None:
-        self.answers: list[Optional[str]] = []
+        self.answers: list[str | None] = []
         self.texts: list[str] = []
         self.titles: list[str] = []
         self.confirmations: list[bool] = []
         self.confirmed: list[str] = []
         self.notes: list[tuple[str, str]] = []
-        self.block: Optional[threading.Event] = None
+        self.block: threading.Event | None = None
         self.asked = threading.Event()
 
-    def ask_pin(self, text: str, title: str = piv_agent.DIALOG_TITLE) -> Optional[str]:
+    def ask_pin(self, text: str, title: str = piv_agent.DIALOG_TITLE) -> str | None:
         self.texts.append(text)
         self.titles.append(title)
         self.asked.set()
@@ -165,7 +164,7 @@ class CertificateFiles:
         return path
 
 
-FILES: Optional[CertificateFiles] = None
+FILES: CertificateFiles | None = None
 
 
 def files() -> CertificateFiles:
@@ -202,7 +201,7 @@ class ServerCase(unittest.TestCase):
             ),
         ]
 
-    def start(self, backend: Any, config: Optional[Config] = None) -> None:
+    def start(self, backend: Any, config: Config | None = None) -> None:
         self.server = build_server(
             config or Config(port=0, origins=[ORIGIN, "https://Forms.Example:443/"]),
             backend,
@@ -235,7 +234,7 @@ class ServerCase(unittest.TestCase):
         return True
 
     def call(
-        self, method: str, path: str, body: Any = None, origin: Optional[str] = ORIGIN, headers: Optional[dict] = None
+        self, method: str, path: str, body: Any = None, origin: str | None = ORIGIN, headers: dict | None = None
     ) -> tuple[int, dict, Any]:
         data = json.dumps(body).encode() if body is not None else None
         request = urllib.request.Request(self.base + path, data=data, method=method)

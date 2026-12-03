@@ -22,7 +22,7 @@ import threading
 import time
 import urllib.request
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from cryptography import x509
@@ -216,7 +216,7 @@ def submit(envelope: dict):
             "signature": signature,
             # The only time and identity the program ever sees; the signature's /M is this instant.
             "env": {
-                "createdAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z"),
+                "createdAt": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%S.000Z"),
                 "documentId": str(uuid.uuid4()),
             },
         }

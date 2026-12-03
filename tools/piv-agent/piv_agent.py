@@ -53,9 +53,10 @@ import subprocess
 import sys
 import threading
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from typing import Any, Callable, Optional, Protocol
+from typing import Any, Protocol
 from urllib.parse import urlsplit
 
 AGENT_NAME = "datum-piv-agent"
@@ -146,7 +147,7 @@ def key_type_of(public_key: Any) -> str:
     return type(public_key).__name__
 
 
-def describe_certificate(slot: str, cert: Any, metadata: Optional[dict], chain: list[bytes]) -> dict:
+def describe_certificate(slot: str, cert: Any, metadata: dict | None, chain: list[bytes]) -> dict:
     """The `/certificates` entry for one slot: what the page shows, and what the kernel needs."""
     from cryptography.x509.oid import NameOID
 
@@ -183,7 +184,7 @@ def _der_encoding() -> Any:
     return Encoding.DER
 
 
-def load_chain(path: Optional[str]) -> list[bytes]:
+def load_chain(path: str | None) -> list[bytes]:
     """The issuer certificates (PEM, any number) the token does not carry, DER, in file order."""
     if not path:
         return []
@@ -214,7 +215,7 @@ def unb64(text: Any, what: str) -> bytes:
 
 
 class Prompter(Protocol):
-    def ask_pin(self, text: str, title: str = DIALOG_TITLE) -> Optional[str]: ...
+    def ask_pin(self, text: str, title: str = DIALOG_TITLE) -> str | None: ...
 
     def confirm(self, text: str, title: str = DIALOG_TITLE) -> bool: ...
 
@@ -377,7 +378,7 @@ class NativePrompter:
         self.terminal_only = terminal_only
         self.log = log
 
-    def ask_pin(self, text: str, title: str = DIALOG_TITLE) -> Optional[str]:
+    def ask_pin(self, text: str, title: str = DIALOG_TITLE) -> str | None:
         if not self.terminal_only:
             asker = self._native_asker()
             if asker:
@@ -412,7 +413,7 @@ class NativePrompter:
         except Exception as error:  # a banner is a courtesy, never a failure
             self.log("notification failed: %s" % error)
 
-    def _native_asker(self) -> Optional[Callable[[str, str], Optional[str]]]:
+    def _native_asker(self) -> Callable[[str, str], str | None] | None:
         if sys.platform == "darwin":
             return self._mac
         if sys.platform.startswith("win"):
@@ -425,7 +426,7 @@ class NativePrompter:
             return self._pinentry
         return None
 
-    def _native_confirmer(self) -> Optional[Callable[[str, str], bool]]:
+    def _native_confirmer(self) -> Callable[[str, str], bool] | None:
         if sys.platform == "darwin":
             return self._mac_confirm
         if sys.platform.startswith("win"):
@@ -438,10 +439,10 @@ class NativePrompter:
             return self._pinentry_confirm
         return None
 
-    def _run(self, argv: list[str], env: dict, stdin: Optional[str] = None) -> subprocess.CompletedProcess:
+    def _run(self, argv: list[str], env: dict, stdin: str | None = None) -> subprocess.CompletedProcess:
         return subprocess.run(argv, input=stdin, capture_output=True, text=True, env={**os.environ, **env}, timeout=600)
 
-    def _mac(self, text: str, title: str) -> Optional[str]:
+    def _mac(self, text: str, title: str) -> str | None:
         done = self._run(["osascript", "-e", MAC_DIALOG_SCRIPT], {"DATUM_PIN_PROMPT": text, "DATUM_PIN_TITLE": title})
         return done.stdout.rstrip("\n") if done.returncode == 0 else None
 
@@ -450,7 +451,7 @@ class NativePrompter:
         done = self._run(["osascript", "-e", MAC_CONFIRM_SCRIPT], {"DATUM_PIN_PROMPT": text, "DATUM_PIN_TITLE": title})
         return done.returncode == 0 and done.stdout.strip() == "sign"
 
-    def _windows(self, text: str, title: str) -> Optional[str]:
+    def _windows(self, text: str, title: str) -> str | None:
         done = self._run(
             ["powershell", "-NoProfile", "-NonInteractive", "-Command", WINDOWS_DIALOG_SCRIPT],
             {"DATUM_PIN_PROMPT": text, "DATUM_PIN_TITLE": title},
@@ -464,7 +465,7 @@ class NativePrompter:
         )
         return done.returncode == 0
 
-    def _zenity(self, text: str, title: str) -> Optional[str]:
+    def _zenity(self, text: str, title: str) -> str | None:
         done = self._run(["zenity", "--entry", "--hide-text", "--title", title, "--text", text], {})
         return done.stdout.rstrip("\n") if done.returncode == 0 else None
 
@@ -486,7 +487,7 @@ class NativePrompter:
         )
         return done.returncode == 0
 
-    def _kdialog(self, text: str, title: str) -> Optional[str]:
+    def _kdialog(self, text: str, title: str) -> str | None:
         done = self._run(["kdialog", "--title", title, "--password", text], {})
         return done.stdout.rstrip("\n") if done.returncode == 0 else None
 
@@ -500,7 +501,7 @@ class NativePrompter:
     def _assuan(value: str) -> str:
         return value.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
 
-    def _pinentry(self, text: str, title: str) -> Optional[str]:
+    def _pinentry(self, text: str, title: str) -> str | None:
         script = "SETTITLE %s\nSETDESC %s\nSETPROMPT PIN\nGETPIN\nBYE\n" % (self._assuan(title), self._assuan(text))
         done = self._run(["pinentry"], {}, stdin=script)
         for line in done.stdout.splitlines():
@@ -518,7 +519,7 @@ class NativePrompter:
         answers = [line for line in done.stdout.splitlines() if line.startswith("OK") or line.startswith("ERR")]
         return done.returncode == 0 and len(answers) >= 6 and answers[5].startswith("OK")
 
-    def _terminal(self, text: str) -> Optional[str]:
+    def _terminal(self, text: str) -> str | None:
         if not sys.stdin.isatty():
             return None
         self.notify("Datum", "A page is waiting for your PIN or passphrase in the agent's terminal.")
@@ -547,9 +548,9 @@ class Backend(Protocol):
 
     def inventory(self) -> dict: ...
 
-    def pin_attempts(self, slot: str) -> Optional[int]: ...
+    def pin_attempts(self, slot: str) -> int | None: ...
 
-    def sign(self, slot: str, key_type: str, message: bytes, pin: Optional[str]) -> bytes: ...
+    def sign(self, slot: str, key_type: str, message: bytes, pin: str | None) -> bytes: ...
 
 
 class YubiKeyBackend:
@@ -557,8 +558,8 @@ class YubiKeyBackend:
 
     def __init__(
         self,
-        serial: Optional[int] = None,
-        chain: Optional[list[bytes]] = None,
+        serial: int | None = None,
+        chain: list[bytes] | None = None,
         log: Callable[[str], None] = lambda _: None,
     ) -> None:
         self.serial = serial
@@ -597,7 +598,7 @@ class YubiKeyBackend:
     def _device_entry(self, info: Any) -> dict:
         return {
             "serial": info.serial,
-            "name": getattr(info, "form_factor", None) and str(info.form_factor) or "YubiKey",
+            "name": (getattr(info, "form_factor", None) and str(info.form_factor)) or "YubiKey",
             "version": str(info.version) if getattr(info, "version", None) else None,
         }
 
@@ -637,7 +638,7 @@ class YubiKeyBackend:
     def owns(self, slot: str) -> bool:
         return slot != FILE_SLOT and slot in SLOT_NAMES
 
-    def pin_attempts(self, slot: str) -> Optional[int]:
+    def pin_attempts(self, slot: str) -> int | None:
         device, _info = self._device()
         with device.open_connection(self._SmartCardConnection) as connection:
             try:
@@ -646,7 +647,7 @@ class YubiKeyBackend:
                 self.log("pin attempts: %s" % error)
                 return None
 
-    def sign(self, slot: str, key_type: str, message: bytes, pin: Optional[str]) -> bytes:
+    def sign(self, slot: str, key_type: str, message: bytes, pin: str | None) -> bytes:
         from cryptography.hazmat.primitives import hashes
         from cryptography.hazmat.primitives.asymmetric import padding
 
@@ -691,11 +692,11 @@ class FileBackend:
 
     def __init__(
         self,
-        p12: Optional[str] = None,
-        key: Optional[str] = None,
-        cert: Optional[str] = None,
-        chain: Optional[list[bytes]] = None,
-        prompter: Optional[Prompter] = None,
+        p12: str | None = None,
+        key: str | None = None,
+        cert: str | None = None,
+        chain: list[bytes] | None = None,
+        prompter: Prompter | None = None,
         log: Callable[[str], None] = lambda _: None,
     ) -> None:
         if bool(p12) == bool(key):
@@ -716,7 +717,7 @@ class FileBackend:
 
     # -- reading --
 
-    def _read_certificates(self, prompter: Optional[Prompter]) -> tuple[Any, list[bytes]]:
+    def _read_certificates(self, prompter: Prompter | None) -> tuple[Any, list[bytes]]:
         from cryptography import x509
         from cryptography.hazmat.primitives.serialization import load_pem_private_key
 
@@ -775,7 +776,7 @@ class FileBackend:
         return cert, [issuer.public_bytes(_der_encoding()) for issuer in issuers]
 
     @staticmethod
-    def _open_p12(data: bytes, password: Optional[bytes]) -> Optional[tuple]:
+    def _open_p12(data: bytes, password: bytes | None) -> tuple | None:
         from cryptography.hazmat.primitives.serialization import pkcs12
 
         try:
@@ -784,10 +785,10 @@ class FileBackend:
             return None
         return key, cert, extra or []
 
-    def _load_key(self, pin: Optional[str]) -> Any:
+    def _load_key(self, pin: str | None) -> Any:
         from cryptography.hazmat.primitives.serialization import load_pem_private_key
 
-        password: Optional[bytes] = pin.encode("utf-8") if self.encrypted and pin is not None else self._password
+        password: bytes | None = pin.encode("utf-8") if self.encrypted and pin is not None else self._password
         try:
             if self.p12_path:
                 loaded = self._open_p12(read_file(self.p12_path), password)
@@ -816,10 +817,10 @@ class FileBackend:
     def owns(self, slot: str) -> bool:
         return slot == FILE_SLOT
 
-    def pin_attempts(self, slot: str) -> Optional[int]:
+    def pin_attempts(self, slot: str) -> int | None:
         return None
 
-    def sign(self, slot: str, key_type: str, message: bytes, pin: Optional[str]) -> bytes:
+    def sign(self, slot: str, key_type: str, message: bytes, pin: str | None) -> bytes:
         from cryptography.hazmat.primitives import hashes
         from cryptography.hazmat.primitives.asymmetric import ec, padding
 
@@ -880,10 +881,10 @@ class CompositeBackend:
                     continue
         raise AgentError("no_certificate", "Slot %s holds no certificate" % slot)
 
-    def pin_attempts(self, slot: str) -> Optional[int]:
+    def pin_attempts(self, slot: str) -> int | None:
         return self._owner(slot).pin_attempts(slot)
 
-    def sign(self, slot: str, key_type: str, message: bytes, pin: Optional[str]) -> bytes:
+    def sign(self, slot: str, key_type: str, message: bytes, pin: str | None) -> bytes:
         return self._owner(slot).sign(slot, key_type, message, pin)
 
 
@@ -912,7 +913,7 @@ class Agent:
         self.signing = threading.Lock()
         self.origins = {normalize_origin(origin) for origin in config.origins}
 
-    def origin_allowed(self, origin: Optional[str]) -> bool:
+    def origin_allowed(self, origin: str | None) -> bool:
         if origin is None:
             return self.config.allow_no_origin
         return normalize_origin(origin) in self.origins
@@ -970,7 +971,7 @@ class Agent:
             title = dialog_title(entry)
             # The dialog is the consent boundary for every signature: a PIN or passphrase when the
             # key has one, a plain Sign / Cancel when a certificate file has none.
-            pin: Optional[str]
+            pin: str | None
             if needs_secret(entry):
                 pin = self.prompter.ask_pin(text, title)
                 if not pin:
@@ -1054,7 +1055,7 @@ def build_server(
 
         # -- plumbing --
 
-        def _origin(self) -> Optional[str]:
+        def _origin(self) -> str | None:
             return self.headers.get("Origin")
 
         def _cors(self, origin: str) -> None:
@@ -1068,7 +1069,7 @@ def build_server(
             if self.headers.get("Access-Control-Request-Private-Network", "").lower() == "true":
                 self.send_header("Access-Control-Allow-Private-Network", "true")
 
-        def _send(self, status: int, payload: Optional[dict], origin: Optional[str]) -> None:
+        def _send(self, status: int, payload: dict | None, origin: str | None) -> None:
             data = json.dumps(payload).encode("utf-8") if payload is not None else b""
             self.send_response(status)
             self.send_header("Cache-Control", "no-store")
@@ -1081,7 +1082,7 @@ def build_server(
             if data:
                 self.wfile.write(data)
 
-        def _guard(self) -> Optional[str]:
+        def _guard(self) -> str | None:
             """The Origin the reply may echo, or an `origin_denied` error already sent."""
             origin = self._origin()
             if not agent.origin_allowed(origin):
@@ -1092,7 +1093,7 @@ def build_server(
                 )
             return origin
 
-        def _handle(self, route: Callable[[], tuple[int, Optional[dict]]]) -> None:
+        def _handle(self, route: Callable[[], tuple[int, dict | None]]) -> None:
             started = time.monotonic()
             origin = self._origin()
             status = 500
@@ -1122,7 +1123,7 @@ def build_server(
             except Exception:
                 raise AgentError("bad_request", "The body is not JSON")
 
-        def _not_found(self, path: str) -> tuple[int, Optional[dict]]:
+        def _not_found(self, path: str) -> tuple[int, dict | None]:
             raise AgentError("not_found", "No such route: %s" % path)
 
         # -- routes --
@@ -1151,7 +1152,7 @@ def build_server(
     return server
 
 
-def main(argv: Optional[list[str]] = None) -> int:
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog=AGENT_NAME,
         description="Signs Datum PDFs with the certificate on a YubiKey's PIV applet, or with a certificate file on this computer, for a page on this computer.",
