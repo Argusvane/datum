@@ -28,6 +28,7 @@ import type { PdfThemeDefinition, PdfThemeSource } from "../pdf/pdf-theme.js";
 import { resolveJourneySelection, type JourneyConfiguration, type JourneyHostChoice } from "../../core/schema/journey.js";
 import { parseFormFeatures, type FormFeature } from "./form-features.js";
 import { readPrintConfiguration } from "../../core/schema/print.js";
+import { escapeHtml } from "../core/escape-html.js";
 
 export const DATUM_FORM_HOST_TAG = "datum-form-host";
 
@@ -959,8 +960,8 @@ export class DatumFormHostElement extends HTMLElementBase {
     const layouts = hasProvider ? this.rendererEl.pdfLayouts() : [];
     const automatic = layouts.some((layout) => layout.conditional);
     select.innerHTML = [
-      ...(automatic ? [`<option value="">${escapeAttribute(this.toolbarText()("pdfLayoutAutomatic"))}</option>`] : []),
-      ...layouts.map((layout) => `<option value="${escapeAttribute(layout.id)}">${escapeAttribute(layout.label)}</option>`)
+      ...(automatic ? [`<option value="">${escapeHtml(this.toolbarText()("pdfLayoutAutomatic"))}</option>`] : []),
+      ...layouts.map((layout) => `<option value="${escapeHtml(layout.id)}">${escapeHtml(layout.label)}</option>`)
     ].join("");
     const offered = (value: string): boolean => (value === "" ? automatic : layouts.some((layout) => layout.id === value));
     const picked = this.pdfLayoutPicked;
@@ -1103,10 +1104,6 @@ export class DatumFormHostElement extends HTMLElementBase {
       }
     });
   }
-}
-
-function escapeAttribute(value: string): string {
-  return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
 export function defineDatumFormHostElement(): void {
