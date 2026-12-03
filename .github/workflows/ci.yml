@@ -164,10 +164,11 @@ jobs:
         run: npx vitest run tests/process-references.test.ts
         working-directory: packages/datum
 
-  # The formatting of the sources: Prettier for the JavaScript and TypeScript (.prettierrc.json,
-  # .prettierignore). Like process-references it is not gated by `changes`: every unit's sources are
-  # formatted, so every push and pull request is checked. It installs the root's own dependencies only,
-  # and builds nothing.
+  # The formatting of the sources, and the linters that need no build: Prettier for the JavaScript and
+  # TypeScript (.prettierrc.json, .prettierignore), and Ruff's formatter and linter for the Python (ruff.toml
+  # at the root, and integrations/fastapi/pyproject.toml for the files under it). Like process-references
+  # it is not gated by `changes`: every unit's sources are checked on every push and pull request. It
+  # installs the root's own dependencies and Ruff only, and builds nothing.
   style:
     if: github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-24.04
@@ -188,6 +189,16 @@ jobs:
 
       - name: Check the JavaScript and TypeScript formatting
         run: npm run format:check
+
+      - name: Setup uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+
+      # The Ruff of integrations/fastapi/uv.lock, so the check here and the workspace's own agree.
+      - name: Check the Python formatting
+        run: uvx ruff@0.17.6 format --check .
+
+      - name: Lint the Python
+        run: uvx ruff@0.17.6 check .
 
   engine:
     needs: changes
@@ -1414,6 +1425,10 @@ jobs:
 
       - name: Sync the workspace
         run: uv sync --all-packages --all-extras --frozen
+        working-directory: integrations/fastapi
+
+      - name: Type-check the members
+        run: uv run mypy packages
         working-directory: integrations/fastapi
 
       # argusvane-datum-core writes its settings schema from its own models, so it needs the synced workspace: the asset build above
