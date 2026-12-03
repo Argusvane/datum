@@ -132,6 +132,8 @@ release across npm, Maven Central and PyPI. 0.1.0 is published to npm only. What
 
 ### Fixed
 
+- Live form: on a Check answers page, a Change pressed while an earlier one is still moving keeps its own way back.
+  The earlier press's refusal no longer forgets the row to come back to.
 - `<datum-form-host>`'s PDF layout picker words the layouts' names again when the form's locale changes, and when
   the host is put back on the page. Its Automatic choice is a form text, `pdfLayoutAutomatic`, instead of fixed
   English.

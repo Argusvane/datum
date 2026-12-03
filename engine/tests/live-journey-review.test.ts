@@ -148,6 +148,32 @@ describe("a Check answers page: Change, Enter and the way back", () => {
     expect(m.root.activeElement).toBe(linkIn(m.root.getElementById("check__review-people[1]") as HTMLElement));
   });
 
+  it("comes back to the latest Change's row when an earlier press is refused after it", async () => {
+    quiet();
+    const m = await onCheck();
+    const real = m.runtime.goToPage.bind(m.runtime);
+    let refuse: (() => void) | undefined;
+    // The first press's move is held, then refused once the second press has moved.
+    m.runtime.goToPage = ((pageId, options) => {
+      if (refuse === undefined) {
+        return new Promise((done) => {
+          refuse = () => done({ ok: false, pageId: "check" } as never);
+        });
+      }
+      return real(pageId, options);
+    }) as typeof m.runtime.goToPage;
+    linkIn(rowOf(m.root, "main")).click();
+    linkIn(m.root.getElementById("check__review-people[1]") as HTMLElement).click();
+    await settled(m.form);
+    expect(m.runtime.journeyView()?.pageId).toBe("home");
+    refuse?.();
+    await settled(m.form);
+    (m.root.querySelector("[data-journey-continue]") as HTMLButtonElement).click();
+    await settled(m.form);
+    expect(m.runtime.journeyView()?.pageId).toBe("check");
+    expect(m.root.activeElement).toBe(linkIn(m.root.getElementById("check__review-people[1]") as HTMLElement));
+  });
+
   it("a changed answer that puts a new step on the path visits it before coming back, and the list takes it in", async () => {
     quiet();
     const again = runtimeOf(homeDefinition());
